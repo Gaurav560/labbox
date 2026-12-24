@@ -278,18 +278,236 @@
    "was": "The right option was the longest in 15 of 29 questions and stood second in 18.",
    "now": "Longest in 7 of 29, places 10, 10 and 9. Explanations carry the detail; none refers to a place.",
    "kind": "quiz"
+  },
+  {
+   "where": "chapters/03-sliding-window.md:316; chapters/03-sliding-window.md:357; chapters/03-sliding-window.md:374; starter and solution 03-sliding-window/worst_case.py (new)",
+   "was": "\"It gets a little more than an exact log would allow\". False: with all 6 searches at the end of a window, 12 get through within 4 seconds, twice the limit.",
+   "now": "Measured before it was written: 12 of about 101 tries got through within 4 seconds in 7 of 7 runs, 6 with the log. A step lets the learner run the same test for both limiters. It says that the counter lets twice the limit through at its worst, one by one and not in a burst, and why never more. Table, quiz, mission and recap say the same.",
+   "kind": "untrue",
+   "round": 2,
+   "learner_severity": "high"
+  },
+  {
+   "where": "chapters/08-quotas-and-headers.md:75; chapters/08-quotas-and-headers.md:214; solution/08, 09 and 10 limiter.py (use_quota); starter/08-quotas-and-headers/app.py:61",
+   "was": "\"The counter keeps 21, which is harmless\". False: a refused bulk of 3 used up the last 2 lookups of the day.",
+   "now": "A refused request takes nothing: guard() looks at the quota first, and use_quota() counts with INCREX and an upper bound. The lesson shows both with real runs (18 used, a bulk of 3 refused, then two single lookups still answered) and says that INCRBY alone would lose the rest of the day.",
+   "kind": "untrue",
+   "round": 2,
+   "learner_severity": "high"
+  },
+  {
+   "where": "chapters/08-quotas-and-headers.md:38; starter and solution 08, 09, 10 app.py (guard, over_quota)",
+   "was": "The order buckets, then quota was called simply right. A key whose day was used up still took a token of everyone's bucket with each refused request.",
+   "now": "Order: look at the quota, take the tokens, count. Measured with six used-up trial keys at 15 a second each: a polite partner got 12 to 17 of 21 lookups through with the old order, 21 of 21 with the new one. The lesson tells the reason and the numbers. The old order still passes Check; it only adds a remark when a refused bulk used up the day.",
+   "kind": "design",
+   "round": 2,
+   "learner_severity": "medium"
+  },
+  {
+   "where": "chapters/09-one-time-codes.md:292; solution 09 and starter and solution 10 app.py (send_code); lab.yaml:352; tests/check.py:1408",
+   "was": "The number was asked about before the address, so a visitor over its ten could use up the three codes of a stranger's number with refused requests.",
+   "now": "The address is asked about first, with the reason, and the lesson says what no order can solve. The learner looks at it in Redis (EXISTS answers 0). Check asks three times for a stranger's number from a used-up address, then the owner must still get a code. One script for both logs passes too.",
+   "kind": "design",
+   "round": 2,
+   "learner_severity": "medium"
+  },
+  {
+   "where": "chapters/09-one-time-codes.md:110",
+   "was": "Nothing said that the tries to type a code in need a limit as well.",
+   "now": "The concept step says it: five tries in ten minutes with the same function, a code is good for one sign-in within ten minutes, and a new code does not start the count again (NIST SP 800-63B-4 and OWASP, both read).",
+   "kind": "missing",
+   "round": 2,
+   "learner_severity": "medium"
+  },
+  {
+   "where": "chapters/04-token-bucket.md:144; chapters/04-token-bucket.md:268; tests/check.py:708",
+   "was": "The 12 and 4 lookups were sent one after the other: half of the runs showed another number than the lesson. And > instead of >= passed: a bulk of 10 was then free for ever.",
+   "now": "They are sent side by side with xargs: 10 and 2, then 2 and 2, in 20 of 20 runs on a busy computer. Check sends two bulks of 10 from one new key: 200, then 429, and says to compare with >=.",
+   "kind": "check too loose",
+   "round": 2,
+   "learner_severity": "medium"
+  },
+  {
+   "where": "tests/check.py:492; tests/check.py:533",
+   "was": "A log that is never stored got \"That is the fixed window's edge burst\". Old times that stay in the deque passed, although Retry-After was then wrong.",
+   "now": "Check sends 8 lookups in a row. When all go through it names the three possible causes, the lesson's own slip first. Later it reads the Retry-After of a refusal, which shows whether old times are really gone.",
+   "kind": "check message",
+   "round": 2,
+   "learner_severity": "medium"
+  },
+  {
+   "where": "tests/check.py:1229; tests/check.py:1252; tests/check.py:1105",
+   "was": "Check looked only whether the day's counter has a lifetime: midnight in UTC, an hour too early, 24 hours or two days all passed. A use_quota() that never says -1 passed as well.",
+   "now": "The counter must end 60 seconds after the day in India, and the message says when it really ends (\"05:31:00 on 25 December, by the clock in India. 05:30 in India is midnight in UTC\"). 10 lookups at one moment with 5 left: exactly 5 may pass. Close to midnight the test waits for the new day.",
+   "kind": "check too loose",
+   "round": 2,
+   "learner_severity": "medium"
+  },
+  {
+   "where": "tests/check.py:977; tests/check.py:302; tests/check.py:991",
+   "was": "Cost as the third argument: \"Only 0 a second got through\". A missing second key: \"a mistake in the Lua script\".",
+   "now": "Nothing got through: compare the order of args with the comment above the script. A missing key or number is named as such. Check also tells apart: everyone's bucket is not asked at all, is asked but never pays, or pays but is never asked; and it names a key's bucket that has another plan's numbers.",
+   "kind": "check message",
+   "round": 2,
+   "learner_severity": "medium"
+  },
+  {
+   "where": "chapters/07-global-limit.md:74; starter/07-global-limit/limiter.py:56; tests/check.py:1026",
+   "was": "The chapter's idea, both buckets pay or neither does, stood finished in the starter; the learner only wrote the call.",
+   "now": "The second half of the script is the learner's: everyone's bucket decides and pays too, and the longer wait counts. The technique stands before it on another example (a meeting room and a projector). Check tests all of it, also the longer of two waits, and the learner sees that wait first with a command that puts both buckets into debt (3, or 2 with the wrong script).",
+   "kind": "task",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "tests/check.py:1065; tests/check.py:615; tests/check.py:1122; tests/check.py:1292",
+   "was": "More that passed: a plan kept for ever in the app's memory, a search counter that never deletes old counts, a refusal by the quota that says 0 left when 2 are left or a wrong Reset, and any Retry-After on a refused sign-in code.",
+   "now": "Each is refused now with its own message. The lessons' Check paragraphs say what is tested.",
+   "kind": "check too loose",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "tests/check.py:79; tests/check.py:1348; tests/check.py:1252",
+   "was": "The tests \"at the same moment\" (chapters 5, 8, 9) depended on luck: their requests reached the app one after the other. Measured: a sliding log that counts and adds in two steps gave exactly 3 codes in 19 of 40 rounds, so it passed about every second time; a quota that never says no passed in 4 of 40 (found while looking for the same kind).",
+   "now": "All connections are open before the first request is written, and Redis pauses for a tenth of a second (CLIENT PAUSE), so the requests meet there and are answered at once. Measured again: the race shows in 40 of 40 rounds in chapter 8, 15 of 15 in chapter 5 and 35 of 40 in chapter 9, which therefore gets four rounds. Right answers gave the exact number in every round, WATCH with a second try included. An error 500 that comes only under such a rush is named too.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "tests/check.py:1500; tests/check.py:1530; chapters/10-redis-down.md:251",
+   "was": "The two lines in the log that chapter 10 asks for were never checked (found while looking for the same kind).",
+   "now": "Check looks for the lookup's key and for the line about the codes in the app's log. A learner with the old run.sh has no log that Check can read; then this part is left out.",
+   "kind": "check too loose",
+   "round": 2
+  },
+  {
+   "where": "chapters/03-sliding-window.md:13; chapters/03-sliding-window.md:258; chapters/03-sliding-window.md:81",
+   "was": "The reasons for the exact log on /pin and the estimate on /search pointed the wrong way, /search's rough Retry-After was not mentioned, and one sentence mixed 60 and 65 seconds.",
+   "now": "All three are said plainly.",
+   "kind": "unclear",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "chapters/04-token-bucket.md:200; chapters/04-token-bucket.md:292; chapters/02-fixed-window.md:3",
+   "was": "The story's two partners were still refused at the end of the chapter, and nobody said so.",
+   "now": "The shop sends 8 at once and is served; the bank's 300 forms get their own step, a line to wait in. Chapter 2 tells the same story.",
+   "kind": "unclear",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "chapters/01-why-limits.md:34; chapters/08-quotas-and-headers.md:285; chapters/09-one-time-codes.md:36; chapters/09-one-time-codes.md:399; chapters/06-atomic-limits.md:354; chapters/01-why-limits.md:31; chapters/10-redis-down.md:421; chapters/10-redis-down.md:426",
+   "was": "Words nobody explained: ATM, middleware, 2FA, proof of work; and, found while looking for more: packet, upstream, fleet, compare-and-swap, replica, Sentinel, CI, service mesh.",
+   "now": "Explained in half a sentence where they first come, or said without them.",
+   "kind": "unclear",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "chapters/07-global-limit.md:412",
+   "was": "Chapter 6 says that the keys of one script must live on one server of a cluster; chapter 7's shared bucket cannot, and nobody said so.",
+   "now": "Go deeper says it, with the two ways out and what each costs.",
+   "kind": "unclear",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "chapters/09-one-time-codes.md:190; chapters/09-one-time-codes.md:106",
+   "was": "The task did not say which wait to send, and \"never trouble them\" contradicted the last step.",
+   "now": "600 seconds, with the reason; the exact wait passes too. \"Rarely\", and where to read whom it does trouble.",
+   "kind": "unclear",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "chapters/08-quotas-and-headers.md:251",
+   "was": "A list of the draft standard's header names that change with every draft.",
+   "now": "Two sentences: the two names, and that it is still a draft.",
+   "kind": "dull",
+   "round": 2,
+   "learner_severity": "low"
+  },
+  {
+   "where": "chapters/02-fixed-window.md:193; chapters/02-fixed-window.md:264; chapters/10-redis-down.md:84",
+   "was": "The same kind of small untruth elsewhere: the edge burst \"is harmless\", memory full \"within hours\", a timeout that \"never\" fires by accident.",
+   "now": "Worked out: 20 partners make 240 lookups in 0.38 s and the database can answer 95 in that time; 15 GB a day fill 4 GB in about six hours; hardly ever.",
+   "kind": "untrue",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-shared-limit.md:83",
+   "was": "20 of 30 lookups through two copies: in one of 20 runs it was 19, because the load balancer chooses at random (found by running the command 20 times).",
+   "now": "The lesson says it, with the reason. With the finished code it is 10 and 20 in 20 of 20 runs.",
+   "kind": "output differs",
+   "round": 2
+  },
+  {
+   "where": "chapters/04-token-bucket.md:291; starter and solution 04-token-bucket/leaky.py (new)",
+   "was": "The leaky bucket as a queue was one paragraph.",
+   "now": "A step with a small program: 12 requests, 5 places, one answer each half second; compared with the token bucket.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-shared-limit.md:363; lab.yaml:71",
+   "was": "Where a limiter can stand was one bullet in Go deeper.",
+   "now": "A step: five places compared, and nginx's own limiter tried next to the learner's (the path /edge/ of the lab's load balancer).",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/05-shared-limit.md:459; starter and solution 05-shared-limit/estimate.py (new)",
+   "was": "No requirements and no estimate anywhere; connection pools, hot keys and regions were missing.",
+   "now": "A step in the place of Go deeper: requirements, then lookups a second, Redis load, memory and the time of one check, for ten million lookups a day and for a thousand times as many.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/07-global-limit.md:283; starter and solution 07-global-limit/rules.json and rules.py (new)",
+   "was": "Limits were constants in the code; changing one meant a restart.",
+   "now": "A step: rules by plan and path in a file, changed while the program runs, also with a mistake in the file; polling against pushing.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/08-quotas-and-headers.md:109",
+   "was": "Hard and soft limits: one bullet in Go deeper.",
+   "now": "In the main lesson, the same day counted with a hard and with a soft limit.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/10-redis-down.md:321; starter and solution 10-redis-down/watch_only.py (new)",
+   "was": "Nothing about watching a new limit before it refuses anyone, about counting refusals, alerts, or an off switch.",
+   "now": "A step: a new limit in watch-only mode on ten seconds of traffic, the refusals counted in Redis, an alert at 5 percent, the number corrected and tried again, then on, and off.",
+   "kind": "step",
+   "round": 2
+  },
+  {
+   "where": "chapters/09-one-time-codes.md, solution/09 and 10, starter/10, tests/check.py",
+   "was": "The lesson used the time as the log's member. Redis gives requests that arrive together the same time: in 23 of 248 bursts a fourth code went out, and Check refused the lesson's own answer now and then.",
+   "now": "Every request has a random id as its member, the lesson shows the trap with a command, and Check names it every time (eight ways of writing it tried, four Checks each).",
+   "kind": "check too strict"
+  },
+  {
+   "where": "chapters/06-atomic-limits.md (tonumber)",
+   "was": "'tonumber(nil) is nil' for a new key.",
+   "now": "Redis hands the script false for a missing field; tonumber(false) is nil.",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
   {
    "where": "syllabus/rate-limiter.json, gaps_to_fix",
-   "what": "The subjects that the syllabus review misses.",
-   "why": "The brief leaves new chapters to the owner."
+   "what": "One subject of COURSE_GAPS.md is left: a chapter \"Scaling the limiter itself\" (several Redis servers, hot keys, a second region). The five entries \"(a step)\" are steps now, and so are the rules in a file.",
+   "why": "It needs several Redis servers in the lab and a chapter of its own, which the owner decides about. Chapter 5 names the four ways out with their price."
   },
   {
    "where": "workspaces of learners who opened a chapter before this repair",
-   "what": "They keep their old run.sh, app.py and scripts, because starter files are never overwritten.",
-   "why": "Platform rule. The checks work with them (tried): without /health's new fields and without the log they fall back to the general messages and add \"Already written? Then restart the app\". Reset lab gives the new files."
+   "what": "A learner who has already changed app.py or limiter.py keeps that file: chapters 8 to 10 then have the old order in guard() and send_code(), chapter 7 the finished script. Files nobody changed are replaced, and new files are added.",
+   "why": "Platform rule. The checks take the old order as right wherever the task text allows it (tried). In chapter 9 the text now asks for the address first, so an old answer to otp_per_ip is refused with the reason when Check is pressed again."
   },
   {
    "where": "chapters/05-shared-limit.md; chapters/06-atomic-limits.md (measured times)",
@@ -300,6 +518,12 @@
    "where": "answers with 404 (unknown PIN code)",
    "what": "They carry no X-RateLimit headers.",
    "why": "FastAPI does not put the headers of the response object on an exception's answer. The lesson says so; adding them needs an exception handler, another subject."
+  },
+  {
+   "where": "chapters/09-one-time-codes.md, the limit per number",
+   "what": "A visitor with some of its ten left can still ask three times for a stranger's number and block it for ten minutes.",
+   "why": "Every limit per number has that price. The lesson says so.",
+   "round": 2
   }
  ],
  "report_was_wrong": [
@@ -315,10 +539,10 @@
   }
  ],
  "tests": {
-  "validate": "✓ rate-limiter\n\n1 of 1 labs valid",
-  "test_lab": "starter 0/2 and solution 2/2 in each of the 10 chapters; \"✓ rate-limiter: starter fails every task, solution passes every task\" (whole lab, after the last change to code and checks)",
-  "cmds": "whole lab: \"110 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 155/188 = 82%\". Every command ended with exit code 0, and Check at the end of each of the 10 chapters said \"all 2 tasks pass\". The 28 commands that differ: times, ids, addresses, random numbers, and captures \"before this task\" (the tool runs them with the finished code). After that run only two sentences of lesson text and the reasons that Check gives for eight kinds of wrong answers changed, no command and no solution; the whole-lab test ran again after that. Each chapter opened first, in a fresh machine: \"rate-limiter: 10 of 10 chapters work when opened first\".",
-  "answers_tried_by_hand": "173 right and wrong answers in the ten chapters, in learner machines with the platform's own Check (346 task results): each passed or was refused in the right task, and every message was read and names the real cause. 37 of them are the cases from the coordinator's second list: a line at the bottom of the file that tries the function and fails, an error inside a request, a loop without an end, asyncio.run at the bottom, an old run.sh. Longest message 485 characters (the platform cuts at 500)."
+  "validate": "✓ rate-limiter / 1 of 1 labs valid (last run: after the last change)",
+  "test_lab": "whole lab, after the last change to code, checks and lessons: starter 0/2 and solution 2/2 in each of the 10 chapters; last line \"✓ rate-limiter: starter fails every task, solution passes every task\"",
+  "cmds": "whole lab, round 2: \"rate-limiter: 125 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 232/264 = 88%\". Every command ended with exit code 0, except rules.py, which runs for a minute by design and was still running when the tool went on. The 34 commands that differ: times, ids, addresses, random numbers, and captures \"before this task\" (the tool runs them with the finished code). After that run one sentence was added to chapter 8 (client.py: another lookup may be refused first), no command. Each chapter opened first, in a fresh machine: \"rate-limiter: 10 of 10 chapters work when opened first\".",
+  "answers_tried_by_hand": "Round 2: 216 different right and wrong answers in the ten chapters, 500 task results in learner machines with the platform's own Check. Each passed or was refused in the right task and every refusal was read. One had the wrong reason (every key on the pro plan) and one a vague one (one counter for everybody); both messages are repaired and tried again. Answers with a race were tried several times each. Longest message 472 characters (the platform cuts at 500). Round 1: 173 answers, 346 results."
  },
  "quiz": {
   "questions": 29,

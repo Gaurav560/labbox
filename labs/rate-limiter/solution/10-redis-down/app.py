@@ -46,6 +46,22 @@ def too_many(detail: str, wait: float, headers: dict | None = None) -> HTTPExcep
     return HTTPException(status_code=429, detail=detail, headers=headers)
 
 
+def over_quota(plan: str, left: int, cost: int) -> HTTPException:
+    """The 429 for a request that does not fit into what is left of today: come back when a new day begins."""
+    daily = limiter.PLANS[plan]["daily"]
+    detail = f"Daily quota: {left} of {daily} lookups left on the {plan} plan, and this request needs {cost}."
+    return too_many(detail, limiter.next_midnight() - time.time(), rate_headers(plan, left))
+
+
+def rate_headers(plan: str, left: int) -> dict:
+    """Where a partner stands today: the plan's daily number, what is left of it, and when it renews."""
+    return {
+        "X-RateLimit-Limit": str(limiter.PLANS[plan]["daily"]),
+        "X-RateLimit-Remaining": str(left),
+        "X-RateLimit-Reset": str(limiter.next_midnight()),
+    }
+
+
 class Bulk(BaseModel):
     pins: list[str] = Field(min_length=1, max_length=10)
 
@@ -59,22 +75,18 @@ async def guard(key: str, cost: int, response: Response) -> None:
 
 
 async def limits(key: str, cost: int, response: Response) -> None:
-    """Tokens this second, then today's quota."""
+    """A look at today's quota, then tokens this second, then the quota is counted."""
     plan = await limiter.plan_of(key)
-    daily = limiter.PLANS[plan]["daily"]
-    reset = limiter.next_midnight()
+    left = await limiter.quota_left(key, plan)  # only a look: nothing is used up yet
+    if left < cost:
+        raise over_quota(plan, left, cost)
     wait = await limiter.take(key, plan, cost)
     if wait:
-        left = await limiter.quota_left(key, plan)
-        raise too_many("Too many requests a second.", wait, rate_headers(daily, left, reset))
+        raise too_many("Too many requests a second.", wait, rate_headers(plan, left))
     left = await limiter.use_quota(key, plan, cost)
-    if left < 0:
-        raise too_many(f"Daily quota used: {daily} lookups a day on the {plan} plan.", reset - time.time(), rate_headers(daily, 0, reset))
-    response.headers.update(rate_headers(daily, left, reset))
-
-
-def rate_headers(daily: int, left: int, reset: int) -> dict:
-    return {"X-RateLimit-Limit": str(daily), "X-RateLimit-Remaining": str(left), "X-RateLimit-Reset": str(reset)}
+    if left < 0:  # since the look, other requests of this key have used up the day
+        raise over_quota(plan, await limiter.quota_left(key, plan), cost)
+    response.headers.update(rate_headers(plan, left))
 
 
 @app.get("/pin/{pin}")
@@ -111,15 +123,15 @@ def client_address(request: Request) -> str:
 async def send_code(body: CodeRequest, request: Request):
     """Texts a 6-digit sign-in code for Pinpoint's partner dashboard. Every SMS costs money."""
     try:
-        per_phone = await limiter.allow_in_window(f"otp:phone:{body.phone}", CODES_PER_PHONE, 600)
-        per_place = per_phone and await limiter.allow_in_window(f"otp:ip:{client_address(request)}", CODES_PER_PLACE, 600)
+        per_place = await limiter.allow_in_window(f"otp:ip:{client_address(request)}", CODES_PER_PLACE, 600)
+        per_phone = per_place and await limiter.allow_in_window(f"otp:phone:{body.phone}", CODES_PER_PHONE, 600)
     except redis.RedisError as e:
         log.error("limiter unavailable, no sign-in codes sent: %s", e)
         raise HTTPException(status_code=503, detail="Sign-in codes are paused for a moment. Try again in a minute.", headers={"Retry-After": "60"})
-    if not per_phone:
-        raise too_many("Too many codes for this number. Wait a few minutes.", 600)
     if not per_place:
         raise too_many("Too many codes asked from your network. Wait a few minutes.", 600)
+    if not per_phone:
+        raise too_many("Too many codes for this number. Wait a few minutes.", 600)
     code = f"{secrets.randbelow(1_000_000):06d}"
     await sms.send(body.phone, f"Your Pinpoint sign-in code is {code}")
     return {"sent": True}

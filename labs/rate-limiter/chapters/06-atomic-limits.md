@@ -191,8 +191,8 @@ Now read the script on lines 14 to 34. It is chapter 4's token bucket in Lua, wi
   them into one number. Using Redis's clock instead of each server's means the two servers can never disagree about
   the time, even if one server's clock is a little off.
 - **Lines 17 to 19** read the arguments: capacity, rate and cost, in this order.
-- **Lines 20 to 22** read the bucket's two fields with `HMGET`. A new key has neither, so `tonumber(nil)` is `nil`,
-  and `or capacity` starts it full; `or now` means that no time has passed since it was counted.
+- **Lines 20 to 22** read the bucket's two fields with `HMGET`. A new key has neither, and Redis hands the script `false` for each.
+  `tonumber(false)` is `nil`, so `or capacity` starts the bucket full; `or now` means that no time has passed since it was counted.
 - **Lines 23 and 24** are where the lazy refill belongs. (Two dashes, `--`, begin a comment in Lua, as `#` does in Python.) It is
   missing, and without it a bucket only ever gets emptier. You will write it.
 - **Lines 25 to 30** decide: take `cost` tokens, or work out the wait for the missing ones.
@@ -351,8 +351,8 @@ The lever frame of the Oban interlocking tower, now at the Saskatchewan Railway 
 :::
 
 Software reinvented the idea many times: locks in operating systems, transactions in databases (Postgres on call,
-chapter 10), compare-and-swap instructions in processors, and scripts in Redis. Each one turns "check, then act" into
-a single step.
+chapter 10), compare-and-swap instructions in processors ("write this only if the old value is still there"), and scripts
+in Redis. Each one turns "check, then act" into a single step.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

@@ -82,21 +82,19 @@ async def quota_left(key: str, plan: str) -> int:
 
 async def use_quota(key: str, plan: str, cost: int = 1) -> int:
     """Counts `cost` lookups against today's quota. Returns the lookups left, or -1 if this
-    request goes over the quota (then it must be refused)."""
-    name = quota_key(key)
-    async with r.pipeline(transaction=True) as pipe:
-        used, _ = await pipe.incrby(name, cost).expireat(name, next_midnight() + 60).execute()
-    left = PLANS[plan]["daily"] - used
-    return left if left >= 0 else -1
+    request does not fit any more (then it is refused, and nothing is counted)."""
+    daily = PLANS[plan]["daily"]
+    total, added = await r.increx(quota_key(key), byint=cost, ubound=daily, exat=next_midnight() + 60)
+    return daily - total if added else -1
 
 
 async def allow_in_window(name: str, limit: int, window: int) -> bool:
     """True if fewer than `limit` requests were counted under `name` in the last `window`
     seconds (and then counts this one); False otherwise. Shared by every server."""
-    return float(await sliding_log(keys=[name], args=[limit, window])) == 0
+    return float(await sliding_log(keys=[name], args=[limit, window, os.urandom(8).hex()])) == 0
 
 
-# A sliding log in a sorted set: one member per request, scored by its time.
+# A sliding log in a sorted set: one member per request (its random id), scored by its time.
 SLIDING_LOG_LUA = """
 local t = redis.call('TIME')
 local now = tonumber(t[1]) + tonumber(t[2]) / 1000000
@@ -106,7 +104,7 @@ redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
 if redis.call('ZCARD', KEYS[1]) >= limit then
   return '1'
 end
-redis.call('ZADD', KEYS[1], now, string.format('%s.%06d', t[1], tonumber(t[2])))
+redis.call('ZADD', KEYS[1], now, ARGV[3])
 redis.call('EXPIRE', KEYS[1], window)
 return '0'
 """

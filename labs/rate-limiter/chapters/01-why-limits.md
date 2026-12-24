@@ -28,10 +28,11 @@ queues, and every other computer's data waits behind it.
 :::
 
 In 1986 **Jonathan S. Turner**, a computer scientist at Washington University in St. Louis, described a simple rule
-for this in a paper in IEEE Communications Magazine: give each user a counter that goes up with every packet they
-send and drains at a fixed rate, and refuse packets while the counter is too high. It became known as the **leaky
-bucket**, and you will meet its close relative, the **token bucket**, in chapter 4. The standards for ATM networks
-in the 1990s wrote a version of it down as the Generic Cell Rate Algorithm.
+for this in a paper in IEEE Communications Magazine: give each user a counter that goes up with every packet (a small
+piece of data) they send and drains at a fixed rate, and refuse packets while the counter is too high. It became known as
+the **leaky bucket**, and you will meet its close relative, the **token bucket**, in chapter 4. In the 1990s, telephone
+companies built networks with a technology called ATM (Asynchronous Transfer Mode; it has nothing to do with cash machines).
+Its standards wrote a version of the leaky bucket down as the Generic Cell Rate Algorithm.
 
 The web met the same problem when websites became **APIs**: programs calling programs, with no human clicking in
 between. A program can send thousands of requests a second without noticing. For years every API answered "too
@@ -48,7 +49,7 @@ Roy Fielding at OSCON in 2008. He co-wrote HTTP/1.1 in the 1990s and, with Mark 
 
 :::timeline
 - **1986** Jonathan Turner describes the leaky bucket for shared networks.
-- **1990s** ATM network standards write it down as the Generic Cell Rate Algorithm.
+- **1990s** The standards for ATM, a network technology of telephone companies, write it down as the Generic Cell Rate Algorithm.
 - **2012** RFC 6585 adds 429 Too Many Requests and suggests a Retry-After header with it.
 - **2017** Stripe and Cloudflare publish how they limit requests at scale, both with counters that many servers share: Stripe in Redis, Cloudflare in memcached, another in-memory store.
 - **Today** Almost every public API has limits: GitHub's REST API allows 60 requests an hour without signing in and 5,000 with.
@@ -503,14 +504,14 @@ save nothing: the database would already have done the work.
 :::
 
 :::step{type=deep-dive title="Go deeper: how big companies decide their limits"}
-Real limits are chosen from two sides. From below: what can the shared parts (database, other services, the bill for
-a paid upstream API) handle in total? From above: what does a normal, polite client need? The limit sits between
+Real limits are chosen from two sides. From below: what can the shared parts handle in total? That is the database, other
+services, or the bill for a paid API that your own API calls. From above: what does a normal, polite client need? The limit sits between
 them, usually well above normal use, so only bugs and abuse hit it.
 
 GitHub's REST API, as its documentation states today, allows 60 requests an hour per network address without signing
 in, and 5,000 an hour per user with a token. Stripe described four separate limiters in 2017: a request rate limiter
 per user, a limit on requests running at the same time, and two "load shedders" that refuse less important traffic
-when the whole fleet is busy.
+when all of its servers are busy.
 
 Two things in your limiter will not survive production, and the next chapters fix them. `_counts` grows by one entry
 for every key in every second and never shrinks (chapter 2). And it lives in this one process's memory: run two copies

@@ -82,9 +82,7 @@ async def quota_left(key: str, plan: str) -> int:
 
 async def use_quota(key: str, plan: str, cost: int = 1) -> int:
     """Counts `cost` lookups against today's quota. Returns the lookups left, or -1 if this
-    request goes over the quota (then it must be refused)."""
-    name = quota_key(key)
-    async with r.pipeline(transaction=True) as pipe:
-        used, _ = await pipe.incrby(name, cost).expireat(name, next_midnight() + 60).execute()
-    left = PLANS[plan]["daily"] - used
-    return left if left >= 0 else -1
+    request does not fit any more (then it is refused, and nothing is counted)."""
+    daily = PLANS[plan]["daily"]
+    total, added = await r.increx(quota_key(key), byint=cost, ubound=daily, exat=next_midnight() + 60)
+    return daily - total if added else -1

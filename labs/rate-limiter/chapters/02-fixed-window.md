@@ -1,8 +1,8 @@
 :::step{type=story title="Per minute, please"}
 Pinpoint's limiter works: 5 a second per key, and the flood is gone. Then the partners write in. A bank's nightly job
-checks 300 forms at once, every night at 2:00. A shop's app looks up a PIN code whenever a customer types one, which
-can be 20 in one busy second and none for the next minute. "Five a second" refuses both of them, although neither
-sends much over a whole minute.
+checks 300 forms at once, every night at 2:00. A shop's app looks up all of a customer's saved addresses when a page
+opens, which can be 8 in one busy second and none for the next minute. "Five a second" refuses both of them, although
+neither sends much over a whole day.
 
 Real APIs usually count over longer **windows**: 60 a minute, 1,000 an hour, 10,000 a day. A longer window lets a
 partner spend its share in bursts, as long as the total stays inside the limit.
@@ -189,8 +189,10 @@ A ticket queue at Bharatpur Junction. When a window opens at a fixed moment, eve
 :::
 
 Is the edge burst a problem? It depends on what the limit protects. Pinpoint's database can take 250 lookups a second,
-so 12 in a third of a second from one partner is harmless. A limit that protects something fragile, like an SMS
-provider or a password check, may need a window without edges. That is chapter 3.
+so 12 of them in 0.38 seconds do no harm. But the edge comes at the same moment for everybody. If 20 partners do this
+together, 240 lookups arrive in those 0.38 seconds, and the database can answer 95 in that time. And a limit that
+protects something fragile, like an SMS provider or a password check, may need a window without edges even for one
+partner. That is chapter 3.
 :::
 
 :::step{type=concept title="A Retry-After that is exactly right" file="02-fixed-window/limiter.py" line="28-32"}
@@ -258,8 +260,8 @@ In chapter 1, `_counts` gained an entry for every key in every second and never 
 Measured in this lab: one million counts like `("key-42", 1796279452): 3` take **178 MB**, about **178 bytes each**.
 
 Now imagine 1,000 partners, each making at least one request every second. That is 1,000 new counts a second, 86.4
-million a day (1,000 x 86,400 seconds), about 15 GB of memory a day, for numbers nobody will ever read again. The
-server would run out of memory within hours.
+million a day (1,000 x 86,400 seconds), about 15 GB of memory a day, for numbers nobody will ever read again. A server
+with 4 GB of memory would be full after about six hours.
 
 `forget_old_windows()` on lines 35 to 38 is already written for you. Every time `allow()` runs, it deletes the counts
 of windows older than the current one: once a window is over, its count can never change a decision again. It builds a

@@ -7,17 +7,18 @@ and phone numbers, so earlier traffic never counts. Limits that refill with time
 really took, so a busy computer never fails a right answer.
 LABBOX_CHAPTER picks the chapter; without it, every chapter runs."""
 import ast
+import http.client
 import json
 import math
 import os
 import random
 import re
 import socket
-import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import labbox_k6
@@ -76,15 +77,28 @@ def bulk(base: str, key: str, n: int) -> requests.Response:
     return call("POST", base + "/pin/bulk", key, json={"pins": PINS[:n]})
 
 
-def together(n: int, ask) -> list:
-    """The answers to n requests that are sent at the same moment."""
-    gate = threading.Barrier(n)
-
-    def one(_):
-        gate.wait()
-        return ask()
-    with ThreadPoolExecutor(n) as pool:
-        return list(pool.map(one, range(n)))
+def together(n: int, path: str, key: str | None = None, data: dict | None = None) -> list[int]:
+    """The status codes of n equal requests to the load balancer that reach Redis at the same moment. Every connection is open
+    before the first request is written, and Redis runs nothing for a tenth of a second meanwhile: the first thing that each
+    request asks Redis waits there, and all are answered at once. So code that reads, decides and then writes shows its race in
+    (nearly) every round, on a fast computer too, and code that does it in one step gives the same exact number every time."""
+    body = json.dumps(data) if data else None
+    headers = {"Content-Type": "application/json", **({"X-API-Key": key} if key else {})}
+    lines = [http.client.HTTPConnection("lb", 8080, timeout=5) for _ in range(n)]
+    try:
+        for line in lines:
+            line.connect()
+        R.client_pause(100)
+        for line in lines:
+            line.request("POST" if data else "GET", path, body, headers)
+        return [line.getresponse().status for line in lines]
+    except TimeoutError as e:
+        raise requests.ReadTimeout(e) from e
+    except (OSError, http.client.HTTPException) as e:
+        raise requests.ConnectionError(e) from e
+    finally:
+        for line in lines:
+            line.close()
 
 
 def came_apart(name: str, ask) -> str | None:
@@ -286,6 +300,8 @@ MEANINGS = {  # what some errors mean, when a learner may not know it yet
     "coroutine": "A coroutine is what an async function gives back before you await it: an await is missing there.",
     "must be real number, not str": "The script's answer is text. Turn it into a number with float().",
     "'encode'": "A header's value must be text: a number needs quotes or str().",
+    "arguments must be strings or integers": "A redis.call in the script got nothing in the place of a key or a number: the call of the script "
+            "did not give it. KEYS[1] is the first name in keys, KEYS[2] the second, and ARGV holds the args in their order.",
     " nil": "In Lua, nil is a missing value: does the call give the script every argument that it reads, in the same order? The number "
             "after user_script: is the script's line, counted from its opening quotes.",
     "user_script": "That is a mistake in the Lua script. The number after user_script: is the script's line, counted from its opening quotes.",
@@ -462,7 +478,8 @@ def sliding_log():
     for _ in range(3):
         key = fresh("log")
         t0 = wait_until(3.0, 4)
-        first = codes(ONE, key, 6)
+        first = codes(ONE, key, 8)
+        done = time.time()
         wait_until(0.3, 4)  # 1.3 s later, just after a fixed window boundary
         second = codes(ONE, key, 6).count(200)
         if time.time() < t0 + 3:
@@ -471,24 +488,79 @@ def sliding_log():
         return report("sliding_log", False, BUSY)
     if odd := [c for c in first if c not in (200, 429)]:
         return crashed("sliding_log", f"Some lookups were answered with {odd[0]}, not with 200 or 429.")
-    if first.count(200) != 6:
-        return report("sliding_log", False, f"A fresh key's first 6 requests: only {first.count(200)} went through; the limit "
-                      "is 6 in any 4 seconds.", "6 of 6", f"{first.count(200)} of 6")
+    ok = first.count(200)
+    if ok == 8:
+        return report("sliding_log", False, "A new key sent 8 lookups in a row and all 8 went through: none of them was remembered. Is every "
+                      "lookup that goes through added to the key's deque? Is the deque of a new key stored in _logs? (_logs.get(key, "
+                      "deque()) only makes one, and it is thrown away again.) And does the loop drop only times that are WINDOW or more "
+                      "seconds old?", "6 of 8", "8 of 8")
+    if ok == 7:
+        return report("sliding_log", False, "A new key sent 8 lookups in a row and 7 went through; the limit is 6. The comparison is one off: "
+                      "the log holds the lookups before this one, so with LIMIT entries it is full already.", "6 of 8", "7 of 8")
+    if ok != 6:
+        return report("sliding_log", False, f"A new key sent 8 lookups in a row and only {ok} went through; the limit is 6 in any 4 "
+                      "seconds.", "6 of 8", f"{ok} of 8")
     if second == 6:
         return report("sliding_log", False, "6 requests, then 6 more 1.3 seconds later across a window edge: all 12 went "
                       "through. That is the fixed window's edge burst; allow() must look at the last 4 seconds.", "0 of 6", "6 of 6")
     if second != 0:
-        why = (" The comparison seems to be one off: the log holds the requests before this one, so with LIMIT entries it is full "
-               "already." if second == 1 else "")
         return report("sliding_log", False, f"{second} of the second 6 went through, 1.3 s after 6 others: any 4 seconds may "
-                      f"hold only 6.{why}", "0 of 6", f"{second} of 6")
-    time.sleep(max(0, t0 + 4.4 - time.time()))
-    if codes(ONE, key, 1) != [200]:
-        return report("sliding_log", False, "4.4 seconds after the first 6, the key was still refused. Drop the times that are WINDOW "
+                      "hold only 6.", "0 of 6", f"{second} of 6")
+    for _ in range(3):
+        time.sleep(max(0, done + 4.1 - time.time()))  # all of the first ones are more than 4 s old, also on a slow computer
+        sent = time.time()
+        again = codes(ONE, key, 1)
+        got = time.time()
+        again += codes(ONE, key, 5)
+        asked = time.time()
+        r = call("GET", ONE + "/pin/411001", key)
+        if time.time() < sent + 3:
+            break
+        done = time.time()  # too slow: once more, when these are old too
+    else:
+        return report("sliding_log", False, BUSY)
+    if again[0] != 200:
+        return report("sliding_log", False, "More than 4 seconds after the first 6, the key was still refused. Drop the times that are WINDOW "
                       "or more seconds old, and keep only the requests you let through: when refused ones are in the log too, a "
                       "key that keeps asking never gets in again.", "200", "429")
-    report("sliding_log", True, "6, then 0 of 6 across the window edge, then through again once the first 6 were 4 seconds "
-           "old: never more than 6 in any 4 seconds.")
+    if again != [200] * 6 or r.status_code != 429:
+        return report("sliding_log", False, "More than 4 seconds after the first 6, the same key sent 7 more in a row. 6 should go through and the "
+                      f"last be refused, but the answers were {' '.join(map(str, again))} and {r.status_code}.", "200 x 6, then 429",
+                      f"{again.count(200)} x 200, then {r.status_code}")
+    ra, soonest, latest = r.headers.get("Retry-After", ""), math.ceil(sent + 4 - time.time()), math.ceil(got + 4 - asked)
+    if not ra.isdigit() or not soonest <= int(ra) <= latest:
+        return report("sliding_log", False, f"The limit works, but a refusal said Retry-After: {ra or 'nothing'} when the oldest lookup that "
+                      f"counts was under a second old: {latest} is right. retry_after_log() works it out from log[0], the oldest time in "
+                      "_logs[key], and found an old one there. Take times that are WINDOW or more seconds old out of the deque itself; "
+                      "leaving them out of the count is not enough.", latest, ra or "nothing")
+    report("sliding_log", True, "6 of 8, then 0 of 6 across the window edge, and 6 again once the first ones were 4 seconds old: never "
+           "more than 6 in any 4 seconds. Retry-After was right too, so old times are really gone from the log.")
+
+
+def only_grows(name: str, start: str) -> bool:
+    """True when the function `start`, or one that it calls, writes counts under (key, window) into the dict `name`, and none of
+    them ever takes anything out of a dict. The code is read, not run; whatever is unclear counts as fine."""
+    try:
+        functions = {f.name: f for f in ast.walk(ast.parse(source("limiter.py"))) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    except (SyntaxError, ValueError):
+        return False
+    todo, nodes, seen = [start], [], set()
+    while todo:
+        f = functions.get(todo.pop())
+        if f is not None and f.name not in seen:
+            seen.add(f.name)
+            nodes += ast.walk(f)
+            todo += [n.func.id for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+    pairs = {t.id for n in nodes if isinstance(n, ast.Assign) and isinstance(n.value, ast.Tuple) for t in n.targets if isinstance(t, ast.Name)}
+    grows = False
+    for n in nodes:
+        if isinstance(n, ast.Delete) or isinstance(n, ast.Attribute) and n.attr in ("pop", "popitem", "clear"):
+            return False
+        if isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Store):
+            return False  # a new dict in its place
+        if isinstance(n, ast.Subscript) and isinstance(n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == name:
+            grows = grows or isinstance(n.slice, ast.Tuple) or isinstance(n.slice, ast.Name) and n.slice.id in pairs
+    return grows
 
 
 def fit(elapsed: float) -> int:
@@ -540,8 +612,12 @@ def sliding_counter():
         return report("sliding_counter", False, "A key sent 12 searches (6 answered, 6 refused) and then got nothing 0.8 s into the next "
                       "window, where a key that sent only 6 got 2. The refused searches were counted too. Count a search only "
                       "when you let it through.", "2 of 5", "0 of 5")
+    if only_grows("_search", "allow_search"):
+        return report("sliding_counter", False, "The estimate is right, but old counts are never deleted: _search gets a new entry for every "
+                      "key in every window, and they all stay in memory for ever. Call forget_old_search() with the current window's number.",
+                      "only this window's counts and the last one's", "every count since the app started")
     report("sliding_counter", True, f"0.8 s into a new window, {second} of 5 searches fit: 6 x 0.8 = 4.8 from the last window "
-           "plus this window's count. Two numbers per key, close to the exact answer.")
+           "plus this window's count. Two numbers for each key, and an estimate that is good when requests are spread out.")
 
 
 def token_bucket():
@@ -626,8 +702,17 @@ def request_cost():
     if single != 200:
         return report("request_cost", False, "After the bulk of 8 and two refused bulks, a single lookup was refused, but 2 tokens "
                       "should be left: a refused request takes nothing.", 200, single)
+    key = fresh("bulk")
+    full = [bulk(ONE, key, 10).status_code for _ in range(2)]
+    if full[0] != 200:
+        return report("request_cost", False, f"A new key's bulk lookup of 10 got {full[0]}. A full bucket holds exactly 10 tokens, and that is "
+                      "enough for a cost of 10: compare with >=.", 200, full[0])
+    if full[1] != 429:
+        return report("request_cost", False, "Two bulk lookups of 10 right after each other both went through, so the first one cost nothing. A "
+                      "full bucket holds exactly 10 tokens, and that is enough for a cost of 10: compare with >=. With > the bulk counts as "
+                      "refused, its wait is (10 - 10) / 2 = 0.0, and 0.0 means go through.", "200, then 429", f"200, then {full[1]}")
     report("request_cost", True, "8 lookups took 8 tokens, bulks of 3 and of 10 were told how long to wait, and a single lookup still "
-           "fit: each request pays for the work it asks for.")
+           "fit. A bulk of 10 took all 10 tokens of a full bucket. Each request pays for the work it asks for.")
 
 
 # ------------------------------------------------------------------ Part 2: two servers behind http://lb:8080
@@ -734,11 +819,14 @@ def per_key_limit():
                       "10 of 14", f"{ok} of 14")
     for _ in range(4):
         key, start = fresh("alice"), wait_until(0.05, 1)
-        burst_ok = together(40, lambda: call("GET", LB + "/pin/411001", key).status_code).count(200)
+        st = together(40, "/pin/411001", key)
+        burst_ok = st.count(200)
         if time.time() < math.floor(start) + 1:
             break
     else:
         return report("per_key_limit", False, BUSY)
+    if odd := [s for s in st if s not in (200, 429)]:
+        return crashed("per_key_limit", f"Of 40 lookups sent at the same moment, {len(odd)} were answered with {odd[0]}.")
     if burst_ok > 10:
         return report("per_key_limit", False, f"One after the other, 10 of 14 lookups went through, as they should. But of 40 lookups sent at "
                       f"the same moment, {burst_ok} did. Reading the count and writing it back are two steps, and other requests come in "
@@ -760,11 +848,12 @@ def per_key_limit():
         return report("per_key_limit", False, f"alice sent 30 a second for {SECONDS} seconds, and after her first lookups nothing went "
                       "through any more. Every second needs a counter of its own: put the current second into its name, "
                       "rl:<api key>:<second>.", "about 10 a second", f"{alice:.1f} a second")
+    if c.get("ok_bob", 0) < c.get("sent_bob", 0):
+        return report("per_key_limit", False, f"alice flooded, and bob, who sent only 4 a second, got {c.get('ok_bob', 0)} of his "
+                      f"{c.get('sent_bob', 0)} lookups through. They seem to share one counter. Each API key needs its own: put the key into the "
+                      "counter's name, rl:<api key>:<second>.", f"{c.get('sent_bob', 0)} through", f"{c.get('ok_bob', 0)} through")
     if alice < 8:
         return report("per_key_limit", False, f"alice only got {alice:.1f} a second through; the limit is 10.", "about 10 a second", f"{alice:.1f} a second")
-    if c.get("ok_bob", 0) < c.get("sent_bob", 0):
-        return report("per_key_limit", False, "bob stayed under his limit but was blocked: each key needs its own counter "
-                      "(rl:<api key>:<second>).", f"{c.get('sent_bob', 0)} through", f"{c.get('ok_bob', 0)} through")
     p95, note = m["p95_ms"], ""
     if p95 > 50:  # once more; and a computer that is slow for /health too is not the limiter's fault
         p95 = min(p95, labbox_k6.run(PER_KEY, env={**script_env, "ALICE": fresh("alice"), "BOB": fresh("bob")})["p95_ms"])
@@ -880,28 +969,42 @@ def tokens_in(name: str) -> float | None:
     return float(saved) if saved else None
 
 
-def empty(name: str):
+def empty(name: str, tokens: float = 0):
     """An empty bucket that stays empty for 30 seconds: its time lies in the future, so nothing has arrived since."""
-    R.hset(name, mapping={"tokens": 0, "ts": time.time() + 30})
+    R.hset(name, mapping={"tokens": tokens, "ts": time.time() + 30})
     R.expire(name, 60)
 
 
+ARGS = "the comment above the script: the key's capacity and rate, everyone's capacity and rate, and the cost last"
+
+
 def global_limit():
-    time.sleep(1.2)  # a full shared bucket
+    time.sleep(0.5)
+    R.delete("bucket:all")  # a new bucket is full
     m = labbox_k6.run(GLOBAL, env={"TARGET": LB, "PREFIX": fresh("p")})
+    everyone = tokens_in("bucket:all")
     total = m["counts"].get("ok_total", 0) / SECONDS
     labbox_k6.report_metric("total_per_second", round(total, 1), target=50, better="lower")
     if m["counts"].get("other", 0):
         return crashed("global_limit", f"{m['counts']['other']} request(s) failed with something other than 200 or 429.")
     if total > 74:  # everyone's bucket: 50 at once, then 50 a second, about 67 a second over 3 seconds; none lets 80 through
-        return report("global_limit", False, f"10 partners together sent 80 a second and {total:.0f} a second got through. "
-                      "Each stayed under its own limit; add everyone's bucket, bucket:all, to the same script.",
+        if everyone is None:
+            why = ("Each stayed under its own limit, and nobody asked everyone's bucket. take() must call the two-bucket script, buckets, with "
+                   "bucket:all as the second name in keys.")
+        elif everyone < 0:
+            why = (f"Everyone's bucket pays, but nobody asks whether it holds enough: it stands at {everyone:.0f} tokens now. A request goes "
+                   "through only if both buckets hold its cost.")
+        elif everyone > 49:
+            why = ("take() uses the two-bucket script, but everyone's bucket is still full after all these lookups: it never pays. The TODO in "
+                   "the script says what is missing.")
+        else:
+            why = f"Everyone's bucket is asked and pays. Are its numbers those of EVERYONE, 50 and 50? Compare the order of args with {ARGS}."
+        return report("global_limit", False, f"10 partners together sent 80 a second and {total:.0f} a second got through. {why}",
                       "about 50 to 67 a second", f"{total:.0f} a second")
     if total < 40:
-        return report("global_limit", False, f"Only {total:.0f} a second got through; everyone's bucket allows 50.",
-                      "about 50 to 67 a second", f"{total:.0f} a second")
+        what = "Every lookup was refused." if total == 0 else f"Only {total:.0f} a second got through; everyone's bucket allows 50."
+        return report("global_limit", False, f"{what} Compare the order of args with {ARGS}.", "about 50 to 67 a second", f"{total:.0f} a second")
     # All or nothing: a refused request must leave both buckets as they were.
-    time.sleep(1.2)
     key = fresh("fair")
     empty("bucket:all")
     status, mine = call("GET", LB + "/pin/411001", key).status_code, tokens_in(f"bucket:{key}")
@@ -909,7 +1012,11 @@ def global_limit():
         return report("global_limit", False, "Everyone's bucket was empty, so a lookup was refused, and still it cost the partner a token of "
                       f"its own bucket ({mine:.0f} of 10 left). Check and pay both buckets in one call of the two-bucket script: all or "
                       "nothing.", "10 tokens left", f"{mine:.0f} left")
-    time.sleep(1.2)
+    if status == 429 and mine is not None and mine > 10.5:
+        return report("global_limit", False, f"The own bucket of a new key holds {mine:.0f} tokens. No plan is set for that key, so it is a free "
+                      "one, and a free key's bucket holds 10. Which numbers does the call give the script for the key's bucket?",
+                      "10 tokens", f"{mine:.0f}")
+    R.delete("bucket:all")
     key = fresh("fair")
     empty(f"bucket:{key}")
     status, everyone = call("GET", LB + "/pin/411001", key).status_code, tokens_in("bucket:all")
@@ -917,14 +1024,29 @@ def global_limit():
         return report("global_limit", False, "A partner's own bucket was empty, so its lookup was refused, and still it cost a token of "
                       f"everyone's bucket ({everyone:.0f} of 50 left). Check and pay both buckets in one call of the two-bucket script: "
                       "all or nothing.", "50 tokens left", f"{everyone:.0f} left")
-    report("global_limit", True, f"80 a second came in from 10 partners, {total:.0f} a second got through: a full shared "
-           "bucket of 50, then 50 a second. A refused lookup cost nobody a token. The database is safe.")
+    # Both short: until both can pay. Debts make the two waits long enough to tell them apart in whole seconds.
+    for mine, everyone in ((-25, -79), (-15, -129)):  # 2.6 s and 1.6 s, then 1.6 s and 2.6 s
+        key = fresh("fair")
+        empty(f"bucket:{key}", mine)
+        empty("bucket:all", everyone)
+        r = call("GET", LB + "/pin/411001", key)
+        R.delete("bucket:all")
+        ra = r.headers.get("Retry-After", "nothing")
+        if r.status_code != 429 or ra != "3":
+            return report("global_limit", False, f"Both buckets were short: the key's own needed {(1 - mine) / 10} s to hold a token again, "
+                          f"everyone's {(1 - everyone) / 50} s. The answer was {r.status_code} with Retry-After: {ra}, but it takes 3 whole "
+                          "seconds until both can pay. When both are short, the script returns the longer of the two waits, not the last "
+                          "one, and not their sum.", 3, ra)
+    report("global_limit", True, f"80 a second came in from 10 partners, {total:.0f} a second got through: a full shared bucket of 50, then "
+           "50 a second. A refused lookup cost nobody a token, and with both buckets short the longer wait counts. The database is safe.")
 
 
 def plan_limits():
-    time.sleep(1.2)
+    R.delete("bucket:all")  # a new bucket is full
     pro, free = fresh("pro"), fresh("free")
+    codes(LB, pro, 4)  # both copies have seen it as a free key; then the sales team makes it pro
     R.set(f"plan:{pro}", "pro", ex=120)
+    time.sleep(1.2)
     m = labbox_k6.run(ONE_KEY, env={"TARGET": LB, "KEY": pro, "RATE": "60"})
     pro_rate, other = m["counts"].get("ok", 0) / SECONDS, m["counts"].get("other", 0)
     time.sleep(1.2)
@@ -932,7 +1054,17 @@ def plan_limits():
     free_rate, other = m["counts"].get("ok", 0) / SECONDS, other + m["counts"].get("other", 0)
     if other:
         return crashed("plan_limits", f"{other} request(s) failed with something other than 200 or 429.")
+    if pro_rate == 0:
+        return report("plan_limits", False, f"Every lookup of a pro key was refused. Compare the order of args with {ARGS}.",
+                      "about 40 a second", "0")
     if pro_rate <= 15:
+        born = fresh("pro")
+        R.set(f"plan:{born}", "pro", ex=120)
+        m = labbox_k6.run(ONE_KEY, env={"TARGET": LB, "KEY": born, "RATE": "60"})
+        if (new_rate := m["counts"].get("ok", 0) / SECONDS) > 34:
+            return report("plan_limits", False, f"A key that is pro from its first lookup on gets {new_rate:.0f} a second. But one that was free "
+                          f"before, and then became pro, still gets {pro_rate:.0f}: the app remembers its old plan. Ask plan_of() for every "
+                          "request, so that a new plan counts at once.", "about 40 a second", f"{pro_rate:.0f}")
         return report("plan_limits", False, f"A pro key (plan:<key> = pro in Redis) got only {pro_rate:.0f} a second, a free "
                       "key's share. Look the plan up with plan_of() and use its capacity and rate.", "about 40 a second", f"{pro_rate:.0f}")
     if pro_rate < 34:
@@ -962,7 +1094,50 @@ def quota_name(key: str) -> str:
     return f"quota:{key}:{datetime.now(INDIA):%Y-%m-%d}"
 
 
+def trial_key(used: int = 0) -> str:
+    """A new key on the trial plan, 20 lookups a day, that has used some of them today."""
+    key = fresh("trial")
+    R.set(f"plan:{key}", "trial", ex=300)
+    if used:
+        R.set(quota_name(key), used, ex=300)
+    return key
+
+
+def not_at_midnight():
+    """A new day in India would mix up the counts. When it begins within the next 20 seconds, wait for it."""
+    if (left := next_midnight(INDIA) - time.time()) < 20:
+        time.sleep(left + 1)
+
+
+def reset_hint(reset: str) -> str | None:
+    """None when X-RateLimit-Reset is the next midnight in India; otherwise what it seems to be, if that is clear."""
+    if reset.isdigit() and abs(int(reset) - next_midnight(INDIA)) <= 2:
+        return None
+    if reset.isdigit() and abs(int(reset) - next_midnight(timezone.utc)) <= 2:
+        return " That is midnight in UTC, 5 h 30 min after India's."
+    if reset.isdigit() and int(reset) < 10**9:
+        return " It should be a Unix time (seconds since 1970), not seconds from now."
+    return ""
+
+
+def refusal_wrong(r: requests.Response, what: str, limit: int, left: int) -> tuple | None:
+    """What is wrong with the three headers of a refusal, as the message, the expected and the real value. None when all is well."""
+    if missing := [name for name in LIMITS if name not in r.headers]:
+        return f"{what} has no {missing[0]} header. Send all three on refusals too: that is when a partner needs them most.", missing[0], "nothing"
+    lim, rem, reset = (r.headers[name] for name in LIMITS)
+    if rem != str(left):
+        return (f"{what} says X-RateLimit-Remaining: {rem}, but {left} are left today. A refused request takes nothing from the day, and says "
+                "what is really left."), left, rem
+    if lim != str(limit):
+        return f"{what} says X-RateLimit-Limit: {lim}. It is the daily number of the key's plan, {limit}.", limit, lim
+    if (hint := reset_hint(reset)) is not None:
+        want = next_midnight(INDIA)
+        return f"{what} says X-RateLimit-Reset: {reset}. It is the next midnight in India as a Unix time, {want}.{hint}", want, reset
+    return None
+
+
 def ratelimit_headers():
+    not_at_midnight()
     for _ in range(4):
         key = fresh("hdr")
         seen = []
@@ -993,41 +1168,31 @@ def ratelimit_headers():
         return report("ratelimit_headers", False, f"Three lookups from a fresh key said X-RateLimit-Remaining {', '.join(map(str, rem))}: "
                       "it should be the lookups left today after each one.", "999, 998, 997", ", ".join(map(str, rem)))
     reset, want = h["X-RateLimit-Reset"], next_midnight(INDIA)
-    if not reset.isdigit() or abs(int(reset) - want) > 2:
-        hint = ""
-        if reset.isdigit() and abs(int(reset) - next_midnight(timezone.utc)) <= 2:
-            hint = " That is midnight in UTC, 5 h 30 min after India's."
-        elif reset.isdigit() and int(reset) < 10**9:
-            hint = " It should be a Unix time (seconds since 1970), not seconds from now."
+    if (hint := reset_hint(reset)) is not None:
         return report("ratelimit_headers", False, f"X-RateLimit-Reset is {reset!r}; it should be the next midnight in India as a "
                       f"Unix time, {want}.{hint}", want, reset)
     if refused.status_code != 429:
         return report("ratelimit_headers", False, "Two bulk lookups of 10 right after each other should be an answer and a refusal, but they "
                       f"were {paid.status_code} and {refused.status_code}: the per-second limit in guard() no longer works.",
                       "200, then 429", f"{paid.status_code}, then {refused.status_code}")
-    if missing := [name for name in LIMITS if name not in refused.headers]:
-        return report("ratelimit_headers", False, f"A 429 for too many requests a second has no {missing[0]} header. Send all three "
-                      "on refusals too: that is when a partner needs them most.")
-    left = refused.headers["X-RateLimit-Remaining"]
-    if left != "987":
-        return report("ratelimit_headers", False, "After 13 lookups, a lookup refused by the per-second limit said X-RateLimit-Remaining: "
-                      f"{left}. A refused request must not use the day's quota, and says what is really left: 987.", 987, left)
-    key = fresh("trial")
-    R.set(f"plan:{key}", "trial", ex=300)
-    R.set(quota_name(key), 20, ex=300)  # today's 20 lookups are used up
-    over = call("GET", LB + "/pin/411001", key)
-    if over.status_code == 429:
-        said = [over.headers.get(name) for name in LIMITS]
-        if None in said or said[1] != "0":
-            return report("ratelimit_headers", False, "A refusal because the day's quota is used up said X-RateLimit-Remaining: "
-                          f"{said[1] or 'nothing'}. It needs the three headers too, with 0 left.", 0, said[1] or "nothing")
+    if wrong := refusal_wrong(refused, "A bulk of 10 that the per-second limit refused, after 13 lookups,", 1000, 987):
+        return report("ratelimit_headers", False, *wrong)
+    key = trial_key(used=18)
+    big = bulk(LB, key, 3)
+    if big.status_code == 429:
+        left = max(0, 20 - int(R.get(quota_name(key)) or 0))
+        if wrong := refusal_wrong(big, f"A bulk of 3 that the quota refused, with {left} of 20 left,", 20, left):
+            return report("ratelimit_headers", False, *wrong)
+    over = call("GET", LB + "/pin/411001", trial_key(used=20))
+    if over.status_code == 429 and (wrong := refusal_wrong(over, "A lookup that the quota refused, with today's 20 used up,", 20, 0)):
+        return report("ratelimit_headers", False, *wrong)
     report("ratelimit_headers", True, "Every answer says the daily quota (1000), what is left (999, 998, 997) and when it "
-           "renews (midnight in India), on both kinds of 429 too. Partners can pace themselves.")
+           "renews (midnight in India), and so does every 429, from the per-second limit and from the quota. Partners can pace themselves.")
 
 
 def daily_quota():
-    key = fresh("trial")
-    R.set(f"plan:{key}", "trial", ex=300)
+    not_at_midnight()
+    key = trial_key()
     got = []
     for _ in range(24):
         got.append(call("GET", LB + "/pin/411001", key))
@@ -1037,8 +1202,8 @@ def daily_quota():
         return crashed("daily_quota", "A lookup ends in 500.")
     ok = st.count(200)
     if ok == 24:
-        return report("daily_quota", False, "A trial key (20 lookups a day) made 24 and all went through: use_quota() never "
-                      "refuses. Count today's lookups in Redis and return -1 once they pass the plan's daily number.",
+        return report("daily_quota", False, "A trial key (20 lookups a day) made 24 and all went through. use_quota() has to count today's "
+                      "lookups in Redis, under quota_key(key), and to return -1 for a request that does not fit into the day any more.",
                       "20 of 24", "24 of 24")
     if ok != 20:
         hint = " The 20th lookup is still allowed: only a total above the daily number is too many." if ok == 19 else ""
@@ -1057,25 +1222,47 @@ def daily_quota():
     if ttl == -1:
         return report("daily_quota", False, f"{name} never expires: every key and every day would leave one behind. Let it "
                       "expire by itself after today has ended in India.")
-    key = fresh("trial")
-    R.set(f"plan:{key}", "trial", ex=300)
+    end = R.expiretime(name)
+    if abs(end - next_midnight(INDIA) - 60) > 5:
+        clock = f"{datetime.fromtimestamp(end, INDIA):%H:%M:%S on %d %B}"
+        why = (" 05:30 in India is midnight in UTC." if abs(end - next_midnight(timezone.utc)) <= 65 else
+               " A request in the last second of the day could find its counter gone." if abs(end - next_midnight(INDIA)) <= 5 else "")
+        return report("daily_quota", False, f"The day's counter ends at {clock}, by the clock in India.{why} It has to end 60 seconds after "
+                      "today has ended in India: next_midnight() + 60, as a Unix time (EXAT in INCREX, or EXPIREAT).", "00:01:00", clock)
+    key = trial_key()
     bulk(LB, key, 10)
     if R.get(quota_name(key)) != "10":
         return report("daily_quota", False, f"A bulk lookup of 10 PIN codes used {R.get(quota_name(key)) or 0} of the day's lookups. It must "
                       "use 10: count its cost.", 10, R.get(quota_name(key)) or 0)
-    key = fresh("free")
-    passed = together(10, lambda: call("GET", LB + "/pin/411001", key).status_code).count(200)
-    if (counted := int(R.get(quota_name(key)) or 0)) < passed:
-        return report("daily_quota", False, f"{passed} lookups were answered at the same moment, but the day's counter says {counted}. Reading "
-                      "the count and writing it back are two steps, and other requests come in between. INCRBY adds and answers in a "
-                      "single step.", passed, counted)
+    for _ in range(2):
+        key = fresh("free")
+        st = together(10, "/pin/411001", key)
+        if odd := [s for s in st if s not in (200, 429)]:
+            return crashed("daily_quota", f"Of 10 lookups sent at the same moment, {len(odd)} were answered with {odd[0]}.")
+        passed, counted = st.count(200), int(R.get(quota_name(key)) or 0)
+        if counted < passed:
+            return report("daily_quota", False, f"{passed} lookups were answered at the same moment, but the day's counter says {counted}. "
+                          "Reading the count and writing it back are two steps, and other requests come in between. INCREX and INCRBY add and "
+                          "answer in a single step.", passed, counted)
+    for _ in range(2):
+        passed = together(10, "/pin/411001", trial_key(used=15)).count(200)
+        if passed != 5:
+            why = ("All of them looked at the quota before the first one was counted, so the count must have the last word: use_quota() "
+                   "returns -1 when a request does not fit any more." if passed > 5 else "Every lookup that still fits into the day must get "
+                   "through.")
+            return report("daily_quota", False, f"A trial key had 5 lookups left and sent 10 at the same moment: {passed} got through. {why}",
+                          5, passed)
     key = fresh("free")
     if apart := came_apart(quota_name(key), lambda: codes(LB, key, 1)):
         return report("daily_quota", False, f"The day's counter has a lifetime, but it reaches Redis as a separate command: {apart}. If the app "
-                      "stops between the two, that counter stays for ever. Send both in one transaction, a pipeline with "
+                      "stops between the two, that counter stays for ever. Use INCREX, which does both, or one transaction, a pipeline with "
                       "transaction=True.", "one step", "two steps")
-    report("daily_quota", True, f"20 of 24 went through, then Retry-After: {ra}, the seconds until midnight in India. A bulk lookup of 10 "
-           "counts as 10, 10 lookups at one moment as 10, and the day's counter will vanish by itself.")
+    key, note = trial_key(used=18), ""
+    if bulk(LB, key, 3).status_code == 429 and int(R.get(quota_name(key)) or 0) > 18:
+        note = (" One thing could be better: a refused bulk of 3 used up the last 2 lookups of the day. An upper bound in INCREX, or a look at "
+                "the quota before anything is counted, leaves them to the partner.")
+    report("daily_quota", True, f"20 of 24 went through, then Retry-After: {ra}, the seconds until midnight in India. A bulk of 10 counts "
+           "as 10, only 5 of 10 lookups at one moment got the last 5 of a day, and the counter ends a minute after the day." + note)
 
 
 def my_address() -> str:
@@ -1103,11 +1290,40 @@ def clear_ip_counts():
         R.delete(k)
 
 
+def wrong_wait(refusal: requests.Response, since: float) -> tuple | None:
+    """Retry-After for a limit over 10 minutes: 600, or the exact wait when the first code went out at `since`. None when it is right."""
+    ra = refusal.headers.get("Retry-After", "")
+    if ra.isdigit() and 600 - (time.time() - since) - 2 <= int(ra) <= 600:
+        return None
+    said = f"says Retry-After: {ra}" if ra else "has no Retry-After"
+    return (f"The refusal {said}. The next code can go out when the oldest one is 10 minutes old, so tell the visitor to wait 600 seconds: "
+            "too_many(..., 600)."), 600, ra or "nothing"
+
+
+def is_a_time(member: str) -> bool:
+    """Is this log entry's member the time itself, in whole microseconds or coarser (in s, ms or us, as a Lua script gets it from
+    Redis' TIME)? Two requests can have the same one. An id, or a time with finer digits (time.time_ns()), is not one of these."""
+    if not re.fullmatch(r"\d{10,19}(\.\d{1,12})?", member):
+        return False
+    t = Decimal(member)
+    unit = min((1, 10**3, 10**6, 10**9), key=lambda u: abs(float(t) / u - time.time()))
+    micro = t * 10**6 / unit
+    return abs(float(t) / unit - time.time()) < 5000 and abs(micro - round(micro)) < Decimal("0.13")
+
+
+SAME_MEMBER = ("Each entry's member in the log is the time itself, and Redis gives requests that arrive together the same time, to the "
+               "microsecond. A set keeps a member only once: the second request overwrites the first, the log counts one too few, and a "
+               "fourth code goes out. Give every request a member of its own: send a random id to the script, for example "
+               "os.urandom(8).hex(), and use the time only as the score.")
+
+
 def otp_per_phone():
     clear_ip_counts()
     number = phone()
     name = f"otp:phone:{number}"
-    st = [ask_code(number).status_code for _ in range(5)]
+    asked = time.time()
+    answers = [ask_code(number) for _ in range(5)]
+    st = [r.status_code for r in answers]
     if any(s not in (200, 429) for s in st):
         return crashed("otp_per_phone", f"POST /otp answered {', '.join(map(str, st))}.")
     sent = sent_to({number})
@@ -1120,6 +1336,8 @@ def otp_per_phone():
     if sent != 3 or st.count(429) != 2:
         return report("otp_per_phone", False, f"Of 5 requests for one number, {sent} codes were sent and {st.count(429)} refused.",
                       "3 sent, 2 refused with 429", f"{sent} sent, {st.count(429)} refused")
+    if wrong := wrong_wait(answers[-1], asked):
+        return report("otp_per_phone", False, *wrong)
     ttl, kind = R.ttl(name), R.type(name)
     if ttl == -2:
         return report("otp_per_phone", False, f"No otp:phone:{number} key in Redis: count each number under otp:phone:<number>.")
@@ -1145,13 +1363,23 @@ def otp_per_phone():
         if ask_code(number).status_code != 200:
             return report("otp_per_phone", False, "10 minutes after its 3 codes, the number was still refused. Remove the entries that are "
                           "older than the window before you count the rest.", "200", "429")
-    clear_ip_counts()
-    number = phone()
-    together(12, lambda: ask_code(number).status_code)
-    if (sent := sent_to({number})) > 3:
-        return report("otp_per_phone", False, f"One after the other, a number gets 3 codes. But 12 requests at the same moment got {sent}, all "
-                      "paid for: each looked at the count before the others had added theirs. Let Redis count and add in one step, in a "
-                      "Lua script as in chapter 6.", "3 sent", f"{sent} sent")
+    members = []
+    for _ in range(4):  # two limits are asked before a code is sent, and between them the requests drift apart: one round is not enough
+        clear_ip_counts()
+        number = phone()
+        st = together(12, "/otp", data={"phone": number})
+        if odd := [s for s in st if s not in (200, 429)]:
+            return crashed("otp_per_phone", f"Of 12 requests for one number at the same moment, {len(odd)} were answered with {odd[0]}.")
+        if kind == "zset":
+            members += R.zrange(f"otp:phone:{number}", 0, -1)
+        if (sent := sent_to({number})) > 3:
+            if members and all(map(is_a_time, members)):
+                return report("otp_per_phone", False, SAME_MEMBER, "an id for each request", f"the time as the member, {sent} sent")
+            return report("otp_per_phone", False, f"One after the other, a number gets 3 codes. But 12 requests at the same moment got {sent}, all "
+                          "paid for: each looked at the count before the others had added theirs. Let Redis count and add in one step, in a "
+                          "Lua script as in chapter 6.", "3 sent", f"{sent} sent")
+    if members and all(map(is_a_time, members)):  # by luck no two were the same this time
+        return report("otp_per_phone", False, SAME_MEMBER, "an id for each request", f"the time as the member: {members[0]}")
     clear_ip_counts()
     number = phone()
     if apart := came_apart(f"otp:phone:{number}", lambda: ask_code(number)):
@@ -1159,14 +1387,16 @@ def otp_per_phone():
                       "the two, the count stays for ever, and after 3 codes that number never gets one again. Send both in one step: a "
                       "Lua script, a transaction, or INCREX with ENX.", "one step", "two steps")
     clear_ip_counts()
-    report("otp_per_phone", True, "5 requests for one number: 3 codes sent, 2 refused with 429, 12 requests at one moment got 3 as well, and "
-           "10 minutes later the number may ask again. Nobody can bury one phone in paid messages.")
+    report("otp_per_phone", True, "5 requests for one number: 3 codes sent, 2 refused with 429 and the right wait, 12 requests at one moment "
+           "got 3 as well, and 10 minutes later the number may ask again. Nobody can bury one phone in paid messages.")
 
 
 def otp_per_ip():
     clear_ip_counts()
     numbers = [phone() for _ in range(13)]
-    st = [ask_code(n).status_code for n in numbers]
+    asked = time.time()
+    answers = [ask_code(n) for n in numbers]
+    st = [r.status_code for r in answers]
     if any(s not in (200, 429) for s in st):
         return crashed("otp_per_ip", f"POST /otp answered {', '.join(map(str, sorted(set(st))))}.")
     sent = sent_to(set(numbers))
@@ -1183,6 +1413,8 @@ def otp_per_ip():
                           f"{mine}. That is the load balancer's address, the same for every visitor: one person's codes would "
                           "use up everyone's. Read X-Forwarded-For, which the load balancer sets.")
         return report("otp_per_ip", False, "No otp:ip:<address> key in Redis: count each address under otp:ip:<address>.")
+    if wrong := wrong_wait(answers[-1], asked):
+        return report("otp_per_ip", False, *wrong)
     # Straight to one copy, past the load balancer: a header with two addresses, then none at all.
     r = ask_code(phone(), base=ONE, headers={"X-Forwarded-For": "198.51.100.7, 203.0.113.9"})
     if R.exists("otp:ip:198.51.100.7") or not R.exists("otp:ip:203.0.113.9"):
@@ -1192,8 +1424,15 @@ def otp_per_ip():
     if (st := ask_code(phone(), base=ONE).status_code) not in (200, 429):
         return report("otp_per_ip", False, f"A request without an X-Forwarded-For header was answered with {st}. Then nobody passed an "
                       "address on, so use the address of the connection itself, request.client.host.", 200, st)
-    report("otp_per_ip", True, f"13 numbers from one address: 10 codes sent, then 429, counted under otp:ip:{mine}, the "
-           "visitor's real address from the load balancer.")
+    # The test's own address has used up its ten. Whatever it asks for now must take nothing from the number's owner.
+    owner = phone()
+    tries = [ask_code(owner).status_code for _ in range(3)]
+    if tries == [429] * 3 and ask_code(owner, base=ONE, headers={"X-Forwarded-For": "198.51.100.20"}).status_code == 429:
+        return report("otp_per_ip", False, "An address that had used up its ten asked three times for somebody else's number. All three were "
+                      "refused, and then the owner of that number, from another address, was refused too: the refused requests had used up the "
+                      "number's three codes. Ask about the address first, and about the number only when the address was fine.", 200, 429)
+    report("otp_per_ip", True, f"13 numbers from one address: 10 codes sent, then 429, counted under otp:ip:{mine}, the visitor's real "
+           "address from the load balancer. What a refused visitor asks for takes nothing from the owner of the number.")
 
 
 PAUSED = {}  # what happened while Redis was paused, and right after (measured once, for both tasks)
@@ -1217,10 +1456,11 @@ def redis_paused() -> dict:
         except requests.RequestException:
             return None, time.time() - t0, None
 
+    PAUSED.update(key=fresh("calm"), logs={port: log_state(port)[0] for port in APP["logs"]})
     R.execute_command("CLIENT", "PAUSE", 2500, "ALL")
     t_end = time.time() + 2.5
     with ThreadPoolExecutor(2) as pool:
-        pin = pool.submit(ask, "GET", "/pin/411001", fresh("calm"), None)
+        pin = pool.submit(ask, "GET", "/pin/411001", PAUSED["key"], None)
         otp = pool.submit(ask, "POST", "/otp", None, {"phone": number})
         PAUSED.update(pin=pin.result(), otp=otp.result())
     time.sleep(max(0, t_end - time.time()) + 0.6)  # Redis answers again; anything queued has run
@@ -1238,6 +1478,13 @@ def redis_paused() -> dict:
     number = phone()
     PAUSED["codes"] = [ask_code(number).status_code for _ in range(4)]
     return PAUSED
+
+
+def logged() -> list[str] | None:
+    """What the app has written to its logs since the pause began, line by line. None when no log can be read from here."""
+    if not any(log_file(port).exists() for port in PAUSED["logs"]):
+        return None
+    return [line for port, start in PAUSED["logs"].items() for line in log_of(port, start).splitlines() if line.strip()]
 
 
 def fail_open():
@@ -1271,8 +1518,14 @@ def fail_open():
         return report("fail_open", False, "Lookups survive the pause, but with Redis healthy again two bulk lookups of 10 right after each other "
                       f"were answered with {out['bulks'][0]} and {out['bulks'][1]}. The limits should work as before.",
                       "200, then 429", f"{out['bulks'][0]}, then {out['bulks'][1]}")
-    report("fail_open", True, f"Redis stopped answering for 2.5 s and a lookup still got 200 in {secs:.2f} s, and afterwards the limits "
-           "worked again. A broken limiter must not take the whole API down.")
+    lines = logged()
+    if lines is not None and not any(out["key"] in line for line in lines):
+        return report("fail_open", False, f"With Redis not answering, the lookup was served in {secs:.2f} s, but the app's log says nothing "
+                      "about its key. Somebody has to know that there is no limit now: where guard() catches the error, write a warning with "
+                      "the key and the error, with log.warning(). (print() does not show up in the log at once.)", "a line with the key",
+                      "no such line")
+    report("fail_open", True, f"Redis stopped answering for 2.5 s and a lookup still got 200 in {secs:.2f} s, with a warning in the log. "
+           "Afterwards the limits worked again. A broken limiter must not take the whole API down.")
 
 
 def fail_closed():
@@ -1295,8 +1548,13 @@ def fail_closed():
         return report("fail_closed", False, "While Redis was away the answer was right, but with Redis healthy again 4 requests for one number "
                       f"were answered with {', '.join(map(str, out['codes']))}. A check that says no is still a 429, and only "
                       "redis.RedisError becomes a 503.", "200, 200, 200, 429", ", ".join(map(str, out["codes"])))
-    report("fail_closed", True, f"With Redis down, POST /otp answered 503 in {secs:.2f} s and sent nothing. Lookups fail "
-           "open, paid messages fail closed: each choice follows what a mistake would cost.")
+    lines = logged()
+    if lines is not None and not any(out["key"] not in line for line in lines):
+        return report("fail_closed", False, f"With Redis not answering, POST /otp got 503 in {secs:.2f} s and sent nothing, but the app's log "
+                      "says nothing about it. Nobody can sign in now, and somebody has to know: write an error to the log, with log.error(), "
+                      "before the 503.", "a line in the log", "no line")
+    report("fail_closed", True, f"With Redis down, POST /otp answered 503 in {secs:.2f} s, wrote it to the log and sent nothing. Lookups "
+           "fail open, paid messages fail closed: each choice follows what a mistake would cost.")
 
 
 CHAPTERS = {

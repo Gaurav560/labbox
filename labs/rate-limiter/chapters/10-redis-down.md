@@ -81,7 +81,7 @@ So three settings together decide how long a call can take:
 | `retry` | how often a failed call is tried again, and the pauses before that | 10 more times, pauses of up to 1 s | not again: one try |
 
 Why 0.2 seconds? A healthy Redis answers Pinpoint's script in well under a millisecond (chapter 6 measured about 15 to 30
-microseconds of Redis time per call). 0.2 seconds is hundreds of times longer than normal, so it never fires by
+microseconds of Redis time per call). 0.2 seconds is hundreds of times longer than normal, so it hardly ever fires by
 accident, and short enough that a partner barely notices when it does.
 
 And why only one try? Because tries **multiply** the timeout. With both timeouts at 0.2 seconds and the third setting left alone, the
@@ -198,7 +198,7 @@ away.
 
 :::step{type=task task=fail_open title="Your turn: lookups survive"}
 Make lookups keep working, quickly, while Redis is not answering. There are two places to work in: the Redis client in
-`limiter.py` (the TODO on line 7), and `guard()` in `app.py` (the TODO on line 55).
+`limiter.py` (the TODO on line 7), and `guard()` in `app.py` (the TODO on line 71).
 
 When you are done, all of this is true:
 
@@ -248,8 +248,8 @@ grep -h "calm" /tmp/pinpoint-800*.log | tail -1
 limiter unavailable, letting calm through: Timeout reading from redis:6379
 ```
 
-Press **Check**. It pauses Redis for 2.5 seconds and times a lookup. Then, with Redis healthy again, it makes sure that the limits still
-refuse.
+Press **Check**. It pauses Redis for 2.5 seconds, times a lookup, and looks for its key in the app's log. Then, with Redis healthy
+again, it makes sure that the limits still refuse.
 :::
 
 :::step{type=task task=fail_closed title="Your turn: no codes without limits"}
@@ -262,8 +262,8 @@ When you are done, all of this is true:
   header. 60 seconds is reasonable: trouble with Redis rarely clears in less;
 - the log gets a line about it, this time as an **error**, because partners cannot sign in now;
 - no code is made and no SMS is sent unless both checks really ran and both said yes;
-- while Redis answers, everything is as before: a check that says no is still a 429, and the address is asked about only when the
-  number was fine;
+- while Redis answers, everything is as before: a check that says no is still a 429, and the number is asked about only when the
+  address was fine;
 - again, only `redis.RedisError` counts as "Redis cannot answer".
 
 Save the file and restart both copies:
@@ -302,8 +302,8 @@ limiter unavailable, letting calm through: Timeout reading from redis:6379
 Why 503 and not 429? 429 says "**you** sent too many". 503 says "**we** cannot do this right now", which is the truth,
 and partners' clients treat it as a temporary server problem, with Retry-After saying when to try again.
 
-Press **Check**. It pauses Redis, asks for a code, and counts the messages after Redis wakes up. Then it asks for 4 codes for one
-number with Redis healthy: three are sent, the fourth gets a 429.
+Press **Check**. It pauses Redis, asks for a code, counts the messages after Redis wakes up, and looks for your line in the log. Then it
+asks for 4 codes for one number with Redis healthy: three are sent, the fourth gets a 429.
 :::
 
 :::step{type=history title="Release It!, and circuit breakers in software"}
@@ -314,8 +314,71 @@ goes straight to its fallback, instead of paying a timeout on every request. Eve
 test whether the dependency has recovered.
 
 Pinpoint's code pays 0.2 seconds on every request while Redis is down. With a circuit breaker it would pay that only
-until the breaker trips, then nothing. Libraries for most languages implement it, and service meshes and API gateways
-have it built in.
+until the breaker trips, then nothing. Libraries for most languages implement it. API gateways have it built in, and so do service
+meshes, which put a sidecar (chapter 5) next to every service.
+:::
+
+:::step{type=try title="The other failure: a limit that is too low" file="10-redis-down/watch_only.py" line="8-10"}
+A limiter can fail in a second way, with a healthy Redis and correct code: its number is wrong, and it refuses partners who did nothing
+bad. How do you find a good number? Not by guessing one and waiting for angry calls.
+
+Stripe's post from 2017 has this advice: "Dark launch each rate limiter to watch the traffic they would block." In a **dark launch**,
+the new limit already runs and decides about every request, but nobody obeys it yet. You count what it would have refused. Other names
+for it are watch-only, dry run and shadow mode.
+
+Say Pinpoint wants a stricter limit for new partners: 4 lookups at once, and 4 a second. `watch_only.py` tries it on ten seconds of
+traffic from three partners:
+
+- `bank` sends 3 lookups in every second;
+- `shop` sends 8 at once, whenever a customer opens a page with 8 saved addresses;
+- `script` sends 40 a second, from a loop that somebody forgot to stop.
+
+For every lookup it asks the same bucket script as Pinpoint. It counts the decisions in Redis with `HINCRBY`, in one hash for each
+partner, so that the numbers of all servers would add up in one place. Run it; it takes ten seconds:
+
+```bash run
+cd /workspace/10-redis-down && python3 watch_only.py
+```
+
+```text
+partner   sent   got through   the limit says no
+bank        30            30             0 (0%)
+shop        23            23            11 (48%)  ALERT: more than 5%
+script     400           400           360 (90%)  ALERT: more than 5%
+```
+
+Nobody was refused: every lookup got through. The last column says what the limit would have done. An **alert** is a rule that calls a
+person, here when the limit says no to more than 5 percent of one partner's lookups. There are two, and they mean different things:
+
+- `script` is what the limit is for. It should be refused.
+- `shop` pays for its lookups and behaves well. With this limit, almost half of them would fail while its customers wait for the page.
+
+So the number is wrong, and you know it before a single customer has noticed. Set `CAPACITY` on line 8 to 8, save the file, and run it
+again:
+
+```text
+partner   sent   got through   the limit says no
+bank        30            30             0 (0%)
+shop        23            23             0 (0%)
+script     400           400           356 (89%)  ALERT: more than 5%
+```
+
+The shop is fine now, and the script still gets its no. This limit can be switched on. Set `MODE` on line 9 to `"on"` and run it a
+third time: only 44 of the script's 400 lookups get through, and the other two partners notice nothing.
+
+`MODE` can also be `"off"`, and that is just as important. Stripe's post asks for "kill switches to disable the rate limiters should
+they kick in erroneously". A **kill switch** turns a limit off at once, without a new version of the code. A good place for it is the
+file with the rules from chapter 7: one more field in each rule, and every server knows it within a second.
+
+After the launch the counting goes on, because partners change. For Pinpoint, these counts are worth an alert:
+
+| What is counted | What it means |
+|---|---|
+| one partner is refused more than 5 percent of the time | a mistake in its code, or a limit that it has outgrown: call the partner |
+| everyone's bucket says no | the database is at its limit: somebody has to look now |
+| lookups that were let through because Redis was silent | in these minutes there was no limit at all |
+
+The limiters that you met on the way have this mode too: `limit_req_dry_run on` in nginx, and `shadow_mode` in Envoy's `ratelimit`.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -341,7 +404,7 @@ Redis usually answers in under a millisecond. Why does Pinpoint give up after 0.
 - [ ] After 5 seconds the bucket is full again, so its answer is worth nothing
 :::explain
 The timeout is the price every request pays while the dependency is in trouble. With 5 seconds, requests would pile up and every
-partner would wait. It should be far above normal, so that it never fires by accident, and far below what users would notice.
+partner would wait. It should be far above normal, so that it hardly ever fires by accident, and far below what users would notice.
 :::
 :::
 
@@ -353,13 +416,14 @@ What real teams add around a limiter like Pinpoint's:
 - **A circuit breaker** around Redis calls, so a long outage costs one timeout, not one per request.
 - **One more try, sometimes.** With a single try, one lost packet is enough for a warning in the log. Some teams allow a second try
   at once, and accept that a stuck Redis then costs 0.4 seconds a call instead of 0.2.
-- **Metrics and alerts.** Count allowed and refused requests per layer and per key, and how often the limiter fails
-  open. "Fail open" that nobody notices is the same as having no limiter.
-- **Replicas.** Redis can keep a copy on a second server and switch to it (Sentinel, or a managed Redis), so outages are
-  shorter. Limits lose a few seconds of counts in a switch, which is acceptable; quotas used for billing are also
-  written to a database (chapter 8).
-- **Load tests in CI.** The k6 checks you ran in this course are the kind of test that catches the chapter 5 and
-  chapter 6 bugs before production does.
+- **A place for all the counts.** A monitoring system such as Prometheus collects the counters of every server, draws them as graphs
+  and sends the alerts. "Fail open" that nobody notices is the same as having no limiter.
+- **Replicas.** A second Redis server, a **replica**, keeps a copy of everything. When the first one dies, Sentinel (a watcher that comes
+  with Redis) or the company that runs your Redis makes the copy the new main server, so outages are shorter. The copy is always a
+  moment behind, so limits lose their last counts in a switch, which is acceptable; quotas used for billing are also written to a
+  database (chapter 8).
+- **Load tests for every change.** The k6 checks you ran in this course are the kind of test that a company runs automatically whenever
+  somebody changes the code (CI, continuous integration). It catches the bugs of chapters 5 and 6 before production does.
 
 You have now built, from a dict to a production design, the same kinds of limiter that Stripe, Cloudflare and GitHub
 describe in their own engineering writing: fixed and sliding windows, token buckets in Redis with Lua, layers and
@@ -372,7 +436,8 @@ You can now:
 - test a stuck dependency with `CLIENT PAUSE`, and measure what it does to every request;
 - set connection and read timeouts, explain how to choose their size, and why tries multiply them;
 - choose fail open or fail closed per endpoint, from what a mistake costs, and build both;
-- answer 503 with Retry-After when your own system cannot serve, and 429 when the client sent too much.
+- answer 503 with Retry-After when your own system cannot serve, and 429 when the client sent too much;
+- try a new limit without refusing anybody, count what it would do, and switch it off at once when its number is wrong.
 
 That is the whole course: one dict at the start, and at the end a shared, atomic, layered limiter with quotas,
 headers, abuse limits and a failure plan, every part measured with real load.

@@ -26,9 +26,19 @@ Two kinds of limit answer two different questions:
 | Protects | the system, right now | the business: plans, costs, fairness over time |
 | Pinpoint | token buckets (chapters 4 to 7) | 1,000 lookups a day for free keys |
 
-Lines 9 to 16 of `limiter.py` give each plan a third number, `daily`: free 1,000, pro 50,000, trial 20. A request now
-passes the buckets first and then the quota. The order matters: a request refused by the per-second limit must not
-use up any of the day's quota, so the quota is counted only after the buckets said yes.
+Lines 9 to 16 of `limiter.py` give each plan a third number, `daily`: free 1,000, pro 50,000, trial 20.
+
+A request now passes two limits, and chapter 7's rule still holds: **a refused request takes nothing**. That decides the order.
+`guard()` in `app.py`, lines 55 to 69, works in three steps:
+
+1. It **looks** at today's quota, without using any of it. A request that does not fit into the rest of the day is refused here.
+2. It takes tokens from the two buckets. A request that comes too fast is refused here, and has used nothing of its day.
+3. Only then does it count the request in today's quota.
+
+The look seems to be one question too many, because the third step would notice a used-up day as well. But by then the request has already
+paid a token from everyone's bucket, for a lookup that never happens. Measured in this lab without the look: six trial keys whose day
+was used up went on asking, 15 times a second each. They got no answer at all, and still a polite free partner with 2 lookups a second
+got only 12 to 17 of its 21 through, in eight tries. With the look it got all 21.
 
 A day has to start somewhere. Pinpoint's customers are in India, so its days start at **midnight in India**, which is
 `UTC+05:30`: 18:30 UTC of the day before. Line 16, `INDIA = timezone(timedelta(hours=5, minutes=30))`, says so.
@@ -56,15 +66,65 @@ Fri Dec  4 00:00:00 IST 2026
 
 One moment, two clocks: 18:30 in UTC is midnight in India.
 
-Counting is chapter 5 again, with two differences. **`INCRBY key n`** adds `n` instead of 1, because a bulk lookup
-of 8 uses 8 of the day's lookups. And **`EXPIREAT key unix-time`** sets the **moment** the key disappears, as a Unix time,
-rather than the seconds from now: exactly what `next_midnight()` returns. In Python they are `incrby(name, n)` and
-`expireat(name, unix_time)`. Pinpoint keeps the counter one minute longer than the day, so that a request in the last second
-never finds it gone. The trap of chapter 5 is here too: the two belong in one transaction, a pipeline with
-`transaction=True`.
+Counting is chapter 5 again, with three differences:
 
-Check yourself: a trial key has used 18 lookups today and sends a bulk of 3. What does `INCRBY` return, and is it
-allowed? (21. Over 20, so it is refused; the counter keeps 21, which is harmless: it only needs to say "over".)
+- **By `n` instead of 1.** A bulk lookup of 8 uses 8 of the day's lookups. `INCRBY key n` adds `n`; in Python it is `incrby(name, n)`.
+- **Until a moment, not for some seconds.** `EXPIREAT key unix-time` takes the moment when the key disappears, which is what
+  `next_midnight()` returns; in Python, `expireat(name, unix_time)`. Pinpoint keeps the counter one minute longer than the day, so
+  that a request in the last second never finds it gone. Chapter 5's trap is here too: the count and its end belong in one transaction.
+- **Only up to a bound.** Two bulk lookups can look at the quota at the same moment, see the same rest, and both go on. That is chapter
+  6's race, so the count has the last word. But `INCRBY` adds first and answers afterwards. When its answer is over the limit, the
+  refused request has already been counted, and what was left of the day is lost.
+
+Chapter 5's `INCREX` can do all three in one command. Here it counts something else: the bytes that carol downloads in a day, at most
+1,000 of them. She asks for 400, then for 700, then for 300:
+
+```bash run
+redis-cli DEL bytes:carol:2026-12-24; for n in 400 700 300; do redis-cli INCREX bytes:carol:2026-12-24 BYINT $n UBOUND 1000 EX 172800; done
+```
+
+```text
+(integer) 0
+1) (integer) 400
+2) (integer) 400
+1) (integer) 400
+2) (integer) 0
+1) (integer) 700
+2) (integer) 300
+```
+
+(The first line is the answer to `DEL`.) Every other answer has two numbers: the total, and how much was added. `UBOUND` is the upper
+bound. With 700 more, the total would be 1,100, so Redis added nothing, and the 300 after it still fitted. In Python, and with an end at
+a Unix time (here 27 December, midnight UTC) instead of a number of seconds:
+
+```python
+total, added = await r.increx("bytes:carol:2026-12-24", byint=300, ubound=1000, exat=1798329600)
+```
+
+Check yourself: a trial key has used 18 of its 20 lookups and sends a bulk of 3. What does `INCREX` answer with an upper bound of 20,
+and what can the key still do today? (18 and 0: nothing was added, so the bulk is refused. Two single lookups still fit.)
+
+One more pair of words, because sales will ask for the second kind. A limit that refuses, like carol's, is a **hard limit**. A **soft
+limit** lets everything through and only reacts: it sends an email at 80 percent, or puts the rest on the bill. The counter is the same,
+only without the upper bound. Here is carol's day once more, with a soft limit:
+
+```bash run
+redis-cli DEL bytes:carol:2026-12-24; for n in 400 700 300; do redis-cli INCREX bytes:carol:2026-12-24 BYINT $n EX 172800; done
+```
+
+```text
+(integer) 1
+1) (integer) 400
+2) (integer) 400
+1) (integer) 1100
+2) (integer) 700
+1) (integer) 1400
+2) (integer) 300
+```
+
+All three downloads went through. From the total of 1,100 on, the app knows that she is over her 1,000, and puts the rest on her bill:
+100 bytes now, and 300 more with the next download. Trial and free keys get a hard limit. A partner who pays by the lookup would rather
+get a bill than a 429.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -115,12 +175,12 @@ When you are done, all of this is true:
 
 - every request that passed the buckets is added to today's counter, the one that `quota_key(key)` names, with its `cost`: a
   bulk lookup of 8 counts as 8;
-- the counter disappears by itself 60 seconds after today has ended in India, and it gets that lifetime in the same transaction
-  as the count;
+- the counter disappears by itself 60 seconds after today has ended in India, and it gets that lifetime in the same step as the
+  count: one command, or one transaction;
 - `use_quota()` returns how many lookups are left today. A trial key that has used 5 of its 20 has 15 left; after the twentieth it
   has 0 left, and that twentieth lookup is still answered;
-- it returns `-1` for a request that goes over the day's number. `guard()` in `app.py` refuses then, with a Retry-After until
-  midnight (lines 58 to 61).
+- it returns `-1` for a request that does not fit into the day any more. `guard()` in `app.py` refuses then, with a Retry-After until
+  midnight. The best answer also leaves the counter as it was.
 
 Save the file and restart both copies:
 
@@ -135,27 +195,44 @@ seconds it has left to live:
 K=trial$RANDOM; redis-cli SET plan:$K trial EX 600; for i in $(seq 24); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" http://lb:8080/pin/411001; sleep 0.13; done; echo; curl -si -H "X-API-Key: $K" http://lb:8080/pin/411001 | grep -iE "^HTTP|retry-after|detail"; for q in $(redis-cli --scan --pattern "quota:$K:*"); do echo $q; redis-cli GET $q; redis-cli TTL $q; done
 ```
 
-Captured with the finished code, at 03:41 at night in India:
+Captured with the finished code, at 07:10 in the morning in India:
 
 ```text
 OK
 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 429 429 429 429
 HTTP/1.1 429 Too Many Requests
-retry-after: 73090
-{"detail":"Daily quota used: 20 lookups a day on the trial plan."}
-quota:trial18916:2026-12-24
-"25"
-(integer) 73150
+retry-after: 60596
+{"detail":"Daily quota: 0 of 20 lookups left on the trial plan, and this request needs 1."}
+quota:trial24251:2026-12-24
+"20"
+(integer) 60655
 ```
 
-Twenty, then refusals. Retry-After says 73,090 seconds: 20 hours and 18 minutes, until midnight in India. The counter says 25,
-because `INCRBY` counts the refused ones too. It has 73,150 seconds left to live, a minute more than the day.
+Twenty, then refusals. Retry-After says 60,596 seconds: 16 hours and 50 minutes, until midnight in India. The counter says 20, because
+the look in `guard()` stopped the others before they were counted. It has 60,655 seconds left to live, a minute more than the day.
+
+Now the bulk of 3 with 2 lookups left. This command gives a new trial key 18 used lookups by hand. Then it sends the bulk, and after it
+three single lookups:
+
+```bash run
+K=trial$RANDOM; redis-cli SET plan:$K trial EX 600; redis-cli SET quota:$K:$(TZ=Asia/Kolkata date +%F) 18 EX 600; curl -s -H "X-API-Key: $K" -H "Content-Type: application/json" -d '{"pins": ["411001","560001","110001"]}' http://lb:8080/pin/bulk; echo; for i in 1 2 3; do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" http://lb:8080/pin/411001; done; echo
+```
+
+```text
+OK
+OK
+{"detail":"Daily quota: 2 of 20 lookups left on the trial plan, and this request needs 3."}
+200 200 429
+```
+
+The bulk was refused and took nothing, so the two lookups were still there.
 
 The usual slip: working out the end of the day from `time.time()` or `datetime.now()`, which gives midnight in UTC on this
 machine. `next_midnight()` works in India's time.
 
-Press **Check**. It makes a trial key, sends 24 lookups under the per-second limit, and reads the refusal and the counter. Then it
-sends one bulk lookup of 10, which must count as 10, and 10 single lookups at the same moment, which must count as 10 too. It also
+Press **Check**. It makes a trial key, sends 24 lookups under the per-second limit, and reads the refusal and the counter: it must end a
+minute after midnight in India. Then it sends one bulk lookup of 10, which must count as 10, and 10 single lookups at the same moment,
+which must count as 10 too. For another key with 5 lookups left it sends 10 at the same moment: exactly 5 may go through. It also
 watches Redis: the count and its lifetime must arrive in one step.
 :::
 
@@ -171,17 +248,14 @@ For years every API told clients about its limits in its own way. Many settled o
 | `x-ratelimit-reset` | when the current window resets, in UTC epoch seconds (a Unix time) |
 | `x-ratelimit-resource` | which limit the request counted against |
 
-The `X-` at the start once marked a header as unofficial. For several years the IETF's HTTP API working group has
-been writing a standard version, the "RateLimit header fields for HTTP" Internet-Draft. It has changed shape several
-times. Early drafts had `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The newest, draft 12 of November
-2026, has two main fields: `RateLimit-Policy` for the limits, and `RateLimit` for what is left. (A third,
-`RateLimit-Partition`, says by what a limit is counted, for example by user.) It is still a draft, not a standard, and many
-APIs send `X-RateLimit-` headers. Pinpoint follows GitHub's three main ones.
+The `X-` at the start once marked a header as unofficial. The IETF, which writes the internet's standards, has been working on
+official ones for several years, `RateLimit` and `RateLimit-Policy`. They are still a draft, so many APIs keep to the `X-RateLimit-`
+headers, and Pinpoint follows GitHub's three main ones.
 :::
 
-:::step{type=concept title="Headers on every answer, 200 and 429" file="08-quotas-and-headers/app.py" line="48-61"}
-Read `guard()`, lines 48 to 61. It knows everything a partner wants to know: the plan's `daily` number, what is left
-today (`use_quota()`'s answer), and when it renews (`next_midnight()`). It just does not say it.
+:::step{type=concept title="Headers on every answer, 200 and 429" file="08-quotas-and-headers/app.py" line="38-69"}
+Read `guard()` again, lines 55 to 69. It knows everything a partner wants to know: the plan's `daily` number, what is left
+today (`left`), and when it renews (`next_midnight()`). It just does not say it.
 
 Three headers carry it:
 
@@ -196,28 +270,31 @@ Two ways to add headers in FastAPI:
 - On a **successful** answer, through the `Response` parameter. `guard()` already receives it as `response`, and
   `response.headers.update({...})` adds to the headers of whatever the endpoint returns.
 - On a **refusal**, the `HTTPException` is a different answer, so the headers go into it. `too_many()` (lines 38 to
-  41) takes an optional `headers` dict and adds Retry-After to it.
+  41) takes an optional `headers` dict and adds Retry-After to it. `over_quota()` (lines 44 to 48) makes the refusal for a used-up day
+  with it.
 
 A header's value is always text. A number has to be turned into text first, with `str(...)`.
 
-A refusal **per second** has not touched the quota, so it reads what is left without using any: `quota_left()` in
-`limiter.py` (lines 77 to 80) does a plain `GET`.
+A refusal **per second** has not touched the quota. What it has to say is the number that `guard()` saw when it looked, on line 61:
+`quota_left()` in `limiter.py` (lines 77 to 80) does a plain `GET` and uses nothing up.
 
 Why put headers on refusals too? That is the moment a partner's code most needs them: "refused, 0 left today, back at
 midnight" is a very different situation from "refused, 997 left today, back in 0.3 seconds".
 
 (One answer still goes out without them: the 404 for a PIN code that Pinpoint does not know. It is an `HTTPException` too, raised
-after `guard()`. A stricter API would add the headers to every answer in one place, in a middleware.)
+after `guard()`. A stricter API would add the headers in one place for every answer, in a middleware, the function from chapter 5 that
+every request passes through.)
 :::
 
 :::step{type=task task=ratelimit_headers title="Your turn: X-RateLimit headers on every answer"}
-Make every 200 and every 429 carry the three headers. Everything happens in `guard()`, at the TODO on line 52 of `app.py`.
+Make every 200 and every 429 carry the three headers. The TODO is in `guard()`, on line 58 of `app.py`; the refusals for a used-up day
+are made in `over_quota()`, just above it.
 
 When you are done, all of this is true:
 
 - an answered lookup says the plan's daily number, what is left **after** it, and when the quota renews;
-- a request that the per-second limit refuses says what is really left today, and uses none of it: `quota_left()` only reads;
-- a request that the quota refuses says that 0 are left;
+- a request that the per-second limit refuses says what is really left today, and uses none of it;
+- a request that the quota refuses says what is really left too: 0, or less than it needs;
 - the three names are the ones in the table above, and all three values are text;
 - the moment in `X-RateLimit-Reset` is the next midnight in India, as a Unix time, on all three kinds of answer.
 
@@ -269,8 +346,8 @@ retry-after: 1
 The usual slips: putting seconds-until-midnight in `X-RateLimit-Reset` (that is Retry-After's job; Reset is a moment,
 not a duration), and headers on 200s only.
 
-Press **Check**. It reads the headers of three lookups, then of a refusal by the per-second limit, then of a refusal by the
-quota.
+Press **Check**. It reads the headers of three lookups, then of a refusal by the per-second limit, and then of two refusals by the
+quota: a bulk of 3 when 2 are left, and a single lookup when nothing is left.
 :::
 
 :::step{type=concept title="The other side: clients that wait well" file="08-quotas-and-headers/client.py" line="25-36"}
@@ -285,14 +362,15 @@ python3 /workspace/08-quotas-and-headers/client.py
 Captured in this lab, with a free key (bursts of 10, then 10 a second):
 
 ```text
- 0.32 s  lookup 13: 429, waiting 1.17 s (try 1)
- 1.78 s  lookup 25: 429, waiting 1.44 s (try 1)
- 3.37 s  done: 30 lookups
+ 0.44 s  lookup 14: 429, waiting 1.21 s (try 1)
+ 1.99 s  lookup 27: 429, waiting 1.16 s (try 1)
+ 3.24 s  done: 30 lookups
 ```
 
-The first twelve lookups went through: the full bucket of ten, and two whole tokens that arrived meanwhile. The thirteenth was
-refused, so the client waited, and then twelve more went through. One more refusal, one more wait, done. That is two refusals for
-30 lookups, and the client never came back too early.
+The first thirteen lookups went through: the full bucket of ten, and three whole tokens that arrived meanwhile. The fourteenth was
+refused, so the client waited, and then thirteen more went through. One more refusal, one more wait, done. That is two refusals for
+30 lookups, and the client never came back too early. (In your run another one may be refused first, the thirteenth or the fifteenth.
+The longer each lookup takes, the more tokens arrive meanwhile.)
 
 The random extra time is called **jitter**. In 2015 Marc Brooker, an engineer at Amazon Web Services, published
 "Exponential Backoff And Jitter" on the AWS Architecture Blog. **Exponential backoff** means waiting longer after each
@@ -328,18 +406,16 @@ Why is a request that the per-second limit refuses not counted against the day's
 - [ ] `use_quota()` counts it first, and takes it off again when it is refused
 - [x] The quota is counted only after the buckets have said yes
 :::explain
-`guard()` checks the per-second buckets first. A request they refuse returns before `use_quota()` runs, so a partner
-that bursts too fast loses nothing from its day.
+`guard()` only looks at the quota before it asks the buckets, and a look uses nothing up. A request that the buckets refuse is gone
+before `use_quota()` runs, so a partner that bursts too fast loses nothing from its day.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: monthly quotas, billing and soft limits"}
+:::step{type=deep-dive title="Go deeper: monthly quotas and billing"}
 Quotas are where rate limiting meets the business. Things real APIs add:
 
 - **Monthly quotas** for billing. The key name takes the month (`quota:alice:2026-12`), and the reset is the first of
   the next month in the customer's time zone, or in UTC for a global API. Many companies send an email at 80% and 100%.
-- **Soft limits**. Instead of refusing at 100%, let paying customers go over and bill the extra. The counter is the
-  same; only the decision differs.
 - **Accuracy**. A quota counted in Redis can be lost if Redis restarts without saving its data. For billing, the count
   is usually also written to a database from a log of requests, and Redis is only the fast gate.
 
@@ -350,7 +426,9 @@ with billions of answers a day, the draft standard suggests sending them only wh
 :::step{type=recap}
 You can now:
 
-- tell rates from quotas, and count a daily quota in Redis with `INCRBY` and `EXPIREAT`;
+- tell rates from quotas, and hard limits from soft ones;
+- count a daily quota in Redis that ends at a given moment and never goes over its bound;
+- put several limits in an order in which a refused request takes nothing;
 - reset a day at midnight in a chosen time zone, and convert between Unix time, UTC and India's time;
 - put `X-RateLimit-Limit`, `-Remaining` and `-Reset` on every answer, refusals included;
 - explain how clients should wait: Retry-After, exponential backoff, and jitter.

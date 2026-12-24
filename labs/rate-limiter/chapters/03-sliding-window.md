@@ -3,16 +3,19 @@ Pinpoint has a new endpoint, `/search`. A shop types the first letters of a city
 whose name starts with them. Searching is more work than looking up one PIN code, and partners will call it on every
 key press.
 
-Chapter 2 left one problem open: with fixed windows, a partner gets twice the limit around a window's edge. For
-lookups that was harmless. For something more fragile you want a promise without small print: **never more than 6 in
-any 4 seconds**, wherever those 4 seconds start.
+Chapter 2 left one problem open: with fixed windows, a partner can get twice the limit through in a moment, around a
+window's edge. You want a promise without small print: **never more than 6 in any 4 seconds**, wherever those 4 seconds
+start.
 
-There are two classic ways to keep that promise. One is exact and remembers every request. The other remembers just
-two numbers and is very nearly exact. You will build both, one for each endpoint, and see what each costs.
+There are two classic ways to count without edges. The **sliding log** keeps that promise to the letter, and for that it
+remembers the time of every request. The **sliding window counter** remembers only two numbers for each key and estimates
+the rest. `/pin` is what partners pay for, so it gets the exact one. `/search` is called on every key press of everybody who
+types, so it gets the one that costs least. At the end you put both through the same hard test and see how much each of
+them lets through.
 
 :::mission
-Give `/pin` a sliding log, exact to the request, and `/search` a sliding window counter, nearly exact with two numbers
-per key.
+Give `/pin` a sliding log, exact to the request, and `/search` a sliding window counter, an estimate from two numbers per
+key. Then measure how wrong the estimate can be.
 :::
 :::
 
@@ -75,8 +78,8 @@ minute. Watch it, with times in seconds from the first failure:
 | 75 | [20, 50] | | [20, 50] | no | still only 2 in the last minute |
 :::
 
-At 65 seconds the user may try again, and not at 60 seconds past some clock edge: exactly 60 seconds after the oldest
-failure that counted.
+From 60 seconds on, the user may try again: exactly 60 seconds after the oldest failure that counted, wherever the
+clock's minutes begin. This user came back at 65.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -158,8 +161,9 @@ Two usual slips. Adding the time **before** deciding: refused lookups then fill 
 locked out for ever. And reading the log with `_logs.get(key, deque())`: for a new key that makes a deque which is never put
 into `_logs`, so every lookup finds an empty log and goes through.
 
-Press **Check**. It sends 6 lookups and 6 more across a window edge, 1.3 seconds later. Then it sends one more once the first
-6 are more than 4 seconds old: that one must go through.
+Press **Check**. It sends 8 lookups from one new key, and 6 more across a window edge, 1.3 seconds later. Once the first ones are
+more than 4 seconds old it sends the next 7: six must go through, and the refusal of the seventh must say the right Retry-After.
+That number comes from the oldest time in your log, so it also shows whether old times are really gone.
 :::
 
 :::step{type=concept title="When may a refused partner come back?" file="03-sliding-window/limiter.py" line="22-27"}
@@ -214,8 +218,8 @@ Is the evenly-spread assumption good enough? Cloudflare checked it against an ex
 away from the real rate. No source under the limit was ever refused.
 
 :::solved
-**Sliding limits at the memory cost of fixed windows.** Two counts per key, no edge burst, and an answer within a few
-percent.
+**A sliding limit for the memory of a fixed window.** Two counts per key, no sudden burst at an edge, and on
+Cloudflare's real traffic almost never a wrong decision.
 :::
 :::
 
@@ -248,7 +252,13 @@ A key makes 6 searches at 3.0 s into a window, then searches again 0.8 s into th
 
 Only 1.8 seconds after the first 6, two more searches fit. An exact log would say 0 (all 6 are younger than 4
 seconds); the counter assumes the previous window's 6 were spread over all 4 seconds, so it thinks some of them are
-already old. That is the price of two numbers: an estimate, close but not exact.
+already old. That is the price of two numbers: an estimate. How wrong can it be? You will measure that as soon as your
+counter runs.
+
+The refusal is rough too. `/search` tells a refused partner to wait until the window ends, with chapter 2's `retry_after()`. In the
+trace that is 4 seconds, although the next search fits after little more than half a second: the share only has to fall to
+(LIMIT - this) / previous, here (6 - 2) / 6 = 0.67. The longer answer is safe, because nobody comes back too early. It is only
+often longer than it needs to be.
 
 Check yourself: 3 seconds into a window, the previous window had 4 searches and this one has 2. What is the estimate? (One
 of the previous window's four seconds still counts, a share of 0.25: 4 x 0.25 + 2 = 3.)
@@ -299,7 +309,56 @@ The usual slip: weighting by the share that has **passed** instead of the share 
 counts for almost nothing right after an edge, exactly when it matters most.
 
 Press **Check**. It runs the trace above with a fresh key, and once more with a key that sent 12 searches instead of 6. Both
-must get the same 2 through, because refused searches are not counted.
+must get the same 2 through, because refused searches are not counted. Last, it reads your code: something in it must delete the old
+counts.
+:::
+
+:::step{type=try title="How wrong can the counter be?" file="03-sliding-window/worst_case.py" line="31-42"}
+The counter assumes that the searches of the previous window were spread evenly over its 4 seconds. What if they all came at its
+very end? `worst_case.py` tries that. It sends 6 searches in the last third of a second of a window, and from then on one more
+every 40 milliseconds, until 4 seconds have passed since the first:
+
+```bash run
+python3 /workspace/03-sliding-window/worst_case.py search
+```
+
+Captured with the finished code:
+
+```text
+12 of 101 tries got through within 4 seconds, at:
+0.00 0.06 0.08 0.10 0.12 0.14 0.38 1.03 1.71 2.36 3.01 3.70
+```
+
+Twelve, although the limit is 6 in any 4 seconds. **At its worst, the counter lets twice the limit through, like a fixed window.**
+Now the same test for the log:
+
+```bash run
+python3 /workspace/03-sliding-window/worst_case.py pin
+```
+
+```text
+6 of 99 tries got through within 4 seconds, at:
+0.00 0.08 0.11 0.13 0.15 0.18
+```
+
+Six, and not one more.
+
+Look at the counter's times again. The second six did not come in one burst, as they did at chapter 2's edge, where 12 got through
+within 0.38 seconds. They came one at a time, about two thirds of a second apart. As the new window grows older, the old six count
+for less and less, and each time the estimate has dropped by one whole search, one more fits. More than twice the limit is not
+possible: any 4 seconds touch at most two windows, and neither of them ever lets more than 6 through.
+
+So the counter takes away the sudden burst, and its total stays close to the limit when requests come more or less evenly. Real
+traffic mostly does. That is what Cloudflare's 0.003% says. Now you can choose:
+
+| | Fixed window | Sliding log | Sliding window counter |
+|---|---|---|---|
+| Stores for each key | 1 count | 1 time for each allowed request | 2 counts |
+| Most that gets through within one window's length | 2 x the limit, in a moment | the limit | 2 x the limit, one by one |
+| On real traffic | exact for each window on the clock | exact, always | an estimate (Cloudflare: 0.003% wrong decisions) |
+| Good for | cheap, large limits | small limits on costly actions | large limits at scale |
+
+In chapter 9 you will build a sliding log again, this time in Redis, where many servers share it.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -312,7 +371,8 @@ hour per phone number?
 - [x] The sliding log: it is exact, and 3 times per number are little to keep
 :::explain
 With a limit of 3, the log stores at most 3 times per number, so its memory is no issue, and an exact answer matters
-when every request costs money. A fixed window would allow 6 within a few seconds around the edge.
+when every request costs money. At their worst, both others let 6 codes through within one hour: a fixed window in a few
+seconds around its edge, the counter one after another.
 :::
 :::
 
@@ -330,30 +390,13 @@ so the request is allowed.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: choosing between the three"}
-| | Fixed window | Sliding log | Sliding window counter |
-|---|---|---|---|
-| Stores per key | 1 count | 1 time per allowed request | 2 counts |
-| Edge burst | up to 2 x the limit | none | none, within the estimate |
-| Exact? | yes, per window | yes | an estimate (Cloudflare: 0.003% wrong decisions) |
-| Good for | cheap, large limits | small limits on costly actions | large limits at scale |
-
-The counter's estimate is only as good as its assumption that the previous window's requests were evenly spread. A key
-that sent all 6 in the last tenth of the previous window is estimated as if they were spread out, so it gets a little
-more than an exact log would allow. Cloudflare's measurement says real traffic rarely cares.
-
-In chapter 9 you will build a sliding log again, this time in Redis, with a **sorted set**: each request is a member
-scored by its time, `ZREMRANGEBYSCORE` drops the old ones and `ZCARD` counts what is left. Same idea, shared by many
-servers.
-:::
-
 :::step{type=recap}
 You can now:
 
 - explain a sliding window: the last WINDOW seconds measured back from now, with no edge;
 - build a sliding log with a deque, and work out its Retry-After from the oldest entry;
 - build a sliding window counter from two fixed-window counts and a weight;
-- compare fixed windows, logs and counters by memory and accuracy, with measured numbers.
+- choose between a fixed window, a log and a counter, by their memory and by what each lets through at its worst, both measured.
 
 Next, chapter 4: the token bucket, which allows bursts on purpose and keeps the average.
 :::

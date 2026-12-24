@@ -79,6 +79,8 @@ Captured with the starter:
 
 `LIMIT = 10`, and 20 got through. Each copy saw about 15 of the 30, allowed 10 of them and refused 5. Lines 11 to 24 of
 `limiter.py` are chapter 1's dict, unchanged: correct on each server, wrong for the system.
+
+(Now and then it is 19. The choice is random, and when one copy happens to get fewer than 10 of the 30, it refuses none of them.)
 :::
 
 :::step{type=predict title="Guess first"}
@@ -358,6 +360,76 @@ Press **Check**. It makes 8 lookups with a new key and reads how long each of it
 Redis during one more lookup: the count and the lifetime must arrive together.
 :::
 
+:::step{type=try title="Where should a limiter live?"}
+Your limiter sits in Pinpoint's code. That is not the only place for one. On its way from the partner's program to the database, a
+request passes several places, and each of them could say no:
+
+| Place | What it knows about a request | Good for |
+|---|---|---|
+| The partner's own program | everything it is going to send | clients that wait by themselves. It protects nobody from the others |
+| The edge: a **CDN** (content delivery network), servers all over the world that stand between the visitors and you | address and path | floods, stopped far away from your servers |
+| The load balancer, or an **API gateway** (a load balancer that also checks keys and counts usage) | address, path and headers | one coarse limit in front of many services |
+| A **sidecar**: a small program next to each copy of a service, through which all its requests pass | the same, for one service | companies with many services in many languages |
+| The app: the endpoint, or a **middleware** (a function that every request of the app passes through) | everything: the partner's plan, the number of PIN codes | limits by plan, by cost, by what the request does |
+
+The further out a limiter stands, the more work it saves, and the less it knows.
+
+You can try the third place now. nginx has a limiter built in, and this lab's load balancer uses it for one extra path:
+`http://lb:8080/edge/...` leads to the same two copies, but through nginx's limiter. These lines of its settings do it:
+
+```nginx
+limit_req_zone $http_x_api_key zone=edge:1m rate=2r/s;
+limit_req_status 429;
+
+location /edge/ {
+    limit_req zone=edge burst=5;
+    ...
+}
+```
+
+nginx keeps one state for each value of the `X-API-Key` header, in 1 megabyte of its own memory. `rate=2r/s` is 2 requests a second,
+and `burst=5` lets 5 more come at once. The second line makes a refusal a 429; without it, nginx answers 503. There is no Python and
+no Redis in it.
+
+What will these settings do with 12 lookups that arrive at the same moment? Make a guess, then send them. `curl` prints how long each
+answer took, and what kind of answer it was:
+
+```bash run
+seq 12 | xargs -P 12 -I{} curl -s -o /dev/null -w "%{http_code} after %{time_total} s  %{content_type}\n" -H "X-API-Key: night" http://lb:8080/edge/pin/411001 | sort
+```
+
+```text
+200 after 0.024843 s  application/json
+200 after 0.523798 s  application/json
+200 after 1.020323 s  application/json
+200 after 1.525491 s  application/json
+200 after 2.018477 s  application/json
+200 after 2.518736 s  application/json
+429 after 0.000689 s  text/html
+429 after 0.000740 s  text/html
+429 after 0.000740 s  text/html
+429 after 0.000829 s  text/html
+429 after 0.000833 s  text/html
+429 after 0.001070 s  text/html
+```
+
+It is chapter 4's `leaky.py`, to the half second: one is answered at once, five wait in line, and six are refused. nginx's
+documentation says that this limiter uses the "leaky bucket" method, and `burst` is the number of places in the line. With
+`burst=5 nodelay` nobody waits: six are answered at once, and after that 2 a second, like a token bucket.
+
+Now look at the last column. nginx wrote the refusals itself, as a page in HTML and without a `Retry-After`. Pinpoint never saw
+these six requests. That is what a limiter out here is good at, and it is also its weakness:
+
+- it counts requests. It does not know that one bulk request asks for ten PIN codes, or that some partners pay for more;
+- a request without a key has an empty header, and nginx does not count those at all;
+- every nginx counts for itself. With two load balancers the limit doubles, and you are back at the start of this chapter. (Only
+  nginx's paid version can share these counts between servers.)
+
+So big systems limit in more than one place. Outside stands a wide limit that knows little and stops floods cheaply. The exact limits
+stand in the app. Pinpoint's contracts speak of keys, plans and lookups, so its limiter belongs in the app, and nginx in front of it
+could still refuse an address that sends hundreds of requests a second.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why can't each server keep its own count and divide the limit by the number of servers (5 each for 2 servers)?
@@ -384,18 +456,96 @@ returns -2.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: when Redis itself is the bottleneck"}
-Every request now makes one round trip to Redis. One Redis server handles a very large number of simple commands a
-second, so for most APIs that is plenty. At very large scale, teams do one of three things:
+:::step{type=try title="Will one Redis be enough? Do the sum first" file="05-shared-limit/estimate.py" line="10-14"}
+In a system design interview, and in a real project, this step comes before the first line of code: write down what the system has
+to do, and work out what that costs. You do it now because you have seen the two things that a lookup costs: one question to Redis,
+and at most one small counter.
 
-- **Shard**: split the keys across several Redis servers (Redis Cluster does this by key name), so each holds part of
-  the counts.
-- **Count locally, sync often**: each server counts in memory and sends its counts to Redis every few hundred
-  milliseconds. Less exact, far fewer round trips.
-- **Limit at the edge**: count in the load balancer or a gateway (nginx has a `limit_req` module, a leaky bucket; API
-  gateways have rate limiting built in) before requests reach the app at all.
+First the requirements. Each line is a question that you would ask the team:
 
-Pinpoint's fixed window in Redis still has chapter 2's edge burst. In the next chapter you will move chapter 4's token
+| Question | Pinpoint's answer |
+|---|---|
+| Who is counted? | every API key, over all servers together |
+| What may one key do? | 10 lookups a second |
+| How exact must it be? | exact: partners pay by the lookup and read their contract |
+| How many lookups are there? | 10 million a day from all partners, and in the busiest second five times the average |
+| How long may the check take? | less than 1 millisecond. The lookup itself takes 20 |
+| What happens while Redis is down? | lookups go on. You will build that in chapter 10 |
+
+The numbers stand on lines 10 to 14 of `estimate.py`. The program does the sum, and for the last line it measures how long one question
+to Redis takes:
+
+```bash run
+cd /workspace/05-shared-limit && python3 estimate.py
+```
+
+```text
+10,000,000 lookups a day
+an average second:   116 lookups
+the busiest second:  579 lookups, and each one asks Redis once
+one Redis server:    0.6% busy in that second
+counters in Redis:   at most 1,157, together 0.1 MB
+asking Redis once:   0.10 ms, and 2.49 ms with a new connection every time
+```
+
+Line by line:
+
+- A day has 86,400 seconds, so 10 million lookups are only 116 in an average second, and five times that in the busiest one.
+- One Redis server handles about 100,000 simple commands a second. For Pinpoint it would be busy 0.6 percent of the time.
+- A counter lives for 2 seconds, so there are never more of them than lookups in the last 2 seconds. One of them takes about 100
+  bytes with its name and its lifetime (between 87 and 115, measured in this lab). Pinpoint needs a tenth of a
+  megabyte.
+- One question takes a tenth of a millisecond, far below the 1 that is allowed.
+
+**One small Redis is enough for Pinpoint, with a lot of room.** That is a design decision, and it stands on numbers now. More servers
+would only be more things that can break.
+
+The last line shows something else. A new connection for every question makes it about twenty times slower. So the client on line 7 of
+`limiter.py` keeps its connections open and uses them again: a command borrows a free one and gives it back. That is called a
+**connection pool**. This client's pool opens at most 100 connections. When 150 lookups on one copy ask at the same moment, 50 of them
+fail with `MaxConnectionsError: Too many connections`. A `BlockingConnectionPool` lets them wait for a free one instead.
+
+And where does the 100,000 come from? Redis brings a program that measures it:
+
+```bash run
+redis-benchmark -q -n 20000 -t incr
+```
+
+```text
+INCR: 23121.39 requests per second, p50=0.919 msec
+```
+
+This lab's Redis gets only half of one processor core, on a computer with a lot of other work. Redis's own documentation shows runs
+with 72,000 and with 180,000 `SET`s a second. Measure your own server before you rely on such a number.
+
+Now let Pinpoint grow a thousand times. Set `LOOKUPS_A_DAY` to `10_000_000_000`, save the file, and run `estimate.py` again:
+
+```text
+10,000,000,000 lookups a day
+an average second:   115,741 lookups
+the busiest second:  578,704 lookups, and each one asks Redis once
+one Redis server:    578.7% busy in that second
+counters in Redis:   at most 1,157,407, together 115.7 MB
+asking Redis once:   0.11 ms, and 2.47 ms with a new connection every time
+```
+
+The memory is still no problem. The work is: it is almost six times what one Redis can do. These are the ways out, and big systems use
+several of them together:
+
+- **Shard.** Spread the counters over several Redis servers by their names, so that each counter always lives on the same one. Six
+  servers carry this load, and eight leave some room. Redis Cluster does the spreading by itself.
+- **Remember a no.** Sharding does not help against one single key with 200,000 lookups a second, because all of its counting happens
+  on one server. That is called a **hot key**. But once a key is over its limit, it stays over it until the second ends. A copy of the
+  app that remembers this for the rest of the second does not have to ask Redis again.
+- **Count here, add up later.** Each copy counts in its own memory and tells Redis its sum a few times a second: a handful of commands
+  instead of thousands. The price is exactness. Between two messages no copy knows what the others let through, and a sudden burst can
+  pass the limit.
+- **One Redis for each region.** Light in a glass fibre needs more than 60 milliseconds from Mumbai to Frankfurt and back. A check that
+  may take 1 millisecond cannot ask a Redis on another continent. So each region gets its own Redis, and its own share of the limit.
+
+Every one of them costs exactness, or more machines to look after. Take it when the sum says that you need it, and not before.
+
+Pinpoint's fixed window in Redis still has chapter 2's burst at the edge. In the next chapter you will move chapter 4's token
 bucket into Redis, and meet the problem that makes that harder than it looks: a race between servers.
 :::
 
@@ -405,7 +555,9 @@ You can now:
 - explain why an in-memory limit multiplies by the number of servers, and show it with a real burst;
 - count per key and per second in Redis with `INCR`, shared by every copy of the app;
 - give every counter a lifetime with `EXPIRE`, sent in the same transaction as the `INCR`;
-- read `TTL` and know what `-1` and `-2` mean, and list keys safely with `--scan`.
+- read `TTL` and know what `-1` and `-2` mean, and list keys safely with `--scan`;
+- say what a limiter can know at the edge, in the load balancer and in the app, and choose the place for a limit;
+- work out from the lookups of a day whether one Redis server is enough, and name the ways out when it is not.
 
 Next, chapter 6: two requests that read the same tokens at the same moment, and one atomic step that stops them.
 :::

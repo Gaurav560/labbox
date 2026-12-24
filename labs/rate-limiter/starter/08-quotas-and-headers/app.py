@@ -41,24 +41,32 @@ def too_many(detail: str, wait: float, headers: dict | None = None) -> HTTPExcep
     return HTTPException(status_code=429, detail=detail, headers=headers)
 
 
+def over_quota(plan: str, left: int, cost: int) -> HTTPException:
+    """The 429 for a request that does not fit into what is left of today: come back when a new day begins."""
+    daily = limiter.PLANS[plan]["daily"]
+    detail = f"Daily quota: {left} of {daily} lookups left on the {plan} plan, and this request needs {cost}."
+    return too_many(detail, limiter.next_midnight() - time.time())
+
+
 class Bulk(BaseModel):
     pins: list[str] = Field(min_length=1, max_length=10)
 
 
 async def guard(key: str, cost: int, response: Response) -> None:
-    """The limits for one request: tokens this second, then today's quota."""
+    """The limits for one request: a look at today's quota, then tokens this second, then the quota is counted."""
     plan = await limiter.plan_of(key)
-    daily = limiter.PLANS[plan]["daily"]
     # TODO (task ratelimit_headers): tell the partner where they stand on every answer, 200
     # and 429 alike: X-RateLimit-Limit (the daily quota), X-RateLimit-Remaining (left today)
     # and X-RateLimit-Reset (when the quota renews, as a Unix time).
+    left = await limiter.quota_left(key, plan)  # only a look: nothing is used up yet
+    if left < cost:
+        raise over_quota(plan, left, cost)
     wait = await limiter.take(key, plan, cost)
     if wait:
         raise too_many("Too many requests a second.", wait)
     left = await limiter.use_quota(key, plan, cost)
-    if left < 0:
-        reset = limiter.next_midnight()
-        raise too_many(f"Daily quota used: {daily} lookups a day on the {plan} plan.", reset - time.time())
+    if left < 0:  # since the look, other requests of this key have used up the day
+        raise over_quota(plan, await limiter.quota_left(key, plan), cost)
 
 
 @app.get("/pin/{pin}")

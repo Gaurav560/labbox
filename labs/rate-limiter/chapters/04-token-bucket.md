@@ -1,6 +1,6 @@
 :::step{type=story title="Bursts are not the enemy"}
 The bank from chapter 2 is back. Its nightly job checks 300 forms at 2:00 and then sends nothing for 24 hours. The
-shop's app sends 20 lookups in one busy second when a customer pastes an address, then nothing for a minute. With
+shop's app sends 8 lookups at once when a customer opens a page with 8 saved addresses, then nothing for a minute. With
 "6 in any 4 seconds", both are refused, although over an hour each sends far less than Pinpoint could easily serve.
 
 What Pinpoint actually cares about is two things: the **average** rate a partner keeps up over time, which decides
@@ -140,21 +140,24 @@ Start this chapter's app. It stops the one that was running before:
 cd /workspace/04-token-bucket && bash run.sh
 ```
 
-Then send the guess's 12 lookups at once and 4 more after 1.1 seconds, from a new key (`$RANDOM` is a random number
-from the shell):
+Then send the guess's 12 lookups at the same moment and 4 more after 1.1 seconds, from a new key (`$RANDOM` is a random number
+from the shell). `xargs -P 12` starts 12 `curl`s side by side, and `sort | uniq -c` counts how often each answer came:
 
 ```bash run
-K=k$RANDOM; for i in $(seq 12); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" localhost:8001/pin/411001; done; echo; sleep 1.1; for i in $(seq 4); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" localhost:8001/pin/411001; done; echo
+K=k$RANDOM; seq 12 | xargs -P 12 -I{} curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" localhost:8001/pin/411001 | sort | uniq -c; echo; sleep 1.1; seq 4 | xargs -P 4 -I{} curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" localhost:8001/pin/411001 | sort | uniq -c
 ```
 
 Captured with the starter:
 
 ```text
-200 200 200 200 200 200 429 429 429 429 429 429
-429 429 429 429
+      6 200
+      6 429
+
+      4 429
 ```
 
-Lines 21 to 23 still call chapter 3's sliding log, 6 in any 4 seconds: a burst of 6, and then nothing for 4 seconds.
+Above the empty line are the 12, below it the 4. Lines 21 to 23 still call chapter 3's sliding log, 6 in any 4 seconds: 6 of the 12
+go through, and then nothing for 4 seconds.
 :::
 
 :::step{type=task task=token_bucket title="Your turn: a token bucket per key"}
@@ -181,15 +184,21 @@ cd /workspace/04-token-bucket && bash run.sh
 Then send the same 12 lookups and 4 more:
 
 ```bash run
-K=k$RANDOM; for i in $(seq 12); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" localhost:8001/pin/411001; done; echo; sleep 1.1; for i in $(seq 4); do curl -s -o /dev/null -w "%{http_code} " -H "X-API-Key: $K" localhost:8001/pin/411001; done; echo
+K=k$RANDOM; seq 12 | xargs -P 12 -I{} curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" localhost:8001/pin/411001 | sort | uniq -c; echo; sleep 1.1; seq 4 | xargs -P 4 -I{} curl -s -o /dev/null -w "%{http_code}\n" -H "X-API-Key: $K" localhost:8001/pin/411001 | sort | uniq -c
 ```
 
 Captured with the finished code:
 
 ```text
-200 200 200 200 200 200 200 200 200 200 429 429
-200 200 429 429
+     10 200
+      2 429
+
+      2 200
+      2 429
 ```
+
+A burst of 10, and 1.1 seconds later the 2 tokens that have arrived since. The shop from the beginning is served now: its 8 lookups
+at once go through, and 4 seconds later its bucket is full again. The bank is not, and you will come back to it.
 
 The usual slips: starting a new key with 0 tokens (its very first request is refused), forgetting the `min` (a key
 quiet for an hour can then burst thousands), and storing the old time with the new tokens (the same seconds are then
@@ -256,8 +265,11 @@ retry-after: 1
 The bulk of 8 left 2 tokens (and a tiny bit more from the time it took). A bulk of 3 needs 3: refused, with a wait of
 about half a second, rounded up to 1. A single lookup costs 1: through.
 
+The usual slip: comparing with `>`. A full bucket holds exactly 10 tokens, and they are enough for a bulk of 10.
+
 Press **Check**. It sends a bulk of 8, then bulks of 3 and of 10, which must be refused with the right Retry-After, and then a
-single lookup, all from one fresh key.
+single lookup, all from one fresh key. Another key sends two bulks of 10, one right after the other: the first empties its full
+bucket, and the second must be refused.
 :::
 
 :::step{type=history title="Leaky buckets and token buckets"}
@@ -267,14 +279,66 @@ a counter that **rises** with each packet and **drains** at a fixed rate; a pack
 overflow. The token bucket keeps tokens that **arrive** at a fixed rate and are **taken** by each packet; a packet is
 refused when none are left. Used as limiters, they make exactly the same decisions.
 
-The name "leaky bucket" is also used for something different: a real **queue** that lets requests out at a fixed
-rate, like water dripping from a hole. That version does not refuse a burst; it holds it and releases it slowly. It
-smooths traffic for whatever comes after it, at the cost of making requests wait. Both meanings are common, so when
-someone says "leaky bucket", ask which one.
+The name "leaky bucket" is also used for something different: a real **queue**. It does not refuse a burst. It holds it and
+lets it out slowly, like water dripping from a hole. Both meanings are common, so when someone says "leaky bucket", ask which
+one. You will run the queue in the next step.
 
 In 2017 Stripe described its main API limiter in the post "Scaling your API with rate limiters": a token bucket for
 every user, in Redis, refusing a request when the user's bucket is empty, and allowing brief bursts above the
 average for real events like a flash sale. You will build Pinpoint's version in Redis in chapter 6.
+:::
+
+:::step{type=try title="The other leaky bucket: requests wait in line" file="04-token-bucket/leaky.py" line="12-21"}
+Now back to the bank. A token bucket lets 10 of its 300 forms through at once and refuses the other 290 until tokens arrive, 2 a
+second. The last form gets its token after 145 seconds, and until then the bank's program is told no again and again. But at two in
+the night nobody sits in front of a screen. These requests do not have to be refused. They can **wait in line**, and the limiter lets
+them out one by one.
+
+`leaky.py` is such a limiter. Read `wait_in_line()`, lines 12 to 21. There is no list of waiting requests, and again no timer. One
+number, `_next`, says when the next request may go out. Every request works out its own turn from it, moves `_next` half a second
+further for the one behind it, and sleeps until its turn has come. Only when that turn is more than `PLACES / RATE` seconds away, the
+line is full, and the request is refused.
+
+Run it. Twelve requests come at the same moment, the line has 5 places, and 2 a second go out:
+
+```bash run
+cd /workspace/04-token-bucket && python3 leaky.py
+```
+
+```text
+request  7: refused at once, the line is full
+request  8: refused at once, the line is full
+request  9: refused at once, the line is full
+request 10: refused at once, the line is full
+request 11: refused at once, the line is full
+request 12: refused at once, the line is full
+request  1: answered after 0.00 s
+request  2: answered after 0.50 s
+request  3: answered after 1.00 s
+request  4: answered after 1.50 s
+request  5: answered after 2.00 s
+request  6: answered after 2.50 s
+```
+
+The first request goes out at once, five wait for up to 2.5 seconds, and six find the line full. Compare that with your token bucket,
+which has the same average of 2 a second:
+
+| | Token bucket | Leaky bucket as a queue |
+|---|---|---|
+| These 12 requests | 10 answered at once, 2 refused | 1 answered at once, 5 one after the other, 6 refused |
+| What the database sees | a burst of 10, then 2 a second | never more than one request each half second |
+| What the client sees | an answer or a 429, both at once | an answer that comes later, or a 429 |
+| Good for | people and programs that need the answer now | work that nobody is waiting for, and systems that cannot take a burst |
+
+Making a stream of requests even by letting some of them wait is called **traffic shaping**.
+
+Now set `PLACES` to 11, save the file, and run it again. Nobody is refused any more, and the twelfth request waits 5.5 seconds. That
+is the price of a line: every waiting request holds a connection and some memory on both sides, and a client that waits too long
+gives up and sends the same request again. So lines are kept short. With 300 places, the bank's last form would wait 149.5 seconds,
+longer than most clients do.
+
+For the bank, the best place for the line is its own program: it sends 2 forms a second and is never refused. In chapter 8 you will
+meet a client that waits by itself. And in chapter 5 you will see this queue once more, built into a web server.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -306,8 +370,8 @@ allow 600 at once.
 :::
 
 :::step{type=deep-dive title="Go deeper: GCRA, and storing one number"}
-A token bucket stores two numbers per key: tokens and a time. The **Generic Cell Rate Algorithm** (GCRA), the ATM
-standard's version mentioned in chapter 1, makes exactly the same decisions with **one** number: the **theoretical
+A token bucket stores two numbers per key: tokens and a time. The **Generic Cell Rate Algorithm** (GCRA), which the
+standards of the 1990s networks in chapter 1 use, makes exactly the same decisions with **one** number: the **theoretical
 arrival time**, the moment at which the key's bucket would be full again. Each allowed request pushes that moment
 forward by `1 / rate` seconds; a request is refused if it would push that moment more than `capacity / rate`
 seconds into the future. Some Redis-based limiters use GCRA because one number per key is half the memory and one value to update.
@@ -326,7 +390,8 @@ You can now:
 - explain a token bucket's two numbers: capacity is the biggest burst, rate is the average;
 - refill a bucket lazily from the time since it was last counted, with no timer;
 - work out how long a refused request must wait for the missing tokens;
-- charge requests by the work they ask for, and keep every cost within the capacity.
+- charge requests by the work they ask for, and keep every cost within the capacity;
+- let requests wait in a line of limited length instead of refusing them, and say when that is the better answer.
 
 Next, Part 2, chapter 5: two servers behind a load balancer, and one shared count in Redis.
 :::

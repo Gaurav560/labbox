@@ -53,10 +53,10 @@ local mine = refill(KEYS[1], tonumber(ARGV[1]), tonumber(ARGV[2]))
 local all = refill(KEYS[2], tonumber(ARGV[3]), tonumber(ARGV[4]))
 local wait = 0
 if mine < cost then wait = (cost - mine) / tonumber(ARGV[2]) end
-if all < cost then wait = math.max(wait, (cost - all) / tonumber(ARGV[4])) end
+-- TODO (task global_limit): so far only the key's bucket decides and pays. Everyone's bucket has to
+-- hold enough too, and to pay too: both or neither. When both are short, the longer wait counts.
 if wait == 0 then
   mine = mine - cost
-  all = all - cost
 end
 redis.call('HSET', KEYS[1], 'tokens', mine, 'ts', now)
 redis.call('HSET', KEYS[2], 'tokens', all, 'ts', now)
