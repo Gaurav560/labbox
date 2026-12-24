@@ -1600,6 +1600,18 @@
    "now": "A server that says nothing gets 15 seconds, and the client 20 more. Tried with right servers that wait 12 and 17 seconds before they answer: both pass. A right answer waits no longer than before; one whose server never ends by itself waits 2 seconds more",
    "kind": "check too strict",
    "round": 2
+  },
+  {
+   "where": "chapters/26-observability.md, Eval.java (starter and solution)",
+   "was": "One of the six golden questions wanted the words don't know. The model writes them with a curly apostrophe about once in 25 answers, and then a right answer was counted as wrong and the score fell to 83% (found by the topic check in a recorded run).",
+   "now": "The text is station office, which the system message asks for and 25 of 25 recorded answers have; the lesson tells the trap.",
+   "kind": "stuck"
+  },
+  {
+   "where": "chapters/06-transformers.md:99",
+   "was": "BERT was said to have understood search queries in 2018.",
+   "now": "BERT is from 2018; Google Search uses it since October 2019.",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [

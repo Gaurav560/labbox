@@ -1,0 +1,250 @@
+{
+ "lab": "langchain4j",
+ "topics": [
+  {
+   "topic": "How AI works inside: a neuron, predicting the next word, attention",
+   "before": "covered",
+   "now": "covered",
+   "where": "01-ai-basics.md: Learning a rule from examples; 02-neurons.md: Training: nudge the weights towards the right answer; What one neuron cannot learn, and two layers can; 03-language-models.md: A model that predicts the next word; 06-transformers.md: Attention: which words matter to this word?",
+   "why": ""
+  },
+  {
+   "topic": "Tokens, the context window, token usage and cost",
+   "before": "covered",
+   "now": "covered",
+   "where": "04-tokens.md: Tokens: the pieces a model reads; The context window; 12-usage.md: The receipt: ChatResponse metadata; A season of Setu",
+   "why": ""
+  },
+  {
+   "topic": "Embeddings, embedding stores and search by meaning",
+   "before": "covered",
+   "now": "covered",
+   "where": "05-embeddings.md: Meaning as a list of numbers; Search by meaning; 22-embedding-stores.md: Searching, and what a score means",
+   "why": ""
+  },
+  {
+   "topic": "Calling a model over plain HTTP and with the provider's own SDK",
+   "before": "covered",
+   "now": "covered",
+   "where": "07-raw-http.md: A chat completion is an HTTP POST; Your turn: send the request; 08-openai-sdk.md: Your turn: ask the question",
+   "why": ""
+  },
+  {
+   "topic": "First app with ChatModel: messages, roles, system message",
+   "before": "covered",
+   "now": "covered",
+   "where": "09-first-app.md: Worked example: a model builder; Messages, in LangChain4j; Your turn: give Setu its instructions",
+   "why": ""
+  },
+  {
+   "topic": "Model parameters: temperature, token limit, stop words",
+   "before": "covered",
+   "now": "covered",
+   "where": "10-parameters.md: The usual knobs of a chat model; Hot, cold, and cut short",
+   "why": ""
+  },
+  {
+   "topic": "Reasoning models and reasoning effort",
+   "before": "partly",
+   "now": "covered",
+   "where": "10-parameters.md: One more knob: time to think",
+   "why": "The learner runs one question in several ways, sees guesses become right answers, and meets the price, the limit trap and the lost temperature; there is no task."
+  },
+  {
+   "topic": "Wrong answers: why models make things up, and how facts in the prompt help",
+   "before": "covered",
+   "now": "covered",
+   "where": "11-hallucinations.md: Why models make things up; Your turn: ground the answer in facts; Invented, then grounded",
+   "why": ""
+  },
+  {
+   "topic": "AI Services: a Java interface that calls the model",
+   "before": "covered",
+   "now": "covered",
+   "where": "13-ai-services.md: An interface, and a proxy that implements it; Your turn: let LangChain4j implement Setu",
+   "why": ""
+  },
+  {
+   "topic": "Prompt templates",
+   "before": "covered",
+   "now": "covered",
+   "where": "14-templates.md: Templates inside an AI Service; Your turn: fill the template; Your turn: a template on the station desk",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Prompt techniques: examples in the prompt, chain of thought, self-check",
+   "before": "partly",
+   "now": "covered",
+   "where": "14-templates.md: Two templates at work; 10-parameters.md: One more knob: time to think; 28-workflows.md: A loop with a ceiling; Your turn: the review loop",
+   "why": "Examples in the prompt and steps in the answer are run with and without them, and the review loop is a task; self-check with a second question to the same model is one sentence."
+  },
+  {
+   "topic": "Structured output into Java records",
+   "before": "covered",
+   "now": "covered",
+   "where": "15-structured.md: A record as the return type; Your turn: extract a TripRequest; Your turn: classify with an enum",
+   "why": ""
+  },
+  {
+   "topic": "Checking the model's answer and asking again when it is wrong",
+   "before": "partly",
+   "now": "covered",
+   "where": "25-guardrails.md: Rewriting an answer on its way out; 28-workflows.md: A loop with a ceiling; Your turn: the review loop",
+   "why": "Doubtful: the learner's own review loop scores a reply and has it rewritten until it is good enough; the direct way, a guardrail with reprompt, is code to read with the author's own result."
+  },
+  {
+   "topic": "Streaming answers",
+   "before": "covered",
+   "now": "covered",
+   "where": "16-streaming.md: A streaming model and its three callbacks; Your turn: stream with a handler; Your turn: a streaming AI Service",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Conversation memory, one per user",
+   "before": "covered",
+   "now": "covered",
+   "where": "17-memory.md: ChatMemory: the conversation, kept for you; One memory per passenger: @MemoryId; Your turn: a memory per passenger",
+   "why": ""
+  },
+  {
+   "topic": "Data that survives a restart: pgvector for the index, stored conversations",
+   "before": "partly",
+   "now": "partly",
+   "where": "17-memory.md: A conversation that survives a restart; 22-embedding-stores.md: An index that survives a restart",
+   "why": "Doubtful, close to covered: the conversation and the index are kept in files and both programs are run twice, but pgvector, which the topic names, is only a recipe for the learner's own computer (the author says covered)."
+  },
+  {
+   "topic": "The assistant as a web API with Spring Boot",
+   "before": "covered",
+   "now": "covered",
+   "where": "18-rest-api.md: @AiService: an interface becomes a bean; Your turn: POST /chat; Setu, over HTTP; 30-capstone.md: Your turn: POST /chat with sources",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Tools: the model calls your Java methods",
+   "before": "covered",
+   "now": "covered",
+   "where": "19-tools.md: How a model calls your Java; Your turn: a date tool; Your turn: give Setu its tools; The calendar and the price come from Java",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "A person approves before a tool or an agent acts",
+   "before": "partly",
+   "now": "covered",
+   "where": "19-tools.md: A tool that waits for your yes",
+   "why": "The learner runs a cancellation that waits for y or n and sees both ends; there is no task, and a person who approves inside a workflow of agents is one sentence."
+  },
+  {
+   "topic": "Using an MCP server from Java",
+   "before": "covered",
+   "now": "covered",
+   "where": "20-mcp-client.md: Your turn: connect to the filesystem server; Your turn: two tools, not eighteen; Two tools: the same answer for a quarter of the tokens",
+   "why": ""
+  },
+  {
+   "topic": "Writing your own MCP server in Java",
+   "before": "covered",
+   "now": "covered",
+   "where": "21-mcp-server.md: Your turn: the server; Your turn: the client; What travels between them; Go deeper: servers for real",
+   "why": ""
+  },
+  {
+   "topic": "Loading and splitting documents: text, PDF, Word",
+   "before": "covered",
+   "now": "covered",
+   "where": "23-rag.md: Two halves: indexing and retrieval; Worked example: the ingestor; Your turn: index the rules",
+   "why": "Nothing was lost; loading and splitting are a task with text files, and for PDF and Word the lesson only names the module and the class to put in."
+  },
+  {
+   "topic": "RAG: answers from your own documents, with their sources",
+   "before": "covered",
+   "now": "covered",
+   "where": "23-rag.md: Retrieval in an AI Service; Answers from the rule book; 30-capstone.md: Answers with sources",
+   "why": ""
+  },
+  {
+   "topic": "Better RAG: rewriting the question, choosing the store, re-ranking, several searches",
+   "before": "partly",
+   "now": "partly",
+   "where": "23-rag.md: Go deeper: better RAG; 30-capstone.md: Go deeper: before real passengers",
+   "why": "A follow-up question rewritten before the search has code and the author's measured table, but nobody runs it; choosing the store, re-ranking and several searches are named in two sentences."
+  },
+  {
+   "topic": "Local models, and routing each question to a cheap or a strong model",
+   "before": "covered",
+   "now": "covered",
+   "where": "24-local-models.md: Same interface, different engine; Routing: the right model for each request; Your turn: a local model; Your turn: route by length",
+   "why": "Nothing was lost; the learner runs the routing, but the lab machine has no Ollama, so the local model is a task checked against a stand-in and its real answer is the author's."
+  },
+  {
+   "topic": "Guardrails and prompt injection",
+   "before": "covered",
+   "now": "covered",
+   "where": "25-guardrails.md: Where a guardrail runs; Your turn: a question limit; Your turn: remove phone numbers; One answered, one refused, one cleaned",
+   "why": ""
+  },
+  {
+   "topic": "When the provider fails: timeouts, retries, a fallback answer",
+   "before": "partly",
+   "now": "covered",
+   "where": "18-rest-api.md: When the model does not answer; Go deeper: Setu as a production service",
+   "why": "The learner breaks the model with a limit of 200 ms, reads the two retries in the log and gets a kind sentence with status 503; a second model as the fallback is code to read, and there is no task."
+  },
+  {
+   "topic": "Seeing every call: a listener with tokens and duration",
+   "before": "covered",
+   "now": "covered",
+   "where": "26-observability.md: A listener sees every call; Your turn: count calls and tokens",
+   "why": ""
+  },
+  {
+   "topic": "Metrics, traces and a dashboard",
+   "before": "partly",
+   "now": "partly",
+   "where": "26-observability.md: From logs to traces to evals; Go deeper: observability for real; 18-rest-api.md: Go deeper: Setu as a production service",
+   "why": "The Micrometer listener has one paragraph and traces stand only in the history; nothing is measured, traced or shown on a dashboard."
+  },
+  {
+   "topic": "Evaluation: a golden set, a second model as judge",
+   "before": "covered",
+   "now": "covered",
+   "where": "26-observability.md: Testing an app whose answers change; Your turn: the golden set; A score, a bill, and a regression caught; Go deeper: observability for real",
+   "why": "Checked at random: read again, nothing was lost."
+  },
+  {
+   "topic": "Automated tests with a fake model (JUnit, mocks)",
+   "before": "partly",
+   "now": "covered",
+   "where": "26-observability.md: Unit tests that cost nothing",
+   "why": "Two JUnit tests with a fake model run in the lab, one is broken on purpose and a third is added (its code is given); there is no task."
+  },
+  {
+   "topic": "Agents and workflows: in sequence, by condition, in a loop, in parallel",
+   "before": "covered",
+   "now": "covered",
+   "where": "27-agents.md: A sequence: one agent after another; 28-workflows.md: Four workflow shapes; Worked example: two checks at once; Routing with conditions; A loop with a ceiling",
+   "why": ""
+  },
+  {
+   "topic": "A supervisor agent that chooses the next agent",
+   "before": "covered",
+   "now": "covered",
+   "where": "29-supervisor.md: How a supervisor plans; Your turn: the supervisor",
+   "why": ""
+  },
+  {
+   "topic": "Agents in production: skills, agents on other servers (A2A), saving state and carrying on after a crash",
+   "before": "partly",
+   "now": "partly",
+   "where": "29-supervisor.md: Go deeper: supervisors safely",
+   "why": "The lowest kind of partly: agents on other servers (A2A) are one sentence, as before the repair; skills, saved state and carrying on after a crash are in no chapter."
+  },
+  {
+   "topic": "Pictures and speech as input",
+   "before": "elsewhere",
+   "now": "missing",
+   "where": "13-ai-services.md: Go deeper: what else an AI Service method can take and return",
+   "why": "No chapter takes a picture or speech as input: only names such as ImageContent and ImageModel stand in Go deeper steps, and no lesson names a LabBox course for it."
+  }
+ ]
+}

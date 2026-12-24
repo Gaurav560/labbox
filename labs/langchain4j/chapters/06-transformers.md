@@ -96,7 +96,8 @@ The transformer, as drawn after the 2017 paper: layers of attention and feed-for
 
 Transformers trained far faster than recurrent networks on graphics cards, and they kept getting better as they got
 bigger. In **2018** OpenAI trained one to predict the next word over thousands of books and called it a **Generative
-Pre-trained Transformer**: GPT. Google's BERT, the same year, used transformers to understand search queries.
+Pre-trained Transformer**: GPT. Google's BERT, from the same year, was a transformer for reading text. Since October 2019 it has
+helped Google Search understand what people type.
 
 :::solved
 **Every word sees every word.** Attention removed the bottleneck of reading in order. A transformer can relate the last

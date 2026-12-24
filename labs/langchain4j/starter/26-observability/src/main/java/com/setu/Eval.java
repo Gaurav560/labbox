@@ -15,7 +15,7 @@ public final class Eval {
             new Golden("On which day does the Konkan Breeze not run?", "Tuesday"),
             new Golden("When does the Monsoon Mail reach Karjat?", "18:40"),
             new Golden("Does a child of 10 pay the full fare?", "station office"),
-            new Golden("Is there wifi on the Ghat Express?", "don't know"));
+            new Golden("Is there wifi on the Ghat Express?", "station office"));
 
     private Eval() {
     }

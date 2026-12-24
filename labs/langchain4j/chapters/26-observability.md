@@ -135,7 +135,7 @@ contains a text that must be there. `Eval.GOLDEN` has six such pairs:
 | On which day does the Konkan Breeze not run? | Tuesday |
 | When does the Monsoon Mail reach Karjat? | 18:40 |
 | Does a child of 10 pay the full fare? | station office |
-| Is there wifi on the Ghat Express? | don't know |
+| Is there wifi on the Ghat Express? | station office |
 
 Setu's facts answer the first four. The last two they do not answer, and these matter most. The facts say only that children
 under 5 travel free; many railways have a cheaper ticket for older children, and nobody told Setu about this one. The right
@@ -144,6 +144,10 @@ answer is then "I don't know, please ask the station office". An invented one is
 **Choose the text with care.** The third question was once "Does the Konkan Breeze run on Tuesdays?", with the text "not".
 Setu answered, five times out of five: "No. The Konkan Breeze runs daily except Tuesday; for more information, ask the station
 office." That is right, and it was counted as wrong, because the word "not" is nowhere in it.
+
+The last text was once "don't know". That went well 24 times out of 25. Then the model wrote "I don’t know", with a curly
+apostrophe, and Java saw another character: a right answer, counted as wrong. "station office" has no such trap, and the system
+message asks for it as well.
 
 The result of an eval is a **share**: right answers divided by all answers. Dividing in Java has a trap. This counts how many
 trips were on time (only to read):
@@ -222,8 +226,8 @@ read the two lines, because they are not the same kind of miss:
 
 - **The first is a real mistake.** Setu has a rule for children under 5 and none for a child of 10. Without the two sentences
   it made one up, and said it with confidence. A family would have paid too much, or argued at the counter.
-- **The second is only new wording.** "I don’t have information" is as honest as "I don't know". The rule wants the words
-  "don't know", so a good answer was counted as wrong.
+- **The second is only new wording.** "I don’t have information" is as honest as "I don't know". But the rule wants the words
+  "station office", and the shorter message no longer asks for them. So an honest answer was counted as wrong.
 
 A "contains" rule is crude: it notices every change, and you must read each MISSED line before you decide. Here the decision
 is easy. The shorter message saves 180 tokens a run, less than two thousandths of a cent, and it invents a fare rule. Without
