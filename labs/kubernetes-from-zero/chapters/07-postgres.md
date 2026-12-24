@@ -9,10 +9,9 @@ whatever happens, and a careful **order** when there are several copies (start t
 Kubernetes has an object made for exactly that: the **StatefulSet**.
 
 :::tip
-**This chapter starts** with the API, the feed and a Redis that remembers, and with the class `busboard-retain`, as chapter
-6 left them. On a machine without them (after Reset lab, or when you open this chapter first) the page makes them for you,
-in a minute or two. To put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 7`. Your files in
-`/workspace` stay.
+**This chapter starts** with the API, the feed and a Redis that remembers, and with the class `busboard-retain`, as chapter 6 left
+them. Did you skip chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of chapter
+6 still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 7`. Your files in `/workspace` stay.
 :::
 
 :::mission
@@ -371,7 +370,7 @@ A normal Service has a name too, but it spreads connections over all its pods. W
 :::question
 You scale the StatefulSet `db` to 3. What do you get?
 :::
-- [x] Three separate Postgres servers, each with an empty disk of its own
+- [x] Three separate Postgres servers, each with a disk of its own
 - [ ] One Postgres cluster, with a primary and two copies of its data
 - [ ] An error, because the claim `data-db-0` can only be used once
 :::explain

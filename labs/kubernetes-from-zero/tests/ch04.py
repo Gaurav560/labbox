@@ -1,7 +1,7 @@
 """Chapter 4: the api Service and its endpoints, Redis reached by name once its Service selects it, and a NodePort."""
 import time
 
-from common import Fail, http_get, is_ready, items, need, pods_of, probe
+from common import Fail, http_get, is_ready, items, label_slip, need, pods_of, probe
 
 LABELS = {"app.kubernetes.io/part-of": "busboard"}
 
@@ -33,7 +33,9 @@ def api_service(here: str) -> str:
     sel = svc["spec"].get("selector") or {}
     want = {**LABELS, "app.kubernetes.io/component": "api"}
     if sel != want:
-        raise Fail("The Service api must select the API's pods by Busboard's two labels.", expected=want, actual=sel)
+        slip = label_slip(sel, want)
+        raise Fail("The Service api must select the API's pods by Busboard's two labels. "
+                   + (f"Its selector {slip}." if slip else "Its selector names more than these two."), expected=want, actual=sel or "no selector")
     ports = svc["spec"].get("ports", [])
     if not any(p.get("port") == 80 and str(p.get("targetPort")) in ("8080", "http") for p in ports):
         raise Fail("The Service api should take port 80 and send it to the pods' port 8080.", expected="80 -> 8080",

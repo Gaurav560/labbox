@@ -9,9 +9,9 @@ goes home. That is the **HorizontalPodAutoscaler** (HPA), and the measurement it
 chapter 11.
 
 :::tip
-**This chapter starts** with Busboard as chapter 12 left it: two copies of API 1.2.0, each with a request of 50m CPU. On a
-machine without Busboard the page builds it first, in a minute or two. To start this chapter again at any time:
-`bash /lab/setup/busboard.sh 13`. Your files in `/workspace` stay.
+**This chapter starts** with Busboard as chapter 12 left it: two copies of API 1.2.0, each with a request of 50m CPU. Did you skip
+chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of chapter 12 still open? Then
+put the cluster to this start yourself: `bash /lab/setup/busboard.sh 13`. Your files in `/workspace` stay.
 :::
 
 :::mission

@@ -1,0 +1,11 @@
+# A pod whose image comes from a registry with a password (chapter 16).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: private-clock
+  namespace: default
+spec:
+  containers:
+    - name: clock
+      image: localhost:5000/depot/clock:1.0
+      command: ["sh", "-c", "while true; do date; sleep 5; done"]

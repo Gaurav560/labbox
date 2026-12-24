@@ -100,6 +100,11 @@ months: 1.37.0 on 26 August 2026, 1.38.0 on 16 December 2026. Distributions such
 this page was written, k3s had no finished 1.38 yet, so this machine runs the newest 1.37. You lose nothing by it:
 every minor version gets fixes for about fourteen months (1.37 until 28 October 2027), and the certification exams (CKA
 and CKAD) ran on 1.37 in December 2026. Where 1.38 treats something in this course differently, the lesson says so.
+
+**Do you want a cluster on your own computer, too?** This course does not need one. If you like to practise outside this page: with
+Docker, `kubectl` and a small free program named **kind** on your computer, `kind create cluster` gives you a cluster in a minute or
+two, and `kind delete cluster` throws it away. The last chapter shows how to install all that on each system, how to get more than one
+node, and how to bring your own images in.
 :::
 
 :::step{type=try title="Build Busboard's images"}

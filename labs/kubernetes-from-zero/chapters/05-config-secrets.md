@@ -12,10 +12,10 @@ things like tokens and passwords. This chapter moves Busboard's settings and the
 feed into a real Deployment that writes to the shared Redis.
 
 :::tip
-**This chapter starts** with the API (two copies), Redis, their Services and chapter 2's prototypes in the namespace
-`busboard`, as chapter 4 left them. On a machine without them (after Reset lab, or when you open this chapter first) the
-page makes them for you, in a minute or two. To put the cluster back to this start at any time:
-`bash /lab/setup/busboard.sh 5`. Your files in `/workspace` stay.
+**This chapter starts** with the API (two copies), Redis, their Services and chapter 2's prototypes in the namespace `busboard`, as
+chapter 4 left them. Did you skip chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a
+task of chapter 4 still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 5`. Your files in
+`/workspace` stay.
 :::
 
 :::mission
@@ -203,10 +203,10 @@ after 71 s: the file says 3
 env=5 file=3
 ```
 
-The file followed after about a minute: the kubelet looks at each pod's ConfigMaps about once a minute, so it can take
-a little less or up to two minutes on your machine. The environment never follows. So a program that reads its settings
-from the environment, like Busboard's API, needs **new pods** to see a change. `kubectl rollout restart` makes them,
-with the same rolling replacement as any update:
+The file followed after about a minute, because the kubelet looks at each pod's ConfigMaps about once a minute. On your
+machine it can take up to two minutes, or no time at all, when the kubelet happens to look just then. The environment never
+follows. So a program that reads its settings from the environment, like Busboard's API, needs **new pods** to see a change.
+`kubectl rollout restart` makes them, with the same rolling replacement as any update:
 
 ```bash run
 kubectl exec -n busboard deploy/api -- printenv BOARD_REFRESH_S
@@ -269,8 +269,10 @@ NAME        TYPE     DATA   AGE
 gate-code   Opaque   1      0s
 ```
 
-`generic` makes the type `Opaque` (any data). `--from-file=KEY=PATH` stores the contents of the file at `PATH` under the
-name `KEY`: here the key is `code`. Now look at what is stored, and turn it back:
+`generic` makes the type `Opaque` (any data). Two other types have a fixed shape: `kubectl create secret tls` for a certificate
+with its key, and `kubectl create secret docker-registry` for the login to an image registry (chapter 16 uses one).
+`--from-file=KEY=PATH` stores the contents of the file at `PATH` under the name `KEY`: here the key is `code`. Now look at what is
+stored, and turn it back:
 
 ```bash run
 kubectl get secret gate-code -n busboard -o yaml
@@ -310,13 +312,53 @@ can reverse it with one command, as you just did. So what does a Secret really p
 | The token in a manifest in git | gone: the Secret is created from a file you keep out of git (or by a tool, below) |
 | Anyone who can read **pods** sees it | gone: pods only name the Secret; `kubectl get pod -o yaml` shows `secretName: feed-token`, not the token |
 | Anyone who can read **Secrets** in the namespace | can read it: access rules (RBAC, chapter 16) must keep `get secrets` to the few who need it |
-| Someone who copies the cluster's database files | can read it, unless the cluster has **encryption at rest** switched on (an API server setting; managed clouds offer it, often by default) |
+| Someone who gets at the cluster's own database | can read it, unless **encryption at rest** is switched on (you will see it below) |
 | The token on the node's disk | not there: the kubelet keeps Secret volumes in memory (`tmpfs`), never on disk |
 
-In production, teams usually go one step further and keep the real values in a secret manager (HashiCorp Vault, AWS
-Secrets Manager, Google Secret Manager), with a controller such as the External Secrets Operator copying them into
-Kubernetes Secrets, or commit only encrypted versions with a tool like Sealed Secrets. The pod side, which you write
-next, stays exactly the same.
+**Look at the fourth row yourself.** The cluster keeps every object in a small database, a file on this machine's disk (chapter 1).
+Only root may open it. But you may start containers with the Docker of this node, and a container can be given any folder of
+the node:
+
+```bash run
+docker run -q --rm -v /var/lib/rancher/k3s/server/db:/store:ro busybox:1.37 sh -c "cat /store/state.db /store/state.db-wal | strings | grep -m1 -A11 'secrets/busboard/gate-codek8s'"
+```
+
+```text
+/registry/secrets/busboard/gate-codek8s
+Secret
+	gate-code
+busboard"
+*$47ff214c-ddce-4691-aec6-cf982a3bccd42
+kubectl-create
+Update
+FieldsV1:-
++{"f:data":{".":{},"f:code":{}},"f:type":{}}B
+code
+north-gate-7719
+Opaque
+```
+
+There it stands, not even in base64, without a single question to the API server and its access rules. (That is also why the right to use
+a node's Docker counts as full power over the node.) **Encryption at rest** closes this hole: the API server encrypts Secrets before it
+writes them into its database. On k3s it is an option for the start of the server, `--secrets-encryption`. The administrator of a cluster can ask
+whether it is on. On this machine the answer is no:
+
+```text
+# k3s secrets-encrypt status
+Encryption Status: Disabled, no configuration file found
+```
+
+Managed clusters encrypt this store for you, or offer it as a setting. Ask before you put the first real password in.
+
+The other question is where the **real values** live, when they must not be in git. Three tools are common, and each has its case:
+
+| Tool | What is in git | Who turns it into a Secret | Take it when |
+|---|---|---|---|
+| **External Secrets Operator** | only the name of a value | a controller in the cluster. It fetches the value from a secret manager (AWS Secrets Manager, Google Secret Manager, HashiCorp Vault) and keeps the Secret up to date | your company has a secret manager, or several clusters need the same values |
+| **Sealed Secrets** | the whole Secret, encrypted for one cluster | a controller in that cluster. Nobody else has the key | everything has to be in git, and you want no other service |
+| **SOPS** | any YAML, JSON or `.env` file, with its values encrypted | whoever holds the key: usually your pipeline, just before it applies the file | you have more than Kubernetes files to protect |
+
+The pod side, which you write next, stays exactly the same with all of them: at the end there is a Secret.
 
 The gate's code came back with a line break at its end, because the file had one. A program that reads a Secret's file
 has to remove it, as Busboard's feed does. Clean up the practice Secret and its file:
@@ -355,6 +397,10 @@ spec:
 The program finds its password in `/run/index/password`. `defaultMode: 0440` is octal, as in `chmod 440`; `0400` would let
 only the owner read. Without a `defaultMode`, Secret files get `0644`: readable by every user in the container. (YAML
 reads `0440` as octal because of the leading zero. JSON has no octal numbers, so there you would write `288`.)
+
+Who is the **owner** of these files? Always root. So `0400` is right as long as the program itself runs as root, and that is
+what Busboard's feed does today. A program with a user of its own cannot open such a file at all, which is the usual surprise
+with this setting. Chapter 17 gives the feed a user of its own, and there the permission changes, too.
 :::
 
 :::step{type=try title="The feed without its Secret"}
@@ -373,7 +419,8 @@ feed-875f6d8f4-6scgw   0/1     CrashLoopBackOff   1 (9s ago)   12s
 feed: no GPS provider token at /etc/feed/feed_token: give the container the feed_token secret
 ```
 
-The feed refuses to run without its token: the crash loop of chapter 2, as intended.
+The feed refuses to run without its token: the crash loop of chapter 2, as intended. (`Running` or `Error` in place of
+`CrashLoopBackOff`? Then you looked in the second between two starts. Ask again a few seconds later.)
 
 The command found the right pod by asking for the **newest** pod with the feed's labels. Here is why it did not simply use
 `deploy/feed`:
@@ -487,7 +534,7 @@ Two smaller additions are worth knowing. **Immutable** ConfigMaps and Secrets (`
 2021) can never be changed, only replaced; the kubelet stops watching them, which saves the API server a great deal
 of work on large clusters, and a bad edit can no longer reach running pods. And the habit of putting a hash of the
 config into the pod template, so that a config change rolls out new pods by itself, became standard in tools like
-Helm and Kustomize (chapters 21 and 22): Kustomize names its generated ConfigMaps with a hash suffix for exactly that
+Kustomize and Helm (chapters 21 and 22): Kustomize names its generated ConfigMaps with a hash suffix for exactly that
 reason.
 :::
 
@@ -525,6 +572,7 @@ You can now:
 - predict what follows a ConfigMap change (mounted files, after about a minute) and what does not (environment
   variables, `subPath` files), and roll out new pods with `kubectl rollout restart`;
 - create a Secret from a file, read it back, and explain what base64, RBAC and encryption at rest each protect;
+- say when to take the External Secrets Operator, Sealed Secrets or SOPS to keep the real values out of git;
 - mount a Secret as a read-only file with `defaultMode: 0400`, and keep secrets out of environment variables;
 - explain how the `..data` link lets a Secret or ConfigMap file change in one step;
 - spot two objects sharing one Deployment's labels, and why `kubectl logs deploy/...` may then show the wrong pod.

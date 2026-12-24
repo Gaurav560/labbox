@@ -8,14 +8,14 @@ empty, the format unreadable, the password wrong, the job silently failing every
 Busboard's backup a nightly Kubernetes job, then proves it the only way that counts.
 
 :::tip
-**This chapter starts** with the whole board, the database with its six stops, and the autoscaler of chapter 13. On a machine
-without Busboard the page builds it first, in a minute or two. To start this chapter again at any time:
-`bash /lab/setup/busboard.sh 14`. Your files in `/workspace` stay.
+**This chapter starts** with the whole board, the database with its six stops, and the autoscaler of chapter 13. Did you skip
+chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of chapter 13 still open? Then
+put the cluster to this start yourself: `bash /lab/setup/busboard.sh 14`. Your files in `/workspace` stay.
 :::
 
 :::mission
-Schedule a nightly `pg_dump` as a CronJob, run it now instead of waiting for 2 am, and restore the dump into a scratch
-database whose row counts must match the live one.
+Correct an old CronJob file that this cluster refuses, schedule a nightly `pg_dump`, run it now instead of waiting for 2 am, and
+restore the dump into a scratch database whose row counts must match the live one.
 :::
 :::
 
@@ -92,6 +92,73 @@ kubectl delete cronjob tick -n busboard
 ```text
 cronjob.batch "tick" deleted from busboard namespace
 ```
+:::
+
+:::step{type=try title="A file that is too old for this cluster" file="14-backups/practice/old-cronjob.yaml" line="2"}
+Often you will not write such a file from nothing. You will find one: in a blog, in an old repository, in the answer of an AI
+assistant that has read both. Some of them are too old for today's cluster. `14-backups/practice/old-cronjob.yaml` begins the way every
+CronJob did until 2021. Try it:
+
+```bash run
+kubectl apply -f /workspace/14-backups/practice/old-cronjob.yaml
+```
+
+```text
+error: resource mapping not found for name: "night-check" namespace: "default" from "/workspace/14-backups/practice/old-cronjob.yaml": no matches for kind "CronJob" in version "batch/v1beta1"
+ensure CRDs are installed first
+```
+
+The server knows the kind `CronJob`, but not in the version `batch/v1beta1`. (The second line of the message is only a guess, and here
+it leads nowhere. Chapter 23 shows when it is right.) A beta version of the API is a trial, as chapter 1 said. When the final version is
+there, the beta is served for another nine months or three minor releases, whichever is longer, and then it goes. This one went with
+Kubernetes 1.25, in 2022.
+
+What to write instead, your own cluster can tell you. The first command lists all kinds of a group with their version. The second
+explains one kind, and begins with its version, too:
+
+```bash run
+kubectl api-resources --api-group=batch; kubectl explain cronjob | head -3
+```
+
+```text
+NAME       SHORTNAMES   APIVERSION   NAMESPACED   KIND
+cronjobs   cj           batch/v1     true         CronJob
+jobs                    batch/v1     true         Job
+GROUP:      batch
+KIND:       CronJob
+VERSION:    v1
+```
+
+**Now you.** Correct the version in the file. Then apply it again, and take the CronJob away at once:
+
+```bash run
+kubectl apply -f /workspace/14-backups/practice/old-cronjob.yaml; kubectl delete cronjob night-check -n default --ignore-not-found
+```
+
+```text
+cronjob.batch/night-check created
+cronjob.batch "night-check" deleted from default namespace
+```
+
+One word was enough, because no field has changed between these two versions. With other kinds, fields got new names or places, too.
+`kubectl explain cronjob.spec` lists today's fields, and the page *Deprecated API Migration Guide* in the Kubernetes documentation
+names every version that is gone, with what changed.
+
+A cluster warns for a long time before it takes something away. One old kind is in that phase right now:
+
+```bash run
+kubectl get endpoints web -n busboard
+```
+
+```text
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME   ENDPOINTS          AGE
+web    10.252.0.53:8080   2m2s
+```
+
+It still answers, and it says what to use instead (chapter 4 did). So read the warnings of kubectl, and correct your files **before** the
+cluster gets a new version: afterwards they are refused. What is already in the cluster stays: the server keeps old objects, and hands
+them out in the new version.
 :::
 
 :::step{type=concept title="What the backup does"}
@@ -336,6 +403,7 @@ You can now:
 - write a CronJob with a schedule, a time zone, a concurrency policy and history limits, and a Job template with
   retries and a deadline;
 - run a CronJob now with `kubectl create job --from=cronjob/...`, to test it;
+- move a file with an API version that is gone (`no matches for kind`) to the one that your cluster serves;
 - back up Postgres with `pg_dump -Fc` to a claim of its own, and keep only the newest dumps;
 - restore a dump into a scratch database with `pg_restore`, and compare it with the live one;
 - explain why a backup counts only once it has been restored (GitLab, 2017).

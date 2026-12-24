@@ -10,15 +10,15 @@ API copy", "never take the database down on purpose". It also lets you say where
 most, and how long each gets to stop cleanly.
 
 :::tip
-**This chapter starts** with the board of chapter 18, with all of its doors closed but the needed ones. On a machine without
-Busboard the page builds it first, in two or three minutes. To start this chapter again at any time:
-`bash /lab/setup/busboard.sh 19`. Your files in `/workspace` stay.
+**This chapter starts** with the board of chapter 18, with all of its doors closed but the needed ones. Did you skip chapters, or is
+this a new machine? Then the page adds what is missing, in one to four minutes. Is a task of chapter 18 still open? Then put the
+cluster to this start yourself: `bash /lab/setup/busboard.sh 19`. Your files in `/workspace` stay.
 :::
 
 :::mission
-Protect Busboard against planned disruptions with budgets, watch a drain stop in front of the database, give the API time for a
-clean stop, make it spread across nodes without breaking on this one-node cluster, and give the database the highest priority
-in Busboard.
+Protect Busboard against planned disruptions with budgets, watch a drain stop in front of the database, and give the API time for a
+clean stop. Choose a node by its label, and run one pod on every node. Then make the API spread across nodes without breaking on
+this one-node cluster, and give the database the highest priority in Busboard.
 :::
 :::
 
@@ -192,10 +192,35 @@ Postgres on purpose (`kubectl scale statefulset/db --replicas=0`), and start the
 A dry run evicts nobody, so every question finds two ready API pods, and both of them get a yes. In a real drain the second one
 would wait until there is a new pod on another node, as in the table above.
 
-(Two words in the command: `--ignore-daemonsets` leaves the pods of **DaemonSets** alone. A DaemonSet is the controller for programs that every
-node needs once, like a log collector: it runs one pod on each node, so there is no other place for that pod. And `--delete-emptydir-data`
-agrees that the `emptyDir`s of evicted pods are lost. After the maintenance of a real node, `kubectl uncordon <node>` opens it again. A dry run
-changes nothing, so `lab` was never closed.)
+(Two words in the command: `--ignore-daemonsets` leaves pods alone that belong to a node and have no other place to go; you will make
+one yourself in a moment. And `--delete-emptydir-data` agrees that the `emptyDir`s of evicted pods are lost. After the maintenance of a
+real node, `kubectl uncordon <node>` opens it again. A dry run changes nothing, so `lab` was never closed.)
+
+**An upgrade of the cluster is a row of drains.** Kubernetes brings out a new minor version about three times a year, and repairs only the
+newest three. So every cluster has to move up regularly, always in the same order:
+
+1. **The control plane first**, one minor version at a time: from 1.37 to 1.38, and never straight to 1.39.
+2. **Then the nodes, one after the other**: drain it, give it the new kubelet or replace it by a new node, open it again. Old and new nodes
+   get along in the meantime: a kubelet may be up to three minor versions older than the API server.
+3. **Then the clients**, such as `kubectl`, which should be at most one minor version away from the server.
+
+This command shows where your cluster stands:
+
+```bash run
+kubectl version; kubectl get nodes
+```
+
+```text
+Client Version: v1.37.4
+Kustomize Version: v5.8.1
+Server Version: v1.37.4+k3s1
+NAME   STATUS   ROLES           AGE   VERSION
+lab    Ready    control-plane   18m   v1.37.4+k3s1
+```
+
+Here all of it is one program, k3s, so one new k3s is the whole upgrade. In a managed cluster the provider upgrades the control plane,
+and drains and replaces the nodes for you. What stays your work in every cluster are the three things that make it harmless: more than one
+copy, budgets as above, and files without API versions that the next release no longer serves (chapter 14).
 :::
 
 :::step{type=concept title="Where pods run"}
@@ -209,6 +234,7 @@ The scheduler places each pod on a node that fits its requests (chapter 11). You
 | **taints** and **tolerations** | a node repels pods, except those that tolerate it | dedicated nodes, maintenance |
 | **PriorityClass** | how important a pod is: schedule it first, and evict lower ones to make room (**preemption**) | databases, system components |
 | **topologySpreadConstraints** | spread pods evenly across zones or nodes | large services |
+| **DaemonSet** (instead of a Deployment) | one pod on every node | log collectors, parts of the network |
 
 Each affinity rule comes in two strengths. `requiredDuringScheduling...` is a hard rule: if no node fits, the pod waits.
 `preferredDuringScheduling...` is a wish, with a weight from 1 to 100: honoured when possible. The end of the name,
@@ -244,10 +270,65 @@ A hard rule has the same term, without a weight around it:
 ```
 :::
 
-:::step{type=try title="A node that pushes pods away" file="19-disruptions/practice/visitors.yaml" line="2-27"}
-A **taint** works the other way round: the node pushes pods away, except those with a matching **toleration**. The practice file has
-two pods. `visitor` is an ordinary pod; `cleaner` tolerates the taint of a node under maintenance. Taint your node, and let them
-knock:
+:::step{type=try title="Pods that ask, and a node that pushes away" file="19-disruptions/practice/pickers.yaml" line="1-26"}
+The simplest of these tools is `nodeSelector`: a list of labels that a node must have. The practice file has two such pods.
+`wants-ssd` asks for a node with the label `disk: ssd`, and `wants-tape` for one with `disk: tape`:
+
+```yaml
+spec:
+  nodeSelector:
+    disk: ssd
+  containers: ...
+```
+
+Give your node the first label, and nobody the second:
+
+```bash run
+kubectl label node lab disk=ssd && kubectl apply -f /workspace/19-disruptions/practice/pickers.yaml && sleep 6; kubectl get pods wants-ssd wants-tape -n default; kubectl describe pod wants-tape -n default | tail -1
+```
+
+```text
+node/lab labeled
+pod/wants-ssd created
+pod/wants-tape created
+NAME         READY   STATUS    RESTARTS   AGE
+wants-ssd    1/1     Running   0          6s
+wants-tape   0/1     Pending   0          6s
+  Warning  FailedScheduling  6s    default-scheduler  0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+```
+
+One runs. The other is **Pending**, and will be until some node has that label. The reason stands at the end of `kubectl describe
+pod`: `didn't match Pod's node affinity/selector`. Now give the node a tape drive instead of the SSD, as far as labels go:
+
+```bash run
+kubectl label node lab disk=tape --overwrite && sleep 6; kubectl get pods wants-ssd wants-tape -n default; kubectl delete -f /workspace/19-disruptions/practice/pickers.yaml --grace-period=1; kubectl label node lab disk-
+```
+
+```text
+node/lab labeled
+NAME         READY   STATUS    RESTARTS   AGE
+wants-ssd    1/1     Running   0          12s
+wants-tape   1/1     Running   0          12s
+pod "wants-ssd" deleted from default namespace
+pod "wants-tape" deleted from default namespace
+node/lab unlabeled
+```
+
+Both run. `wants-ssd` was not sent away when its label went: the scheduler reads labels when it looks for a place, and never again.
+
+A **taint** works the other way round: the node pushes pods away, except those with a matching **toleration**. In
+`practice/visitors.yaml`, `visitor` is an ordinary pod, and `cleaner` tolerates the taint of a node under maintenance:
+
+```yaml
+spec:
+  tolerations:
+    - key: maintenance
+      operator: Equal
+      value: planned
+      effect: NoSchedule
+```
+
+Taint your node, and let them knock:
 
 ```bash run
 kubectl taint nodes lab maintenance=planned:NoSchedule && kubectl apply -f /workspace/19-disruptions/practice/visitors.yaml && sleep 8; kubectl get pods visitor cleaner -n default; kubectl get pod visitor -n default -o jsonpath="{.status.conditions[?(@.type=='PodScheduled')].message}{'\n'}"
@@ -276,14 +357,68 @@ kubectl taint nodes lab maintenance=planned:NoSchedule- && sleep 8; kubectl get 
 ```text
 node/lab untainted
 NAME      READY   STATUS    RESTARTS   AGE
-visitor   1/1     Running   0          16s
-cleaner   1/1     Running   0          16s
+visitor   1/1     Running   0          17s
+cleaner   1/1     Running   0          17s
 pod "visitor" deleted from default namespace
 pod "cleaner" deleted from default namespace
 ```
 
 The visitor did not have to be started again. A Pending pod waits for a node that takes it, and the scheduler tries again whenever
 something changes.
+:::
+
+:::step{type=try title="One copy on every node: a DaemonSet" file="19-disruptions/practice/log-collector.yaml" line="3-41"}
+Some programs belong to the node and not to an application: a log collector, a program that measures the node, a part of the
+network. Every node needs exactly one of them, also a node that joins next month. No number of `replicas` says that. The object
+for it is the **DaemonSet**.
+
+`practice/log-collector.yaml` is one: a program that looks into the folder where the node keeps the logs of its containers. The
+file looks like a Deployment's, with two differences. There is no `replicas`, because the number of nodes is the number of pods. And
+the volume is a `hostPath`, a folder of the node itself:
+
+```yaml
+      volumes:
+        - name: logs
+          hostPath:
+            path: /var/log/pods
+```
+
+Start it, and look at what it found. Then delete its pod, and see what happens:
+
+```bash run
+kubectl apply -f /workspace/19-disruptions/practice/log-collector.yaml && kubectl rollout status daemonset/log-collector -n default --timeout=60s; kubectl get daemonset -A; sleep 2; kubectl logs daemonset/log-collector -n default | head -4
+kubectl delete pod -n default -l app=log-collector --grace-period=1; sleep 4; kubectl get pods -n default -l app=log-collector
+```
+
+```text
+daemonset.apps/log-collector created
+Waiting for daemon set "log-collector" rollout to finish: 0 of 1 updated pods are available...
+daemon set "log-collector" successfully rolled out
+NAMESPACE     NAME                     DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR   AGE
+default       log-collector            1         1         1       1            1           <none>          2s
+kube-system   svclb-traefik-c3796c69   1         1         1       1            1           <none>          15m
+lab keeps the logs of these pods:
+     10 busboard
+      3 default
+      5 kube-system
+pod "log-collector-8t7ws" deleted from default namespace
+NAME                  READY   STATUS    RESTARTS   AGE
+log-collector-lf7hz   1/1     Running   0          4s
+```
+
+The collector counts the pods of each namespace that have a folder with logs on this node. (One that was deleted a moment ago can still
+be among them.)
+
+One node, so `DESIRED` is 1. On a cluster of fifty nodes the same file runs fifty pods, and the fifty-first comes by itself with the
+next node. The deleted pod was back within seconds, on the same node: that is the promise of a DaemonSet, and the reason why a drain
+leaves its pods alone. (The other one in the list belongs to k3s. It keeps ports 80 and 443 of the node open for Traefik, chapter 15.)
+
+The collector lives in `default`, and not in `busboard`, for a reason that you know from chapter 17: a folder of the node is one of
+the things that the level `restricted` refuses. Whoever may mount folders of the node can read much more than logs.
+
+```bash run
+kubectl delete -f /workspace/19-disruptions/practice/log-collector.yaml
+```
 :::
 
 :::step{type=concept title="Who goes first"}
@@ -437,7 +572,10 @@ You can now:
 - write PodDisruptionBudgets with `minAvailable` and `maxUnavailable`, and read `ALLOWED DISRUPTIONS`;
 - run a drain as a dry run, and read why it stops at a protected pod;
 - set `terminationGracePeriodSeconds` with the stopping sequence in mind;
-- steer scheduling with affinity, anti-affinity, taints and tolerations, and know required from preferred;
+- say how a cluster is upgraded: the control plane first, then drained nodes one by one, one minor version at a time;
+- steer scheduling with node labels and `nodeSelector`, affinity and anti-affinity, taints and tolerations, and know required from
+  preferred;
+- run one pod on every node with a DaemonSet;
 - give a workload a PriorityClass, and know that priority is fixed when a pod is created.
 
 That completes Part 4: exposed and protected. Next, chapter 20 opens Part 5: seeing what the cluster does, with logs,

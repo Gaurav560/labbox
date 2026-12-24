@@ -3,7 +3,7 @@ import json
 import time
 import uuid
 
-from common import Fail, get, kubectl, need
+from common import Fail, get, kubectl, label_slip, need
 
 
 def _hpa() -> dict:
@@ -34,11 +34,12 @@ def api_hpa(here: str) -> str:
     window = spec.get("behavior", {}).get("scaleDown", {}).get("stabilizationWindowSeconds")
     if window != 30:
         said = "nothing about it, so five minutes count" if window is None else f"{window} seconds"
-        raise Fail("Before it removes copies, the autoscaler should look back 30 seconds. The file says " + said + ".",
+        raise Fail("Before it removes copies, the autoscaler should look back 30 seconds. The one in the cluster says " + said + ".",
                    expected="30 seconds", actual=window if window is not None else "none")
     labels = h["metadata"].get("labels", {})
-    if labels.get("app.kubernetes.io/part-of") != "busboard" or not labels.get("app.kubernetes.io/component"):
-        raise Fail("The autoscaler has not got Busboard's two labels, so `kubectl get all -l app.kubernetes.io/part-of=busboard` would miss it.",
+    slip = label_slip(labels, {"app.kubernetes.io/part-of": "busboard"}) or ("" if labels.get("app.kubernetes.io/component") else "has no label app.kubernetes.io/component")
+    if slip:
+        raise Fail(f"The autoscaler {slip}. Everything of Busboard carries the two labels, so that one command finds it all (`-l app.kubernetes.io/part-of=busboard`).",
                    expected="part-of and component", actual=labels or "no labels")
     for _ in range(45):
         cur = (get("hpa", "api") or {}).get("status", {}).get("currentMetrics") or []

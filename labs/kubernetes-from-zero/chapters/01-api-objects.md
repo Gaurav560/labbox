@@ -9,13 +9,14 @@ how you ask it things, how you change things through it) you understand how ever
 the ones you will meet only later.
 
 :::tip
-**Where each chapter starts.** From here on, every chapter builds on the cluster as the chapter before left it. This one
-starts with `api-solo`, chapter 0's pod. When you open a chapter on a machine that has nothing of Busboard (a new
-machine, or after **Reset lab**), the page builds what is missing first; that takes one to five minutes.
+**Where each chapter starts.** From here on, every chapter builds on the cluster as the chapters before left it. This one
+starts with `api-solo`, chapter 0's pod. You may jump, too: when you open a chapter, the page first adds what the chapters that you
+skipped would have made. On a new machine, or after **Reset lab**, that is all of Busboard, and takes one to five minutes.
 
-You can also ask for it yourself: `bash /lab/setup/busboard.sh 1` puts the cluster back to the start of chapter 1, and
-the same with another number to the start of that chapter. It deletes what Busboard has in the cluster and builds it
-again. Your files in `/workspace` stay as they are.
+What you made yourself stays as it is. So if you leave a task half done, a later chapter may miss something. And if you only had a look
+at a later chapter and come back, the cluster is ahead of your lesson. In both cases, ask for a clean start:
+`bash /lab/setup/busboard.sh 1` puts the cluster to the start of chapter 1, and the same with another number to the start of that
+chapter. It deletes what Busboard has in the cluster and builds it again. Your files in `/workspace` stay as they are.
 :::
 
 :::mission
@@ -29,8 +30,8 @@ The API server is an ordinary web service, and `kubectl` is a client that sends 
 exchange had the same shape: no telephone was wired to another, every call went through the switchboard, and an operator
 connected it.
 
-:::photo{src="/lesson-images/kubernetes/switchboard-operators.webp" alt="Two women in uniform at a large telephone switchboard, one kneeling to connect a cable, both holding telephone handsets, rows of jacks and cords above them" credit="U.S. Army Signal Corps (National Archives)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3APFC_Gladys_Bellon%2C_Basile%2C_Louisiana%2C_one_of_the_27_WAC_switchboard_operators_flown_from_Paris_for_the_Potsdam..._-_NARA_-_199010.jpg"}
-Switchboard operators of the Women's Army Corps in France, 1944: every call went through the board.
+:::photo{src="/lesson-images/kubernetes/switchboard-operators.webp" alt="A woman and a man in uniform kneeling beside a tall frame of telephone cables, both with a handset at the ear; she touches a contact, and a test set stands on the floor in front of them" credit="U.S. Army Signal Corps (National Archives)" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3APFC_Gladys_Bellon%2C_Basile%2C_Louisiana%2C_one_of_the_27_WAC_switchboard_operators_flown_from_Paris_for_the_Potsdam..._-_NARA_-_199010.jpg"}
+Testing the lines behind the Victory switchboard at the U.S. headquarters in Babelsberg, Germany, July 1945: every call went through it.
 :::
 
 Ask for the pod again, with `-v=6`, which makes kubectl print the requests it sends:
@@ -135,7 +136,9 @@ pods                                             metrics.k8s.io/v1beta1         
 | `KIND` | the name you write after `kind:` in a manifest |
 
 The two `metrics.k8s.io` lines come from metrics-server, an add-on: anyone can add new kinds to the API, and
-chapter 23 adds one of your own.
+chapter 23 adds one of your own. Their version, `v1beta1`, has the word **beta** in it (some have `alpha`). Such a version may
+still change, and one day it is taken away. A manifest names the version that this list shows, and chapter 14 meets a file
+that is too old for the cluster.
 
 You never need to remember a manifest's fields. `kubectl explain` prints the documentation of any field, straight from
 the API server:
@@ -359,6 +362,12 @@ kube-system   metrics-server-7ff696777f-28262          1/1     Running   0      
 practice      clock                                    1/1     Running   0          6s
 ```
 
+:::tip
+Tired of typing `-n`? On a cluster of your own, one command changes the namespace that kubectl uses when you name none:
+`kubectl config set-context --current --namespace=busboard`. This course goes on writing `-n busboard`, so that every command
+works as it stands, whichever chapter you open first.
+:::
+
 Names only have to be unique inside a namespace: a pod called `clock` could live in `default` as well. Teams give each
 application (and often each environment) its own namespace, because so much hangs on it: access rules (chapter 16),
 security levels (17), network rules (18) and resource quotas (11) all work per namespace.
@@ -429,7 +438,7 @@ Two pods with the same name, each in its own namespace.
 The usual slips:
 
 - **`the namespace from the provided object "busboard" does not match the namespace "default"`**: you passed `-n
-  default` (or your kubectl has another default namespace) while the file says `busboard`. Drop the `-n`.
+  default` while the file says `busboard`. Drop the `-n`.
 - **`namespaces "busboard" not found`**: the pod was applied before its namespace existed. A folder is applied in
   file-name order, and `api-pod.yaml` comes before `namespace.yaml`, so applying only the folder fails for the pod the
   first time and works the second. That is why step 3 applies the namespace on its own first.
@@ -486,7 +495,7 @@ before this one show every technique you need; only the paths are new.
 |---|---|---|
 | `pod_cidr` | the range of addresses this node gives its pods | the **spec** of the node `lab` |
 | `dns_ip` | the address of the cluster's DNS server, which every pod asks to turn names into addresses | the Service `kube-dns`, in the namespace `kube-system` |
-| `deployment_api` | what you write after `apiVersion:` for a Deployment | the list of all kinds |
+| `autoscaler_api` | what you write after `apiVersion:` for a HorizontalPodAutoscaler, the object that adds copies by itself (chapter 13) | the list of all kinds |
 | `cgroup_driver` | how the kubelet creates the **cgroups** that hold each pod's limits (chapter 11): `cgroupfs` or `systemd` | the kubelet's live configuration |
 
 Each answer is one short value on its line. A pod range looks like `10.1.2.0/24`, an address like `10.1.2.3`.
@@ -502,9 +511,10 @@ In 2016 five Google engineers who had built Borg, Omega and Kubernetes (Brendan 
 Eric Brewer and John Wilkes) published what they had learned in a paper, "Borg, Omega, and Kubernetes", in the ACM
 journal *Queue*. Three of its lessons are what you used in this chapter.
 
-**One API server, and nothing else talks to the store.** Borg had grown many ways for its parts to reach shared state.
-Omega put all state in one store that every part read and wrote, which was flexible but let any part corrupt it.
-Kubernetes kept the shared state and put a single API server in front of it, which checks every write. That store is
+**One API server, and nothing else talks to the store.** In Borg, every change went through one large program, the
+Borgmaster, which knew all the rules. Omega took that program apart: its parts read and wrote one shared store directly,
+and each of them had to bring the rules along, in a library. Kubernetes took the middle way. Its parts are small and
+separate, as in Omega, and a single API server stands in front of the store and checks every write. That store is
 usually **etcd**, a small, reliable key-value database written by CoreOS in 2013; on this machine k3s uses **kine**,
 an adapter that keeps the same data in SQLite.
 

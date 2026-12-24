@@ -10,8 +10,9 @@ So why not make a **route** an object, like a Deployment? Kubernetes allows exac
 builds a tiny one.
 
 :::tip
-**This chapter starts** with Busboard as a Helm release, as chapter 22 left it. On a machine without Busboard the page builds it first,
-in two or three minutes. To start this chapter again at any time: `bash /lab/setup/busboard.sh 23`. Your files in `/workspace` stay.
+**This chapter starts** with Busboard as a Helm release, as chapter 22 left it. Did you skip chapters, or is this a new machine?
+Then the page adds what is missing, in one to four minutes. Is a task of chapter 22 still open? Then put the cluster to this start
+yourself: `bash /lab/setup/busboard.sh 23`. Your files in `/workspace` stay.
 :::
 
 :::mission

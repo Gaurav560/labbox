@@ -9,9 +9,9 @@ find Redis. In Compose, the service name (`api`, `cache`) did that job, through 
 idea, made sturdier: a **Service**, one name and one address that stay put while the pods behind them come and go.
 
 :::tip
-**This chapter starts** with the Deployment `api` (two copies) in the namespace `busboard`, as chapter 3 left it. On a
-machine without it (after Reset lab, or when you open this chapter first) the page makes it for you, in a minute or
-two. To put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 4`. Your files in `/workspace` stay.
+**This chapter starts** with the Deployment `api` (two copies) in the namespace `busboard`, as chapter 3 left it. Did you skip
+chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of chapter 3 still open? Then
+put the cluster to this start yourself: `bash /lab/setup/busboard.sh 4`. Your files in `/workspace` stay.
 :::
 
 :::mission

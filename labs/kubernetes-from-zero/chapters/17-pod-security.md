@@ -11,9 +11,10 @@ skip them: one label on a namespace, and nobody can start a careless pod there a
 enforce rules of your own, written in a small expression language.
 
 :::tip
-**This chapter starts** with the whole board as chapter 16 left it: no pod carries an API token, and every container still runs
-with Docker's ordinary rights. On a machine without Busboard the page builds it first, in two or three minutes. To start this
-chapter again at any time: `bash /lab/setup/busboard.sh 17`. Your files in `/workspace` stay.
+**This chapter starts** with the whole board as chapter 16 left it: no pod carries an API token, and every container still runs with
+Docker's ordinary rights. Did you skip chapters, or is this a new machine? Then the page adds what is missing, in one to four
+minutes. Is a task of chapter 16 still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 17`. Your
+files in `/workspace` stay.
 :::
 
 :::mission

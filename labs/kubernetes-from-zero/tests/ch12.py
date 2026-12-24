@@ -66,6 +66,10 @@ def zero_downtime_update(here: str) -> str:
     if pause != 5:
         raise Fail("The container api has a preStop hook, but not one that waits 5 seconds.", expected="a pause of 5 seconds",
                    actual=c["lifecycle"]["preStop"])
+    w = need("deployment", "web")["spec"]["template"]["spec"]["containers"][0]
+    if _pause(w) != 5:
+        raise Fail("The web front still stops without a pause, so an update of it loses requests. Its file k8s/web.yaml has the pause already: "
+                   "apply it, together with api.yaml.", expected="a pause of 5 seconds in web, too", actual=(w.get("lifecycle") or {}).get("preStop") or "none")
     cause = d["metadata"].get("annotations", {}).get("kubernetes.io/change-cause", "")
     if "1.2" not in cause:
         raise Fail("The change-cause of the Deployment api does not mention 1.2, so `kubectl rollout history` would not say why this version exists.",

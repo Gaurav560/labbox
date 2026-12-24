@@ -9,9 +9,9 @@ exactly as long as the pod. For data that must outlive pods, Kubernetes has **pe
 exists on its own, which a pod borrows while it runs.
 
 :::tip
-**This chapter starts** with the API, the feed and Redis in the namespace `busboard`, as chapter 5 left them. On a machine
-without them (after Reset lab, or when you open this chapter first) the page makes them for you, in a minute or two. To put
-the cluster back to this start at any time: `bash /lab/setup/busboard.sh 6`. Your files in `/workspace` stay.
+**This chapter starts** with the API, the feed and Redis in the namespace `busboard`, as chapter 5 left them. Did you skip chapters,
+or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of chapter 5 still open? Then put the
+cluster to this start yourself: `bash /lab/setup/busboard.sh 6`. Your files in `/workspace` stay.
 :::
 
 :::mission

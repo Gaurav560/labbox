@@ -1,0 +1,17 @@
+# A CronJob, written the way everybody wrote them until 2021 (chapter 14).
+apiVersion: batch/v1beta1
+kind: CronJob
+metadata:
+  name: night-check
+  namespace: default
+spec:
+  schedule: "15 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: check
+              image: busybox:1.37
+              command: ["date"]

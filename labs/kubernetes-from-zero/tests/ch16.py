@@ -1,9 +1,12 @@
 """Chapter 16: the deployer robot's Role, the read-only dispatcher with its own kubeconfig, and pods without tokens."""
 import os
+import re
 
 from common import Fail, get, items, kubectl, need
 
 DEPLOYER = "system:serviceaccount:busboard:deployer"
+NOBODY = "system:serviceaccount:busboard:labbox-nobody"      # an account that nobody has made: what it may do, every account may
+WORK = {"deployments": ("get list watch patch", "apps"), "pods": ("get list", "")}      # what the deployer's work needs: verbs, group
 
 
 def _can(verb_resource: str, who: str, ns: str = "busboard") -> bool:
@@ -17,6 +20,33 @@ def _verbs(who: str, resource: str, verbs: str, ns: str = "busboard") -> list[st
     return [v for v in verbs.split() if _can(f"{v} {resource}", who, ns)]
 
 
+def _rights(who: str) -> set[str]:
+    """Everything this identity may do in busboard, as `verb resource`, from the table that `kubectl auth can-i --list` prints."""
+    out = set()
+    for line in kubectl("auth", "can-i", "--list", "--no-headers", "-n", "busboard", f"--as={who}").stdout.splitlines():
+        m = re.match(r"(\S*)\s+\[(.*?)\]\s+\[(.*?)\]\s+\[(.*?)\]\s*$", line)
+        if m:
+            what, urls, names, verbs = m.groups()
+            out |= {f"{v} {what or urls}{' ' + names if names else ''}" for v in verbs.split()}
+    return out
+
+
+def _why_not(role: dict, resource: str, group: str) -> str:
+    """What the rules of this Role say about a resource that the identity may not use as it should."""
+    where = f"in the group {group}" if group else "in the core group, whose name is an empty text"
+    rules = role.get("rules") or []
+    named = {r for rule in rules for r in rule.get("resources") or []}
+    other = next((r for r in named if r != resource and r.lower().split(".")[0].rstrip("s") == resource.rstrip("s")), None)
+    if resource not in named and other:
+        return (f"One of your rules names {other}. A rule names its resources in the plural and in small letters, as the first column of "
+                f"`kubectl api-resources` does: {resource}.")
+    if resource not in named:
+        return f"None of the rules names {resource}. They are {where}."
+    if not any(resource in (rule.get("resources") or []) and group in (rule.get("apiGroups") or []) for rule in rules):
+        return f"The rule looks for {resource} in another group. They are {where}."
+    return "The rule names the resource and the group; compare its verbs with the list in the task."
+
+
 def deployer_role(here: str) -> str:
     need("serviceaccount", "deployer", how="Apply k8s/deployer.yaml.")
     rb = need("rolebinding", "deployer", how="Add the RoleBinding to k8s/deployer.yaml, below the Role, and apply the file.")
@@ -27,13 +57,14 @@ def deployer_role(here: str) -> str:
     if (ref.get("kind"), ref.get("name")) != ("Role", "deployer"):
         raise Fail("The RoleBinding deployer gives another role than the Role deployer. (A binding's roleRef cannot be changed: delete the "
                    "binding, then apply again.)", expected="Role deployer", actual=f"{ref.get('kind')} {ref.get('name')}")
-    for resource, verbs, group in (("deployments", "get list watch patch", "the group apps"), ("pods", "get list", "the core group, written as an empty text")):
+    role = need("role", "deployer", how="Apply k8s/deployer.yaml.")
+    for resource, (verbs, group) in WORK.items():
         lacks = [v for v in verbs.split() if v not in _verbs(DEPLOYER, resource, verbs)]
         if lacks:
-            raise Fail(f"The deployer may not do everything it needs with {resource}: {', '.join(lacks)} is missing. They are in {group}.",
+            raise Fail(f"The deployer may not do everything it needs with {resource}: the answer is no for {', '.join(lacks)}. " + _why_not(role, resource, group),
                        expected=f"{verbs.replace(' ', ', ')} for {resource}", actual="no for: " + ", ".join(lacks))
-    extra = [f"{v} {r}" for r, verbs in (("secrets", "get list"), ("deployments", "create update delete"), ("pods", "create delete"),
-                                         ("configmaps", "get patch"), ("statefulsets", "patch"), ("rolebindings", "create")) for v in _verbs(DEPLOYER, r, verbs)]
+    needed = {f"{v} {r}{'.' + group if group else ''}" for r, (verbs, group) in WORK.items() for v in verbs.split()}
+    extra = sorted(_rights(DEPLOYER) - _rights(NOBODY) - needed)
     if _can("delete namespaces", DEPLOYER, ns=""):
         extra.append("delete namespaces")
     if extra:
@@ -56,8 +87,8 @@ def dispatcher_no_tokens(here: str) -> str:
         if any(v.get("name", "").startswith("kube-api-access") for v in p["spec"].get("volumes", [])):
             with_token.append(p["metadata"]["name"])
     if with_token:
-        raise Fail("These running pods still carry an API token: they were started before the change. Restart them "
-                   "(kubectl rollout restart).", expected="no tokens", actual=with_token)
+        raise Fail(f"These running pods still carry an API token: {', '.join(sorted(with_token))}. They were started before the change. "
+                   "Restart what they belong to (kubectl rollout restart).", expected="no tokens", actual=f"{len(with_token)} pods with a token")
     path = os.path.join(here, "dispatcher.kubeconfig")
     if not os.path.isfile(path):
         raise Fail("16-rbac/dispatcher.kubeconfig does not exist yet. The script make-kubeconfig.sh in the same folder makes it.",

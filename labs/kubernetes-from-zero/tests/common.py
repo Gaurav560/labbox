@@ -1,5 +1,8 @@
 """Helpers for the Kubernetes course's checks: kubectl as JSON, throwaway probe pods, HTTP without the package proxy,
 answer files, and kind failures that say what to look at."""
+import difflib
+import functools
+import glob
 import json
 import os
 import re
@@ -8,6 +11,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 NS = "busboard"
 
@@ -45,6 +49,18 @@ def endpoints(service: str, ns: str = NS) -> list[str]:
             if e.get("conditions", {}).get("ready"):
                 out += [f"{a}:{p.get('port')}" for a in e.get("addresses", []) for p in s.get("ports") or []]
     return out
+
+
+def label_slip(labels: dict | None, want: dict) -> str:
+    """What is wrong with these labels, as the end of a sentence (`has ...`), or nothing: a missing name (and one that comes close), or another value."""
+    labels = labels or {}
+    for k, v in want.items():
+        if k not in labels:
+            near = [x for x in difflib.get_close_matches(k, labels, n=1, cutoff=0.8) if x not in want]
+            return f"has no label {k}" + (f" (it has {near[0]}: is that a typing mistake?)" if near else "")
+        if labels[k] != v:
+            return f"has the label {k}={labels[k]}, and it should be {v}"
+    return ""
 
 
 def need(kind: str, name: str, ns: str | None = NS, how: str = "") -> dict:
@@ -223,10 +239,10 @@ def image_exists(ref: str) -> bool:
 
 # ---------- what a chapter builds on ----------
 # (the chapter that makes it, the object as `kubectl get -o name` prints it). Objects that a later chapter takes away on
-# purpose are not here.
+# purpose are not here. setup/busboard.sh has the same list (lacking).
 BASE = [(3, "deployment.apps/api"), (4, "service/api"), (4, "deployment.apps/cache"), (4, "service/cache"),
         (5, "deployment.apps/feed"), (5, "secret/feed-token"), (6, "persistentvolumeclaim/cache-data"),
-        (7, "statefulset.apps/db"), (7, "secret/db-credentials"), (8, "deployment.apps/web"), (8, "service/web"),
+        (7, "statefulset.apps/db"), (7, "secret/db-credentials"), (8, "configmap/web-config"), (8, "deployment.apps/web"), (8, "service/web"),
         (14, "cronjob.batch/db-backup"), (15, "gateway.gateway.networking.k8s.io/busboard"),
         (15, "httproute.gateway.networking.k8s.io/board")]
 BUILDER = "/lab/setup/busboard.sh"
@@ -249,7 +265,7 @@ def missing_base(number: int) -> str:
     rebuild = (f"`bash {BUILDER} {number}` builds Busboard as this chapter starts with it, in a few minutes"
                if os.path.isfile(BUILDER) else "Press Reset lab and open this chapter again: the page then builds it for you")
     there = set()
-    kinds = "pods,deployments,statefulsets,services,secrets,persistentvolumeclaims,cronjobs"
+    kinds = "pods,deployments,statefulsets,services,secrets,configmaps,persistentvolumeclaims,cronjobs"
     for k in [kinds] + (["gateways,httproutes"] if number > 15 else []):
         there |= set(kubectl("get", k, "-n", NS, "-o", "name").stdout.split())
     if not any(n.startswith(("pod/", "deployment.apps/", "statefulset.apps/")) for n in there):
@@ -261,5 +277,55 @@ def missing_base(number: int) -> str:
     names = ", ".join(f"{n.split('.')[0].split('/')[0]}/{n.split('/')[1]} (chapter {c})" for c, n in gone[:4])
     more = f" and {len(gone) - 4} more" if len(gone) > 4 else ""
     return (f"This chapter builds on Busboard as the chapter before it left it, and the cluster has no {names}{more}. "
-            "If you deleted it, apply that chapter's file again. If you skipped chapters: "
+            "If you deleted it, or left that chapter's task open, apply that chapter's file. Or let the machine do it: "
             f"{rebuild}. That replaces what runs in the cluster; your files stay as they are.")
+
+
+# ---------- a file that is saved and not applied ----------
+# Files that a chapter loads with `kubectl create configmap --from-file`: (file, the ConfigMap's namespace, its name).
+AS_CONFIGMAP = {"08-whole-board": [("default.conf", NS, "web-config")],
+                "20-observability": [("prometheus/rules.yml", "monitoring", "prometheus-config"), ("prometheus/prometheus.yml", "monitoring", "prometheus-config")]}
+
+
+def _differs(path: str) -> tuple[list[str], str]:
+    """The objects of this manifest that the cluster has in another form (`kubectl diff`), and what kubectl says when it cannot read the file."""
+    r = kubectl("diff", "-f", path, timeout=60)
+    if r.returncode > 1:
+        broken = [x for x in r.stderr.splitlines() if "error parsing" in x or "error converting YAML" in x]
+        return [], broken[0].split("error: ", 1)[-1][:250] if broken else ""
+    names = []
+    for part in re.split(r"(?m)^diff -u -N ", r.stdout)[1:]:
+        m = re.match(r"\S+/\S*?(?:^|[./])v\d+(?:(?:alpha|beta)\d+)?\.([A-Z]\w+)\.([^.\s]*)\.(\S+)", part)
+        if not m or "\n@@ -0,0 " in part:      # an object that is not there at all is said by the check itself
+            continue
+        changed = {x[1:].strip().split(":")[0] for x in part.splitlines() if re.match(r"[-+](?![-+])", x)} - {"generation"}
+        if changed == {"replicas"} and any(h["spec"]["scaleTargetRef"].get("name") == m.group(3) for h in items("hpa", m.group(2) or NS)):
+            continue                          # the autoscaler decides about that number
+        names.append(f"{m.group(1)} {m.group(3)}")
+    return names, ""
+
+
+@functools.lru_cache
+def unapplied(here: str) -> str:
+    """One more sentence for a task that failed, when the chapter's files and the cluster do not say the same: most often a file was saved and not applied."""
+    files = sorted(glob.glob(os.path.join(here, "k8s", "*.yaml")) + glob.glob(os.path.join(here, "*.yaml")))
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            found = list(zip(files, pool.map(_differs, files)))
+    except subprocess.TimeoutExpired:
+        return ""
+    for f, (_, broken) in found:
+        if broken:
+            return f" And kubectl cannot read your file {os.path.relpath(f, here)}, so it cannot have been applied as it is now: {broken}"
+    other = [(n, os.path.relpath(f, here)) for f, (names, _) in found for n in names]
+    for f, ns, name in AS_CONFIGMAP.get(os.path.basename(here), []):
+        full, there = os.path.join(here, f), (get("configmap", name, ns) or {}).get("data", {}).get(os.path.basename(f))
+        if os.path.isfile(full) and there is not None and open(full, encoding="utf-8").read().strip() != there.strip():
+            other.append((f"ConfigMap {name}", f))
+    if not other:
+        return ""
+    what = ", ".join(f"{n} is not what {f} says" for n, f in other[:3])
+    it, ready = ("it", "Is the file saved and finished?") if len(other) == 1 else ("them", "Are the files saved and finished?")
+    loaded = all(n.startswith("ConfigMap ") and not f.endswith(".yaml") for n, f in other)
+    return (f" (Check looks at the cluster, and there {what}. {ready} Then " + (f"load {it} with the command of the task" if loaded else f"apply {it}")
+            + ", and press Check again.)")

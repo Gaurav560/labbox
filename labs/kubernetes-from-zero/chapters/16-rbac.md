@@ -19,14 +19,15 @@ needs an identity of its own, allowed exactly what its job needs. That principle
 Kubernetes enforces it with **RBAC**: role-based access control.
 
 :::tip
-**This chapter starts** with the whole board behind its Gateway, with the canary of chapter 15. On a machine without Busboard
-the page builds it first, in two or three minutes. To start this chapter again at any time:
-`bash /lab/setup/busboard.sh 16`. Your files in `/workspace` stay.
+**This chapter starts** with the whole board behind its Gateway, with the canary of chapter 15. Did you skip chapters, or is this a
+new machine? Then the page adds what is missing, in one to four minutes. Is a task of chapter 15 still open? Then put the cluster to
+this start yourself: `bash /lab/setup/busboard.sh 16`. Your files in `/workspace` stay.
 :::
 
 :::mission
 See the API token every pod carries, give the CI job an identity that can roll out Deployments and nothing else, give
-the control room a read-only kubeconfig, and take the unused tokens away from Busboard's pods.
+the control room a read-only kubeconfig, and take the unused tokens away from Busboard's pods. At the end, a node gets a login, too: for a
+registry with a password.
 :::
 :::
 
@@ -242,6 +243,13 @@ Error from server (Forbidden): secrets "feed-token" is forbidden: User "system:s
 Your two rules are there, `deployments.apps` and `pods`. The other lines come from two built-in roles. Every signed-in identity may ask who
 it is and what it may do (`selfsubject...`), and every ServiceAccount may read the cluster's public certificates (`clustertrustbundles`).
 
+The column `Resource Names` is empty, so each rule counts for every object of its kind. A rule can be narrower: with
+`resourceNames: ["api"]` beside `resources`, its verbs count for the object `api` alone. (That works for verbs that name one
+object, like `get` and `patch`. A `list` names none.)
+
+And one thing this robot cannot do is `kubectl rollout undo`: to find the version before, that command reads the ReplicaSets,
+and no rule allows it. It needs no such right. To go back, a pipeline ships the old version once more, with `set image`.
+
 A Forbidden error says exactly who, which verb, which resource, which group and which namespace: everything you
 need to write the missing rule, or to see that it should stay missing.
 
@@ -364,6 +372,123 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=try title="A login for the node: an image behind a password" file="16-rbac/practice/private-pod.yaml" line="7-11"}
+One more identity is missing. Busboard's images were built on this machine, so nobody ever had to fetch them. At work a pipeline
+builds an image and **pushes** it to a **registry**, and each node pulls it from there. The registry of a company is private: it asks who
+is there. This time it is the node that needs a login.
+
+This machine has no such registry, so start one. `practice/registry.py` is about 90 lines of Python. It speaks the same language as the real
+ones, and knows one user, `depot`, with the password `signal-box-3`:
+
+```bash run
+docker rm -f depot-registry 2>/dev/null; docker run -d --name depot-registry -p 127.0.0.1:5000:5000 -v /workspace/16-rbac/practice/registry.py:/registry.py:ro busboard-api:1.2.0 python -u /registry.py > /dev/null; sleep 3; curl -s -w "\nwithout a login: %{http_code}\n" localhost:5000/v2/
+```
+
+```text
+{"errors": [{"code": "UNAUTHORIZED"}]}
+without a login: 401
+```
+
+**Push an image**, as a pipeline would. The name of an image says where it lives: `localhost:5000` is the registry, `depot/clock` the
+image in it, `1.0` the tag. (Without a registry in front, the name means Docker Hub.) So log in, give the image that name, and push it. At the end
+the copy on this machine goes away again, and so does the login:
+
+```bash run
+docker pull -q busybox:1.37; echo signal-box-3 | docker login localhost:5000 -u depot --password-stdin 2>/dev/null
+docker tag busybox:1.37 localhost:5000/depot/clock:1.0 && docker push localhost:5000/depot/clock:1.0 | tail -1
+docker rmi localhost:5000/depot/clock:1.0 | head -1; docker logout localhost:5000
+```
+
+```text
+docker.io/library/busybox:1.37
+Login Succeeded
+1.0: digest: sha256:cb1107086087265ccee047477f22b4dd508c2c63fffea27d7305e689ecfc39f8 size: 527
+Untagged: localhost:5000/depot/clock:1.0
+Removing login credentials for localhost:5000
+```
+
+The line with `digest` is the registry's receipt. (A real registry speaks HTTPS. The Docker of this machine is told to let `localhost:5000`
+pass without it.)
+
+**Now a pod that wants this image.** `practice/private-pod.yaml` names it, and nothing else:
+
+```bash run
+kubectl apply -f /workspace/16-rbac/practice/private-pod.yaml; sleep 8; kubectl get pod private-clock -n default; kubectl events -n default --for pod/private-clock | grep "Failed to pull" | tail -1
+```
+
+```text
+pod/private-clock created
+NAME            READY   STATUS         RESTARTS   AGE
+private-clock   0/1     ErrImagePull   0          8s
+7s          Warning   Failed      Pod/private-clock   Failed to pull image "localhost:5000/depot/clock:1.0": Error response from daemon: Head "http://localhost:5000/v2/depot/clock/manifests/1.0": no basic auth credentials
+```
+
+`ErrImagePull`, and a little later `ImagePullBackOff`: the node was not let in, and it tries again more and more rarely. The end of the event
+says why: no login.
+
+The login goes into a Secret of a type of its own. It has to be in the **same namespace as the pod**:
+
+```bash run
+kubectl create secret docker-registry depot-login -n default --docker-server=localhost:5000 --docker-username=depot --docker-password=signal-box-3
+kubectl get secret depot-login -n default -o jsonpath="{.type}{'\n'}"; kubectl get secret depot-login -n default -o jsonpath="{.data.\.dockerconfigjson}" | base64 -d; echo
+```
+
+```text
+secret/depot-login created
+kubernetes.io/dockerconfigjson
+{"auths":{"localhost:5000":{"username":"depot","password":"signal-box-3","auth":"ZGVwb3Q6c2lnbmFsLWJveC0z"}}}
+```
+
+It is the file that `docker login` writes on your computer (`~/.docker/config.json`), in a Secret. `auth` is the user and the password once
+more, in base64. Chapter 5 said what a Secret protects, and what not.
+
+**Now you.** The pod has to name the Secret. In `practice/private-pod.yaml`, add this list to the pod's `spec`, beside `containers`:
+
+```yaml
+  imagePullSecrets:
+    - name: depot-login
+```
+
+A pod that exists does not take a new `spec`, so replace it:
+
+```bash run
+kubectl replace --force -f /workspace/16-rbac/practice/private-pod.yaml; sleep 8; kubectl get pod private-clock -n default
+```
+
+```text
+pod "private-clock" deleted from default namespace
+pod/private-clock replaced
+NAME            READY   STATUS    RESTARTS   AGE
+private-clock   1/1     Running   0          9s
+```
+
+It runs. (Does it still say `ErrImagePull`? Then compare the indent: `imagePullSecrets` stands under `spec`, exactly below or above
+`containers`.)
+
+You need not write this into every pod. A **ServiceAccount** has the same field, and gives it to all pods that run under it:
+
+```bash
+kubectl patch serviceaccount default -n library -p '{"imagePullSecrets": [{"name": "depot-login"}]}'
+```
+
+With a real registry only the names change. On your own computer, with GitHub's registry:
+
+```bash
+docker login ghcr.io -u YOUR_NAME                                    # it asks for an access token
+docker tag busboard-api:1.2.0 ghcr.io/YOUR_NAME/busboard-api:1.2.0
+docker push ghcr.io/YOUR_NAME/busboard-api:1.2.0
+```
+
+Give the cluster a login of its own that may only read, and never your own password. In a cloud's cluster the nodes often bring the right to read
+the cloud's own registry, and then no pull secret is needed.
+
+Take everything away again:
+
+```bash run
+kubectl delete pod private-clock -n default --grace-period=1; kubectl delete secret depot-login -n default; docker rm -f depot-registry
+```
+:::
+
 :::step{type=history title="From anyone-may to deny-by-default"}
 Early Kubernetes authorized requests with **ABAC**, a file of rules on the API server's disk that needed a restart to
 change. **RBAC**, with its rules as API objects, became stable in **1.8** (2017), and managed clusters turned it on by
@@ -413,6 +538,7 @@ You can now:
 - test permissions with `kubectl auth can-i` and `--as`, and read a Forbidden error;
 - make a kubeconfig with a short-lived token from `kubectl create token`;
 - remove API tokens from pods that never use them;
+- push an image to a private registry, and give a pod the login for it with a pull secret (`imagePullSecrets`);
 - name the rights that are worth more than they look (`create pods`, `pods/exec`, `escalate`, `bind`, `impersonate`).
 
 Next, chapter 17: what a pod may do once it runs. Non-root users, read-only file systems, no extra capabilities,

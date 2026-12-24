@@ -8,9 +8,10 @@ release is bad (it happens to every team), the bad version must never take the b
 command. Deployments were built for exactly this, and this chapter measures how well they do it.
 
 :::tip
-**This chapter starts** with Busboard as chapter 11 left it: the API in version 1.1.0, every container with its requests and
-limits. The hog and its namespace are gone. On a machine without Busboard the page builds it first, in a minute or two. To
-start this chapter again at any time: `bash /lab/setup/busboard.sh 12`. Your files in `/workspace` stay.
+**This chapter starts** with Busboard as chapter 11 left it: the API in version 1.1.0, every container with its requests and limits.
+The hog and its namespace are gone. Did you skip chapters, or is this a new machine? Then the page adds what is missing, in a minute
+or two. Is a task of chapter 11 still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 12`. Your
+files in `/workspace` stay.
 :::
 
 :::mission
@@ -122,9 +123,10 @@ search pods wait ten seconds:
 shell nor a `sleep` program in the image.
 :::
 
-:::step{type=try title="Measure what a restart loses" file="12-rolling-updates/measure.sh" line="11-20"}
-How many requests does a plain restart lose? `measure.sh` finds out. It starts a small pod that asks the API's
-`/health/ready` five times a second, 150 times, and restarts the API at the same time (`kubectl rollout restart`: the same
+:::step{type=try title="Measure what a restart loses" file="12-rolling-updates/measure.sh" line="17-25"}
+Chapter 8 lost a request right after a rollout, and chapter 9's readiness probes closed one half of that gap: nobody is sent to a
+pod that is still starting. How many requests does a restart lose now? `measure.sh` finds out. It starts a small pod that asks the
+API's `/health/ready` five times a second, 150 times, and restarts the API at the same time (`kubectl rollout restart`: the same
 template, new pods). The API still has chapter 11's settings, so this measures the defaults:
 
 ```bash run
@@ -150,20 +152,21 @@ second 20: wget: download timed out
 ```
 
 The rollout was perfect: no pod crashed, two copies were ready at every moment, and still somebody got an error. Your seconds
-and your number will differ a little; one, two or three failures are usual here.
+and your number will differ a little; one to four failures are usual here.
 
 The log says what happened, and it is the race of the step before. An old pod had stopped, but the node's rules still sent a
 request to it. `download timed out` is a request to an address where nobody was any more. You may also see
 `Connection refused`: then the pod was still there, and its program had already closed the port.
 
-Which setting closes the gap? The same measurement, three times for each setting, on this cluster:
+Which setting closes the gap? The same measurement, three times for each setting, on this cluster. The script can restart the web
+front as well (`measure.sh web`), and nginx loses requests in the same way:
 
-| Settings | Failed requests, of 150 |
-|---|---|
-| the defaults | 3, 3, 2 |
-| `minReadySeconds: 5` | 2, 2, 2 |
-| a `preStop` sleep of 5 s | 0, 0, 0 |
-| both | 0, 0, 0 |
+| Settings | the API: failed, of 150 | the web front: failed, of 150 |
+|---|---|---|
+| as chapter 11 left them | 3, 3, 2 | 2, 2, 2 |
+| `minReadySeconds: 5` | 2, 2, 2 | not measured |
+| a `preStop` sleep of 5 s | 0, 0, 0 | 0, 0, 0 |
+| both | 0, 0, 0 | not measured |
 
 The pause does it. While an old pod sleeps those 5 seconds, its program still answers, and by the time it stops, nobody sends
 it requests any more.
@@ -196,13 +199,17 @@ up again.
      progress for one minute;
    - let an old pod wait 5 seconds before it is told to stop;
    - give the reason for this version in its `change-cause`. Mention 1.2 in it.
-3. Apply it and follow the update:
+3. Apply it and follow the update. (`k8s/web.yaml` comes along, and there is nothing to do in it: it is chapter 11's web front, and
+   its nginx has the pause already.)
 
 ```bash run
-cd /workspace/12-rolling-updates && kubectl apply -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard && curl -s 127.0.0.1:30081/version; echo
+cd /workspace/12-rolling-updates && kubectl apply -f k8s/web.yaml -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard && curl -s 127.0.0.1:30081/version; echo
 ```
 
 ```text
+deployment.apps/web configured
+service/web unchanged
+service/web-preview unchanged
 deployment.apps/api configured
 Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
 Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
@@ -264,7 +271,23 @@ What the asking pod saw:
 ```
 
 Not one of the 150 requests failed, with every pod of the API replaced. Check does the same measurement, and expects the
-same result.
+same result. And the web front, where chapter 8 lost its request?
+
+```bash run
+bash /workspace/12-rolling-updates/measure.sh web
+```
+
+```text
+Asking the web front five times a second, and restarting it now:
+deployment.apps/web restarted
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+What the asking pod saw:
+50 requests, 0 failed
+100 requests, 0 failed
+150 requests, 0 failed
+```
 
 The usual slips:
 

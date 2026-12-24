@@ -1,0 +1,26 @@
+# Two pods that ask for a certain kind of node (chapter 19): one with an SSD, one with a tape drive.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: wants-ssd
+  namespace: default
+spec:
+  nodeSelector:
+    disk: ssd
+  containers:
+    - name: main
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: wants-tape
+  namespace: default
+spec:
+  nodeSelector:
+    disk: tape
+  containers:
+    - name: main
+      image: busybox:1.37
+      command: ["sleep", "3600"]

@@ -14,7 +14,7 @@ import traceback
 if os.geteuid() == 0:          # the machine's HOME is the learner's, also for root: helm, kubectl and docker must leave no files of root's in there
     os.environ["HOME"] = "/root"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import Fail, cluster_problem, missing_base  # noqa: E402
+from common import Fail, cluster_problem, missing_base, unapplied  # noqa: E402
 
 # chapter id -> (module, the chapter's folder, its tasks)
 CHAPTERS = {
@@ -77,7 +77,7 @@ def main() -> None:
                 msg = getattr(mod, t)(here)
                 emit(t, True, msg)
             except Fail as f:
-                emit(t, False, f.message, f.expected, f.actual)
+                emit(t, False, f.message + ("" if "apply" in f.message.lower() else unapplied(here)), f.expected, f.actual)
             except Exception as e:
                 traceback.print_exc()
                 emit(t, False, f"The check stopped with an error it did not expect: {type(e).__name__}: {e}")

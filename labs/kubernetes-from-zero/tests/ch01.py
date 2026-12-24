@@ -2,7 +2,7 @@
 import json
 import os
 
-from common import Fail, answers, get, kubectl, pod_problem
+from common import Fail, answers, get, kubectl, label_slip, pod_problem
 
 PART = "app.kubernetes.io/part-of"
 COMP = "app.kubernetes.io/component"
@@ -12,18 +12,19 @@ def namespace_and_pod(here: str) -> str:
     ns = get("namespace", "busboard", ns=None)
     if ns is None:
         raise Fail("There is no namespace busboard yet. Apply k8s/namespace.yaml.", expected="namespace/busboard", actual="none")
-    if ns["metadata"].get("labels", {}).get(PART) != "busboard":
-        raise Fail(f"The namespace busboard lacks the label {PART}=busboard. Add it under metadata.labels and apply again.",
+    slip = label_slip(ns["metadata"].get("labels"), {PART: "busboard"})
+    if slip:
+        raise Fail(f"The namespace busboard {slip}. Its labels stand in k8s/namespace.yaml, under metadata. Apply the file again after the change.",
                    expected=f"{PART}=busboard", actual=ns["metadata"].get("labels", {}))
     pod = get("pod", "api-solo", ns="busboard")
     if pod is None:
         raise Fail("There is no pod api-solo in the namespace busboard yet. Set metadata.namespace in k8s/api-pod.yaml "
                    "and apply it.", expected="busboard/api-solo", actual="none")
-    labels = pod["metadata"].get("labels", {})
-    want = {PART: "busboard", COMP: "api"}
-    missing = {k: v for k, v in want.items() if labels.get(k) != v}
-    if missing:
-        raise Fail("api-solo in busboard lacks Busboard's labels.", expected=want, actual=labels)
+    labels, want = pod["metadata"].get("labels", {}), {PART: "busboard", COMP: "api"}
+    slip = label_slip(labels, want)
+    if slip:
+        raise Fail(f"The pod api-solo in busboard {slip}. Its labels stand in k8s/api-pod.yaml, under metadata. Apply the file again after the change.",
+                   expected=want, actual=labels or "no labels")
     full = json.loads(kubectl("get", "pod", "api-solo", "-n", "busboard", "-o", "json", "--show-managed-fields",
                               check=True).stdout)  # plain -o json leaves managedFields out
     managers = {(m.get("manager"), m.get("operation")) for m in full["metadata"].get("managedFields", [])}
@@ -39,6 +40,15 @@ def namespace_and_pod(here: str) -> str:
     return "Busboard has its own namespace, and its API pod carries labels that every later chapter selects by."
 
 
+def _version_of(plural: str) -> str:
+    """What `kubectl api-resources` prints under APIVERSION for this kind."""
+    for line in kubectl("api-resources", "--no-headers", check=True).stdout.splitlines():
+        cells = line.split()
+        if cells and cells[0] == plural:
+            return cells[-3]
+    return ""
+
+
 def cluster_facts(here: str) -> str:
     a = answers(os.path.join(here, "answers.txt"))
     node = json.loads(kubectl("get", "node", "lab", "-o", "json", check=True).stdout)
@@ -47,14 +57,15 @@ def cluster_facts(here: str) -> str:
     real = {
         "pod_cidr": (node["spec"].get("podCIDR", ""), "the spec of the node (`kubectl get node lab -o yaml`)"),
         "dns_ip": (dns["spec"].get("clusterIP", ""), "the cluster IP of the Service kube-dns (`kubectl get service -n kube-system`)"),
-        "deployment_api": ("apps/v1", "the APIVERSION column of `kubectl api-resources`, in the line of deployments"),
+        "autoscaler_api": (_version_of("horizontalpodautoscalers"), "the APIVERSION column of `kubectl api-resources`, in the line of horizontalpodautoscalers"),
         "cgroup_driver": (conf["kubeletconfig"].get("cgroupDriver", ""),
                           "the kubelet's settings (`kubectl get --raw /api/v1/nodes/lab/proxy/configz | jq .kubeletconfig`)"),
     }
     for key, (want, where) in real.items():
         got = a.get(key, "")
         if not got:
-            raise Fail(f"answers.txt has no value after {key}: yet. Look at {where}.", expected="the value on this cluster",
+            raise Fail(f"answers.txt has no value after {key}: yet. Look at {where}." if key in a else
+                       f"answers.txt has no line {key}: with a value. Add one. Its value comes from {where}.", expected="the value on this cluster",
                        actual="empty")
         if got != want:
             raise Fail(f"{key} is not what this cluster says. Look again at {where}. Write only the value, with nothing "

@@ -13,13 +13,14 @@ together are called **observability**:
 | **metrics** | how much, how fast, how often, over time? | numbers collected by **Prometheus**, and alerts on them |
 
 :::tip
-**This chapter starts** with the board as chapter 19 left it. On a machine without Busboard the page builds it first, in two or
-three minutes. To start this chapter again at any time: `bash /lab/setup/busboard.sh 20`. Your files in `/workspace` stay.
+**This chapter starts** with the board as chapter 19 left it. Did you skip chapters, or is this a new machine? Then the page adds
+what is missing, in one to four minutes. Is a task of chapter 19 still open? Then put the cluster to this start yourself:
+`bash /lab/setup/busboard.sh 20`. Your files in `/workspace` stay.
 :::
 
 :::mission
 Read the API's logs across all its pods, ship API 1.3.0 with metrics, run Prometheus in its own namespace, ask it how busy and
-how fast the API is, and write two alerts, one of which you will watch fire when the feed stops.
+how fast the API is, see the answer drawn, and write two alerts, one of which you will watch fire when the feed stops.
 :::
 :::
 
@@ -69,9 +70,17 @@ kubectl logs -n busboard -l "app.kubernetes.io/component in (api, api-canary)" -
 One trap: with a label selector, `kubectl logs` shows only the **last 10 lines of each pod**, unless you say something else. `--tail=-1`
 means all of them, and `--since=10m` keeps those of the last ten minutes.
 
-`kubectl logs` reads what the node still has: when a pod is deleted, its logs go with it. Real clusters ship every
-container's output to a central store (Loki, Elasticsearch, a cloud's logging service) with a collector on each
-node. The JSON shape is what makes those stores useful: you search fields, not text.
+`kubectl logs` reads what the node still has: when a pod is deleted, its logs go with it. Real clusters send every container's
+output to a central store (Loki, Elasticsearch, a cloud's logging service), with a collector on each node, like chapter 19's
+DaemonSet. The store keeps the logs of deleted pods too, and it answers questions about all of them at once. In Loki, the errors of
+the whole namespace are one line:
+
+```text
+{namespace="busboard"} | json | status >= 500
+```
+
+The JSON shape is what makes that possible: `| json` turns every field of a line into something that you can ask for, as `jq` did just
+now.
 :::
 
 :::step{type=concept title="Metrics, Prometheus and four golden signals" file="20-observability/api-1.3.0/app/main.py" line="82-84"}
@@ -110,7 +119,7 @@ two metrics give you three of them: **traffic**, **errors** and **latency** (how
 **saturation**, how full something is; `kubectl top` and chapter 11's limits show that. The third metric is Busboard's own. For
 passengers, "the board works" means one thing: fresh arrivals.
 
-The words in braces, like `path` and `status`, are **labels**. Every new value of a label is a new time series. The API therefore
+The words in square brackets, like `path` and `status`, are **labels**: they say what a number is about. Every new value of a label is a new time series. The API therefore
 counts by a fixed list of paths, and everything else as `other`. Otherwise a stranger who asks for `/random-1`, `/random-2` and so on
 could create endless series, until Prometheus runs out of memory. That is known as a **cardinality** explosion.
 
@@ -292,9 +301,47 @@ The answer is in seconds: 95 of 100 requests were answered in under 21 milliseco
 an estimate. The histogram only knows how many requests took between 10 and 25 ms, and Prometheus assumes that they are spread evenly in
 there.
 
-One thing to remember: `rate()` needs values from before and after the traffic. When this course was written, 300 requests in three
-seconds gave a rate of 0.04 at first, because the whole burst fell between two scrapes. Metrics show trends, measured here every 15
-seconds. Logs show each request. You need both.
+One thing to remember: Prometheus knows only what it saw at its last visit. When this course was written, 300 requests in under four
+seconds gave a rate of 0 right after the burst, and of 6.7 a second twelve seconds later: Prometheus had come by in between. (Not 5, as 300
+in a minute would be: `rate` counts from the first visit in that minute to the last one, and those are only 45 seconds apart.) The burst was
+not lost, because a counter keeps everything until the next scrape. A gauge does not. If the arrivals grow old and fresh again between
+two visits, nobody ever knows. Metrics show trends, and logs show each request. You need both.
+
+**The same as a picture.** Numbers over time are easier to see than to read, and Prometheus has a page that draws them. It has no
+login, so this chapter's files open no port to the outside for it. Open a door yourself, and only for as long as you look, with the
+`port-forward` of chapter 10:
+
+```bash run
+timeout 15m kubectl port-forward -n monitoring service/prometheus 30090:9090 --address 0.0.0.0 > /dev/null & tunnel=$!; sleep 3; curl -s 127.0.0.1:30090/-/healthy
+```
+
+```text
+Prometheus Server is Healthy.
+```
+
+(`--address 0.0.0.0` lets the door listen on every address of this machine. The Preview comes from outside, and a port-forward
+listens only to programs on the same machine by default. `timeout 15m` closes the door after a quarter of an hour, should you forget it.
+`kill $tunnel` in the same terminal closes it at once.)
+
+Open the **Preview** tab and choose **Prometheus** in the list at its top. The page asks your first question for the last 15 minutes,
+and draws the answer: two lines, one for each API pod. They run along the bottom, and where your 600 requests were, both climb a hill of
+the same height, in steps, because Prometheus comes by only every 15 seconds. Above the graph stands the question. Change `[1m]` to `[5m]` and
+press **Execute**: the hills are lower now (look at the scale on the left), and they stay up for five minutes after the last request, because
+every point is an average over five minutes. Under **Table** stand the numbers of this moment, as in the terminal.
+
+The screens on the wall of an operations room usually come from **Grafana**. It keeps no numbers of its own. It asks Prometheus the same
+PromQL questions that you just asked, again every few seconds, and puts the graphs next to each other on a **dashboard** that the
+whole team opens. It can ask a log store like Loki in the same place. On a cluster of your own, one Helm chart (chapter 22) brings
+Prometheus, Alertmanager, and Grafana with ready dashboards for nodes and pods. (Loki has a chart of its own.)
+
+```bash
+helm install monitoring oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version 96.9.5 -n monitoring --create-namespace
+kubectl get secret monitoring-grafana -n monitoring -o jsonpath="{.data.admin-password}" | base64 -d; echo
+kubectl port-forward -n monitoring service/monitoring-grafana 3000:80
+```
+
+Then `http://localhost:3000` asks for the user `admin` and the password of the second line. (It is too much for this machine: leave
+it for your own computer.)
 :::
 
 :::step{type=concept title="Alerts"}
@@ -341,8 +388,24 @@ One question is harder than it looks: "does anybody answer at all?" For every ta
 If all targets are gone, their `up` is gone, too, and a rule that only adds them up stays silent. That is the worst moment for silence.
 
 Good alerts describe **what users feel** (old arrivals, no answer), and not causes (a pod restarted, CPU at 80%). And each one that
-wakes a person should need a person. Prometheus only decides that an alert fires. A separate program, **Alertmanager**, groups
-alerts, silences them during maintenance and sends them to a mailbox, a chat or a phone. This chapter stops at firing.
+wakes a person should need a person. Prometheus only decides that an alert fires. A separate program, **Alertmanager**, takes
+it from there. It puts alerts that belong together into one message, stays quiet during maintenance, and says who gets what:
+
+```yaml
+route:
+  receiver: team-chat                      # everything goes to the chat
+  group_by: [alertname]
+  routes:
+    - matchers: ['severity="page"']        # and these ring a phone
+      receiver: on-call-phone
+receivers:
+  - name: team-chat
+    slack_configs: [...]
+  - name: on-call-phone
+    pagerduty_configs: [...]
+```
+
+So the label `severity: page` in a rule is more than a word: it decides which way an alert takes. This chapter stops at firing.
 :::
 
 :::step{type=task task=alert_rules title="Your turn: two alerts, one proven" file="20-observability/prometheus/rules.yml" line="5-6"}
@@ -368,35 +431,39 @@ deployment.apps/prometheus restarted
 deployment "prometheus" successfully rolled out
 ```
 
-3. Stop the feed, and watch the alert every ten seconds:
+3. Stop the feed, and watch the alert. `watch-alert.sh` asks Prometheus every ten seconds for the age of the arrivals and for the state of
+   the alert, and stops when it fires. The last command starts the feed again:
 
 ```bash run
-kubectl scale deployment/feed -n busboard --replicas=0; s=$(date +%s); for i in $(seq 14); do sleep 10; st=$(kubectl exec -n monitoring deploy/prometheus -- wget -qO- localhost:9090/api/v1/alerts | jq -r '[.data.alerts[] | select(.labels.alertname=="FeedStale") | .state] | first // "inactive"'); age=$(kubectl exec -n monitoring deploy/prometheus -- wget -qO- "localhost:9090/api/v1/query?query=max(busboard_arrivals_age_seconds)" | jq -r '.data.result[0].value[1]'); printf "%4ss  age %6s  FeedStale %s\n" $(( $(date +%s) - s )) "$age" "$st"; [ "$st" = firing ] && break; done; kubectl exec -n monitoring deploy/prometheus -- wget -qO- localhost:9090/api/v1/alerts | jq -r '.data.alerts[].annotations.summary'; kubectl scale deployment/feed -n busboard --replicas=1
+kubectl scale deployment/feed -n busboard --replicas=0; bash /workspace/20-observability/watch-alert.sh; kubectl scale deployment/feed -n busboard --replicas=1
 ```
 
 ```text
 deployment.apps/feed scaled
-  12s  age   12.5  FeedStale inactive
-  24s  age   12.5  FeedStale inactive
-  35s  age   27.5  FeedStale inactive
-  46s  age   42.5  FeedStale inactive
-  56s  age   57.5  FeedStale pending
-  67s  age   57.5  FeedStale pending
-  78s  age   72.5  FeedStale pending
-  88s  age   87.5  FeedStale firing
-The board's arrivals are 72.5 s old: is the feed running?
+  10s  age    6.4  FeedStale inactive
+  20s  age   13.6  FeedStale inactive
+  30s  age   28.6  FeedStale inactive
+  40s  age   36.4  FeedStale inactive
+  51s  age   43.6  FeedStale pending
+  61s  age   58.6  FeedStale pending
+  71s  age   66.4  FeedStale pending
+  81s  age   81.4  FeedStale firing
+The board's arrivals are 73.6 s old: is the feed running?
 deployment.apps/feed scaled
 ```
 
 Read it line by line:
 
-- **The age jumps in steps of 15 seconds.** Prometheus knows it from its last scrape, and the API measures it at that moment.
-  (If your first line says `null`: the Prometheus that you just restarted had not scraped anything yet.)
-- **After 46 seconds** the arrivals are 42.5 seconds old. That is over the limit, but the rule was not asked again yet.
-- **After 56 seconds** the alert is **pending**: the condition holds, and the 30 seconds of `for` have started.
-- **After 88 seconds** it is **firing**, and the summary has the number in it. This is where a phone would ring.
+- **The age grows in jumps.** Prometheus visits each of the two pods every 15 seconds, at different moments, and `max` takes the larger
+  number. Between two visits the last number stays. (If your first line says `null`, Prometheus has only just started, and has not visited
+  the pods yet.)
+- **At 40 seconds the age is over 30, and the alert is still inactive.** Prometheus looks at the rule every 15 seconds, too, and has not
+  looked again yet.
+- **At 51 seconds it is pending.** Now the 30 seconds of `for` run.
+- **At 81 seconds it fires**, and below it stands your summary, as a person would get it. Its number is the age at Prometheus' last look at
+  the rule, so it can be a little behind the line above.
 
-So a passenger would have looked at old arrivals for a minute and a half before anybody knew. With a shorter `for` and more frequent scrapes it is
+So a passenger would have looked at old arrivals for 80 seconds before anybody knew. With a shorter `for` and more frequent scrapes it is
 faster, and it also wakes people up for small blips. That choice is part of writing an alert. (The last line starts the feed again.)
 
 One gap is left, for you to think about. When Redis has no arrivals at all, or does not answer, the API reports an age of -1, and -1
@@ -409,9 +476,10 @@ The usual slips:
 - **`did not find expected key`**, or `expected '-' indicator`: here it is the YAML, close to the line that it names. Compare the indent with
   the library's rule, and put a summary that contains `{{` in quotes.
 - **`SUCCESS: 0 rules found`**: below `rules:` stand only the two TODOs.
-- **The age stays at 0**, and the alert inactive: is the feed really stopped? `kubectl get pods -n busboard`.
+- **The age stays under 5 seconds**, and the alert inactive: is the feed really stopped? `kubectl get pods -n busboard`.
 
-Press **Check**. It tries your two rules with made-up numbers first, then stops the feed for a moment itself, and starts it again.
+Press **Check**. It tries your two rules with made-up numbers first. Then it stops the feed itself, waits until `FeedStale` wakes up, and starts the
+feed again. That takes about a minute, and up to four if the alert stays asleep.
 :::
 
 :::step{type=history title="Prometheus and the CNCF"}
@@ -459,7 +527,8 @@ You can now:
   10-lines-per-pod default;
 - say what a counter, a histogram and a gauge are for, read a `/metrics` page, and keep the values of a label few;
 - run Prometheus in its own namespace, with discovery by pod annotations and a NetworkPolicy that admits it;
-- ask Prometheus for request rates and percentiles, and read a PromQL query from the inside out;
+- ask Prometheus for request rates and percentiles, read a PromQL query from the inside out, see it drawn, and say what
+  Grafana and Loki add;
 - write alerting rules on symptoms, also for "nobody answers", check them with `promtool`, and watch one go pending, then
   firing.
 

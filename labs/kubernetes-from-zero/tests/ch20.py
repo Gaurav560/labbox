@@ -1,9 +1,10 @@
 """Chapter 20: Prometheus scraping the API's /metrics, and Busboard's alert rules, with FeedStale proven by a drill."""
 import json
+import re
 import subprocess
 import time
 
-from common import Fail, items, kubectl, need, wait_rollout
+from common import Fail, items, kubectl, need, probe, wait_rollout
 
 PROM = ["exec", "-n", "monitoring", "deploy/prometheus", "--"]
 
@@ -19,6 +20,16 @@ def _prometheus_runs() -> None:
     need("deployment", "prometheus", ns="monitoring", how="Apply the folder k8s/ of this chapter: monitoring.yaml makes it.")
     need("configmap", "prometheus-config", ns="monitoring", how="It is made from the folder prometheus/, and Prometheus cannot start without it.")
     wait_rollout("deployment", "prometheus", ns="monitoring")
+
+
+def _only_prometheus() -> None:
+    """The NetworkPolicy lets Prometheus in, and nobody else: ask as two pods that have no business there."""
+    for ns, who in (("monitoring", "another pod of the namespace monitoring"), ("default", "a pod of the namespace default")):
+        code, _ = probe(["wget", "-q", "-O", "/dev/null", "-T", "4", "http://api.busboard.svc.cluster.local/health"], ns=ns)
+        if code == 0:
+            raise Fail(f"Prometheus gets its numbers, and so could a stranger: {who} asked the API, and it answered. Your entry in k8s/api-policy.yaml "
+                       "lets in more than Prometheus. Does it stand below `from`, beside Traefik's? And is there one dash too many? With a dash of its own, "
+                       "podSelector is a second way in, and no longer a condition.", expected="no answer for " + who, actual="an answer")
 
 
 def prometheus_scraping(here: str) -> str:
@@ -42,7 +53,8 @@ def prometheus_scraping(here: str) -> str:
         api = [t for t in targets if t["labels"].get("job") == "busboard-api"]
         up = [t for t in api if t.get("health") == "up"]
         if len(up) >= 2 and len(up) == len(api):
-            return f"Prometheus scrapes {len(up)} API pods, all of them up."
+            _only_prometheus()
+            return f"Prometheus scrapes {len(up)} API pods, all of them up, and no other pod of the cluster gets in with it."
         time.sleep(3)
     errors = sorted({(t.get("lastError") or "not scraped yet").split(": ", 1)[-1] for t in api if t.get("health") != "up"})
     ways_in = [f for p in items("networkpolicies") if p["metadata"]["name"] == "api" for r in p["spec"].get("ingress") or [] for f in r.get("from") or []]
@@ -68,6 +80,16 @@ def _unit(name: str, series: dict[str, str], at: str) -> bool:
     return r.returncode == 0
 
 
+def _fired(name: str, series: dict[str, str], at: str) -> list[str]:
+    """The summaries of this alert at this time, one for each time that it fires. promtool prints what it got when it was told to expect something else."""
+    doc = {"rule_files": ["/etc/prometheus/rules.yml"], "evaluation_interval": "15s", "tests": [{
+        "interval": "15s", "input_series": [{"series": k, "values": v} for k, v in series.items()],
+        "alert_rule_test": [{"alertname": name, "eval_time": at, "exp_alerts": [{"exp_labels": {"labbox": "x"}, "exp_annotations": {"summary": "x"}}]}]}]}
+    file = "/prometheus/labbox-check-rules.yml"
+    r = kubectl("exec", "-i", *PROM[1:], "sh", "-c", f"cat > {file}; TMPDIR=/prometheus promtool test rules {file} 2>&1; rm -f {file}", stdin=json.dumps(doc))
+    return re.findall(r"Annotations:\{(.*)\}", r.stdout.partition("got:")[2])
+
+
 def _rule(name: str, seconds: int) -> None:
     rules = [r for g in _prom("/api/v1/rules")["data"]["groups"] for r in g.get("rules", [])]
     mine = [r for r in rules if r.get("name") == name]
@@ -87,7 +109,29 @@ UP = 'up{job="busboard-api",instance="10.0.0.%d:8080",pod="api-%d"}'
 AGE = 'busboard_arrivals_age_seconds{job="busboard-api",instance="10.0.0.%d:8080",pod="api-%d"}'
 
 
+def _started_before_its_rules() -> bool:
+    """Was the ConfigMap changed after this Prometheus started? It reads its files only when it starts."""
+    r = kubectl("get", "configmap", "prometheus-config", "-n", "monitoring", "-o", "json", "--show-managed-fields")      # without the option kubectl hides when it was changed
+    if r.returncode != 0:
+        return False
+    cm = json.loads(r.stdout)["metadata"]
+    changed = max([f.get("time") or "" for f in cm.get("managedFields") or []] + [cm["creationTimestamp"]])
+    started = [c["state"]["running"]["startedAt"] for p in items("pods", "monitoring", "app.kubernetes.io/name=prometheus")
+               for c in p.get("status", {}).get("containerStatuses", []) if "running" in c.get("state", {})]
+    return bool(started) and max(started) < changed
+
+
 def alert_rules(here: str) -> str:
+    try:
+        return _alert_rules()
+    except Fail as f:
+        if _started_before_its_rules():
+            raise Fail(f"{f.message} (Prometheus has been running since before you changed its ConfigMap, so it still works with the old rules. Restart it: "
+                       "step 2 has the command.)", f.expected, f.actual) from None
+        raise
+
+
+def _alert_rules() -> str:
     loaded = need("configmap", "prometheus-config", ns="monitoring", how="It is made from the folder prometheus/.").get("data", {}).get("rules.yml", "")
     image = need("deployment", "prometheus", ns="monitoring")["spec"]["template"]["spec"]["containers"][0]["image"]
     r = subprocess.run(["docker", "run", "--rm", "-i", "--entrypoint", "promtool", image, "check", "rules"], input=loaded, capture_output=True, text=True, timeout=60)
@@ -114,6 +158,17 @@ def alert_rules(here: str) -> str:
                    expected="firing", actual="silent")
     if _unit("FeedStale", {AGE % (1, 1): "20x20", AGE % (2, 2): "20x20"}, "3m"):
         raise Fail("Check gave your rule arrivals that are 20 seconds old, and FeedStale fired. The limit is 30 seconds.", expected="silent", actual="firing")
+    calls = _fired("FeedStale", {AGE % (1, 1): "2x3 41x20", AGE % (2, 2): "2x3 52x20"}, "3m")
+    if len(calls) != 1:
+        raise Fail(f"Check gave your rule two API pods, one that reports 41 seconds and one that reports 52, and FeedStale fired {len(calls)} times, once for each pod. "
+                   "The feed is one fault, and a tired person should get one call: take the largest of the ages first, and compare that with the limit.",
+                   expected="1 alert", actual=f"{len(calls)} alerts")
+    if "52" not in calls[0]:
+        raise Fail("Check gave your rule arrivals that are 52 seconds old. FeedStale fired, and its summary does not say how old they are. The library's rule shows "
+                   "how the number that was found gets into the text.", expected="a summary with 52 in it", actual=calls[0][:200])
+    if not _prom("/api/v1/query?query=busboard_arrivals_age_seconds")["data"]["result"]:
+        raise Fail("Your rules are right. But Prometheus gets no age from the API at the moment, so nothing could fire, and Check did not stop the feed. Finish the first "
+                   "task of this chapter, then press Check again.", expected="the metric busboard_arrivals_age_seconds", actual="no such series in Prometheus")
     kubectl("scale", "deployment/feed", "-n", "busboard", "--replicas=0", check=True)
     state = "inactive"
     try:

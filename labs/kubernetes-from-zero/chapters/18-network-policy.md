@@ -9,9 +9,9 @@ limited what a compromised container can do inside its own pod; this chapter lim
 in a well-run building: doors are locked by default, and each person's card opens only the doors their job needs.
 
 :::tip
-**This chapter starts** with the hardened board of chapter 17, and with no NetworkPolicy at all. On a machine without Busboard the
-page builds it first, in two or three minutes. To start this chapter again at any time: `bash /lab/setup/busboard.sh 18`. Your
-files in `/workspace` stay.
+**This chapter starts** with the hardened board of chapter 17, and with no NetworkPolicy at all. Did you skip chapters, or is this a
+new machine? Then the page adds what is missing, in one to four minutes. Is a task of chapter 17 still open? Then put the cluster to
+this start yourself: `bash /lab/setup/busboard.sh 18`. Your files in `/workspace` stay.
 :::
 
 :::mission

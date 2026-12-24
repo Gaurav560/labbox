@@ -1,0 +1,13 @@
+# Values for a second Traefik, the staff's own door (chapter 22). Whatever is not in this file keeps the chart's default.
+image:                      # the copy of the image that lies on this machine
+  repository: rancher/mirrored-library-traefik
+  tag: 3.7.19
+resources:                  # this machine is small
+  requests:
+    cpu: 20m
+    memory: 48Mi
+  limits:
+    memory: 128Mi
+ingressClass:               # the class "traefik" is there already, from chapter 15
+  enabled: false
+# Your two values go here: which type the Service has, and whether every visit is written down.

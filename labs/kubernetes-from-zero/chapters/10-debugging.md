@@ -8,11 +8,11 @@ knows. Every fault leaves evidence in a status, an event or a log, and a short r
 every time, finds it. This chapter is that routine. When you opened it, its setup planted the broken copy for you.
 
 :::tip
-**This chapter starts** with the broken copy in the namespace `ch10-staging`, next to the healthy Busboard of chapter 9. To
-plant all the faults again at any time: `sh /lab/setup/10-debugging.sh`. That leaves your own `staging.yaml` as you have
-changed it; for the broken file as it arrived, run
-`cp /lab/setup/10-staging.yaml /workspace/10-debugging/staging.yaml`. And `bash /lab/setup/busboard.sh 10` puts the healthy
-Busboard back, too, in a minute or two.
+**This chapter starts** with the broken copy in the namespace `ch10-staging`, next to the healthy Busboard of chapter 9. Did you skip
+chapters, or is this a new machine? Then the page adds the healthy one first, in a minute or two. To plant all the faults again at any
+time: `sh /lab/setup/10-debugging.sh`. That leaves your own `staging.yaml` as you have changed it; for the broken file as it arrived, run
+`cp /lab/setup/10-staging.yaml /workspace/10-debugging/staging.yaml`. And `bash /lab/setup/busboard.sh 10` puts the healthy Busboard back,
+too.
 :::
 
 :::mission

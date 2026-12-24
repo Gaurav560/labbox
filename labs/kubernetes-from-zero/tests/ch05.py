@@ -29,6 +29,21 @@ def api_config(here: str) -> str:
     return "The API reads its settings from busboard-config: one place to change them, for every copy."
 
 
+def _token_volume(spec: dict) -> dict | None:
+    """The pod's volume that holds the Secret feed-token: a secret volume, or a projected one with this Secret among its sources."""
+    for v in spec.get("volumes", []):
+        sources = v.get("projected", {}).get("sources", [])
+        if "feed-token" in [v.get("secret", {}).get("secretName")] + [s.get("secret", {}).get("name") for s in sources]:
+            return v
+    return None
+
+
+def _modes(volume: dict) -> list:
+    """Every permission that is written down for the volume's files: for all of them, or for one of them."""
+    parts = [volume.get("secret", {}), volume.get("projected", {})] + [s.get("secret", {}) for s in volume.get("projected", {}).get("sources", [])]
+    return [p["defaultMode"] for p in parts if "defaultMode" in p] + [i["mode"] for p in parts for i in p.get("items", []) if "mode" in i]
+
+
 def feed_secret(here: str) -> str:
     sec = need("secret", "feed-token", how="Create it from ../busboard/secrets/feed_token.txt with kubectl create secret generic.")
     if sec.get("type") != "Opaque" or "feed_token" not in sec.get("data", {}):
@@ -40,18 +55,15 @@ def feed_secret(here: str) -> str:
         raise Fail("feed-token does not hold the token from busboard/secrets/feed_token.txt.")
     d = need("deployment", "feed", how="Apply k8s/feed.yaml from 05-config-secrets.")
     spec = d["spec"]["template"]["spec"]
-    vol = next((v for v in spec.get("volumes", []) if v.get("secret", {}).get("secretName") == "feed-token"), None)
+    vol = _token_volume(spec)
     if vol is None:
         raise Fail("feed has no volume made from the Secret feed-token.", expected="volumes: secret feed-token", actual=spec.get("volumes"))
-    if vol["secret"].get("defaultMode") == 400:
-        raise Fail("defaultMode: 400 has lost its leading zero, so it was read as an ordinary number, and that number means "
+    if 400 in _modes(vol):
+        raise Fail("The permission 400 has lost its leading zero, so it was read as an ordinary number, and that number means "
                    "the permission 0620. Write it with the zero, so that it is read as octal.", expected="0400", actual="400, which is 0620")
-    if vol["secret"].get("defaultMode") != 0o400:
-        raise Fail("The token file should be readable by its owner only: defaultMode 0400.", expected="0400",
-                   actual=oct(vol["secret"]["defaultMode"]) if vol["secret"].get("defaultMode") is not None else "the default, 0644")
     c = spec["containers"][0]
     mount = next((m for m in c.get("volumeMounts", []) if m.get("name") == vol["name"]), None)
-    if not mount or mount.get("mountPath") != "/etc/feed" or not mount.get("readOnly"):
+    if not mount or mount.get("mountPath", "").rstrip("/") != "/etc/feed" or not mount.get("readOnly"):
         raise Fail("The token volume should be mounted read-only at /etc/feed.", expected="/etc/feed, readOnly", actual=mount)
     if get("pod", "feed-proto") is not None:
         raise Fail("The chapter 2 prototype feed-proto still runs. Delete it: it has the feed's labels, so "
@@ -65,6 +77,10 @@ def feed_secret(here: str) -> str:
     r = kubectl("exec", "-n", "busboard", name, "--", "sha256sum", "/etc/feed/feed_token")
     if r.stdout.split()[:1] != [hashlib.sha256(token).hexdigest()]:
         raise Fail("The feed pod's /etc/feed/feed_token is not the Secret's token.", actual=(r.stdout or r.stderr).strip()[:120])
+    seen = kubectl("exec", "-n", "busboard", name, "--", "stat", "-L", "-c", "%a %A", "/etc/feed/feed_token").stdout.split()
+    if seen[:1] != ["400"]:
+        raise Fail("In the feed's container, more than its owner may do something with the token file. The volume says which permission its "
+                   "files get.", expected="0400 (-r--------)", actual=f"0{seen[0]} ({seen[1]})" if len(seen) == 2 else "no answer")
     env = kubectl("exec", "-n", "busboard", name, "--", "env").stdout
     if token.strip().decode() in env:
         raise Fail("The token is in the feed's environment, where any crash report or `env` would print it. Keep it in "

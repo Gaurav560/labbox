@@ -15,5 +15,5 @@ metadata:
   namespace: busboard
   labels:
     app.kubernetes.io/part-of: busboard
-# TODO (task deployer_role): rules: get, list, watch and patch Deployments (group apps); get and list pods (core group)
-# TODO (task deployer_role): then a RoleBinding named deployer that gives this Role to the ServiceAccount deployer
+# TODO (task deployer_role): the rules of this Role, for the deployer's work and nothing more
+# TODO (task deployer_role): then, as an object of its own, the RoleBinding deployer, so that the robot gets the Role

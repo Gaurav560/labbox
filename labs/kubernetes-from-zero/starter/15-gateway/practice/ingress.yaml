@@ -1,10 +1,11 @@
-# The board as an Ingress, the older kind of object for the same job (chapter 15). For comparison only.
+# The board as an Ingress, the older kind of object for the same job (chapter 15).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: board-ingress
   namespace: busboard
 spec:
+  ingressClassName: traefik
   rules:
     - host: old.varunpur.local
       http:

@@ -9,10 +9,10 @@ looks like**, and a controller makes new pods whenever there are too few. For pr
 run as many identical copies, that object is a **Deployment**.
 
 :::tip
-**This chapter starts** with the pods `api-solo` and `feed-proto` and the finished job `seed-once` in the namespace
-`busboard`, as chapter 2 left them. On a machine without them (after Reset lab, or when you open this chapter first) the
-page makes them for you, in a minute or two. To put the cluster back to this start at any time:
-`bash /lab/setup/busboard.sh 3`. Your files in `/workspace` stay.
+**This chapter starts** with the pods `api-solo` and `feed-proto` and the finished job `seed-once` in the namespace `busboard`, as
+chapter 2 left them. Did you skip chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a
+task of chapter 2 still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 3`. Your files in
+`/workspace` stay.
 :::
 
 :::mission
@@ -55,7 +55,7 @@ about every change, the resourceVersion mechanism of chapter 1) for pods carryin
 something changes it compares the count with `replicas`. So the template's labels **must** include the selector's, or the
 ReplicaSet would make pods it cannot see and make more for ever. The API server refuses that mistake outright.
 
-Deployments live in the API group `apps` (the `deployment_api` answer of chapter 1): `apiVersion: apps/v1`.
+Deployments live in the API group `apps`, as chapter 1's list of kinds says: `apiVersion: apps/v1`.
 :::
 
 :::step{type=try title="Apply the file as it is"}

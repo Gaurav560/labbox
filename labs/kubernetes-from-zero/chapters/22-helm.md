@@ -9,14 +9,15 @@ as a named **release** with a numbered history, and upgrades, rolls back and tes
 third-party software is installed on Kubernetes: this cluster's Traefik came from a chart (chapter 15).
 
 :::tip
-**This chapter starts** with the board as chapter 21 left it, applied with Kustomize. On a machine without Busboard the page builds
-it first, in two or three minutes. To start this chapter again at any time: `bash /lab/setup/busboard.sh 22`. Your files in
-`/workspace` stay.
+**This chapter starts** with the board as chapter 21 left it, applied with Kustomize. Did you skip chapters, or is this a new
+machine? Then the page adds what is missing, in one to four minutes. Is a task of chapter 21 still open? Then put the cluster to
+this start yourself: `bash /lab/setup/busboard.sh 22`. Your files in `/workspace` stay.
 :::
 
 :::mission
 Turn Busboard into a chart with its own labels and a schema that refuses bad values, let Helm take over the running application,
-then upgrade it, roll it back and test it. At the end, render the board of a second city from the same chart.
+then upgrade it, roll it back and test it. At the end, render the board of a second city from the same chart, and install a chart that
+somebody else wrote.
 :::
 :::
 
@@ -468,37 +469,154 @@ list. With `--include-crds`, 21 of them join it.)
 
 Pin the version, as here with `--version`. Without it, `helm install` and `helm upgrade` take the newest chart, with whatever changed in
 it.
+:::
 
-Your cluster runs three releases of this kind already. Chapter 15's setup made them from chart files that k3s carries, with a few values
-of its own:
+:::step{type=try title="Install one, with two values of your own" file="22-helm/practice/staff-door.yaml" line="1-13"}
+The staff of the transport office want a door of their own: one that is reachable only inside the cluster, and that writes down every
+visit. Nobody has to write a program for that. Traefik's chart can make a second Traefik, and its file lies on this machine, because chapter
+15's Traefik came from it. (A chart in a file is the safest way of pinning: it cannot change behind your back.)
+
+**What can be set?** `helm show values` prints the chart's defaults, with comments. This chart has more than 1,800 lines of them, so do not read them
+all. Leave out the comments, and look for the two things that you want:
 
 ```bash run
-helm list -n kube-system -o json | jq -r '.[] | "\(.name)  \(.status)  \(.chart)"'; helm get values traefik -n kube-system
+cp /opt/labbox/charts/traefik-4*.tgz /tmp/traefik.tgz; helm show values /tmp/traefik.tgz > /tmp/values.yaml; wc -l /tmp/values.yaml
+sed 's/ *#.*//; /^ *$/d' /tmp/values.yaml | grep -A9 "^service:"; sed 's/ *#.*//; /^ *$/d' /tmp/values.yaml | grep -A1 "^accessLog:"
 ```
 
 ```text
-gateway-api-crd  deployed  gateway-api-crd-1.7.1
-traefik  deployed  traefik-42.4.101+up42.4.1
-traefik-crd  deployed  traefik-crd-41.6.101+up42.4.1
-USER-SUPPLIED VALUES:
-gateway:
+1817 /tmp/values.yaml
+service:
+  enabled: true
+  nameOverride: ""
+  single: true
+  annotations: {}
+  annotationsTCP: {}
+  annotationsUDP: {}
+  labels: {}
+  spec:
+    type: LoadBalancer
+accessLog:
   enabled: false
+```
+
+**Now you.** `practice/staff-door.yaml` has what this machine needs already: the image that lies here, small limits, and no second class for
+Ingresses. Add your two values at the end: the Service gets the type `ClusterIP`, and the access log is switched on. Write each one below the same parents that it has
+in the chart. That is the whole trick of a values file: it repeats the way to a setting, and says something else at its end.
+
+What will your file change? Render the chart twice, without your file and with it, and compare:
+
+```bash run
+cd /workspace/22-helm/practice && helm template staff /tmp/traefik.tgz -n staff > /tmp/default.yaml; helm template staff /tmp/traefik.tgz -n staff -f staff-door.yaml > /tmp/mine.yaml; diff /tmp/default.yaml /tmp/mine.yaml | grep "^[<>]" | grep -v "kubernetes.io/version"
+```
+
+```text
+<   type: LoadBalancer
+>   type: ClusterIP
+>         - --accesslog=true
+>         - --accesslog.fields.defaultmode=keep
+>         - --accesslog.fields.headers.defaultmode=drop
+<         image: rancher/mirrored-library-traefik:v3.7.1
+>         - name: GOMEMLIMIT
+>           value: 115MiB
+>         image: rancher/mirrored-library-traefik:3.7.19
+<         resources: null
+>         resources:
+>           limits:
+>             memory: 128Mi
+>           requests:
+>             cpu: 20m
+>             memory: 48Mi
+< ---
+< # Source: traefik/templates/ingressclass.yaml
+< apiVersion: networking.k8s.io/v1
+< kind: IngressClass
+< metadata:
+<   annotations:
+<     ingressclass.kubernetes.io/is-default-class: "true"
+<   labels:
+<     app.kubernetes.io/name: traefik
+<     app.kubernetes.io/instance: staff-staff
+<     helm.sh/chart: traefik-42.4.101_up42.4.1
+<     app.kubernetes.io/managed-by: Helm
+<   name: staff-traefik
+< spec:
+<   controller: traefik.io/ingress-controller
+```
+
+Lines with `<` are the chart's own, and those with `>` are yours. (The last `grep` hides a label with the version, which stands on every object.
+`GOMEMLIMIT` is the chart's own idea: from your memory limit it works out how much the program may use.) Do you see `ClusterIP`, and three arguments
+about the access log? Then install it, as a release of its own in a namespace of its own, and pay it a visit:
+
+```bash run
+cd /workspace/22-helm/practice && helm upgrade --install staff /tmp/traefik.tgz -n staff --create-namespace -f staff-door.yaml > /dev/null; kubectl rollout status deployment/staff-traefik -n staff --timeout=90s; kubectl get service staff-traefik -n staff
+curl -s --noproxy "*" -o /dev/null -w "the staff's door says %{http_code}\n" http://$(kubectl get service staff-traefik -n staff -o jsonpath="{.spec.clusterIP}")/depot; sleep 2; kubectl logs -n staff deployment/staff-traefik --tail=1
+```
+
+```text
+Waiting for deployment "staff-traefik" rollout to finish: 0 of 1 updated replicas are available...
+deployment "staff-traefik" successfully rolled out
+NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE
+staff-traefik   ClusterIP   10.253.229.89   <none>        80/TCP,443/TCP   13s
+the staff's door says 404
+10.252.0.1 - - [24/Dec/2026:21:16:59 +0000] "GET /depot HTTP/1.1" 404 19 "-" "-" 1 "-" "-" 0ms
+```
+
+It answers `404`, because nobody has given it a route yet, and it has written down who came. If your Service says `LoadBalancer`, or the last line is
+no visit, then a value is missing in your file, or it stands below the wrong parent. Correct it, and run the same block again:
+`helm upgrade --install` makes the release the first time, and changes it every other time.
+
+A cluster keeps a list of all that was installed this way. When you take one over from somebody else, begin here:
+
+```bash run
+helm list -A -o json | jq -r '.[] | "\(.namespace)  \(.name)  \(.status)  \(.chart)"'; helm get values staff -n staff
+```
+
+```text
+busboard  busboard  deployed  busboard-0.9.0
+kube-system  gateway-api-crd  deployed  gateway-api-crd-1.7.1
+staff  staff  deployed  traefik-42.4.101+up42.4.1
+kube-system  traefik  deployed  traefik-42.4.101+up42.4.1
+kube-system  traefik-crd  deployed  traefik-crd-41.6.101+up42.4.1
+USER-SUPPLIED VALUES:
+accessLog:
+  enabled: true
 image:
   repository: rancher/mirrored-library-traefik
   tag: 3.7.19
-providers:
-  kubernetesGateway:
-    enabled: true
+ingressClass:
+  enabled: false
 resources:
   limits:
     memory: 128Mi
   requests:
     cpu: 20m
     memory: 48Mi
+service:
+  spec:
+    type: ClusterIP
 ```
 
-`helm get values` shows what somebody set when they installed it, and `helm get manifest traefik -n kube-system` prints everything that the
-release consists of. When you take over a cluster from somebody else, these two answer most questions.
+Three of them came with chapter 15. `helm get values` shows what somebody set when they installed a release, and `helm get manifest` prints
+everything that it consists of.
+
+**On your own computer**, where the whole internet is open, charts come from repositories. These are the same steps there:
+
+```bash
+helm search hub traefik                                    # searches Artifact Hub, the catalogue of public charts
+helm repo add traefik https://traefik.github.io/charts     # the repository that Traefik's makers keep
+helm repo update
+helm search repo traefik/traefik --versions                # every version of this chart, the newest first
+helm show values traefik/traefik --version 42.4.1
+helm pull traefik/traefik --version 42.4.1 --untar         # the chart as files, to read or to keep
+helm upgrade --install staff traefik/traefik --version 42.4.1 -n staff --create-namespace -f staff-door.yaml
+```
+
+Give the staff's door back:
+
+```bash run
+helm uninstall staff -n staff; kubectl delete namespace staff; rm /tmp/traefik.tgz /tmp/values.yaml /tmp/default.yaml /tmp/mine.yaml
+```
 :::
 
 :::step{type=history title="From Tiller to Helm 4"}
@@ -549,7 +667,8 @@ You can now:
 - take over objects made by kubectl (`--take-ownership`, `--force-conflicts`), and say why both are needed;
 - upgrade with `--set` or a values file, know what an upgrade forgets, roll a whole application back, and prove it with `helm test`;
 - render the same chart for another city, and find out what it expects to be there;
-- meet other people's charts carefully: read them first, pin their versions, and look into a release with `helm get`.
+- install other people's charts carefully: read their rights and their values first, pin the version, set only what you need in a file of your
+  own, and look into any release with `helm get`.
 
 Next, chapter 23: extending Kubernetes itself. A new kind of object, `BusRoute`, and a small operator in Python that
 keeps the board's routes in step with it.

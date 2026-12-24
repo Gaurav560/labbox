@@ -7,10 +7,9 @@ With it, Busboard runs whole on Kubernetes, and you can open it in the Preview t
 Station would see it.
 
 :::tip
-**This chapter starts** with the API, the feed, Redis and Postgres (its schema loaded) in the namespace `busboard`, as
-chapter 7 left them. On a machine without them (after Reset lab, or when you open this chapter first) the page makes them
-for you, in a minute or two. To put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 8`. Your files
-in `/workspace` stay.
+**This chapter starts** with the API, the feed, Redis and Postgres (its schema loaded) in the namespace `busboard`, as chapter 7
+left them. Did you skip chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of
+chapter 7 still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 8`. Your files in `/workspace` stay.
 :::
 
 :::mission
@@ -309,9 +308,10 @@ ok
 default.conf
 ```
 
-Why `sleep 2`? When this page was written, a request in the very first second after the rollout got no answer at all:
-the new nginx pod was reported ready the moment its process started, the old pod was removed, and for a moment nothing
-was listening. One copy, no probes: chapter 9 is next for a reason.
+Why `sleep 2`? When this page was written, a request in the very first second after the rollout got no answer at all. An update
+has two gaps where that can happen. The new pod counts as ready the moment its process starts, whether nginx listens or not. And
+when the old pod stops, a request may still be on its way to it. Chapter 9 closes the first gap, and chapter 12 measures the second
+and closes it, too.
 
 The usual slips:
 

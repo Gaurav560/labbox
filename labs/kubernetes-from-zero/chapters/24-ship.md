@@ -11,9 +11,9 @@ cluster: something switched off to look for a fault, something deleted during a 
 Such a difference between the files and the cluster is called **drift**. Busboard has had exactly that kind of week.
 
 :::tip
-**This chapter starts** with Busboard as chapter 23 left it, and with three changes that somebody made by hand during the week. On a machine
-without Busboard the page builds it first, in three minutes or so. To start this chapter again at any time:
-`bash /lab/setup/busboard.sh 24`. Your files in `/workspace` stay.
+**This chapter starts** with Busboard as chapter 23 left it, and with three changes that somebody made by hand during the week. Did
+you skip chapters, or is this a new machine? Then the page adds what is missing, in one to four minutes. Is a task of chapter 23
+still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 24`. Your files in `/workspace` stay.
 :::
 
 :::mission
@@ -207,19 +207,80 @@ In five parts, from one pod to a release:
 
 Some of Kubernetes cannot be learned on one node that somebody else has set up, and it is honest to name it:
 
-- **A cluster of your own.** On a laptop, `kind`, `minikube` and `k3d` start one inside Docker in a minute or two. At work it is often a
-  managed one (Google's GKE, Amazon's EKS, Microsoft's AKS), where the provider runs the control plane. Your manifests work on all of them;
-  the storage class, the LoadBalancer and the gateway behind them differ.
-- **Building and upgrading clusters**: `kubeadm`, control planes with three or more machines, going from one Kubernetes version to the next
-  without an outage, backing up **etcd** (this cluster keeps its state in SQLite, chapter 1).
 - **Many nodes**: pods that move when a node dies, spreading over zones, nodes that are added under load, real cloud load balancers (ServiceLB
   was the local stand-in), and network plugins between machines, such as Cilium or Calico.
-- **From a git push to the cluster**: a pipeline that builds the images, tests them and pushes them to a registry (for a private one, the pod
-  names a Secret under `imagePullSecrets`), and Argo CD or Flux, which apply a repository to the cluster.
-- **More around the application**: HTTPS certificates at the Gateway (cert-manager), dashboards (Grafana), and logs collected in one place
-  (Loki, or your cloud's service).
+- **Building and upgrading clusters**: `kubeadm`, control planes with three or more machines, and backing up **etcd** (this cluster keeps its
+  state in SQLite, chapter 1). The order of an upgrade you know from chapter 19.
+- **From a git push to the cluster**: a pipeline that builds the images, tests them and pushes them to a registry, and Argo CD or Flux, which
+  apply a repository to the cluster.
+- **More around the application**: HTTPS certificates at the Gateway (cert-manager), and the dashboards and the log store of chapter 20 on
+  a cluster that has room for them.
 
-Those are the next things to practise.
+Those are the next things to practise. The first one you can have this evening.
+:::
+
+:::step{type=concept title="On your own computer: a cluster of your own"}
+**This step is for your own computer.** This machine is a cluster, and has no room for a second one. Everything you need is free: Docker,
+`kubectl`, and **kind** ("Kubernetes in Docker"), a small program that makes a cluster in which every node is a container.
+
+| Your computer | Install kind and kubectl |
+|---|---|
+| macOS | `brew install kind kubectl` |
+| Windows | `winget install Kubernetes.kind`, then `winget install Kubernetes.kubectl` |
+| Linux | `curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 && chmod +x ./kind && sudo mv ./kind /usr/local/bin/kind`, and `kubectl` from the page "Install Tools" on kubernetes.io |
+
+Here is what this course could not give you: more than one node. Write this into a file `three-nodes.yaml`:
+
+```yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+```
+
+Then make the cluster, look at it, and bring an image in. (A cluster does not see the images on your computer. Without the third command you
+meet chapter 0's `ErrImageNeverPull` again.)
+
+```bash
+kind create cluster --name practice --config three-nodes.yaml
+kubectl get nodes
+kind load docker-image busboard-api:1.1.0 --name practice
+```
+
+From here on it is the kubectl that you know. Run four copies of something, look with `kubectl get pods -o wide` which node each one is on,
+and drain a worker for real: `kubectl drain practice-worker --ignore-daemonsets`. The pods move while you watch. On one node, chapter 19
+could only show it as a dry run.
+
+Two other programs do the same work. **minikube** has add-ons that you switch on with one command, and can use a virtual machine instead of
+Docker. **k3d** runs k3s, the small Kubernetes of this course, and starts fast:
+
+| You want to | kind | minikube | k3d |
+|---|---|---|---|
+| make a cluster | `kind create cluster --name practice` | `minikube start` | `k3d cluster create practice` |
+| stop it for today, and come back | no command for that: throw it away and make a new one | `minikube stop`, `minikube start` | `k3d cluster stop practice`, `k3d cluster start practice` |
+| bring an image in | `kind load docker-image IMAGE --name practice` | `minikube image load IMAGE` | `k3d image import IMAGE -c practice` |
+| throw it away | `kind delete cluster --name practice` | `minikube delete` | `k3d cluster delete practice` |
+
+**At work the cluster is usually a managed one**: Google's GKE, Amazon's EKS or Microsoft's AKS. The provider runs the control plane, and you get
+an address and a context for `kubectl` (chapter 1). Deployments, Services, probes and all the rest of your files work there as they are. Around
+them, this is different:
+
+| | On this machine | On a managed cluster |
+|---|---|---|
+| **control plane** | in the same machine; you could even read its database | runs at the provider, who repairs and upgrades it. You never see its machines |
+| **nodes** | one, `lab` | **node pools**: groups of equal virtual machines. An autoscaler adds and removes them, and an upgrade replaces them |
+| **storage class** | `local-path`, a folder on this node | a network disk, which follows a pod to another node. GKE and AKS bring a default class; on EKS you may have to make one |
+| **Service of type `LoadBalancer`** | opens ports of the node | orders a real load balancer with a public address, and with a price |
+| **Gateway** | Traefik | the provider's own controller, or one that you install |
+| **images** | built on the node | come from a registry, usually a private one (chapter 16) |
+| **the bill** | none | a price per hour for the control plane, plus the nodes, the disks and the load balancers, whether anybody uses them or not |
+
+In December 2026, EKS and GKE both ask 10 US cents an hour for the control plane, about 73 dollars a month. GKE gives that back each month
+for one cluster of the simple kinds (zonal or Autopilot), and AKS has a free tier without a guarantee, meant for trying things out. An old
+Kubernetes version can cost extra: on EKS, 14 months after a version came out, the price rises to 60 cents an hour. So an upgrade in time
+saves money, too. And a practice cluster in a cloud is deleted the same evening.
 :::
 
 :::step{type=concept title="Next steps: the two certifications"}
@@ -228,17 +289,19 @@ hours of tasks, on Kubernetes 1.37, at USD 445 each (one retake included, valid 
 
 | Exam | Tests | This course covered |
 |---|---|---|
-| **CKAD** (application developer) | building and running applications on Kubernetes | most of it: pods, init containers and sidecars, Deployments and rollouts, Jobs, ConfigMaps and Secrets, probes, requests and quotas, security contexts, ServiceAccounts, Services, Gateway and Ingress, NetworkPolicy, Helm, Kustomize, CRDs, debugging |
+| **CKAD** (application developer) | building and running applications on Kubernetes | all of its list: pods, init containers and sidecars, Deployments and rollouts, Jobs, DaemonSets, ConfigMaps and Secrets, probes, requests and quotas, security contexts, ServiceAccounts, Services, Gateway and Ingress, NetworkPolicy, Helm, Kustomize, CRDs, API versions that go away, debugging |
 | **CKA** (administrator) | running clusters | workloads, storage, networking and RBAC, as above; not installing, upgrading or repairing clusters |
 
-Take the CKAD first. Four things on its list need more practice than you had here:
+Take the CKAD first. Everything on its list has been in this course, and most of it under your own hands. What the exam adds is the clock:
+two hours for a long row of small tasks, on clusters that you have never seen. So practise speed, on the cluster of the step before this one:
 
-- **API versions that go away.** Kinds move from `v1beta1` to `v1`, and old versions are removed: the manifests of an old CronJob say
-  `batch/v1beta1`, which no cluster since 1.25 accepts. `kubectl explain cronjob` names the version to write, and the page "Deprecated API
-  Migration Guide" on kubernetes.io says what changed.
-- **DaemonSets**, the controller that runs one copy on every node (chapter 19 met the word in `drain`).
-- **Ingress rules**: you compared one with a route in chapter 15. Write a few, by host and by path.
-- **Other people's Helm charts**: find one, read its values, install it with your own.
+- **Let kubectl write the first draft.** `kubectl create deployment`, `kubectl create cronjob`, `kubectl create ingress`, `kubectl expose` and
+  `kubectl run`, each with `--dry-run=client -o yaml > file.yaml`, are faster than typing. Correct the rest by hand.
+- **Look fields up without a browser.** `kubectl explain cronjob.spec` takes seconds, and it is right for the version of this very cluster.
+- **Do these four again until they take five minutes each**, because you did each of them only once here: an Ingress with two paths (chapter
+  15), somebody else's chart with your own values (chapter 22), a DaemonSet (chapter 19), and a file with an old API version (chapter 14).
+- **Check your own work.** After each task, ask the cluster: does the Service have endpoints, does the Pod answer? Nobody presses Check for
+  you there.
 
 For the CKA, add `kubeadm` on two or three machines, an etcd backup and restore, and a cluster upgrade.
 
@@ -289,6 +352,7 @@ You can now:
 - check a release against the running cluster, find drift (also the kind that no file shows), and repair it with the right tool;
 - release an application as a chart with a version;
 - break things on purpose, and say which object repaired them;
+- make a cluster of your own with kind, minikube or k3d, load an image into it and throw it away, and say what a managed cluster changes;
 - name what you still have to learn on more than one node, and plan the CKAD, then the CKA.
 
 Thank you for building Busboard all the way, from one bare pod to version 1.0 on Kubernetes.

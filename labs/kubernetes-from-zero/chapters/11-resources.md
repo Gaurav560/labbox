@@ -10,10 +10,10 @@ per container, and when memory runs short, Kubernetes knows whom to sacrifice fi
 money in Kubernetes is won or lost, as you will see.
 
 :::tip
-**This chapter starts** with the whole board of chapters 1 to 9 running in the namespace `busboard`, and with a pod named
-`hog` in a namespace of its own, `ch11`. Chapter 10's broken copy is gone, to give its memory back. On a machine without
-Busboard the page builds it first, in a minute or two. To start this chapter again at any time:
-`bash /lab/setup/busboard.sh 11`. Your files in `/workspace` stay.
+**This chapter starts** with the whole board of chapters 1 to 9 running in the namespace `busboard`, and with a pod named `hog` in a
+namespace of its own, `ch11`. Chapter 10's broken copy is gone, to give its memory back. Did you skip chapters, or is this a new
+machine? Then the page adds what is missing, in a minute or two. Is a task of chapter 10 still open? Then put the cluster to this
+start yourself: `bash /lab/setup/busboard.sh 11`. Your files in `/workspace` stay.
 :::
 
 :::mission

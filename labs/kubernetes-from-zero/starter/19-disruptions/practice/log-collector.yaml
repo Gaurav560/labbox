@@ -1,0 +1,41 @@
+# A log collector in its smallest form (chapter 19): one pod on every node, which looks into the folder where the node keeps
+# the logs of its containers. A real one would send every line to a central store.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: log-collector
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app: log-collector
+  template:
+    metadata:
+      labels:
+        app: log-collector
+    spec:
+      containers:
+        - name: collector
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                echo "$NODE keeps the logs of these pods:"
+                ls /logs | cut -d_ -f1 | sort | uniq -c
+                sleep 30
+              done
+          env:
+            - name: NODE
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          volumeMounts:
+            - name: logs
+              mountPath: /logs
+              readOnly: true
+      volumes:
+        - name: logs
+          hostPath:
+            path: /var/log/pods

@@ -5,14 +5,14 @@ subtitle: Move Busboard, the live arrivals board of a city's buses, from Compose
 description: 'Learn Kubernetes 1.37 on your own one-node cluster (k3s, on the machine''s own Docker): pods, the API and
   kubectl, init containers and sidecars, Deployments, Services and DNS, ConfigMaps and Secrets, storage, Postgres as a
   StatefulSet, probes, debugging a broken cluster, requests and limits, rolling updates, autoscaling, Jobs and
-  CronJobs, the Gateway API, RBAC, pod security and admission policies, NetworkPolicy, disruptions and scheduling,
-  observability, Kustomize, Helm and your own operator. One running project, Busboard, the live arrivals board of
-  Varunpur City Bus, moves from Compose to a checked release on Kubernetes.'
+  CronJobs, the Gateway API and Ingress, RBAC, private registries, pod security and admission policies, NetworkPolicy,
+  disruptions, scheduling and DaemonSets, observability, Kustomize, Helm and your own operator. One running project,
+  Busboard, the live arrivals board of Varunpur City Bus, moves from Compose to a checked release on Kubernetes.'
 language: bash
 track: devops
 tags: [kubernetes, k8s, containers, devops]
 level: intermediate
-estimated_minutes: 1260
+estimated_minutes: 1320
 story:
   company: Busboard
   character: { name: Busboard, role: "The live arrivals board of Varunpur City Bus" }
@@ -42,6 +42,7 @@ workspace:
   packages: [pypi, docker]
 preview:
   - { name: "Busboard", port: 30080, path: "/" }
+  - { name: "Prometheus (chapter 20)", port: 30090, path: "/query?g0.expr=sum%20by%20(pod)%20(rate(busboard_requests_total%7Bpath%3D%22%2Fapi%2Farrivals%22%7D%5B1m%5D))&g0.tab=graph&g0.range_input=15m" }
 check:
   mode: machine
   command: ["python3", "/check/tests/check.py"]
@@ -97,7 +98,7 @@ chapters:
         hints:
           - "answers.txt is still empty, or a value in it comes from an example and not from your cluster. Each of the four can be read from the running cluster in one command."
           - "Look in four places: the spec of the node, the Service of the cluster's DNS in kube-system, the list of kinds that the API server knows, and the settings of the kubelet."
-          - "Ask for the node lab as YAML and find podCIDR. Ask for the Service kube-dns in kube-system and take its cluster IP. In kubectl api-resources, read the line of deployments, column APIVERSION. The kubelet's settings come from the raw address that ends in configz: look for cgroupDriver there. Write only the values."
+          - "Ask for the node lab as YAML and find podCIDR. Ask for the Service kube-dns in kube-system and take its cluster IP. In kubectl api-resources, read the line of horizontalpodautoscalers, column APIVERSION. The kubelet's settings come from the raw address that ends in configz: look for cgroupDriver there. Write only the values."
         examples:
           - call: kubectl get svc -n default kubernetes -o jsonpath='{.spec.clusterIP}'
             gives: "10.253.0.1"
@@ -186,7 +187,7 @@ chapters:
   - id: config-secrets
     title: "Configuration: ConfigMaps and Secrets"
     file: chapters/05-config-secrets.md
-    minutes: 50
+    minutes: 55
     folder: 05-config-secrets
     part: Busboard on Kubernetes
     setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 5 --if-missing"]
@@ -295,7 +296,7 @@ chapters:
   - id: probes
     title: Probes done right
     file: chapters/09-probes.md
-    minutes: 50
+    minutes: 55
     folder: 09-probes
     setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 9 --if-missing"]
     tasks:
@@ -307,15 +308,15 @@ chapters:
           - "Three blocks at the same indent as image and ports, each an httpGet on port 8080. Two of the questions are about the process alone; one is about Postgres and Redis as well. Tries times period gives the patience: one minute, asked every 2 seconds, is 30 tries."
           - "Startup on /health: period 2, 30 tries. Readiness on /health/ready: period 5, timeout 4, 2 failures. Liveness on /health: period 10, timeout 2, 3 failures. Remove the copied probe, apply and wait."
         examples:
-          - call: kubectl describe deploy api -n busboard | grep -E "Liveness|Readiness"
-            gives: "Liveness: http-get http://:8080/health ... Readiness: .../health/ready"
+          - call: kubectl describe deploy api -n busboard | grep Liveness
+            gives: "Liveness:  http-get http://:8080/... delay=0s timeout=2s period=10s ..."
       - id: outage_drill
         title: survive a database outage
         xp: 15
         hints:
-          - "Check stops Postgres for a while, starts it again, and counts how often the API's pods were restarted. Your probes decide the result, so finish the first task before this one."
-          - "If API pods restart while Postgres is down, a probe that restarts still depends on the database: look at the paths of the liveness and the startup probe in the cluster with kubectl describe deploy api -n busboard."
-          - "Liveness on /health (the process), readiness on /health/ready (the dependencies): then the API goes NotReady during the outage and back to Ready after it, with zero restarts."
+          - "Postgres and nginx still count as ready as soon as their process runs. Each of them needs one block in its container, at the depth of image and ports, and both ask the same of the three questions: can it serve now?"
+          - "For Postgres, take the shape of the library's message queue: its probe runs a command inside the container. For nginx, take the shape of the API's probe that keeps passengers away. Neither of the two may be able to restart anything."
+          - "db: a readinessProbe with exec, and a command of three words: pg_isready, then -h, then 127.0.0.1; period 5, timeout 3. web: a readinessProbe with httpGet on the path /healthz, port 8080, period 5. Apply both files. If Check then counts restarts of the API, its liveness probe still asks /health/ready."
         examples:
           - call: kubectl get pods -n busboard -l app.kubernetes.io/component=api
             gives: "0/1 Running 0 during the outage, 1/1 Running 0 after it"
@@ -377,7 +378,7 @@ chapters:
   - id: rolling-updates
     title: Rolling updates and rollback
     file: chapters/12-rolling-updates.md
-    minutes: 55
+    minutes: 60
     folder: 12-rolling-updates
     setup: ["sh", "/lab/setup/12-rolling-updates.sh"]
     tasks:
@@ -431,7 +432,7 @@ chapters:
   - id: backups
     title: "Jobs and CronJobs: backups you have restored"
     file: chapters/14-backups.md
-    minutes: 50
+    minutes: 55
     folder: 14-backups
     setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 14 --if-missing"]
     tasks:
@@ -458,7 +459,7 @@ chapters:
   - id: gateway
     title: "Traffic in: the Gateway API (and why not Ingress NGINX)"
     file: chapters/15-gateway.md
-    minutes: 55
+    minutes: 60
     folder: 15-gateway
     part: Exposed and protected
     setup: ["sh", "/lab/setup/15-gateway.sh"]
@@ -486,7 +487,7 @@ chapters:
   - id: rbac
     title: RBAC and ServiceAccounts
     file: chapters/16-rbac.md
-    minutes: 50
+    minutes: 60
     folder: 16-rbac
     setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 16 --if-missing"]
     tasks:
@@ -568,7 +569,7 @@ chapters:
   - id: disruptions
     title: Disruptions, shutdown and scheduling
     file: chapters/19-disruptions.md
-    minutes: 50
+    minutes: 60
     folder: 19-disruptions
     setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 19 --if-missing"]
     tasks:
@@ -595,7 +596,7 @@ chapters:
   - id: observability
     title: "Observability: logs, events and metrics"
     file: chapters/20-observability.md
-    minutes: 55
+    minutes: 60
     folder: 20-observability
     part: Observe, package and ship
     setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 20 --if-missing"]
@@ -606,7 +607,7 @@ chapters:
         hints:
           - "Prometheus needs two things from Busboard: the pods must ask to be scraped, and the network policy must let it in. The list of targets tells you which of the two is missing: no target at all, or a target that is down."
           - "For the first, look at the three lines of the library's search service; they stand in the pod template, as deep as its labels. For the second, copy the shape of Traefik's entry in api-policy.yaml: one dash, a namespace and a pod."
-          - "In api.yaml: annotations beside labels, with scrape \"true\", port \"8080\" and path /metrics, all in quotes that are no words. In api-policy.yaml: a namespaceSelector for monitoring by its metadata name, and below it, without a new dash, a podSelector for the name prometheus."
+          - "In api.yaml: annotations beside labels, with scrape \"true\", port \"8080\" and path /metrics. The first two need their quotes: alone, true and 8080 are not text. In api-policy.yaml: a namespaceSelector for monitoring by its metadata name, and below it, without a new dash, a podSelector for the name prometheus."
         examples:
           - call: kubectl get pods -n monitoring
             gives: "prometheus-...   1/1   Running   0   1m"
@@ -651,7 +652,7 @@ chapters:
   - id: helm
     title: "Helm: Busboard as a chart"
     file: chapters/22-helm.md
-    minutes: 55
+    minutes: 60
     folder: 22-helm
     setup: ["sh", "-c", "[ ! -f /lab/setup/busboard.sh ] || bash /lab/setup/busboard.sh 22 --if-missing"]
     tasks:
@@ -705,7 +706,7 @@ chapters:
   - id: ship
     title: "Conclusion: Busboard 1.0 on Kubernetes"
     file: chapters/24-ship.md
-    minutes: 50
+    minutes: 55
     folder: 24-ship
     setup: ["sh", "/lab/setup/24-ship.sh"]
     tasks:

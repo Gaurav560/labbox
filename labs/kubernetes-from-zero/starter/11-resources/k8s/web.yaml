@@ -25,6 +25,11 @@ spec:
           imagePullPolicy: Never
           ports:
             - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
           # TODO (task resources_everywhere): requests of 10m CPU and 16Mi, a memory limit of 32Mi
           volumeMounts:
             - name: config

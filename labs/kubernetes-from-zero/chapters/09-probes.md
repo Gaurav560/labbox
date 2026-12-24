@@ -1,8 +1,8 @@
 :::step{type=story title="Ready too soon, alive too long"}
 This course has met the same small lie three times. In chapter 0 the API pod was "Ready" one second before uvicorn
 listened, and a request was refused. In chapter 7 Postgres was "Ready" while it was still creating its files. In
-chapter 8 a request right after a rollout got no answer at all. Each time Kubernetes reported ready because a process
-had started, which is all it knew: nobody had told it how to ask the program itself.
+chapter 8 the new nginx was "Ready" the moment its process started, whether it answered or not. Each time Kubernetes
+reported ready because a process had started, which is all it knew: nobody had told it how to ask the program itself.
 
 The opposite problem is worse. A program can be running and useless (stuck in a loop, deadlocked, out of
 connections), and Kubernetes will happily send it traffic for ever, because its process is alive.
@@ -12,16 +12,15 @@ different questions. Asking the wrong question is one of the most common ways te
 and you will do exactly that first, on purpose.
 
 :::tip
-**This chapter starts** with the whole of Busboard in the namespace `busboard`: web, API, feed, Redis and Postgres, as
-chapter 8 left them. On a machine without it (after Reset lab, or when you open this chapter first) the page makes it for
-you, in a minute or two. To put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 9`. Your files in
-`/workspace` stay.
+**This chapter starts** with the whole of Busboard in the namespace `busboard`: web, API, feed, Redis and Postgres, as chapter 8
+left them. Did you skip chapters, or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of
+chapter 8 still open? Then put the cluster to this start yourself: `bash /lab/setup/busboard.sh 9`. Your files in `/workspace` stay.
 :::
 
 :::mission
 Learn the three probes and what each does on failure, watch a liveness probe that checks the database restart healthy
 API pods in a loop during a database outage, then give the API the right probes and survive the same outage without a
-single restart.
+single restart. Postgres and nginx get the one probe that each of them needs.
 :::
 :::
 
@@ -40,9 +39,9 @@ from broken without taking anything apart. That is a probe.
 A wheel tapper at work beside a train in Bulgaria.
 :::
 
-A probe can make an HTTP request (`httpGet`, a status from 200 to 399 passes), open a TCP connection (`tcpSocket`),
-run a command in the container (`exec`, exit code 0 passes), or call the standard gRPC health check (`grpc`). Its
-timing fields:
+A probe has four ways to ask. The API answers over HTTP, so its probes make a request (`httpGet`; a status from 200 to 399
+passes). A later step of this chapter shows the other three, for programs that do not speak HTTP. The timing fields are the
+same for all of them:
 
 | Field | Default | Means |
 |---|---|---|
@@ -203,8 +202,10 @@ api-699bdc4dfc-ppnqz   1/1     Running       0             10s
 api-699bdc4dfc-sjg99   1/1     Running       0             5s
 ```
 
-The rollout now waits for each new pod to be **ready** (`/health/ready` passing) before it removes an old one, which is
-the end of chapter 8's lost request.
+The rollout now waits until each new pod is **ready** (`/health/ready` passes) before it removes an old one, so nobody is
+sent to an API that is still starting. That is one half of the gap behind chapter 8's lost request. The other half is the old
+pod: a request can still be on its way there when it stops. No probe helps against that. Chapter 12 measures that half, and
+closes it.
 
 The usual slips:
 
@@ -269,7 +270,7 @@ api-699bdc4dfc-ppnqz   1/1   Running   0     90s
 api-699bdc4dfc-sjg99   1/1   Running   0     85s
 ```
 
-A few seconds, no restarts, nothing to do by hand. That is the drill Check runs.
+A few seconds, no restarts, nothing to do by hand. Check runs the same drill at the end of the next task.
 
 But one thing should bother you. Most of the board did not need Postgres at all: arrivals come from Redis. The readiness
 probe asked "are **all** my dependencies up?", so a database outage took the **whole board** down, arrivals included. Readiness that depends on a shared dependency has the same shape as the liveness mistake, milder: every
@@ -278,16 +279,120 @@ feature that needs the database should fail on its own (`/api/stops` with an err
 That needs a change in the API's code; chapter 12 ships it, as API 1.2.0, in a rolling update.
 :::
 
-:::step{type=task task=outage_drill title="Your turn: survive the outage" file="09-probes/k8s/api.yaml" line="34-41"}
-With the probes in place, press **Check**. It runs the drill itself:
+:::step{type=concept title="Four ways to ask, and who needs which probe"}
+Postgres does not speak HTTP, and many programs do not. Each of the other three ways fits a different kind of program. The
+library has one of each. (Every probe here stands in a container of its own, at the depth of `image`.)
 
-1. counts the API pods' restarts;
-2. scales `db` to zero, waits until the API goes NotReady (up to 40 seconds), then waits 15 seconds more;
-3. scales `db` back to one, always, even if something fails;
-4. waits up to 90 seconds for both API pods to be ready again;
-5. counts the restarts again: they must not have changed.
+```yaml
+          readinessProbe:               # the message queue: a command inside its container asks it
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+            periodSeconds: 10
+            timeoutSeconds: 8
 
-It takes about a minute. If it reports restarts, your liveness probe still depends on the database.
+          readinessProbe:               # the mail relay: can a connection be opened?
+            tcpSocket:
+              port: 25
+            periodSeconds: 10
+
+          livenessProbe:                # the search suggestions, a gRPC service
+            grpc:
+              port: 50051
+            periodSeconds: 10
+```
+
+| Way | It passes when... | Choose it for |
+|---|---|---|
+| `httpGet` | the answer has a status from 200 to 399 | everything that speaks HTTP |
+| `exec` | the command ends with exit code 0 | a program that brings a small tool for asking it: `pg_isready` for Postgres, `rabbitmq-diagnostics` for RabbitMQ |
+| `grpc` | the program's standard gRPC health check says that it serves | gRPC services that have this check built in |
+| `tcpSocket` | the port accepts a connection | the rest. It is the weakest question: an open port says little about the program behind it |
+
+An `exec` command is a list of words, the program first and then its arguments, one by one. No shell reads it, so `&&` and `$NAME`
+mean nothing in there.
+
+**Not every container needs all three probes.** A probe answers a question, so first see whether the question comes up:
+
+| Ask yourself | Yes | No |
+|---|---|---|
+| Does anybody send it requests? | a readiness probe | none: there is nobody to keep away |
+| Can it hang while its process stays alive, so that only a restart helps? | a liveness probe, on the process alone | none: a program that *ends* when it breaks is started again by the kubelet anyway |
+| Does it need long to start, and has it a liveness probe? | a startup probe, so that liveness waits | none |
+
+For Busboard that means:
+
+| Program | Probes | Why |
+|---|---|---|
+| API | all three | you have just written them |
+| Postgres | readiness | it takes its time to start, and the API and the migrations wait for it. **No liveness probe**: a busy database that answers late is not broken, and a restart would cut off everybody who waits |
+| nginx | readiness | passengers are sent to it. It replaces a worker process that crashes by itself |
+| feed | none | nobody calls it. When its program ends, the kubelet starts it again |
+| Redis | none here | it answers a moment after it starts, and the API's readiness probe asks it all day |
+
+(A feed that runs and sends nothing new would pass every one of these probes. It takes another kind of question to notice that:
+"how old is the newest arrival?" Chapter 20 asks it, with an alert.)
+:::
+
+:::step{type=task task=outage_drill title="Your turn: survive the outage" file="09-probes/k8s/db.yaml" line="51"}
+Two programs still count as ready the moment their process runs. Give each of them its one probe, and then let Check stop
+Postgres.
+
+1. In `09-probes/k8s/db.yaml`, replace the TODO with a **readiness** probe that runs Postgres' own tool, `pg_isready`, in the
+   container. It has to ask over the network, at the container's own address (`-h 127.0.0.1`, two words of the command). Ask
+   every 5 seconds, with 3 seconds to answer. No liveness probe for Postgres.
+2. In `09-probes/k8s/web.yaml`, replace the TODO with a **readiness** probe for nginx: chapter 8's `/healthz` on port 8080, every 5
+   seconds.
+3. Apply both files, and read what the cluster made of them:
+
+```bash run
+cd /workspace/09-probes && kubectl apply -f k8s/db.yaml -f k8s/web.yaml && kubectl rollout status statefulset/db -n busboard --timeout=120s && kubectl rollout status deployment/web -n busboard --timeout=60s
+for w in statefulset/db deployment/web; do echo "$w"; kubectl describe $w -n busboard | grep -E "Readiness|Liveness"; done
+```
+
+```text
+service/db unchanged
+statefulset.apps/db configured
+deployment.apps/web configured
+service/web unchanged
+service/web-preview unchanged
+Waiting for partitioned roll out to finish: 0 out of 1 new pods have been updated...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+deployment "web" successfully rolled out
+statefulset/db
+    Readiness:  exec [pg_isready -h 127.0.0.1] delay=0s timeout=3s period=5s successThreshold=1 failureThreshold=3
+deployment/web
+    Readiness:    http-get http://:8080/healthz delay=0s timeout=1s period=5s successThreshold=1 failureThreshold=3
+```
+
+   Every number you wrote is in there, and the defaults for those you left out: one good answer makes a pod ready
+   (`successThreshold=1`), and three bad ones in a row make it NotReady (`failureThreshold=3`).
+
+4. Press **Check**. It reads your two probes in the cluster, and then runs the drill:
+
+   - it counts how often the API's pods were restarted;
+   - it scales `db` to zero, waits until the API goes NotReady (up to 40 seconds), then waits 15 seconds more;
+   - it scales `db` back to one, always, even if something fails;
+   - it waits up to 90 seconds for both API pods to be ready again;
+   - it counts the restarts again: they must not have changed.
+
+   That takes about a minute.
+
+Why `-h 127.0.0.1`? On its very first start, Postgres' image runs a temporary server to create the database. It cannot be
+reached over the network, only through a file inside the container (a Unix socket), and `pg_isready` without an address asks there: it
+would say "ready" while nobody else can connect.
+
+The usual slips:
+
+- **`db-0` stays `0/1 Running`**: the end of `kubectl describe pod db-0 -n busboard` says what became of the command. With
+  `pg_isready -h db` it is `command timed out`: the name `db` leads only to pods that are ready, so this pod would wait for itself.
+  `127.0.0.1` means "this container".
+- **The probe is corrected and applied, and `db-0` is still the old one, `0/1`**: a StatefulSet waits until a pod is ready before it
+  replaces it, and this one never will be. Delete it: `kubectl delete pod db-0 -n busboard`. The new pod has the new probe.
+- **`unknown field ... readinessProbe.command`**: `command` stands below `exec`.
+- **Check reports restarts of the API**: its liveness probe still asks for the database. Look at the first task again.
 
 Press **Check**.
 :::
@@ -341,6 +446,7 @@ You can now:
   traffic), liveness (restart);
 - write `httpGet` probes with `periodSeconds`, `timeoutSeconds` and `failureThreshold`, and work out how long each
   allows;
+- choose between `httpGet`, `exec`, `tcpSocket` and `grpc`, and say which probes a program needs, and which it does not;
 - explain why Kubernetes ignores an image's `HEALTHCHECK`;
 - recognise a cascading failure caused by a liveness probe on a dependency, and fix it;
 - run an outage drill and read its result: NotReady with zero restarts, recovery by itself;

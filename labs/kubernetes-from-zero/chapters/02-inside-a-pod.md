@@ -8,9 +8,9 @@ there is no `depends_on` between pods. But inside one pod you can say exactly wh
 program, and what happens when something fails. That is this chapter: the inside of a pod.
 
 :::tip
-**This chapter starts** with the namespace `busboard` and the pod `api-solo` in it, as chapter 1 left them. On a machine
-without them (after Reset lab, or when you open this chapter first) the page makes them for you, in a minute or two. To
-put the cluster back to this start at any time: `bash /lab/setup/busboard.sh 2`. Your files in `/workspace` stay.
+**This chapter starts** with the namespace `busboard` and the pod `api-solo` in it, as chapter 1 left them. Did you skip chapters,
+or is this a new machine? Then the page adds what is missing, in a minute or two. Is a task of chapter 1 still open? Then put the
+cluster to this start yourself: `bash /lab/setup/busboard.sh 2`. Your files in `/workspace` stay.
 :::
 
 :::mission

@@ -10,14 +10,14 @@ objects. For years the standard object for it was the **Ingress**, and the most 
 **Gateway API**, which this chapter uses, with Traefik as the program behind it.
 
 :::tip
-**This chapter starts** with the whole board, and with the Gateway API and Traefik freshly installed: the page does that when
-you open the chapter, in about a minute. (`sh /lab/setup/15-gateway.sh` does it again by hand.) On a machine without Busboard
-the page builds it first. To start this chapter again at any time: `bash /lab/setup/busboard.sh 15`. Your files in
-`/workspace` stay.
+**This chapter starts** with the whole board, and with the Gateway API and Traefik freshly installed: the page does that when you
+open the chapter, in about a minute. (`sh /lab/setup/15-gateway.sh` does it again by hand.) Did you skip chapters, or is this a new
+machine? Then the page adds what is missing, in one to four minutes. Is a task of chapter 14 still open? Then put the cluster to
+this start yourself: `bash /lab/setup/busboard.sh 15`. Your files in `/workspace` stay.
 :::
 
 :::mission
-Give Busboard a Gateway on port 80 and a route by host name, read a route's status when it breaks, compare it with an
+Give Busboard a Gateway on port 80 and a route by host name, read a route's status when it breaks, build the same door as an
 Ingress, and split the API's traffic 90/10 with a canary, using nothing but two numbers.
 :::
 :::
@@ -239,27 +239,105 @@ httproute.gateway.networking.k8s.io/board configured
 ```
 :::
 
-:::step{type=try title="The same door as an Ingress" file="15-gateway/practice/ingress.yaml" line="1-18"}
-For comparison, `15-gateway/practice/ingress.yaml` describes the board as an **Ingress**, the older kind of object. Traefik
-serves both kinds:
+:::step{type=try title="The same door as an Ingress" file="15-gateway/practice/ingress.yaml" line="7-19"}
+New applications get a Gateway. But the clusters you will meet at work are full of **Ingress** objects, and somebody has to read
+and change them. So build the same door once more in the older way. Traefik serves both kinds.
+
+`15-gateway/practice/ingress.yaml` has one path so far:
+
+```yaml
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: old.varunpur.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 8080
+```
+
+| Field | Says |
+|---|---|
+| `ingressClassName` | which controller has to serve this Ingress, like the `gatewayClassName` of a Gateway |
+| `host` | for which host name the paths below it count |
+| `path`, `pathType: Prefix` | this path and everything below it. The longest one that fits wins, as in an HTTPRoute |
+| `pathType: Exact` | this one path, and nothing below it |
+| `backend.service` | where these requests go: one Service and its port. There is no `weight`, so no canary either |
+
+**Now you.** Add a second entry to `paths`, in the same shape: `/api` and everything below it goes to the Service `api`, port 80.
+Then apply the file and ask three paths. `server` is the name with which a web server signs its answers:
 
 ```bash run
-kubectl apply -f /workspace/15-gateway/practice/ingress.yaml && sleep 4; curl -s -o /dev/null -w "old.varunpur.local -> %{http_code}\n" -H "Host: old.varunpur.local" 127.0.0.1/; kubectl get ingress -n busboard; kubectl delete -f /workspace/15-gateway/practice/ingress.yaml
+cd /workspace/15-gateway && kubectl apply -f practice/ingress.yaml && sleep 4; for p in / /api/arrivals /api/stops; do curl -s -o /dev/null -w "$p -> %{http_code} from %header{server}\n" -H "Host: old.varunpur.local" 127.0.0.1$p; done
 ```
 
 ```text
 ingress.networking.k8s.io/board-ingress created
-old.varunpur.local -> 200
-NAME            CLASS     HOSTS                ADDRESS       PORTS   AGE
-board-ingress   traefik   old.varunpur.local   10.88.41.68   80      4s
-ingress.networking.k8s.io "board-ingress" deleted from busboard namespace
+/ -> 200 from nginx/1.30.6
+/api/arrivals -> 200 from uvicorn
+/api/stops -> 200 from uvicorn
 ```
 
-It works, and for a host name and a path it is even shorter: one object. It has no conditions that tell you about a misspelt
-Service, though; for that you would search the controller's log. And everything beyond host and path is annotations.
+The board's page comes from nginx. The two paths of the API are answered by `uvicorn`, the server program in the API's own container.
+(Does `/api/arrivals` come from nginx on your machine? Then the second path is not in the cluster yet. The board works all the same,
+because nginx passes `/api` on, as in chapter 8. The second path saves that detour.)
 
-Existing clusters are full of Ingress objects, and they go on working. The Kubernetes project's tool `ingress2gateway`
-translates them. New work goes to the Gateway API.
+`kubectl describe` shows an Ingress the way its controller sees it:
+
+```bash run
+kubectl describe ingress board-ingress -n busboard | sed -n "/^Rules/,/^Annotations/p"
+```
+
+```text
+Rules:
+  Host                Path  Backends
+  ----                ----  --------
+  old.varunpur.local
+                      /      web:8080 (10.252.0.74:8080)
+                      /api   api:80 (10.252.0.72:8080,10.252.0.73:8080)
+Annotations:          <none>
+```
+
+It looks up every Service and writes the pods behind it in brackets. Look here first when an Ingress does not work. For a Service
+that does not exist it says `<error: services "apii" not found>`, and brackets with nothing in them mean that no pod is ready.
+
+**Change a path.** From now on, only the arrivals shall skip nginx, and no other path of the API. That takes two words of your
+second entry: the `path`, and its `pathType`. Change them, apply, and ask again:
+
+```bash run
+cd /workspace/15-gateway && kubectl apply -f practice/ingress.yaml && sleep 4; for p in / /api/arrivals /api/stops; do curl -s -o /dev/null -w "$p -> %{http_code} from %header{server}\n" -H "Host: old.varunpur.local" 127.0.0.1$p; done
+```
+
+```text
+ingress.networking.k8s.io/board-ingress configured
+/ -> 200 from nginx/1.30.6
+/api/arrivals -> 200 from uvicorn
+/api/stops -> 200 from nginx/1.30.6
+```
+
+`/api/stops` fits only `/` now, so it takes the way through nginx again.
+
+For a host name and a few paths, an Ingress is shorter than Gateway and route together: one object. What it does not have are
+conditions like `ResolvedRefs`, which say on the object itself what is wrong. And everything beyond host and path has to go into
+annotations, in the words of the one controller that reads them.
+
+kubectl can also write the first draft of such a file. A path with a `*` at its end becomes a `Prefix`, one without it an `Exact`:
+
+```bash
+kubectl create ingress books -n library --class=traefik --rule="books.library.example/*=website:8000" --dry-run=client -o yaml
+```
+
+The Ingress objects out there go on working, and the Kubernetes project's tool `ingress2gateway` translates them. New work goes to
+the Gateway API. So take this one away again:
+
+```bash run
+kubectl delete -f /workspace/15-gateway/practice/ingress.yaml
+```
 :::
 
 :::step{type=history title="The end of Ingress NGINX"}
@@ -369,8 +447,9 @@ You can now:
 - explain GatewayClass, Gateway and HTTPRoute, and who owns each;
 - give an application a Gateway (with a listener on the controller's real port) and an HTTPRoute by host and path;
 - read a route's `Accepted` and `ResolvedRefs` conditions to find what is wrong;
-- compare an Ingress with the Gateway API, and say what happened to Ingress NGINX (IngressNightmare in March 2025, the last
-  releases in March 2026);
+- write and change an Ingress with paths to several Services, read it with `kubectl describe`, and say what the Gateway API does
+  better;
+- say what happened to Ingress NGINX (IngressNightmare in March 2025, the last releases in March 2026);
 - split traffic for a canary with weighted `backendRefs`, and measure the split;
 - explain how a `LoadBalancer` Service gets an address on a cloud and on k3s (ServiceLB).
 

@@ -1,9 +1,24 @@
-"""Chapter 9: the API's startup, readiness and liveness probes, and a database outage that must not restart it."""
+"""Chapter 9: the API's startup, readiness and liveness probes, one probe each for Postgres and nginx, and a database outage that must
+not restart the API."""
 import time
 
-from common import Fail, kubectl, need, pods_of, wait_rollout
+from common import Fail, get, is_ready, kubectl, need, pod_problem, pods_of, wait_rollout
 
 SEL = "app.kubernetes.io/component=api"
+
+
+def _wait_db() -> None:
+    """Postgres ready, with the probe that the StatefulSet has now. A StatefulSet does not replace a pod that never becomes ready."""
+    s, pod = need("statefulset", "db"), get("pod", "db-0") or {}
+    has = pod.get("metadata", {}).get("labels", {}).get("controller-revision-hash")
+    if pod and not is_ready(pod) and has and has != s.get("status", {}).get("updateRevision", has):
+        time.sleep(15)                                    # perhaps it is only starting
+        pod = get("pod", "db-0") or {}
+        if pod and not is_ready(pod) and pod.get("metadata", {}).get("labels", {}).get("controller-revision-hash") == has:
+            raise Fail("Your change is in the StatefulSet db, and the pod db-0 still runs with what was there before: a StatefulSet waits until its pod is "
+                       "ready before it replaces it, and this one is not getting ready. Delete the pod, and its new one has the new probe: "
+                       "`kubectl delete pod db-0 -n busboard`.", expected="db-0 made from the newest template", actual=f"an older db-0, {pod_problem(pod)}")
+    wait_rollout("statefulset", "db")
 
 
 def _probe_path(p: dict | None) -> str | None:
@@ -51,6 +66,8 @@ def api_probes(here: str) -> str:
         raise Fail(f"The liveness probe restarts the API after {budget['liveness']} s of failures. Too early, and a slow moment (a busy "
                    "node) restarts a healthy API; too late, and a stuck one stays. About 30 s is asked for.", expected="about 30 s",
                    actual=f"{budget['liveness']} s")
+    if need("deployment", "api").get("status", {}).get("readyReplicas", 0) == 0:
+        _wait_db()                                        # the API waits for Postgres: name the cause, not the consequence
     wait_rollout("deployment", "api")
     return "Started, ready and alive are three questions now, and liveness asks only about the process."
 
@@ -65,12 +82,59 @@ def _ready_api() -> int:
     return d.get("status", {}).get("readyReplicas", 0)
 
 
+def _postgres_probe() -> None:
+    c = need("statefulset", "db")["spec"]["template"]["spec"]["containers"][0]
+    p, others = c.get("readinessProbe"), [k for k in ("startupProbe", "livenessProbe") if c.get(k)]
+    if not p:
+        raise Fail("Postgres still counts as ready the moment its process runs: its container in the StatefulSet db has no readiness probe.",
+                   expected="a readinessProbe that runs pg_isready", actual=others or "no probe")
+    words = [str(w) for w in (p.get("exec") or {}).get("command") or []]
+    said = " ".join(words)
+    if "pg_isready" not in said:
+        raise Fail("The readiness probe of db should ask Postgres with its own tool, pg_isready, which runs as a command in the container. "
+                   "(An open port alone does not say that Postgres takes connections.)", expected="exec with pg_isready",
+                   actual=said or [k for k in p if k in ("tcpSocket", "httpGet", "grpc")])
+    if len(words) == 1 and " " in words[0]:
+        raise Fail("The command of db's readiness probe is one long word, and no shell takes it apart: Kubernetes looks for a program whose name is "
+                   "the whole line. Give every word its own place in the list.", expected="a list of three words", actual=words)
+    if not any(a in said.replace("=", " ").split() or f"-h{a}" in said for a in ("127.0.0.1", "localhost")):
+        raise Fail("The readiness probe of db does not ask at the container's own address. Without -h, pg_isready asks through a file in the container "
+                   "and says yes too early, on the first start. With the name db it waits for itself: that name leads only to pods that are ready.",
+                   expected="pg_isready with -h 127.0.0.1", actual=said)
+    if c.get("livenessProbe"):
+        raise Fail("db has a liveness probe as well. When Postgres is busy and answers late, that probe would restart it, and cut off everybody "
+                   "who waits. The readiness probe is enough.", expected="a readiness probe only", actual=others)
+    for field, want, what in (("periodSeconds", 5, "ask every 5 seconds"), ("timeoutSeconds", 3, "leave 3 seconds for the answer")):
+        got = p.get(field, {"periodSeconds": 10, "timeoutSeconds": 1}[field])
+        if got != want:
+            raise Fail(f"The readiness probe of db should {what}.", expected=f"{want} s", actual=f"{got} s")
+
+
+def _web_probe() -> None:
+    c = need("deployment", "web")["spec"]["template"]["spec"]["containers"][0]
+    p = c.get("readinessProbe")
+    if not p:
+        raise Fail("nginx still counts as ready the moment its process runs: its container in the Deployment web has no readiness probe.",
+                   expected="a readinessProbe that asks /healthz", actual=[k for k in ("startupProbe", "livenessProbe") if c.get(k)] or "no probe")
+    ask = p.get("httpGet") or {}
+    names = {x.get("name"): x.get("containerPort") for x in c.get("ports", []) if x.get("name")}
+    if ask.get("path") != "/healthz" or str(names.get(ask.get("port"), ask.get("port"))) != "8080":
+        raise Fail("The readiness probe of web should ask the path that chapter 8 made for this, on nginx's port.", expected="httpGet /healthz on port 8080",
+                   actual=f"httpGet {ask.get('path')} on port {ask.get('port')}" if ask else [k for k in p if k in ("tcpSocket", "exec", "grpc")])
+    if p.get("periodSeconds", 10) != 5:
+        raise Fail("The readiness probe of web should ask every 5 seconds.", expected="5 s", actual=f"{p.get('periodSeconds', 10)} s")
+
+
 def outage_drill(here: str) -> str:
     c = need("deployment", "api")["spec"]["template"]["spec"]["containers"][0]
-    if not c.get("readinessProbe") or not c.get("livenessProbe"):
-        raise Fail("The drill tests the API's probes, and it has none yet (with no probes at all, nothing is restarted, "
-                   "but nothing is taken out of service either). Finish the first task, then press Check again.",
-                   expected="readiness and liveness probes")
+    missing = [k for k in ("startupProbe", "readinessProbe", "livenessProbe") if not c.get(k)]
+    if missing:
+        raise Fail("The drill tests the API's probes, and the API does not have the three probes of the first task yet. Finish that task, "
+                   "then press Check again.", expected="three probes", actual=f"no {', no '.join(missing)}")
+    _postgres_probe()
+    _web_probe()
+    _wait_db()
+    wait_rollout("deployment", "web")
     wait_rollout("deployment", "api")
     before = _restarts()
     want = need("deployment", "api")["spec"].get("replicas", 1)
@@ -100,4 +164,5 @@ def outage_drill(here: str) -> str:
         raise Fail("While Postgres was down, Kubernetes restarted (or replaced) API pods. Restarting cannot fix a missing "
                    "database: the liveness probe must not depend on it.", expected="no restarts", actual=restarted or "pods replaced")
     note = "went NotReady (out of the Service), " if went_unready else ""
-    return f"Postgres was down for a while: the API {note}never restarted, and came back by itself when Postgres did."
+    return (f"Postgres was down for a while: the API {note}never restarted, and came back by itself when Postgres did. Postgres and nginx are "
+            "asked now, too, before anybody is sent to them.")
