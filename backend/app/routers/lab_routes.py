@@ -286,7 +286,6 @@ async def chapter_focus_route(
     ws = await asyncio.to_thread(containers.get_workspace, session, user, lab, chapter_id)
     give_back(session)
     await asyncio.to_thread(ide.show_chapter, lab, ws, lab.chapter_index(chapter_id))  # VS Code hides later chapters
-    await asyncio.to_thread(containers.chapter_services, session, user, lab, chapter_id)  # a database from this chapter on
     folder = Path(ws.volume_path)
     end: int | None = None
     if body and body.step is not None:
@@ -302,11 +301,14 @@ async def chapter_focus_route(
             hit = await asyncio.to_thread(task_focus, lab, ch, st.task, folder)
     else:
         hit = await asyncio.to_thread(chapter_focus, lab, ch, folder)
+    if hit and body and body.ide and ide.for_lab(lab):
+        await asyncio.to_thread(_tell_ide, ws.container_name, *hit, end)
+    # A database (or another service) from this chapter on. Last, because it can take half a minute to start: until then
+    # VS Code showed a file of the chapter before (24 December).
+    await asyncio.to_thread(containers.chapter_services, session, user, lab, chapter_id)
     if not hit:
         return FocusOut()
     path, line = hit
-    if body and body.ide and ide.for_lab(lab):
-        await asyncio.to_thread(_tell_ide, ws.container_name, path, line, end)
     return FocusOut(path=path, line=line, end_line=end)
 
 

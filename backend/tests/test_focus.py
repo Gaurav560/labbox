@@ -104,6 +104,27 @@ def test_the_focus_route_follows_the_step(client: TestClient):
     assert client.post(url, json={}, headers=h).json()["path"].startswith("04-app-startup/")
 
 
+def test_vs_code_opens_the_file_before_a_slow_service_starts(client: TestClient, monkeypatch, tmp_path):
+    """The chapter's extra service (Phoenix, Postgres) can take half a minute: the right file is on the screen before that."""
+    from types import SimpleNamespace
+
+    from app import containers, ide
+    from app.routers import lab_routes
+
+    order: list[str] = []
+    ws = SimpleNamespace(container_name="fake", volume_path=str(tmp_path))
+    monkeypatch.setattr(containers, "get_workspace", lambda *a, **k: ws)
+    monkeypatch.setattr(containers, "chapter_services", lambda *a, **k: order.append("services"))
+    monkeypatch.setattr(ide, "show_chapter", lambda *a, **k: None)
+    monkeypatch.setattr(ide, "for_lab", lambda lab: True)
+    monkeypatch.setattr(lab_routes, "_tell_ide", lambda name, path, line, end=None: order.append(path))
+    r = client.post("/api/auth/signup", json={"username": f"focus{random.randint(0, 10**9)}", "password": "secret123"})
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    r = client.post("/api/labs/evals-and-observability/chapters/tool-calls/focus", headers=h, json={"ide": True, "step": 3})
+    assert r.status_code == 200, r.text
+    assert order == ["17-tool-calls/trajectory.py", "services"]
+
+
 def test_a_course_with_a_chapter_0_numbers_chapters_by_their_ids(client: TestClient):
     # The Spring course starts at chapter 0, so "Continue" shows the number in the chapter's id (the folder's
     # number), not its position: the dashboard, the chapter menu and the folders agree.
