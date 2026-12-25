@@ -24,12 +24,14 @@ def reads(part: str, text: str) -> bool:
 
 
 OPTIONS = r"""["'`]?pass["'`]?[\s,|/]*(?:or)?[\s,|/]*["'`]?fail["'`]?[\s,|/]*(?:or)?[\s,|/]*["'`]?unknown["'`]?"""  # the three words as a bare list
-FACTS = ("reference", "context", "fact", "source", "evidence", "handbook", "rate card", "tool", "truth", "material", "document", "provided", "given", "below", "excerpt", "passage", "rule")
+FACTS = ("reference", "context", "fact", "source", "evidence", "handbook", "rate card", "tool", "truth", "material", "document", "provided", "given", "below", "excerpt", "passage", "rule",
+         "looked up", "look-up", "lookup", "result", "returned", "data", "information", "card", "knew")
 
 
 def only_listed(system: str) -> bool:
     """Whether "unknown" stands in the list of the three verdicts and nowhere else, with nothing behind it in the same sentence, and no word that explains it."""
-    if re.search(r"enough|insufficient|cannot|can't|can not|unable|unsure|not sure|uncertain|unclear|silent|doubt|missing|last one|third", system):
+    why, about = r"enough|insufficient|cannot|can't|can not|unable|unsure|not sure|uncertain|unclear|silent|doubt|missing|last one|third", r"unknown|reference|context|fact|source|evidence|document|material|card|handbook|tool|deci|judge|tell|know"
+    if any(re.search(why, x) and re.search(about, x) for x in re.split(r"[.\n!?;]", system)):
         return False
     lists = [system[m.end():] for m in re.finditer(OPTIONS, system)]
     return "unknown" not in re.sub(OPTIONS, "", system) and all(not re.search(r"[a-z]", re.split(r"[.\n}]", rest)[0]) for rest in lists)
@@ -50,7 +52,7 @@ SECRETS = {"human": ("THE-EXPERTS-LABEL", "the expert's own label"), "critique":
 def test_rate_card_judge():
     def check():
         import judge
-        system = str(judge.SYSTEM).lower()
+        system = str(judge.SYSTEM).lower().replace("\u2019", "'")
         if not system.strip():
             return r.failed("rate_card_judge", "SYSTEM is empty. The judge's instructions belong there, and build_messages() sends them as the first message.")
         for word, why in (("json", "ask for JSON, so that code can read the verdicts"), ("critique", "ask for a critique before the verdict, under the name that parse() reads"),
@@ -87,8 +89,9 @@ def test_rate_card_judge():
         if bare:
             return r.failed("rate_card_judge", f"nothing in front of the {bare[0]} says what it is. The judge reads three texts one after the other and can mix them up: give each a heading of its own, "
                             "or a key of its own in one JSON object.", "a heading in front of each part", "no heading in front of the " + " and the ".join(bare))
-        answers, facts = r"answer|reply|response", r"reference|context|facts|tool"
-        if re.search(answers, before["reference"]) and not re.search(facts, before["reference"]) and re.search(facts, before["answer"]) and not re.search(answers, before["answer"]):
+        answers, facts = r"answer|reply|response", r"reference|context|facts|tool|card|handbook|source|truth|correct|right|expected"
+        if (re.search(answers, before["reference"]) and not re.search(facts, before["reference"]) and re.search(facts, before["answer"]) and not re.search(answers, before["answer"])
+                and not re.search(r"check|compar|judge|against|test|grade", before["answer"])):  # "the text to be compared with the reference" is the answer, all right
             return r.failed("rate_card_judge", "two headings are swapped: the reference (item[\"context\"]) stands under the heading of the answer, and the answer (item[\"reply\"]) under the heading of "
                             "the reference.")
         if not os.path.exists("verdicts_train.jsonl"):
