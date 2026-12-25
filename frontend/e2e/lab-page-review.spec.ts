@@ -211,3 +211,16 @@ test("the page notices when VS Code has started the machine that it could not st
   await expect(page.locator(".status-label")).toHaveText("Running", { timeout: 60_000 });
   await expect(page.locator(".busy-banner")).toHaveCount(0);
 });
+
+test("a Check that never reached LabBox does not sound like a verdict on the code", async ({ page }) => {
+  await learner(page);
+  await openLab(page);
+  let lost = true;
+  await page.route("**/check", (r) => (lost ? r.abort("internetdisconnected") : r.continue()));
+  await page.locator(".btn-check").click();
+  await expect(page.getByText("Check did not run: LabBox could not be reached.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".check-drawer")).toHaveCount(0);
+  lost = false;
+  await page.locator(".btn-check").click();
+  await expect(page.locator(".drawer-title")).toHaveText(/\d+ of \d+ passed|coming up/, { timeout: 60_000 });
+});
