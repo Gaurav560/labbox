@@ -703,6 +703,195 @@
    "now": "a question on hidden thoughts and the ceiling; the right option stays at the same place",
    "kind": "quiz",
    "round": 2
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/15-vision.md, a question",
+   "was": "The answer depends on how the model counts a picture.",
+   "now": "You shrink it to 512 by 512. What happens to its tokens with this model?"
+  },
+  {
+   "round": 3,
+   "where": "tests/options/Ch03Check.java, task token_usage",
+   "was": "A learner who asked the model twice (content() for the text, chatResponse() for the numbers) passed, although the task says 'the model is called once'.",
+   "now": "Check counts the calls and refuses two, and says why: the tokens belong to another answer, and both are paid for. Exchanged counts get their own words.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/rag/Ch14Check.java, task cite_sources",
+   "was": "Two calls for one question passed: ask(q) for the text and one more call for the documents. The lesson names this as a usual slip, and the starter's placeholder already calls ask(q).",
+   "now": "Check counts the calls and refuses two, with the reason that the lesson gives.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/tools/Ch07Check.java, task show_times_tool",
+   "was": "A tool that ignored its date (showsOn(LocalDate.now(PUNE))) passed on every weekday: the test for the 11 free seats of Saturday was satisfied by the time 11:00.",
+   "now": "Times and dates are taken out before the seats are read; the seats of a Saturday and of a Tuesday must both be right, whatever day it is, and the message names the date.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/tools/Ch07Check.java, both tasks",
+   "was": "@Tool without a description passed, because Spring AI then sends the method's name as the description. Both tasks ask for a description.",
+   "now": "Check shows what the model gets to read about the tool, and asks for one sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/evaluation/Ch16Check.java, task judge_answer",
+   "was": "new EvaluationRequest(answer, documents, question) passed: both are Strings, and the judge graded the question.",
+   "now": "Check looks at the order in the judge's prompt, and names the exchange.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution 16-evaluation/EvalController.java:29",
+   "was": "An unexplained constant, static final SearchRequest.Builder SEARCH, that nothing used. Its build() returns the same object every time, so two requests at once, or a list of requests built from it, would share one question.",
+   "now": "Taken out of starter and solution. The line numbers of the three steps are corrected (53, 66, 67).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/vector-store/Ch12Check.java, task search_cards",
+   "was": "With an empty store (first task not done, or wrong) a right search was refused with 'Ask the store with store.similaritySearch(...)'.",
+   "now": "The message says how many of the 12 cards are in the store, and sends the learner to add_documents.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/vector-store/Ch12Check.java, task add_documents",
+   "was": "The line with the number of cards, a bullet of the task, was never looked at.",
+   "now": "Still no reason to refuse (the lesson says that the line is for the learner), but a pass now says when it is missing and what it is good for.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/prompts/Ch02Check.java, task system_prompt",
+   "was": "One sentence with the identity and no rule at all passed.",
+   "now": "Refused, with the parts that are missing. A short prompt with real rules (22 words) passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/prompts/Ch02Check.java, task prompt_template",
+   "was": "Exchanged values ('a visitor who is Foucault pendulum years old') passed.",
+   "now": "Refused, with the sentence that the model would read.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/embeddings/Ch11Check.java, task cosine_similarity",
+   "was": "One message for every slip, and it told a learner without brackets to do what they believed to have done. A result of NaN counted as right.",
+   "now": "The message shows both numbers and names the slip that gives this number: the dot product alone, the missing brackets, a missing square root. NaN is wrong.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-embeddings.md, the usual slips",
+   "was": "The commonest Java slip, a / b * c for a / (b * c), was not mentioned.",
+   "now": "One more line, with numbers run in the lab's jshell.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/embeddings/Ch11Check.java, task nearest_exhibit",
+   "was": "The right exhibit with its whole text was refused as 'not the most similar one'.",
+   "now": "The message says that the answer should be the name alone.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "starter 11-embeddings/EmbeddingController.java:46",
+   "was": "The TODO said 'embed the question and every description'; Check wants name and description together.",
+   "now": "The TODO says what the lesson and Check say.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/evaluation/Ch16Check.java, task retrieval_eval",
+   "was": "Counting every search that finds something as a hit was answered with 'a card in fourth place was counted as a hit', which sends the learner to topK.",
+   "now": "Its own message: finding something is not enough, compare the file.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/guardrails/Ch17Check.java, task question_limit",
+   "was": "A fixed 300 in the condition got a message about the sentence; and when the advisor was no longer registered, the message sent the learner into the advisor.",
+   "now": "Both cases have their own message: compare with maxChars; keep the advisor in defaultAdvisors.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/mcp/Ch10Check.java, task mcp_tools",
+   "was": "new MuseumTools(null) passed: only openingHours was called.",
+   "now": "The client of Check calls planetariumShows, too. Lesson line 182 says so.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/tool-safety/Ch08Check.java, both tasks",
+   "was": "The message for a task not begun yet printed its whole answer, with the key that the lesson asks the learner to look up.",
+   "now": "It says what is wrong and where to look.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/run_checks.sh, all chapters",
+   "was": "'cannot find symbol' without the symbol; doubled signs such as 'given types;.' and 'instead..'; Spring's words \"'value' must only contain valid chars\" when a comma is missing in the list of endpoints.",
+   "now": "The message names the symbol, ends with one full stop, and says that the names need commas between them.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-tools.md, step Four model calls",
+   "was": "'The last four lines belong to your one question': wrong whenever the model skips today, as it did for me.",
+   "now": "Says how to see where one's own question begins: one line for each call, four or three.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-tools.md and 08-tool-safety.md, Go deeper",
+   "was": "'Tool Search Tool (in the Spring AI 2 reference)': the current reference has no page with this name.",
+   "now": "Tool search, with the names that the reference uses: ToolSearchToolCallingAdvisor and spring-ai-starter-tool-search-advisor.",
+   "kind": "version"
+  },
+  {
+   "round": 3,
+   "where": "chapters/02-prompts.md:39",
+   "was": "'The three messages of one real request': only two of them are in the request.",
+   "now": "Two messages go out, and the third comes back as the answer.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-options.md:316",
+   "was": "'it first writes thoughts that you never see: 240, then 120, then 400' stated what nobody can see.",
+   "now": "'something like'.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/common/R.java, all chapters",
+   "was": "An exception inside the learner's own method was reported as 'the check stopped with ArrayIndexOutOfBoundsException', as if Check were broken.",
+   "now": "'your code stopped with ...' when the exception came out of the learner's package.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/10-mcp.md:93",
+   "was": "The step about the starter opened the first line of the pom.xml, and its title promised two settings, where four are shown.",
+   "now": "It opens the starter's line (41), and the title says 'the starter and its settings'.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/18-production.md, step What Atlas costs",
+   "was": "A learner's price can end in a long tail (0.000023800000000000003 in our last run), and the lesson did not say why.",
+   "now": "Two sentences: a double cannot hold every decimal fraction exactly; round it for people, BigDecimal for real bills.",
+   "kind": "stuck"
   }
  ],
  "not_fixed": [
@@ -740,6 +929,11 @@
    "where": "lab.yaml, chapters agents, production, live",
    "what": "60 minutes is the most that validate allows; chapter 19 needs a little more now",
    "why": "a limit of the platform"
+  },
+  {
+   "where": "tests/vector-store/Ch12Check.java, task add_documents",
+   "what": "a fixed 12 in the printed line passes",
+   "why": "The lesson says that the line is for the learner. To catch it, Check would have to add a card to the learner's project."
   }
  ],
  "report_was_wrong": [
@@ -865,5 +1059,13 @@
   ]
  },
  "model_spend_note": "The test account shows 512,012 tokens on 23 December and 279,946 on 24 December (until 01:54 UTC), and other people's runs are in it too. So at most 0.8 million tokens, roughly 10 to 15 cents (estimated from the prices of gpt-6-luna, not read from a bill). Checks never called a real model",
- "round2_model_spend_note": "About 530,000 tokens and 5 cents, read from the gateway's own records (24 December, from 02:00 UTC on). Both rounds together: 18 cents on this test account, other people's runs included. Checks never called a real model"
+ "round2_model_spend_note": "About 530,000 tokens and 5 cents, read from the gateway's own records (24 December, from 02:00 UTC on). Both rounds together: 18 cents on this test account, other people's runs included. Checks never called a real model",
+ "tests_round_3": {
+  "spring-ai": {
+   "validate": "spring-ai; 1 of 1 labs valid (strict), run again after the last edit",
+   "test_lab": "whole lab, because two shared files changed (run_checks.sh, common/R.java): spring-ai: starter fails every task, solution passes every task (20 chapters, each starter 0/2, each solution 2/2)",
+   "cmds": "my 11 chapters with the real model: 98 commands; to look at 0; lost folder 0; shown output lines matched 215/249 = 86%; every difference is a model's wording, an id, a time or a count; Check after each chapter: all 2 tasks pass, 11 of 11",
+   "answers_tried_by_hand": "Part 1: 22 of 22 tasks passed at the first try; 26 runs with other right answers accepted; about 100 runs with beginners' mistakes. Part 2, on the repaired checks: my own 11 chapters and 20 other right answers accepted, 32 runs with typical mistakes refused, each with the message meant for it."
+  }
+ }
 }

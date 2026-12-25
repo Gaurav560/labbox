@@ -254,7 +254,7 @@ photos.
 
 :::step{type=predict title="Guess first"}
 :::question
-A photo is 1024 by 1024 pixels. You shrink it to 512 by 512. What happens to its tokens?
+A photo is 1024 by 1024 pixels. You shrink it to 512 by 512. What happens to its tokens with this model?
 :::
 - [ ] They fall to half, because each side is half as long
 - [x] They fall to about a quarter

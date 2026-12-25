@@ -41,7 +41,7 @@ The two measurements of this chapter: the search first, then the answer.
 :::
 :::
 
-:::step{type=task task=retrieval_eval title="Your turn: measure retrieval" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="55"}
+:::step{type=task task=retrieval_eval title="Your turn: measure retrieval" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="53"}
 In `16-evaluation`, finish `GET /eval/retrieval`. For each golden question, search the store just as Atlas does: the **3** closest chunks,
 with a similarity of at least **0.35**. Then report:
 
@@ -235,7 +235,7 @@ sample of its verdicts by hand, and you use it to find problems, not to prove th
 :::
 :::
 
-:::step{type=example title="Worked example: Spring AI's judges" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="68"}
+:::step{type=example title="Worked example: Spring AI's judges" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="66"}
 Spring AI has an `Evaluator` interface with two ready-made judges:
 
 | Evaluator | Asks the judge model |
@@ -276,7 +276,7 @@ is in line with context information otherwise NO.
 Below it stand the question, the answer and the text of the documents. The model answers with one word.
 :::
 
-:::step{type=task task=judge_answer title="Your turn: a judge for every answer" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="69"}
+:::step{type=task task=judge_answer title="Your turn: a judge for every answer" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="67"}
 Finish `GET /ask/judged?q=...`. Atlas's answer is ready in `answer`, and the documents that were found are in `used`. Now a second model
 grades the answer:
 

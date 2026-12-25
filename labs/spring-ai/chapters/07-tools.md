@@ -193,8 +193,7 @@ tool      | [{"time":"11:00","title":"Journey to the Moon","freeSeats":4},{"time
 ```
 
 Three tools ran, one after the other, and each result led to the next step. Nobody programmed this order: the model chose
-it, from your descriptions. In one of our next three runs it took a shorter way
-and skipped `today`.
+it, from your descriptions. In one of our next three runs it took a shorter way and skipped `today`.
 
 Look at the price of it:
 
@@ -202,9 +201,10 @@ Look at the price of it:
 lab requests
 ```
 
-The last four lines belong to your one question. In our run the model was called four times, with 358, 393, 435 and 526
-tokens in, because every call carries all the messages before it. Together that was $0.00022 and five seconds. A question
-that needs no tool took one call, $0.00005 and 1.4 seconds.
+The last lines belong to your one question, one line for each call: four, or three if the model skipped `today`. The number of
+tokens in (the column `in`) grows from line to line, and it starts low again where a new question begins. In our run the model was
+called four times, with 358, 393, 435 and 526 tokens in, because every call carries all the messages before it. Together that was
+$0.00022 and five seconds. A question that needs no tool took one call, $0.00005 and 1.4 seconds.
 
 The descriptions cost something too. "How much is a ticket?" was 99 tokens in chapter 2, and it is 352 now: the four tools
 travel with every request, used or not. Tools make answers right, and a little slower and dearer.
@@ -306,9 +306,9 @@ model call. Useful when the result is already the answer (a booking reference, s
 **Tool context.** `ToolContext` passes information from your app to a tool without the model seeing it (the visitor's
 id, for example), so a tool can act for the right person without the model being able to change who that is.
 
-**Many tools.** Every tool description is sent with every request, as input tokens. With dozens of tools, Spring AI's Tool
-Search Tool (in the Spring AI 2 reference; not in this lab's image) lets the model search for the tools it needs
-instead of receiving all of them every time.
+**Many tools.** Every tool description is sent with every request, as input tokens. With dozens of tools, Spring AI's tool
+search (`ToolSearchToolCallingAdvisor`, from a starter of its own that is not in this lab's image) sends the model one search tool
+first. The model looks for what it needs, and then receives only the tools that were found.
 
 **Who supports it.** Most current models from OpenAI, Anthropic, Google, Mistral and many open models (through Ollama)
 support tool calling; Spring AI uses each provider's own format behind the same `@Tool` annotation.

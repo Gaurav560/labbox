@@ -74,8 +74,16 @@ class Ch03Check {
                 return;
             }
             int p = r.path("promptTokens").asInt(), c = r.path("completionTokens").asInt(), t = r.path("totalTokens").asInt();
+            if (p == 8 && c == 42) {
+                R.fail("token_usage", "the two counts are swapped. Prompt tokens are what you sent to the model, completion tokens are what it wrote.", "42, 8, 50", p + ", " + c + ", " + t);
+                return;
+            }
             if (p != 42 || c != 8 || t != 50) {
                 R.fail("token_usage", "the token counts should come from response.getMetadata().getUsage().", "42, 8, 50", p + ", " + c + ", " + t);
+                return;
+            }
+            if (AI.chatRequests.size() != 1) {
+                R.fail("token_usage", "one question called the model " + AI.chatRequests.size() + " times. Then the tokens belong to another answer than the text, and you pay for both. Take the text and the counts from one and the same ChatResponse.", "1 call to the model", AI.chatRequests.size() + " calls");
                 return;
             }
             R.pass("token_usage", "42 tokens in, 8 out, 50 in all: now Atlas can tell you what every answer cost.");

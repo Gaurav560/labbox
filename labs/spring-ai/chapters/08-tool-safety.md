@@ -333,9 +333,9 @@ and never accepts it back from the browser. Otherwise a visitor could change the
 **Every call of a reply needs a decision.** If the model asks for two tools at once and only one needs confirmation,
 the whole reply pauses, and you give a decision for every call in it.
 
-**Too many tools.** Each tool's description is sent with every request. Spring AI's **Tool Search Tool** (in the Spring AI 2
-reference; not in this lab's image) lets the model search a large set of tools and receive only the few it needs,
-which saves tokens and keeps the model's choice sharp.
+**Too many tools.** Each tool's description is sent with every request. With Spring AI's **tool search** (the starter
+`spring-ai-starter-tool-search-advisor`; not in this lab's image) the model searches a large set of tools and receives only the few it
+needs, which saves tokens and keeps the model's choice sharp.
 
 **Agents that act.** Assistants that book, pay and send messages for people are called **agents** (chapter 19). The rule
 of this chapter scales up: let the model propose, keep identity in your code, and have a person decide anything that

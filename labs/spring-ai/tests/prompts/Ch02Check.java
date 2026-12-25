@@ -1,5 +1,7 @@
 package com.atlas.check;
 
+import java.util.regex.Pattern;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +19,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 class Ch02Check {
+    /** Words that stand in rules ("Answer in ...", "Help only with ...", "Never invent ..."), and not in a bare "You are Atlas, the guide of ...". */
+    static final Pattern RULE = Pattern.compile("\\b(answer|reply|respond|say|tell|speak|talk|write|explain|use|keep|stay|be|help only|only|never|not|no|don.?t|cannot|can.?t|decline|refuse|reject|avoid|invent|admit|must|should|always|if|sentences?|words?|short|brief|concise)\\b");
+
     static final FakeOpenAi AI = new FakeOpenAi();
     static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -57,9 +62,16 @@ class Ch02Check {
                 R.fail("system_prompt", "the visitor's question ended up inside the system prompt. Keep it in the user message: the system prompt is your rules, the user message is theirs.");
                 return;
             }
+            if (!RULE.matcher(s).find() && s.split("\\s+").length < 30) {
+                R.fail("system_prompt", "the system prompt says who Atlas is and where it works, but it gives no rules yet. Add them: how to answer, what to help with, what to do with other requests, and what never to invent.", "the identity, and then the rules", String.join(" ", systems));
+                return;
+            }
             R.pass("system_prompt", "Every conversation now starts with Atlas's own rules, in a system message the visitor cannot see.");
         });
     }
+
+    /** "a visitor who is Foucault pendulum years old", "the exhibit 9": no right sentence reads like this. */
+    static final Pattern EXCHANGED = Pattern.compile("Foucault pendulum\\W{0,3}(-?year|yr)|\\bexhibit:?\\s+\\W?9\\b", Pattern.CASE_INSENSITIVE);
 
     @Test
     void promptTemplate() {
@@ -78,6 +90,10 @@ class Ch02Check {
             }
             if (!u.contains("Foucault pendulum") || !u.contains("9")) {
                 R.fail("prompt_template", "the user message should name the exhibit and the visitor's age.", "... Foucault pendulum ... 9 ...", u);
+                return;
+            }
+            if (EXCHANGED.matcher(u).find()) {
+                R.fail("prompt_template", "the two values look exchanged: the age stands where the exhibit belongs. Compare each .param(name, value) with its placeholder.", "... Foucault pendulum ... 9 years old", u);
                 return;
             }
             if (FakeOpenAi.texts(AI.chat(-1), "system").isEmpty()) {

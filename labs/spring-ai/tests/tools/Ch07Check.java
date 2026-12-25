@@ -1,5 +1,11 @@
 package com.atlas.check;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +62,21 @@ class Ch07Check {
         return null;
     }
 
+    /** What to say when a tool has no real description. (Without one, Spring AI sends the method's name in its place.) Null when all is well. */
+    static String noDescription(JsonNode fn) {
+        String d = fn.path("description").asString("").strip();
+        if (d.contains(" ")) return null;
+        return "all that the model reads about this tool is \"" + d + "\". The tool needs a description: say in one sentence what it tells, and for which day, with @Tool(description = \"...\").";
+    }
+
+    /** The numbers in a tool's result, without its times and dates: in "11:00" and "2026-11-28" no seats are counted. */
+    static Set<String> numbers(String result) {
+        Set<String> out = new HashSet<>();
+        Matcher m = Pattern.compile("\\d+").matcher(result.replaceAll("\\d{4}-\\d{2}-\\d{2}|\\d{1,2}:\\d{2}", " "));
+        while (m.find()) out.add(m.group());
+        return out;
+    }
+
     @Test
     void openingHoursTool() {
         R.task("opening_hours_tool", () -> {
@@ -75,8 +96,12 @@ class Ch07Check {
                 return;
             }
             JsonNode fn = tool(first, "openingHours");
-            if (fn.path("description").asString("").isBlank() || !fn.path("parameters").path("properties").has("date")) {
-                R.fail("opening_hours_tool", "the model needs a description of the tool and a parameter called date, to know when and how to use it.");
+            if (noDescription(fn) != null) {
+                R.fail("opening_hours_tool", noDescription(fn), "a sentence for the model", fn.path("description").asString("none"));
+                return;
+            }
+            if (!fn.path("parameters").path("properties").has("date")) {
+                R.fail("opening_hours_tool", "the tool needs a parameter called date: the model fills it in by this name.", "date", fn.path("parameters").path("properties").toString());
                 return;
             }
             if (fn.path("parameters").path("properties").path("date").path("description").asString("").isBlank()) {
@@ -114,15 +139,28 @@ class Ch07Check {
                 R.fail("show_times_tool", "the request does not offer a tool called planetariumShows yet.", "planetariumShows", AI.chatRequests.isEmpty() ? "no request" : FakeOpenAi.tools(AI.chat(0)).toString());
                 return;
             }
+            JsonNode shows = tool(AI.chat(0), "planetariumShows");
+            if (noDescription(shows) != null) {
+                R.fail("show_times_tool", noDescription(shows), "a sentence for the model", shows.path("description").asString("none"));
+                return;
+            }
+            if (!shows.path("parameters").path("properties").has("date")) {
+                R.fail("show_times_tool", "the tool needs a parameter called date, like the first one: the model fills it in by this name.", "date", shows.path("parameters").path("properties").toString());
+                return;
+            }
             String result = toolResult();
-            if (!result.contains("16:00") || !result.contains("Black Holes") || !result.contains("11")) {
-                R.fail("show_times_tool", "the tool's result should be the schedule's shows for that date, with times and free seats.", "11:00 ..., 14:00 ..., 16:00 Black Holes, 11 seats", result);
+            if (!result.contains("16:00") || !result.contains("Black Holes") || numbers(result).isEmpty()) {
+                R.fail("show_times_tool", "the tool's result should be the schedule's shows for that date, with times, titles and free seats.", "11:00 ..., 14:00 ..., 16:00 Black Holes, 11 seats", result);
+                return;
+            }
+            if (!numbers(result).containsAll(List.of("4", "11"))) {
+                R.fail("show_times_tool", "the model asked for Saturday 2026-11-28, and got the seats of another day. Pass the date that the model sends on to schedule.showsOn(...).", "11:00 Journey to the Moon, 4 seats ... 16:00 Black Holes, 11 seats", result);
                 return;
             }
             AI.reset();
             callTool("planetariumShows", "{\"date\":\"2026-12-01\"}");
             ask("Are there seats for the planetarium on Tuesday 1 December?");
-            if (!toolResult().contains("60")) {
+            if (!numbers(toolResult()).containsAll(List.of("37", "52", "60"))) {
                 R.fail("show_times_tool", "the shows of a Saturday are right, but for Tuesday 2026-12-01 the seats are not the schedule's. Pass the date that the model sends on to schedule.showsOn(...).", "16:00 Black Holes, 60 seats", toolResult());
                 return;
             }

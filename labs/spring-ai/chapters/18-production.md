@@ -126,6 +126,9 @@ Ours (your words and numbers will differ):
 }
 ```
 
+(A price may end in a long tail, such as `0.000023800000000000003`. That is no mistake of yours: a `double` cannot hold every decimal
+fraction exactly. Round it when you show it to people. For real bills Java has `BigDecimal`.)
+
 **The first two** cost about the same: some 100 tokens in, almost all of them the system prompt, and 30 out. That is about 0.0025 US
 cents for an answer. (This Atlas has no cards and no tools, so "I'm not sure" is the honest answer to "When are you open?".)
 

@@ -313,8 +313,8 @@ luck. We asked sixty times in all, and got 22 different numbers, from 600 to 1,1
 
 **Why.** A model writes token by token, and every token builds on the text before it. The question ends with "Answer with the
 number only". So the very first token has to be the total already, although nothing has been added up yet. The model can only
-guess. With reasoning switched on, it first writes thoughts that you never see: 240, then 120, then 400. When the answer
-begins, the parts of the sum stand in front of it.
+guess. With reasoning switched on, it first writes thoughts that you never see, something like: 240, then 120, then 400. When the
+answer begins, the parts of the sum stand in front of it.
 
 **What it costs.** Hidden thoughts are billed like the answer, as output tokens. We asked sixty times with `none`, and twenty times
 in each of the other ways:

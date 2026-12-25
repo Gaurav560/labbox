@@ -1,0 +1,887 @@
+{
+ "lab": "spring-ai",
+ "job": "spring-ai",
+ "chapters": [
+  {
+   "id": "prompts",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Spring AI reference (Chat Client, Prompts) and the prompt chapters of Spring AI in Action (Craig Walls); the lesson adds real failures, counted, which neither has. Thinner than OpenAI's own prompt guide on long, structured prompts.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/02-prompts.md:170 (task system_prompt)",
+     "quote": "It must say who the model is (Atlas) and where it works (the Deccan Science Museum), and then give the rules.",
+     "what_happens": "A prompt of one sentence, 'You are Atlas, the guide of the Deccan Science Museum in Pune.', passes. It has no rule at all, and the rules are what the chapter is about.",
+     "fix": "Refuse a system prompt that has nothing after the identity, with a message that names the missing parts."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-prompts.md:39",
+     "quote": "The three messages of one real request from this chapter's app.",
+     "what_happens": "Only two of the three are in the request; the third is the answer that came back.",
+     "fix": "Say: one real request, and its answer."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 12
+   },
+   "tasks": [
+    {
+     "id": "system_prompt",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "prompt_template",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "system_prompt",
+     "what": "own wording of the five parts as a String constant, set with defaultSystem(s -> s.text(...)); also defaultSystem on a separate builder variable",
+     "accepted": true,
+     "message": "Every conversation now starts with Atlas's own rules, in a system message the visitor cannot see."
+    },
+    {
+     "task": "prompt_template",
+     "what": "PromptTemplate.create(Map.of(...)) given to chat.prompt(prompt), another sentence; also .params(Map)",
+     "accepted": true,
+     "message": "The template filled in the exhibit and the age; the system prompt came along by itself."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "system_prompt",
+     "what": "the rules joined to the visitor's words in .user(...)",
+     "refused": true,
+     "message": "Not yet: requests have no system message yet. Give the ChatClient a default one with builder.defaultSystem(...) before build().",
+     "helps": true
+    },
+    {
+     "task": "prompt_template",
+     "what": "{age} in the text, but .param(\"visitorAge\", age); also no .param at all, and {age} forgotten",
+     "refused": true,
+     "message": "Not yet: your code stopped with IllegalStateException: Not all variables were replaced in the template. Missing variable names are: [age].",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "options",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "OpenAI's guides on latency, cost and reasoning, and the options chapter of the Spring AI reference; the lesson measures each claim (temperature, hidden thoughts, money), which those do not.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/03-options.md:231 (task token_usage)",
+     "quote": "The text and the three numbers come from one and the same response, so the model is called once.",
+     "what_happens": "A learner who asks the model twice, once with .content() for the text and once with .chatResponse() for the numbers, passes. In real life the receipt then belongs to another answer, and every question costs double.",
+     "fix": "Count the requests that /ask/costed sends, and refuse two with a message that says so."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task token_usage",
+     "quote": "Not yet: the token counts should come from response.getMetadata().getUsage().",
+     "what_happens": "The same message comes when the learner did use getUsage() and only mixed up prompt and completion tokens.",
+     "fix": "Say which number is wrong: what was sent, and what came back."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/03-options.md:316",
+     "quote": "With reasoning switched on, it first writes thoughts that you never see: 240, then 120, then 400.",
+     "what_happens": "It states what is in thoughts that nobody can see.",
+     "fix": "Say: something like 240, then 120, then 400."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 37
+   },
+   "tasks": [
+    {
+     "id": "chat_options",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "token_usage",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "chat_options",
+     "what": "the portable ChatOptions.builder(); maxCompletionTokens(300); defaultOptions(...) on the builder; the two settings in application.properties: all four tried",
+     "accepted": true,
+     "message": "Steady (temperature 0.2) and short (300 tokens at most): every /ask now costs a known maximum."
+    },
+    {
+     "task": "token_usage",
+     "what": "chatClientResponse().chatResponse(), getResults().getFirst(), and the total added up by hand; also a private helper with the options of /ask",
+     "accepted": true,
+     "message": "42 tokens in, 8 out, 50 in all: now Atlas can tell you what every answer cost."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "chat_options",
+     "what": "only the temperature; only maxTokens; .build() at the end; .options after .call()",
+     "refused": true,
+     "message": "Not yet: the answer's length is not capped at 300 tokens. The same options builder has maxTokens(...).",
+     "helps": true
+    },
+    {
+     "task": "token_usage",
+     "what": "two calls to the model: .content() for the text, then .chatResponse() for the numbers",
+     "refused": false,
+     "message": "42 tokens in, 8 out, 50 in all: now Atlas can tell you what every answer cost.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "tools",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Spring AI reference, Tool Calling, and OpenAI's function calling guide; the wrong sum of the school group, counted over forty tries, teaches more than either.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/07-tools.md:115 (task opening_hours_tool) and :156 (task show_times_tool)",
+     "quote": "the tool has a description, and so has its parameter / The model needs a description of this tool, too.",
+     "what_happens": "@Tool without any description passes in both tasks. Spring AI then sends the method's name as the description, so the learner never hears that the one thing the model reads is missing.",
+     "fix": "Compare the description that is sent with the method's name, and refuse it with a message that says what the model got to read."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/07-tools.md:149 (task show_times_tool)",
+     "quote": "It returns the planetarium's shows on that date",
+     "what_happens": "A tool that ignores its date and always asks schedule.showsOn(LocalDate.now(PUNE)) passes on every weekday, because Check asks about one weekday only. On a Saturday the same code would fail.",
+     "fix": "Check asks for a weekday, for a Saturday and for a Monday, and names the date that went wrong."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/07-tools.md:205",
+     "quote": "The last four lines belong to your one question.",
+     "what_happens": "The model took the short way (no today), so only the last three lines were mine; the fourth belonged to the question before.",
+     "fix": "Say how to see where one's own question begins: one line for each call, four or three."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 18
+   },
+   "tasks": [
+    {
+     "id": "opening_hours_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "show_times_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "opening_hours_tool",
+     "what": "another method name with @Tool(name = \"openingHours\"), a switch, the text 'Open, 10:00-18:00', and defaultTools(tools) on the builder; also one sentence with the date and a ternary",
+     "accepted": true,
+     "message": "The model asked for openingHours, Spring AI ran your method, and the real hours went back to the model: no more invented hours."
+    },
+    {
+     "task": "show_times_tool",
+     "what": "a Map with the date and the shows; also one text with a line for each show",
+     "accepted": true,
+     "message": "Three shows, with their free seats, straight from the schedule: the model can now tell a visitor that the 14:00 show is full."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "opening_hours_tool",
+     "what": "date.equals(\"Monday\"); also: tools not offered, @Tool forgotten, no @ToolParam",
+     "refused": true,
+     "message": "Not yet: the model asked for openingHours(2026-11-30), a Monday; the answer sent back should say the museum is closed.",
+     "helps": true
+    },
+    {
+     "task": "show_times_tool",
+     "what": "the date is ignored: schedule.showsOn(LocalDate.now(PUNE))",
+     "refused": false,
+     "message": "Three shows, with their free seats, straight from the schedule: the model can now tell a visitor that the 14:00 show is full.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "tool-safety",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The tool confirmation pages of the Spring AI 2.1 reference and OWASP's text on excessive agency; this chapter shows both sides (the pause, the invented reason) with real answers.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task tool_context",
+     "quote": "add a ToolContext parameter and read context.getContext().get(\"visitor\"), and drop the visitorName parameter.",
+     "what_happens": "After the first task the learner presses Check, and the message for the second task, not begun yet, prints its whole answer, with the key that the lesson asks the learner to look up.",
+     "fix": "Say what is wrong and where to look, and leave the code to the learner."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 9
+   },
+   "tasks": [
+    {
+     "id": "confirm_booking",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tool_context",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "confirm_booking",
+     "what": "no attribute, but spring.ai.tools.confirmation.tools=bookSeats in application.properties; also the attributes in another order with a name",
+     "accepted": true,
+     "message": "The booking waited for a yes: a no booked nothing, a yes booked two seats. The model can ask; only the visitor decides."
+    },
+    {
+     "task": "tool_context",
+     "what": "the method rewritten: other name with name=, context first, Integer seats, the Map in a variable, toString()",
+     "accepted": true,
+     "message": "The model asked for Sam, and the booking went to Ria: the visitor comes from your app, through the tool context, and the model never sees it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "confirm_booking",
+     "what": "the rule written into the description: 'Only book after the visitor has said yes.'; also the attribute in @ToolParam (does not compile)",
+     "refused": true,
+     "message": "Not yet: the seats were booked the moment the model asked, without the visitor's yes. Add requiresConfirmation = true to the bookSeats @Tool.",
+     "helps": true
+    },
+    {
+     "task": "tool_context",
+     "what": "the key \"visitorId\"; also visitorName kept beside the context, the model's name used first, a fixed \"ria\"",
+     "refused": true,
+     "message": "Not yet: the booking was made for nobody. The app puts the visitor into the tool context under one exact key: look in BookingController for its spelling.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "mcp",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "modelcontextprotocol.io's own introduction and the MCP pages of the Spring AI reference; here the learner speaks the protocol by hand in both generations and then builds the client's side too.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/10-mcp.md:168 (task mcp_tools)",
+     "quote": "offer the @Tool methods of MuseumTools to every MCP client",
+     "what_happens": "new MuseumTools(null) passes: Check calls openingHours only, and planetariumShows would fail for every client.",
+     "fix": "Let the client of Check call planetariumShows as well."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "Check, both tasks, when the app does not start",
+     "quote": "or .toolCallbacks(toolCallback) instead..",
+     "what_happens": "Two full stops at the end of the message.",
+     "fix": "Add the full stop only when the error has none."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 1
+   },
+   "tasks": [
+    {
+     "id": "mcp_server",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "mcp_tools",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "mcp_server",
+     "what": "the four settings in another order, with : and a sentence over two lines, protocol in small letters, a version of its own",
+     "accepted": true,
+     "message": "A real MCP client connected to /mcp and met atlas-museum: Atlas now speaks the protocol."
+    },
+    {
+     "task": "mcp_tools",
+     "what": "ToolCallbackProvider.from(ToolCallbacks.from(facts)) with the tools from the constructor; also a lambda provider over an own MuseumTools(schedule)",
+     "accepted": true,
+     "message": "An MCP client listed 4 tools and called openingHours: any MCP-aware assistant can now use the museum's facts."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "mcp_server",
+     "what": "STREAMING; also no protocol line, STATELESS, MODERN, another name, no sentence, a wrong prefix",
+     "refused": true,
+     "message": "Not yet: no MCP server answered at /mcp. Spring AI does not know the protocol \"STREAMING\", and it starts without any error. Check the spelling.",
+     "helps": true
+    },
+    {
+     "task": "mcp_tools",
+     "what": "@Bean forgotten; also toolObjects(MuseumTools.class)",
+     "refused": true,
+     "message": "Not yet: the server lists no museum tools yet. McpConfig needs a method that returns a ToolCallbackProvider with the MuseumTools, and @Bean above it, or Spring never calls it.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "embeddings",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "OpenAI's embeddings guide and the retrieval chapter of 'AI Engineering' (Chip Huyen); the ticket for a child and for an adult, and the table of cache limits, make the limits of similarity clearer than both.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "starter/11-embeddings/src/main/java/com/atlas/EmbeddingController.java:46",
+     "quote": "embed the question and every description",
+     "what_happens": "Who follows the TODO embeds the descriptions alone, and Check refuses it: it wants the name together with the description, as the lesson says.",
+     "fix": "Let the TODO say: name and description together."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task cosine_similarity",
+     "quote": "cosine([1.0, 2.0, 3.0], [2.0, 4.0, 6.0]) is wrong. Divide the dot product by both lengths",
+     "what_happens": "The commonest slip in Java, dot / Math.sqrt(sumA) * Math.sqrt(sumB) without brackets, gets a message that says what the learner believes to have done. It does not say what came out and what should have come.",
+     "fix": "Show both numbers, and name the missing brackets when the result fits that slip. Add the slip to the lesson's list."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task nearest_exhibit",
+     "quote": "the nearest exhibit was not the most similar one",
+     "what_happens": "The same message comes when the right exhibit was found but its text, not its name, was returned.",
+     "fix": "Say that the answer should be the name alone."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 20
+   },
+   "tasks": [
+    {
+     "id": "cosine_similarity",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "nearest_exhibit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cosine_similarity",
+     "what": "a private dot(x, y) with an IntStream, one square root of the product; also float sums, two loops and Math.pow",
+     "accepted": true,
+     "message": "Same direction 1, unrelated 0, opposite -1, and a real case right to four decimals."
+    },
+    {
+     "task": "nearest_exhibit",
+     "what": "question and exhibits in one request and a stream with a Comparator; also the exhibits embedded once and kept in a map",
+     "accepted": true,
+     "message": "A dinosaur question found Rajasaurus, a show question found the planetarium: search by meaning, with numbers."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cosine_similarity",
+     "what": "dot / Math.sqrt(sumA) * Math.sqrt(sumB), without brackets; also the dot product alone, one square root, i <= a.length",
+     "refused": true,
+     "message": "Not yet: cosine([1.0, 2.0, 3.0], [2.0, 4.0, 6.0]) is wrong. Divide the dot product by both lengths (square roots of the sums of squares).",
+     "helps": false
+    },
+    {
+     "task": "nearest_exhibit",
+     "what": "one request for each exhibit; also a best score that starts at 1, the description alone, the lowest score",
+     "refused": true,
+     "message": "Not yet: the right exhibit, but one question took 7 requests to the embedding model. embed(...) also takes a List of texts: send all six exhibits in one request.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "vector-store",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Spring AI reference, Vector Databases, and pgvector's own readme. The honest miss of the ticket question and the doubled rows are better than both; the inside of an index (HNSW) stays short.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check, task search_cards, while the cards are not loaded",
+     "quote": "Not yet: GET /search found nothing. Ask the store with store.similaritySearch(SearchRequest.builder()...).",
+     "what_happens": "The search is right, but the store is empty (or holds one card), because the first task is not done or is wrong. The message sends the learner to the search, where nothing is wrong.",
+     "fix": "When the store lacks the cards, say so, and send the learner to add_documents."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "chapters/12-vector-store.md:57 (task add_documents)",
+     "quote": "then the app prints one line with their number",
+     "what_happens": "Without the line, or with a fixed 12 in it, Check still passes. The lesson says that the line is for the learner, so this is no trap, but it is one of the two bullets of the task.",
+     "fix": "Check the line, or say plainly that Check does not look at it."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 29
+   },
+   "tasks": [
+    {
+     "id": "add_documents",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "search_cards",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "add_documents",
+     "what": "store.accept(documents) and a logger instead of println; also one add(List.of(d)) for each card inside the loop",
+     "accepted": true,
+     "message": "12 cards in the store, each embedded as it was added, each knowing its file."
+    },
+    {
+     "task": "search_cards",
+     "what": "similarityThresholdAll() and a filter on getScore() in Java; also the request in a variable, its parts in another order",
+     "accepted": true,
+     "message": "The pendulum card came first, with a score of 0.52, and nothing weak came with it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "add_documents",
+     "what": "only the line is printed, the cards are not added; also only the first card",
+     "refused": true,
+     "message": "Not yet: the vector store is empty after start-up. In CardLoader.run, add the documents to the store.",
+     "helps": true
+    },
+    {
+     "task": "search_cards",
+     "what": "no threshold; also topK(3) instead of topK(k), no topK, similaritySearch(q), the result not kept, 0.05",
+     "refused": true,
+     "message": "Not yet: a weak match came back. Leave out every card with a similarity below 0.5: the request has a similarityThreshold for that.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "rag",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Spring AI reference, Retrieval Augmented Generation, and the RAG chapter of 'AI Engineering' (Chip Huyen). The prompt that really leaves the app and the two honest failures are better; hybrid search and query rewriting are only named.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/14-rag.md:170 (task cite_sources)",
+     "quote": "Two calls for one question: one with content() for the text, and one more for the documents. That costs double, and the second answer may differ from the first.",
+     "what_happens": "Exactly this slip passes: ask(q) for the text beside a second call for the documents. The starter invites it, because its placeholder already calls ask(q).",
+     "fix": "Count the calls to the model for one question, and refuse two with the reason that the lesson gives."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 9
+   },
+   "tasks": [
+    {
+     "id": "rag_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cite_sources",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "rag_answer",
+     "what": "the advisor in a field, given to each prompt with .advisors(...) instead of the client; also defaultAdvisors(List.of(...)) with the request in a variable",
+     "accepted": true,
+     "message": "The pendulum card travelled with the pendulum question, and a question about robots took no card along: Atlas now answers from the museum's own facts."
+    },
+    {
+     "task": "cite_sources",
+     "what": "the documents read from chatResponse().getMetadata() and collected in a loop with contains(); also a LinkedHashSet over the context",
+     "accepted": true,
+     "message": "Every answer now names its cards, each file once: a visitor (or a curator) can check where it came from."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "rag_answer",
+     "what": "the search request is built, but not given to the advisor; also no threshold, no topK",
+     "refused": true,
+     "message": "Not yet: no card is about robots, but \"Do you have a robot?\" still took 4 chunks along. Leave out every chunk with a similarity below 0.35: the search request has a threshold for that.",
+     "helps": true
+    },
+    {
+     "task": "cite_sources",
+     "what": "two calls: ask(q) for the text, and one more for the documents (also tried: no distinct(), the texts, the titles: all refused well)",
+     "refused": false,
+     "message": "Every answer now names its cards, each file once: a visitor (or a curator) can check where it came from.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "evaluation",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Hamel Husain's writing on evals and the evaluation chapters of 'AI Engineering' (Chip Huyen); for a first hands-on hour it is as good: a baseline, three ideas measured on the same set, and a judge that is itself judged on 70 answers.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "starter/16-evaluation/src/main/java/com/atlas/EvalController.java:29",
+     "quote": "static final SearchRequest.Builder SEARCH = SearchRequest.builder().topK(3).similarityThreshold(0.35);",
+     "what_happens": "The lesson never mentions this field, so a learner does not know whether to use it. And it is a trap: SearchRequest.Builder.build() returns the same object every time (javap shows it), so two requests at once overwrite each other's question, and a list of requests built from it holds the last question fifteen times.",
+     "fix": "Take the shared builder out of the starter, or give a method that makes a new request, and let the lesson say what it is for."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "chapters/16-evaluation.md:283 (task judge_answer)",
+     "quote": "The RelevancyEvaluator wants three things, in this order: the question, the documents, the answer.",
+     "what_happens": "new EvaluationRequest(answer, used, q), question and answer exchanged, passes. Both are Strings, so Java does not complain, and the judge grades the question as if it were the answer.",
+     "fix": "Look at the order in the judge's prompt, and name the exchange."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task retrieval_eval",
+     "quote": "Not yet: a card in fourth place was counted as a hit. Look only at the 3 closest chunks.",
+     "what_happens": "The learner counts every search that finds anything (!found.isEmpty()) as a hit, without comparing the file. The search itself is right, but the message sends them to topK.",
+     "fix": "First test a question whose card is not found at all while other cards are, and say: compare the file."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 11
+   },
+   "tasks": [
+    {
+     "id": "retrieval_eval",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "judge_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "retrieval_eval",
+     "what": "a stream that filters the misses with noneMatch, hits as the difference, the starter's SEARCH builder; also a plain loop with a Set of files",
+     "accepted": true,
+     "message": "All 15 golden questions are searched and counted, and the misses are listed. Now every change can be compared with a number."
+    },
+    {
+     "task": "judge_answer",
+     "what": "the judge in a field, made with RelevancyEvaluator.builder(); also the EvaluationResponse in a variable and an if",
+     "accepted": true,
+     "message": "A second model now grades every answer against the question and the cards: YES passes, NO is flagged."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "retrieval_eval",
+     "what": "only the first place counts; also no threshold, files instead of questions in the misses, misses forgotten, any result counted as a hit",
+     "refused": true,
+     "message": "Not yet: a card in third place, with a similarity of 0.40, was counted as a miss. A question is a hit when its card is anywhere among the 3 closest chunks of 0.35 or more.",
+     "helps": true
+    },
+    {
+     "task": "judge_answer",
+     "what": "question and answer exchanged in the EvaluationRequest (also tried and refused well: the judge from atlas.mutate(), no documents, always true, the other evaluator)",
+     "refused": false,
+     "message": "A second model now grades every answer against the question and the cards: YES passes, NO is flagged.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "guardrails",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "OWASP's Top 10 for LLM applications and Simon Willison's writing on prompt injection; the two quiet attacks and the poem that gives the rules away, all counted, are better teaching than any list of rules.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task question_limit",
+     "quote": "the sentence should name the advisor's own limit. We tried a limit of 40.",
+     "what_happens": "With question.length() > 300 in the condition the sentence is right, but the message is about the sentence.",
+     "fix": "Say that a question over the limit of 40 went to the model: compare with maxChars."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task question_limit, when the advisor is no longer registered",
+     "quote": "Refuse questions longer than maxChars before calling chain.nextCall.",
+     "what_happens": "In the second task a learner replaces new QuestionLimitAdvisor(300) by the new guard. The advisor itself is right, but the message sends them there.",
+     "fix": "Say that the advisor works alone, and that AskController no longer registers it."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 14
+   },
+   "tasks": [
+    {
+     "id": "question_limit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "private_words",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "question_limit",
+     "what": "the good case first with <=, formatted text, the two constructors instead of the builders; also a private method refuse() without a context",
+     "accepted": true,
+     "message": "Long questions are refused before the model is called: no tokens spent, and long attack prompts never arrive."
+    },
+    {
+     "task": "private_words",
+     "what": "the constructor new SafeGuardAdvisor(words, reply, 0) in a variable; also the guard after the length limit, with Ordered.HIGHEST_PRECEDENCE",
+     "accepted": true,
+     "message": "Personal details are stopped at the door: the child gets a kind reminder, and nothing reaches the model or its logs."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "question_limit",
+     "what": "the refusal is built, but return is missing; also >=, a fixed 300 in the sentence or in the condition, the chain called first, words counted, no GuardrailRefusal",
+     "refused": true,
+     "message": "Not yet: a question of 336 characters reached the model. Refuse questions longer than maxChars before calling chain.nextCall.",
+     "helps": true
+    },
+    {
+     "task": "private_words",
+     "what": "a word list that is too broad (\"phone number\"); also no reply of its own, the guard built but not registered, the length limit replaced by it",
+     "refused": true,
+     "message": "Not yet: the question \"What is the museum's phone number?\" was refused. It holds no personal detail: refuse only the phrases in PRIVATE_WORDS.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "production",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The observability pages of the Spring AI reference and Google's SRE writing on retries; one question that is paid for four times, seen in the gateway's own list, is worth more than a page of theory.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task ai_metrics",
+     "quote": "the app did not start in the check: 'value' must only contain valid chars.",
+     "what_happens": "With a space instead of the comma (health metrics) the app does not start, and both tasks show Spring's words, which name neither the property nor the cause.",
+     "fix": "Add one sentence: commas between the names, no spaces instead of them."
+    }
+   ],
+   "commands": {
+    "ran": 17,
+    "worked": 17,
+    "model_calls": 13
+   },
+   "tasks": [
+    {
+     "id": "answer_cost",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ai_metrics",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "answer_cost",
+     "what": "a private method price(tokens, perMillion) that divides by 1_000_000.0 first; also BigDecimal with movePointLeft(6)",
+     "accepted": true,
+     "message": "Every answer now carries its meter. Our test answer: 42 tokens in, 8 out, 0.0000082 dollars."
+    },
+    {
+     "task": "ai_metrics",
+     "what": "the names in the other order with spaces; also two lines with include[0] and include[1]",
+     "accepted": true,
+     "message": "Spring AI counts every token it sends and receives: gen_ai.client.token.usage is live on /actuator/metrics."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "answer_cost",
+     "what": "the division of whole numbers first, so 0; also ask(q) beside the new call, only the input price, prices exchanged, no million",
+     "refused": true,
+     "message": "Not yet: costUsd is 0. With two whole numbers Java cuts off everything after the point: 42 / 1_000_000 is 0. Multiply by the price first.",
+     "helps": true
+    },
+    {
+     "task": "ai_metrics",
+     "what": "management.endpoint.web, without the s; also *, metrics alone, a space instead of the comma",
+     "refused": true,
+     "message": "Not yet: /actuator/metrics answers 404: this endpoint is not open to the web yet. Compare the name of the property with the lesson letter by letter (endpoints, with an s).",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every lesson shows what really happened, with counts: its first draft that failed, the repair that opened a new hole, and the judge that was wrong. The learner breaks each thing before mending it, and every quoted output came back the same way here.",
+ "weakest_thing": "The checks of the middle chapters judge the result, not always the way: asking the model twice, a tool that ignores its date, a tool without a description, and question and answer exchanged for the judge all pass, although the lessons name most of them as slips.",
+ "world_class": "yes",
+ "why": "All 22 tasks passed at the first try from the lesson alone, all 44 other right answers were accepted, and all commands ran as printed. I know no Spring AI course that measures its claims like this one. Five typical mistakes still pass unnoticed, and a few messages point to the wrong place."
+}

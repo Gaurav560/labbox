@@ -159,6 +159,8 @@ class Ch16Check {
                 R.fail("retrieval_eval", "hits and misses look swapped: a question whose card was found is a hit.");
             } else if (misses.contains(third)) {
                 R.fail("retrieval_eval", "a card in third place, with a similarity of 0.40, was counted as a miss. A question is a hit when its card is anywhere among the 3 closest chunks of 0.35 or more.");
+            } else if (!misses.isEmpty() && !misses.contains(nothing)) {
+                R.fail("retrieval_eval", "for one question the search found only chunks of other cards, and it was counted as a hit. Finding something is not enough: compare the file of each chunk with the golden file.");
             } else if (!misses.isEmpty() && !misses.contains(fourth)) {
                 R.fail("retrieval_eval", "a card in fourth place was counted as a hit. Look only at the 3 closest chunks.");
             } else if (!misses.isEmpty() && !misses.contains(weak)) {
@@ -187,6 +189,10 @@ class Ch16Check {
                 }
                 if (!judgeRequest.contains("The wire is 15 metres long.") || !judgeRequest.contains("15 metre steel wire")) {
                     R.fail("judge_answer", "the judge should read three things: the question, the documents that were found, and Atlas's answer.");
+                    return;
+                }
+                if (judgeRequest.indexOf("How long is the wire of the Foucault pendulum?") > judgeRequest.indexOf("The wire is 15 metres long.")) {
+                    R.fail("judge_answer", "the question and the answer are exchanged, so the judge grades the question. Both are Strings, and Java cannot warn you. An EvaluationRequest wants the question first and the answer last.", "question, documents, answer", "answer, documents, question");
                     return;
                 }
                 if (judgeRequest.contains("Context information is below")) {

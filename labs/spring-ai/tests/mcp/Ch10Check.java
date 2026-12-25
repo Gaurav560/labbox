@@ -108,7 +108,13 @@ class Ch10Check {
                     R.fail("mcp_tools", "the client called openingHours for a Monday, but the answer did not say closed.", "Closed on 2026-11-30 ...", text);
                     return;
                 }
-                R.pass("mcp_tools", "An MCP client listed " + names.size() + " tools and called openingHours: any MCP-aware assistant can now use the museum's facts.");
+                McpSchema.CallToolResult s = c.callTool(new McpSchema.CallToolRequest("planetariumShows", Map.of("date", "2026-11-28")));
+                String shows = s.content().stream().filter(x -> x instanceof McpSchema.TextContent).map(x -> ((McpSchema.TextContent) x).text()).collect(Collectors.joining(" "));
+                if (!shows.contains("Black Holes")) {
+                    R.fail("mcp_tools", "openingHours works, but planetariumShows gave no shows. The MuseumTools object needs its schedule: take the one that Spring hands to your method as a parameter.", "11:00 ..., 14:00 ..., 16:00 Black Holes", shows);
+                    return;
+                }
+                R.pass("mcp_tools", "An MCP client listed " + names.size() + " tools and called two of them: any MCP-aware assistant can now use the museum's facts.");
             }
         });
     }

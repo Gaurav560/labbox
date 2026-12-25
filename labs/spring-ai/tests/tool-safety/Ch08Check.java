@@ -66,7 +66,7 @@ class Ch08Check {
             int before = bookings.bookings().size();
             JsonNode r = book("ria");
             if (bookings.bookings().size() > before) {
-                R.fail("confirm_booking", "the seats were booked the moment the model asked, without the visitor's yes. Add requiresConfirmation = true to the bookSeats @Tool.");
+                R.fail("confirm_booking", "the seats were booked the moment the model asked, without the visitor's yes. The @Tool above bookSeats needs the attribute that the letter tool of the lesson has.");
                 return;
             }
             String id = r.path("pendingId").asString("");
@@ -110,7 +110,7 @@ class Ch08Check {
                 return;
             }
             if (!"ria".equals(who)) {
-                R.fail("tool_context", "the model chose whose booking it was (it said Sam). Take the visitor from the tool context: add a ToolContext parameter and read context.getContext().get(\"visitor\"), and drop the visitorName parameter.", "ria", String.valueOf(who));
+                R.fail("tool_context", "the model chose whose booking it was (it said Sam). The name must not be one of the tool's parameters: the tool has to read the visitor from the tool context, where the app puts it.", "ria", String.valueOf(who));
                 return;
             }
             JsonNode first = AI.chat(0);

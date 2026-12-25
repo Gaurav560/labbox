@@ -90,7 +90,7 @@ that it goes away: both are supported. At the end you will see the new one, and 
 application. The server only describes and runs the tool.)
 :::
 
-:::step{type=example title="Worked example: the starter and two settings" file="10-mcp/pom.xml"}
+:::step{type=example title="Worked example: the starter and its settings" file="10-mcp/pom.xml" line="41"}
 `10-mcp/pom.xml` already has the starter for an MCP server on Spring MVC:
 
 ```xml
@@ -179,7 +179,7 @@ Restart the app: **Ctrl+C** in Terminal 1, then
 cd /workspace/10-mcp && mvn -q -o spring-boot:run
 ```
 
-Press **Check**: the check's client lists your tools and calls `openingHours`. In the next step you do the same by hand.
+Press **Check**: the check's client lists your tools and calls two of them. In the next step you do the same by hand.
 :::
 
 :::step{type=try title="Speaking MCP by hand"}

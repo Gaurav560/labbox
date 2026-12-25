@@ -43,7 +43,7 @@ public class EmbeddingController {
     /** GET /nearest?q=... the exhibit whose description is closest in meaning to the question. */
     @GetMapping("/nearest")
     public String nearest(@RequestParam String q) {
-        // TODO (task nearest_exhibit): embed the question and every description; return the name with the highest cosine similarity.
+        // TODO (task nearest_exhibit): embed the question and the six exhibits (name and description together); return the name of the closest one.
         return "Not written yet.";
     }
 }

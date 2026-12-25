@@ -41,6 +41,17 @@ result() { # task passed message
   echo "@@RESULT {\"task\": \"$1\", \"passed\": $2, \"message\": \"$m\"}"
 }
 
+# The first compile error in words: the file, the place, and for "cannot find symbol" also which one.
+compile_error() { # log
+  local line sym
+  line=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+" "$1" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //; s/[;. ]+$//')
+  case $line in *"cannot find symbol")
+    sym=$(grep -m1 -E "^ +symbol: " "$1" | sed -E 's/^ +symbol: +//; s/java\.lang\.//g')
+    [ -n "$sym" ] && line="$line: $sym" ;;
+  esac
+  printf '%s' "$line"
+}
+
 # "tests failures" summed over the surefire reports of one Maven run.
 counts() {
   local t=0 f=0 x a n
@@ -63,7 +74,7 @@ own_tests() { # chapter work tasks
   . "$T/$chapter/own.env"
   (cd "$work" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log" 2>&1)
   if grep -q "COMPILATION ERROR" "$log"; then
-    why=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+" "$log" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //')
+    why=$(compile_error "$log")
     fail_all "$tasks" "the project does not compile: ${why:-see Output}."; tail -25 "$log"; return
   fi
   read -r n bad <<< "$(counts "$work")"
@@ -118,12 +129,14 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   for t in $tasks; do printf '%s' "$results" | grep -q "\"task\": \"$t\"" || missing="$missing $t"; done
   if [ -n "$missing" ]; then
     if grep -q "COMPILATION ERROR" "$log"; then
-      why=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+" "$log" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //')
+      why=$(compile_error "$log")
       fail_all "$missing" "the project does not compile: ${why:-see Output}."
     else
       # The deepest "Caused by" is the real reason; drop its exception class name so it reads plainly.
       why=$(grep -E "^Caused by: " "$log" | tail -1 | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //' | cut -c1-220)
       [ -n "$why" ] || why=$(grep -m1 -E "Application run failed|APPLICATION FAILED TO START" -A2 "$log" | grep -m1 -vE "^\s*$" | cut -c1-220)
+      case $why in "'value' must only contain valid chars"*) why="the list of endpoints in application.properties has a sign that does not belong there. Put commas between the names" ;; esac
+      why=$(printf '%s' "$why" | sed -E 's/[. ]+$//')
       fail_all "$missing" "the app did not start in the check: ${why:-see Output}."
     fi
     echo "---- $chapter: the last lines of the build ----"; tail -25 "$log"

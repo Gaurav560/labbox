@@ -41,6 +41,21 @@ class Ch11Check {
         return mvc.perform(req).andReturn().getResponse().getContentAsString();
     }
 
+    /** Which slip gives this number? (a and b have different lengths in the case where the slips show.) */
+    static String why(float[] a, float[] b, double got) {
+        double dot = 0, squaresA = 0, squaresB = 0;
+        for (int i = 0; i < a.length; i++) {
+            dot += a[i] * b[i];
+            squaresA += a[i] * a[i];
+            squaresB += b[i] * b[i];
+        }
+        double lengthA = Math.sqrt(squaresA), lengthB = Math.sqrt(squaresB);
+        if (Math.abs(got - dot) < 1e-3) return "That is the dot product alone. Divide it by both lengths.";
+        if (Math.abs(got - dot / lengthA * lengthB) < 1e-3) return "That number comes out when the brackets are missing: Java then divides by the first length and multiplies by the second. Put the product of the two lengths in brackets.";
+        if (Math.abs(got - dot / (squaresA * squaresB)) < 1e-3 || Math.abs(got - dot / (lengthA * squaresB)) < 1e-3 || Math.abs(got - dot / (squaresA * lengthB)) < 1e-3) return "A square root is missing: a length is the square root of the sum of the squares.";
+        return "Divide the dot product by both lengths (a length is the square root of the sum of the squares).";
+    }
+
     @Test
     void cosineSimilarity() {
         R.task("cosine_similarity", () -> {
@@ -48,8 +63,8 @@ class Ch11Check {
             double[] want = {1, 0, 1, -1, 0.7487828};
             for (int i = 0; i < cases.length; i++) {
                 double got = Similarity.cosine(cases[i][0], cases[i][1]);
-                if (Math.abs(got - want[i]) > 1e-4) {
-                    R.fail("cosine_similarity", "cosine(" + java.util.Arrays.toString(cases[i][0]) + ", " + java.util.Arrays.toString(cases[i][1]) + ") is wrong. Divide the dot product by both lengths (square roots of the sums of squares).", String.format("%.4f", want[i]), String.format("%.4f", got));
+                if (!(Math.abs(got - want[i]) <= 1e-4)) {
+                    R.fail("cosine_similarity", "cosine(" + java.util.Arrays.toString(cases[i][0]) + ", " + java.util.Arrays.toString(cases[i][1]) + ") should be " + String.format("%.4f", want[i]) + ", and you return " + String.format("%.4f", got) + ". " + why(cases[i][0], cases[i][1], got), String.format("%.4f", want[i]), String.format("%.4f", got));
                     return;
                 }
             }
@@ -66,6 +81,10 @@ class Ch11Check {
             String dome = call("/nearest", "q", "Is there a planetarium show?");
             if (AI.embeddingRequests.isEmpty()) {
                 R.fail("nearest_exhibit", "GET /nearest never asked the embedding model for anything. Embed the question and the descriptions with embeddings.embed(...).", "Rajasaurus", dino);
+                return;
+            }
+            if (dino.contains("Rajasaurus") && !"Rajasaurus".equals(dino)) {
+                R.fail("nearest_exhibit", "the right exhibit, but the answer should be its name alone.", "Rajasaurus", dino);
                 return;
             }
             if (!"Rajasaurus".equals(dino) || !"Planetarium dome".equals(dome)) {

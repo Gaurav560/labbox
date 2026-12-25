@@ -38,12 +38,23 @@ public final class R {
         try {
             check.run();
         } catch (Throwable t) {
-            // An exception thrown by the learner's code reaches the check wrapped in a ServletException: show the real one.
-            boolean theirs = t.getClass().getSimpleName().equals("ServletException");
+            // An exception thrown by the learner's code reaches the check wrapped in a ServletException, or directly
+            // when the check calls the learner's method itself: show the real one.
+            boolean theirs = t.getClass().getSimpleName().equals("ServletException") || inTheirCode(t);
             Throwable root = t;
             while (theirs && root.getCause() != null && root.getCause() != root) root = root.getCause();
             fail(task, (theirs ? "your code stopped with " : "the check stopped with ") + root.getClass().getSimpleName() + ": " + String.valueOf(root.getMessage()).lines().findFirst().orElse(""));
         }
+    }
+
+    /** Did this exception come out of a class of the learner's (their package, but not this one with the checks)? */
+    private static boolean inTheirCode(Throwable t) {
+        String checks = R.class.getPackageName(), theirs = checks.substring(0, checks.lastIndexOf('.'));
+        for (StackTraceElement e : t.getStackTrace()) {
+            if (e.getClassName().startsWith(checks + ".")) return false;
+            if (e.getClassName().startsWith(theirs + ".")) return true;
+        }
+        return false;
     }
 
     @FunctionalInterface

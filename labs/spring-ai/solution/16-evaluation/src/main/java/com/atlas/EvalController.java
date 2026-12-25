@@ -26,8 +26,6 @@ public class EvalController {
     /** An answer, and the judge's verdict on it. */
     public record JudgedAnswer(String answer, boolean relevant) {}
 
-    static final SearchRequest.Builder SEARCH = SearchRequest.builder().topK(3).similarityThreshold(0.35);
-
     private final VectorStore store;
     private final ChatModel model;
     private final ChatClient atlas;

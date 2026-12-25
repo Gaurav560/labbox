@@ -114,6 +114,10 @@ class Ch14Check {
                 R.fail("cite_sources", "the sources should name the files of the chunks that the advisor retrieved. The advisor leaves them in the context of the ChatClientResponse.", "[\"foucault-pendulum.md\"]", r.path("sources").toString());
                 return;
             }
+            if (AI.chatRequests.size() != 1) {
+                R.fail("cite_sources", "one question called the model " + AI.chatRequests.size() + " times. That costs double, and the sources may belong to another answer than the text. Take both from one and the same response.", "1 call to the model", AI.chatRequests.size() + " calls");
+                return;
+            }
             List<String> got = new ArrayList<>();
             for (JsonNode s : JSON.readTree(call("/ask/sourced", "q", TICKET)).path("sources")) got.add(s.asString(""));
             List<String> expected = files(search(TICKET, 3, 0.35));

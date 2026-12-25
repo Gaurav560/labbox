@@ -112,6 +112,7 @@ The usual slips:
 
 - Returning the dot product alone. The first case then gives 10, not 1.
 - Forgetting one of the two square roots.
+- Forgetting the brackets. Java works from left to right: `24.0 / 5 * 5` is 24.0, and `24.0 / (5 * 5)` is 0.96.
 
 Press **Check**. This task needs no running app.
 :::

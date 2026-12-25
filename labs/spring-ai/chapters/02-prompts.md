@@ -36,7 +36,7 @@ answer within those rules**. So the rules go in the system message, and the visi
 never mixed together. (Mixing them is how attacks like "ignore your instructions" get in; chapter 17 is about that.)
 
 :::diagram{name="ai-roles"}
-The three messages of one real request from this chapter's app.
+One real request from this chapter's app: two messages go out, and the third comes back as the answer.
 :::
 
 In Spring AI, `.user(...)` adds a user message, and `.system(...)` adds a system message to one prompt. For rules
