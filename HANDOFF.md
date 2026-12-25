@@ -1,4 +1,4 @@
-# Handoff: where the work stands (24 December 2026)
+# Handoff: where the work stands (25 December 2026)
 
 Read this first when a session starts. `AGENTS.md` has the rules and how to run and test, `ROADMAP.md`
 the status of every lab and phase, `CHANGELOG.md` the history (newest first), `CONTENT_STANDARD.md` what a
@@ -7,32 +7,43 @@ update it at the end of every session. Earlier, longer versions of it are in git
 
 ## Resume here
 
-- **24 December, night: the full quality test of every lab (owner, by voice), and the repairs.** NOT DEPLOYED. Two branches, both pushed to
+- **25 December: the full quality test of every lab (owner, by voice, 24 December), and the repairs.** NOT DEPLOYED. Two branches, both pushed to
   GitHub: `quality-fixes` (from master 91211394; worktree `../labs_poc_quality`) and `design/ukiyo-quality-fixes` (from `design/ukiyo`;
   worktree `../labs_poc_ukiyo_quality`; the one production would get). What was measured and what changed, lab by lab:
-  `reports/LabBox quality report.html`; why: `DECISIONS.md` (24 December); what is still missing against the best courses:
+  `reports/LabBox quality report.html`; why: `DECISIONS.md` (24 and 25 December); what is still missing against the best courses:
   `COURSE_GAPS.md`. The owner's uncommitted Jarvis work on `jarvis-realtime-voice` was not touched; it fits on top of `quality-fixes`
   except for the heads of `CHANGELOG.md` and `DECISIONS.md` (tried with `git apply --check`).
+- **Open, and only the owner can close it:** nobody has made a security review of the server changes of 24 and 25 December. A helper that began one
+  was stopped by Claude's own safeguards; it was not repeated. `/security-review` typed by the owner starts one.
 - **The release of it needs the owner's yes, because it changes AWS** (the server is off since 23 December, at the owner's wish):
   1. Start the instance `labbox`.
   2. Make its disk 80 GB instead of 40 (about $4 a month more): every lab image is new, and the old ones stay until the new release has
      proved itself. `release.sh` stops with "NOT ENOUGH DISK" and changes nothing if this is forgotten.
   3. In `/srv/labbox/prod/shared/.env`: `LLM_MODELS` must not name gpt-4o-mini (switched off by OpenAI on 14 January 2027). Best: delete the
      line, then the new default (gpt-6-luna) counts. The same for `LLM_RPM` (default 60 now), `LLM_DAILY_TOKENS` (default 200,000 now) and `CUSTOM_LAB_MODEL` if they are there.
-  4. Images: build them on the server while it is large, or copy them from the laptop (`deploy/aws/README.md`, "New lab images"). They are
+     For classes on one Wi-Fi: `SIGNUPS_PER_IP_HOUR=300` and `CHECKS_PER_IP_MINUTE=600` (the owner decides; the defaults are 60 and 120).
+  4. Once, by hand: copy `deploy/laptop/systemd/labbox-prod-deploy.service` to `~/.config/systemd/user/` on the server, then
+     `systemctl --user daemon-reload`. The old unit ends a release that takes longer than an hour, and this one builds or loads every image.
+  5. Images: build them on the server while it is large, or copy them from the laptop (`deploy/aws/README.md`, "New lab images"). They are
      built on the laptop with the same fingerprints. `scripts/build_lab_images.sh --missing` builds in the right order; by hand, the ones
      that others need come first: the bases (python, java, node, go, rust, checker, docker, kube), then `spring-ai:v2`, then
      `mcp-servers:v3` (needs node:v2 and spring-ai:v2), `langchain4j:v2` (java:v2 and node:v2), `redis-in-practice:v2` before
      `rate-limiter:v3`, and `forward-deployed-engineer:v2` before `evals-and-observability:v2`.
-     `evals-and-observability:v2` was built again on 24 December at 13:12 (its replay server and the expert's labels changed); an older
-     copy of it shows other texts than the lessons. Databases and Phoenix (`arizephoenix/phoenix:version-23.2.0`) come from their
-     registries: `release.sh` fetches them itself.
+     Databases and Phoenix (`arizephoenix/phoenix:version-23.2.0`) come from their registries: `release.sh` fetches them itself.
      **Copy `docker-start-to-ship:v2`, do not let the server build it:** its Dockerfile downloads the newest Trivy database, so an image of
      another day shows other numbers in chapter 19, and Check could refuse the given solution. Whoever builds it anew runs
      `labbox test-lab docker-start-to-ship --no-build --chapters supply-chain,ship` on it.
-  5. Merge `design/ukiyo-quality-fixes` into `design/ukiyo`, push, and run the Deploy workflow
-     (`gh workflow run deploy --ref master -f ref=design/ukiyo`). Its tests run every changed lab: about an hour or more.
-  6. Look at one lab of each kind as a learner (Python, an AI lab, Postgres, Docker), then remove the old images.
+  6. `frontend/src/site.ts`, `legalUpdated`: the day of the release (Privacy policy, Terms, Refunds).
+  7. Merge `design/ukiyo-quality-fixes` into `design/ukiyo`, push, and run the Deploy workflow
+     (`gh workflow run deploy --ref master -f ref=design/ukiyo`). Its tests run every changed lab: about an hour or more. Backend and pages
+     belong together: never deploy only one of them. The same tests without a deploy: `gh workflow run labs.yml --ref quality-fixes`.
+  8. After the release, once: `docker volume prune` on the server. Every database container of the earlier releases left a nameless volume behind
+     (repaired 25 December). It touches no named volume and nothing that a container uses.
+  9. Look at one lab of each kind as a learner (Python, an AI lab, Postgres, Docker), then remove the old images. In Admin, Library: delete the
+     second GitHub blog entry.
+- **What a learner who comes back after the release meets:** folders with their chapter's number (their own folder is renamed with its work,
+  `folder_was`), untouched files of today, and above a half-done chapter a line that offers the new files ("Use the new files", nothing is deleted:
+  the old folder moves to `before/`).
 - **Sysbox works on kernel 7.0** (laptop, 9 December; deploy/SYSBOX.md). DONE: (1) `runtime: sysbox` machines (containers.security_options:
   root inside, no cap_drop, no-new-privileges kept), (2) `images/docker` (labbox/docker:v1, start script labbox-machine),
   `packages: [docker]` in the proxy, tests/test_sysbox.py. DONE too: labbox/kube:v1 (k3s v1.37.3 on the inner Docker, kubectl, Helm 4.3.3; ready marker /run/labbox-ready).

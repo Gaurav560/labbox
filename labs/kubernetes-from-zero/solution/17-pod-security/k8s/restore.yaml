@@ -23,7 +23,11 @@ spec:
             - sh
             - -c
             - |
+              set -e
               install -m 600 /etc/db/pgpass /tmp/pgpass
+              # the database may be starting at this very moment: wait until it answers, 30 seconds at most
+              end=$(( $(date +%s) + 30 ))
+              until pg_isready -q || [ $(date +%s) -gt $end ]; do sleep 1; done
               f=$(ls -1t /backups/*.dump | head -1)
               echo "restoring $f"
               dropdb --if-exists busboard_restore

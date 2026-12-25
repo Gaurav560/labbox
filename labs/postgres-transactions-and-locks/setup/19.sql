@@ -2,6 +2,7 @@
 -- and a table saying which circle each office's role belongs to.
 SET client_min_messages TO warning;
 CREATE EXTENSION pg_stat_statements;  -- the lesson looks for a password in the statistics
+SELECT pg_stat_statements_reset();    -- and an earlier visit to this chapter may have left one there
 CREATE ROLE recharge_api LOGIN PASSWORD 'labpass';
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO recharge_api;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO recharge_api;

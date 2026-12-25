@@ -1,4 +1,4 @@
-# Busboard's API (chapter 21 base): the image's tag comes from the overlay.
+# Busboard's API (chapter 21 base): the image's tag and the number of copies come from the overlay.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -9,7 +9,7 @@ metadata:
   annotations:
     kubernetes.io/change-cause: managed with Kustomize
 spec:
-  replicas: 2
+  replicas: 1
   revisionHistoryLimit: 5
   minReadySeconds: 5
   progressDeadlineSeconds: 60

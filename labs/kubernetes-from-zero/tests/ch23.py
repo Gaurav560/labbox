@@ -8,6 +8,7 @@ import time
 from common import Fail, get, items, kubectl, need, wait_rollout
 
 CRD = "busroutes.busboard.io"
+DISCOVERY = "busroute-operator-discovery"
 NUMBERS = ["1", "4", "7", "9", "12", "15"]
 GOOD = {"number": "8", "name": "Fort", "everyMinutes": 10, "stops": ["Old Fort", "Clock Tower"]}
 # what is changed in a good route, whether it may be stored, and what to say when the schema decides otherwise
@@ -24,6 +25,8 @@ TRIES = [
     ({"name": "Xy"}, False, "a name of 2 characters. At least 3 are needed"),
     ({"stops": ["Only One"]}, False, "a route with a single stop. At least 2 are needed"),
     ({"stops": [1, 2]}, False, "stops that are numbers. Each item of the list is a text"),
+    ({"stops": None}, False, "a route without stops. All four fields stand under `required:` in the starter's file"),
+    ({"name": None}, False, "a route without a name. All four fields stand under `required:` in the starter's file"),
     ({"everyMinutes": 2}, False, "a bus every 2 minutes. 3 is the smallest value"),
     ({"everyMinutes": 61}, False, "a bus every 61 minutes. 60 is the largest value"),
     ({"everyMinutes": 7.5}, False, "a bus every 7.5 minutes. The field is a whole number"),
@@ -50,7 +53,7 @@ def busroute_crd(here: str) -> str:
                    actual=", ".join(sorted(fields)) or "no fields")
     for change, wanted, what in TRIES:
         body = {"apiVersion": "busboard.io/v1", "kind": "BusRoute", "metadata": {"name": "labbox-check-try", "namespace": "busboard"},
-                "spec": {**copy.deepcopy(GOOD), **change}}
+                "spec": {k: v for k, v in {**copy.deepcopy(GOOD), **change}.items() if v is not None}}
         r = kubectl("create", "--dry-run=server", "-f", "-", stdin=json.dumps(body))
         said = " ".join((r.stderr or r.stdout).split())
         if r.returncode != 0 and "is invalid" not in said and "ValidationError" not in said:
@@ -65,7 +68,8 @@ def busroute_crd(here: str) -> str:
     if gone:
         raise Fail(f"The kind is right, and Varunpur's routes are missing: {', '.join(gone)}. Apply k8s/routes.yaml.",
                    expected="routes 1, 4, 7, 9, 12 and 15", actual=", ".join(sorted(there)) or "no routes")
-    return "BusRoute is a kind of its own: Check offered 15 routes, and the API server took the 4 good ones and refused the 11 bad ones."
+    good = sum(t[1] for t in TRIES)
+    return f"BusRoute is a kind of its own: Check offered {len(TRIES)} routes, and the API server took the {good} good ones and refused the {len(TRIES) - good} bad ones."
 
 
 def refused(log: str) -> str:
@@ -79,6 +83,15 @@ def refused(log: str) -> str:
 def can(verb: str, what: str, *more: str) -> bool:
     r = kubectl("auth", "can-i", verb, what, "--as=system:serviceaccount:busboard:busroute-operator", *more)
     return r.stdout.strip().startswith("yes")
+
+
+def _other_bindings() -> str:
+    """Bindings that give the operator more than the two of the task, as a sentence with the commands that take them away, or nothing. An older one outlives a corrected file."""
+    def about_it(b: dict) -> bool:
+        return any(s.get("name") == "busroute-operator" and s.get("namespace") == "busboard" or s.get("name") == "system:serviceaccount:busboard:busroute-operator" for s in b.get("subjects") or [])
+    more = [f"rolebinding {b['metadata']['name']} -n busboard" for b in items("rolebindings") if b["metadata"]["name"] != "busroute-operator" and about_it(b)]
+    more += [f"clusterrolebinding {b['metadata']['name']}" for b in items("clusterrolebindings", ns=None) if b["metadata"]["name"] != DISCOVERY and about_it(b)]
+    return (f" Another binding gives it rights, too. Is it left from an earlier try? A corrected file does not take it away: `kubectl delete {more[0]}`." if more else "")
 
 
 def route_operator(here: str) -> str:
@@ -105,12 +118,19 @@ def route_operator(here: str) -> str:
                        expected="yes", actual="no")
     for verb, what, where, why in [
             ("get", "secrets", here_ns, "read Busboard's Secrets"), ("list", "secrets", wide, "read every Secret of the cluster"),
-            ("delete", "configmaps", here_ns, "delete ConfigMaps"), ("create", "pods", here_ns, "start pods"),
+            ("delete", "configmaps", here_ns, "delete ConfigMaps"), ("list", "configmaps", wide, "read the ConfigMaps of every namespace"),
+            ("delete", "busroutes.busboard.io", here_ns, "delete routes"), ("create", "pods", here_ns, "start pods"),
             ("create", "namespaces", wide, "make namespaces"),
             ("delete", "customresourcedefinitions.apiextensions.k8s.io", wide, "delete kinds of the cluster")]:
         if can(verb, what, *where):
             raise Fail(f"The operator may {why}, and it never does that. Give it only the resources and verbs of the table and of the "
-                       "Forbidden messages.", expected=f"no right to {verb} {what}", actual="yes")
+                       "Forbidden messages." + _other_bindings(), expected=f"no right to {verb} {what}", actual="yes")
+    crb = get("clusterrolebinding", DISCOVERY, ns=None)
+    others = [s.get("name") for s in (crb or {}).get("subjects") or [] if s.get("name") not in ("busroute-operator", "system:serviceaccount:busboard:busroute-operator")]
+    if others:
+        raise Fail(f"The ClusterRoleBinding {DISCOVERY} gives the two lists to {others[0]} as well. The task is about the operator's ServiceAccount alone.", expected="one subject, busroute-operator",
+                   actual=[s.get("name") for s in crb["subjects"]])
+    more = "" if crb else f" (One thing to tidy up: the task calls the ClusterRole and its binding {DISCOVERY}, and yours have another name.)"
     waiting = []
     for _ in range(45):
         waiting = [r["metadata"]["name"] for r in routes_of_varunpur() if r.get("status", {}).get("phase") != "Synced"]
@@ -139,7 +159,7 @@ def route_operator(here: str) -> str:
             cm = get("configmap", "busroute-99")
             if cm and json.loads(cm["data"].get("route.json", "{}")).get("route") == "99":
                 return ("The operator has the rights it needs and no more. It keeps one ConfigMap for each route, put busroute-7 back by itself, "
-                        "and made one for a new route.")
+                        "and made one for a new route." + more)
             time.sleep(1)
         raise Fail("Check added a BusRoute with the number 99, and no ConfigMap busroute-99 appeared within 40 s.", expected="busroute-99", actual="none")
     finally:

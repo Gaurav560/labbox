@@ -7,9 +7,18 @@ from common import Fail, get, is_ready, kubectl, need, pod_problem, pods_of, wai
 SEL = "app.kubernetes.io/component=api"
 
 
+def _db_is_wanted() -> dict:
+    """The StatefulSet db, which has to ask for its one copy: the tries of this chapter scale it to zero."""
+    s = need("statefulset", "db")
+    if s["spec"].get("replicas", 1) == 0:
+        raise Fail("Postgres is stopped: the StatefulSet db asks for no copy, probably still from the try in this chapter. Without it, the API is never ready. Start it again: "
+                   "`kubectl scale statefulset/db -n busboard --replicas=1`.", expected="1 copy of db", actual="replicas: 0")
+    return s
+
+
 def _wait_db() -> None:
     """Postgres ready, with the probe that the StatefulSet has now. A StatefulSet does not replace a pod that never becomes ready."""
-    s, pod = need("statefulset", "db"), get("pod", "db-0") or {}
+    s, pod = _db_is_wanted(), get("pod", "db-0") or {}
     has = pod.get("metadata", {}).get("labels", {}).get("controller-revision-hash")
     if pod and not is_ready(pod) and has and has != s.get("status", {}).get("updateRevision", has):
         time.sleep(15)                                    # perhaps it is only starting
@@ -22,7 +31,21 @@ def _wait_db() -> None:
 
 
 def _probe_path(p: dict | None) -> str | None:
-    return (p or {}).get("httpGet", {}).get("path")
+    """The path that a probe asks, or None when it does not ask over HTTP. `health` and `/health/` reach the same place as `/health`."""
+    ask = (p or {}).get("httpGet")
+    return None if ask is None else "/" + (ask.get("path") or "").strip("/")
+
+
+def _probe_port(c: dict, p: dict) -> str:
+    """The number of the port that an httpGet probe asks: written as a number, or as the name of one of the container's ports."""
+    port = p["httpGet"].get("port")
+    return str({x.get("name"): x.get("containerPort") for x in c.get("ports", []) if x.get("name")}.get(port, port))
+
+
+# what the table of the task says: (probe, field, Kubernetes' own value, the asked one, in words)
+ASKED = [("startup", "periodSeconds", 10, 2, "ask every 2 seconds"), ("readiness", "periodSeconds", 10, 5, "ask every 5 seconds"),
+         ("readiness", "failureThreshold", 3, 2, "take the pod out of the Service after 2 failures in a row"),
+         ("liveness", "periodSeconds", 10, 10, "ask every 10 seconds"), ("liveness", "timeoutSeconds", 1, 2, "leave 2 seconds for the answer")]
 
 
 def api_probes(here: str) -> str:
@@ -39,8 +62,10 @@ def api_probes(here: str) -> str:
         if _probe_path(p) is None:
             raise Fail(f"The {name} probe should ask over HTTP: an httpGet with a path and a port. (A port that accepts connections "
                        "says little about the program behind it.)", expected="httpGet", actual=[k for k in p if k in ("tcpSocket", "exec", "grpc")])
-        if str(p["httpGet"].get("port")) not in ("8080", "http"):
-            raise Fail(f"The {name} probe should ask port 8080, where the API listens.", expected=8080, actual=p["httpGet"].get("port"))
+        if _probe_port(c, p) != "8080":
+            named = isinstance(p["httpGet"].get("port"), str)
+            raise Fail(f"The {name} probe should ask port 8080, where the API listens." + (" A name in this place has to be the name of one of the container's ports." if named else ""),
+                       expected=8080, actual=p["httpGet"].get("port"))
     if _probe_path(live) != "/health":
         raise Fail("The liveness probe must not depend on the database: when Postgres is down, every API pod would be "
                    "restarted in a loop, though restarting cannot fix Postgres. One of the API's paths asks only about the "
@@ -52,22 +77,33 @@ def api_probes(here: str) -> str:
         raise Fail("The startup probe should ask only whether uvicorn has started. With the path it has, a pod that starts while "
                    "Postgres is down would never count as started, and be restarted.", expected="a path that never asks the database",
                    actual=_probe_path(start))
-    budget = {n: p.get("periodSeconds", 10) * p.get("failureThreshold", 3) for n, p in (("startup", start), ("readiness", ready), ("liveness", live))}
-    if not 50 <= budget["startup"] <= 90:
+    probes = {"startup": start, "readiness": ready, "liveness": live}
+    budget = {n: p.get("periodSeconds", 10) * p.get("failureThreshold", 3) for n, p in probes.items()}
+    for name, field, usual, want, words in ASKED:
+        got = probes[name].get(field, usual)
+        if got != want:
+            raise Fail(f"The {name} probe should {words}.", expected=f"{field}: {want}", actual=f"{field}: {got}" + ("" if field in probes[name] else " (what counts when the line is not there)"))
+    if not 55 <= budget["startup"] <= 65:
         raise Fail(f"The startup probe gives up after {budget['startup']} s (periodSeconds times failureThreshold). The API may take "
                    "up to one minute to start.", expected="60 s", actual=f"{budget['startup']} s")
-    if budget["readiness"] > 20:
-        raise Fail(f"The readiness probe keeps a pod in the Service for {budget['readiness']} s after it stopped being able to serve. It "
-                   "should be out after 2 failures, 5 seconds apart.", expected="10 s", actual=f"{budget['readiness']} s")
-    if ready.get("timeoutSeconds", 1) <= 3:
-        raise Fail("The path of the readiness probe waits up to 3 seconds for Postgres before it answers. With a shorter "
-                   "timeoutSeconds, a slow answer counts as a failure.", expected="4 s", actual=f"{ready.get('timeoutSeconds', 1)} s")
-    if not 20 <= budget["liveness"] <= 60:
+    if ready.get("timeoutSeconds", 1) != 4:
+        raise Fail("The path of the readiness probe waits up to 3 seconds for Postgres before it answers. " + (
+                   "With a shorter timeoutSeconds, a slow answer counts as a failure." if ready.get("timeoutSeconds", 1) <= 3 else "One second more is enough: the task asks for 4."),
+                   expected="4 s", actual=f"{ready.get('timeoutSeconds', 1)} s")
+    if not 25 <= budget["liveness"] <= 35:
         raise Fail(f"The liveness probe restarts the API after {budget['liveness']} s of failures. Too early, and a slow moment (a busy "
                    "node) restarts a healthy API; too late, and a stuck one stays. About 30 s is asked for.", expected="about 30 s",
                    actual=f"{budget['liveness']} s")
-    if need("deployment", "api").get("status", {}).get("readyReplicas", 0) == 0:
-        _wait_db()                                        # the API waits for Postgres: name the cause, not the consequence
+    s, pod = _db_is_wanted(), get("pod", "db-0") or {}
+    newest = pod.get("metadata", {}).get("labels", {}).get("controller-revision-hash") == s.get("status", {}).get("updateRevision")
+    if not (is_ready(pod) and newest):                    # the API waits for Postgres: name the cause, not the consequence
+        if s["spec"]["template"]["spec"]["containers"][0].get("readinessProbe"):
+            try:
+                _postgres_probe()
+            except Fail as f:
+                raise Fail(f"The API's three probes are right. But the API is not ready, because Postgres is not, and that comes from the probe in db.yaml, the next task: {f.message}",
+                           f.expected, f.actual) from None
+        _wait_db()
     wait_rollout("deployment", "api")
     return "Started, ready and alive are three questions now, and liveness asks only about the process."
 
@@ -94,6 +130,9 @@ def _postgres_probe() -> None:
         raise Fail("The readiness probe of db should ask Postgres with its own tool, pg_isready, which runs as a command in the container. "
                    "(An open port alone does not say that Postgres takes connections.)", expected="exec with pg_isready",
                    actual=said or [k for k in p if k in ("tcpSocket", "httpGet", "grpc")])
+    if len(words) == 2 and " " in words[1].strip():
+        raise Fail(f"The second word of the command of db's readiness probe has a space in it: \"{words[1]}\". No shell takes it apart, so pg_isready looks for a computer whose "
+                   "name begins with a space. Give every word its own place in the list.", expected="a list of three words", actual=words)
     if len(words) == 1 and " " in words[0]:
         raise Fail("The command of db's readiness probe is one long word, and no shell takes it apart: Kubernetes looks for a program whose name is "
                    "the whole line. Give every word its own place in the list.", expected="a list of three words", actual=words)
@@ -117,8 +156,7 @@ def _web_probe() -> None:
         raise Fail("nginx still counts as ready the moment its process runs: its container in the Deployment web has no readiness probe.",
                    expected="a readinessProbe that asks /healthz", actual=[k for k in ("startupProbe", "livenessProbe") if c.get(k)] or "no probe")
     ask = p.get("httpGet") or {}
-    names = {x.get("name"): x.get("containerPort") for x in c.get("ports", []) if x.get("name")}
-    if ask.get("path") != "/healthz" or str(names.get(ask.get("port"), ask.get("port"))) != "8080":
+    if _probe_path(p) != "/healthz" or _probe_port(c, p) != "8080":
         raise Fail("The readiness probe of web should ask the path that chapter 8 made for this, on nginx's port.", expected="httpGet /healthz on port 8080",
                    actual=f"httpGet {ask.get('path')} on port {ask.get('port')}" if ask else [k for k in p if k in ("tcpSocket", "exec", "grpc")])
     if p.get("periodSeconds", 10) != 5:
@@ -151,13 +189,12 @@ def outage_drill(here: str) -> str:
     finally:
         kubectl("scale", "statefulset/db", "-n", "busboard", "--replicas=1", check=True)
     wait_rollout("statefulset", "db", timeout=120)
-    for _ in range(90):
-        if _ready_api() >= want:
-            break
+    patience = time.time() + 120
+    while _ready_api() < want:
+        if time.time() > patience:
+            raise Fail("Check stopped Postgres for a while and started it again; the API did not become ready again within "
+                       "two minutes.", expected=f"{want} ready", actual=_ready_api())
         time.sleep(1)
-    else:
-        raise Fail("Check stopped Postgres for a while and started it again; the API did not become ready again within "
-                   "90 s.", expected=f"{want} ready", actual=_ready_api())
     after = _restarts()
     restarted = {n: after[n] - before[n] for n in before if n in after and after[n] > before[n]}
     if restarted or set(after) != set(before):

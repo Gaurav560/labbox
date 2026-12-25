@@ -75,7 +75,8 @@ chapter 4. The same config worked in Compose for the same reason: a name, not an
    - `web-preview`, which also opens port **30080** on the node: the Preview tab of this course looks at that port of your
      machine.
 
-   Give both of them Busboard's two labels, with the component `web`. You wrote such a pair for the API in chapter 4.
+   Under their `metadata`, both Services carry Busboard's two labels, like everything else, with the component `web`. You wrote
+   such a pair for the API in chapter 4.
 2. Apply it and look at everything in the namespace:
 
 ```bash run
@@ -123,6 +124,8 @@ The usual slips:
 - **The Preview tab stays empty, and `curl` says nothing**: `web-preview` finds no pod. `kubectl get endpointslices -n
   busboard -l kubernetes.io/service-name=web-preview` shows `<unset>` when its selector does not match the labels of the
   web pod.
+- **The board is there, and Check says that a Service leads past nginx**: the pair was copied from the API, and a selector still
+  says `component: api`. The API has a small board page of its own, so the Preview tab does not show this slip.
 - **`provided port is already allocated`**: another Service already has node port 30080.
 
 Press **Check**.

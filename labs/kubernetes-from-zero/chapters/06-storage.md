@@ -312,10 +312,12 @@ The usual slips:
   namespace.
 - **All of `args` in one item** (`["redis-server --appendonly yes"]`): it becomes one long word, and no program has that
   name. Each word is its own list item.
+- **`The request is invalid: patch: Invalid value: ...`, half a screen of it, and at the end `unrecognized type: string`**: the
+  word `yes` has no quotes. YAML reads `yes`, `no`, `on` and `off` as true and false, and `args` takes only words. Write `"yes"`.
 - **A field of the claim was wrong, and applying again is refused** (`spec is immutable after creation`, or `field can not
-  be less than status.capacity`): a claim cannot be changed later. Delete it (`kubectl delete pvc cache-data -n busboard`)
-  and apply the corrected file. If the deletion waits, a Redis pod still uses the claim: delete the Deployment `cache` too,
-  then apply both files.
+  be less than status.capacity`, or `only dynamically provisioned pvc can be resized`): a claim cannot be changed later.
+  Delete it (`kubectl delete pvc cache-data -n busboard`) and apply the corrected file. If the deletion waits, a Redis pod
+  still uses the claim: delete the Deployment `cache` too, then apply both files.
 
 Check writes a key of its own, deletes your Redis pod and reads the key back from the new one.
 
@@ -349,19 +351,21 @@ persistentvolumeclaim/scratch created
 pod/scratch-writer created
 pod/scratch-writer condition met
 NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                 STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
-pvc-bffebada-02bf-4725-b66c-d7dae2c34a27   16Mi       RWO            Delete           Bound    busboard/scratch      local-path     <unset>                          2s
+pvc-cf85f117-d59c-4342-89c6-bee4ff3e4204   16Mi       RWO            Delete           Bound    busboard/scratch      local-path     <unset>                          4s
 ```
 
-Delete the pod, then the claim, and look for the volume again:
+Note the volume's name, delete the pod, then the claim, and wait until the volume is gone, too:
 
 ```bash run
-kubectl delete pod scratch-writer -n busboard --grace-period=1 && kubectl delete pvc scratch -n busboard && sleep 5
-kubectl get pv | grep scratch || echo "the volume of scratch is gone"
+volume=$(kubectl get pvc scratch -n busboard -o jsonpath={.spec.volumeName})
+kubectl delete pod scratch-writer -n busboard --grace-period=1 && kubectl delete pvc scratch -n busboard
+kubectl wait --for=delete pv/$volume --timeout=60s && echo "the volume of scratch is gone"
 ```
 
 ```text
 pod "scratch-writer" deleted from busboard namespace
 persistentvolumeclaim "scratch" deleted from busboard namespace
+persistentvolume/pvc-cf85f117-d59c-4342-89c6-bee4ff3e4204 condition met
 the volume of scratch is gone
 ```
 
@@ -435,8 +439,9 @@ in 1.4 and became stable in **1.6** (March 2017): claims now made their own volu
 The drivers for each kind of storage (AWS, Google, Azure, NFS, Ceph...) were at first compiled into Kubernetes itself,
 so every storage vendor had to get code into Kubernetes and wait for its release cycle. The **Container Storage
 Interface** (CSI), stable in **1.13** (December 2018), turned drivers into separate programs that any vendor can ship
-on its own schedule, and over the following years every built-in driver was moved out. k3s's `local-path` provisioner,
-written by Rancher, is one of the small ones. `ReadWriteOncePod` became stable in 1.29 (December 2023).
+on its own schedule, and over the following years the drivers of the clouds and of Ceph were moved out (NFS is still built in).
+k3s's `local-path`, written by Rancher, is a separate program as well, but simpler than a CSI driver: it only makes folders.
+`ReadWriteOncePod`, which needs a CSI driver, became stable in 1.29 (December 2023).
 
 The lesson every operations team learns once, usually the hard way, is the one in this chapter: the default reclaim
 policy of most dynamic classes is `Delete`. Databases go on `Retain`, and have backups (chapter 14) as well.

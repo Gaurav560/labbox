@@ -91,7 +91,8 @@ replicas:
 
 `kubectl kustomize <folder>` prints the result, and `kubectl apply -k <folder>` applies it. The files of a base are plain
 manifests, valid on their own; nothing in them is a template. Busboard's base names its own images **without tags** on purpose
-(`busboard-api`). Which version runs is a decision of each environment, written once in its overlay.
+(`busboard-api`), and it says one copy for each workload. Which version runs, and how many copies of it, are decisions of each
+environment, written once in its overlay.
 
 The two Secrets (the feed's token, the database's password) are not in these files. They are made by hand or by a secret manager
 (chapter 5), so the folder can go into git as it is.
@@ -199,6 +200,8 @@ The usual slips:
 - **`does not exist; cannot merge or replace`** for staging: it wants to merge into `busboard-config`, and the base does not
   generate one yet.
 - **`cannot unmarshal number into Go struct field`** with `newTag`: a tag that looks like a number needs quotes.
+- **`cannot unmarshal object into Go struct field`** with `literals`: that is a list of texts. Every setting has a dash in front and an
+  equals sign inside, `- LANGUAGE=en`, and no colon.
 - **An image without a tag** in the result: the `name` under `images` must be the image's name, `busboard-web`, and not the name of
   the Deployment.
 

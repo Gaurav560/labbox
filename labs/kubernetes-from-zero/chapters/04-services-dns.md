@@ -123,7 +123,8 @@ api-7887c9bf6d-kgp2j   10.252.0.88
 The usual slips:
 
 - **`ENDPOINTS <unset>`**: the selector matches no pod. Compare it with `kubectl get pods -n busboard --show-labels`.
-- **`matchLabels` under `selector`**: Services do not use that level; the API server rejects it as an unknown field.
+- **`cannot unmarshal object into ... spec.selector of type string`**: there is a `matchLabels` under `selector`. Services do
+  not use that level; the labels stand directly under `selector`.
 - **`targetPort: 80`**: the Service then sends connections to port 80 of the pods, where nothing listens, and every
   request is refused even though the endpoints look right.
 
@@ -186,16 +187,13 @@ Both pods answer, in no fixed order: each new connection picks a pod at random.
 On the node, look for the Service's address on any interface, then call it anyway:
 
 ```bash run
-ip=$(kubectl get svc api -n busboard -o jsonpath="{.spec.clusterIP}"); echo "on an interface? $(ip -o addr | grep -c $ip)"; curl -s --noproxy "*" -o /dev/null -w "curl $ip:80 -> %{http_code}\n" http://$ip/health
+ip=$(kubectl get svc api -n busboard -o jsonpath="{.spec.clusterIP}"); echo "on an interface? $(ip -o addr | grep -c $ip)"; curl -s -o /dev/null -w "curl $ip:80 -> %{http_code}\n" http://$ip/health
 ```
 
 ```text
 on an interface? 0
 curl 10.253.164.193:80 -> 200
 ```
-
-(`--noproxy "*"` is needed on this machine only: its terminal sends web requests through a proxy for downloading packages,
-and that proxy does not know the cluster's addresses.)
 
 No interface has it, and it answers. The trick is a program on every node called **kube-proxy** (built into k3s
 here). It watches Services and EndpointSlices and writes **packet-rewriting rules** into the node's kernel. On this
@@ -233,7 +231,7 @@ Here is one request, from the name to the answer:
 
 Nothing sits in the middle of the traffic: no proxy process copies bytes. The choice is made once per connection, by
 the kernel, which is why it is fast, and why a long-lived connection stays on one pod. kube-proxy can also write the
-same rules with the newer **nftables** (stable since Kubernetes 1.33 and the recommended mode for new clusters), or use
+same rules with the newer **nftables** (stable since Kubernetes 1.33; a later version will make it the default), or use
 IPVS (deprecated). Either way, the Service address is a rule, not a machine.
 :::
 
@@ -348,9 +346,10 @@ megabyte-sized object rewritten and sent to every node on each change. **Endpoin
 
 **kube-proxy.** At first kube-proxy really was a proxy: a program that accepted each connection and copied the bytes
 to a pod ("userspace mode"), slow and fragile. In 1.2 (2016) iptables rules became the default, the rules you read in
-this chapter. IPVS mode came for very large clusters, and since 1.33 the **nftables** mode, built on the newer kernel
-packet framework, is stable and recommended; IPVS is deprecated. Some clusters now replace kube-proxy entirely with
-eBPF programs (Cilium is the best known). The Service you wrote works the same on all of them.
+this chapter. IPVS mode came for very large clusters, and is deprecated now. The **nftables** mode, built on the newer kernel
+packet framework, has been stable since 1.33. It is faster than both, and a later version will make it the default. Some
+clusters now replace kube-proxy entirely with eBPF programs (Cilium is the best known). The Service you wrote works the same
+on all of them.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

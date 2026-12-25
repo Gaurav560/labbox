@@ -34,9 +34,14 @@ def report(task, passed, message, expected=None, actual=None):
     print("@@RESULT " + json.dumps(r), flush=True)
 
 
-def connect(dbname="gridpay", **kw):
+def connect(dbname="gridpay", options="", **kw):
+    """A session of Check. It waits for a lock for 20 seconds at most (a transaction that the learner has left open would hold it up for
+    ever), and what it runs does not count in pg_stat_statements, where the learner reads in chapters 3 and 8 who does the work. With
+    user=... it is a plain session of that role, with exactly the settings that any new session of the role gets."""
+    if "user" not in kw:
+        options += " -c lock_timeout=20s -c pg_stat_statements.track=none"
     try:
-        return psycopg.connect(**{**PG, **kw}, dbname=dbname, autocommit=True, application_name="labbox-check")
+        return psycopg.connect(**{**PG, **kw}, dbname=dbname, options=options.strip(), autocommit=True, application_name="labbox-check")
     except psycopg.OperationalError as e:
         fail(f"Could not connect to the database ({str(e).splitlines()[0]}). Wait a few seconds and press Check again.")
 
@@ -56,11 +61,12 @@ class Rollback(Exception):
 
 
 class Rows(list):
-    """What a query printed: its rows, each a list of texts, and the names of its columns."""
+    """What a query printed: its rows, each a list of texts, and the names of its columns. For a learner's file also the statement that
+    printed them, how many other results the file prints, and the columns that the task does not ask for."""
 
-    def __init__(self, cur=None):
+    def __init__(self, cur=None, statement=""):
         super().__init__()
-        self.columns = []
+        self.columns, self.statement, self.others, self.extra = [], statement, 0, []
         if cur is not None and cur.description is not None:
             self.columns = [d.name.lower() for d in cur.description]
             self.extend(["" if v is None else str(v) for v in row] for row in cur.fetchall())
@@ -88,14 +94,16 @@ def learner_file(rel):
     return p
 
 
-# psql commands that change only what the learner sees (\timing on at the top, \x, a heading with \echo): the answer is the
-# same without them, so Check leaves these lines out.
-DISPLAY = re.compile(r"\s*\\(timing|x|a|t|pset|echo|qecho)(\s[^;]*)?")
+# psql's own commands stand on lines that begin with a backslash. These change what the learner sees, or where psql is, and the SQL answers
+# the same without them: \timing on, \x, a heading with \echo, \set ON_ERROR_STOP on, \dt+ to compare, \! clear. Check leaves them out.
+ASIDE = re.compile(r"\s*\\(?:(?:timing|x|a|t|H|f|C|pset|echo|qecho|warn|set|unset|conninfo|encoding|errverbose|o|q|cd|l\+?|z|d[a-zA-Z]*\+?|"
+                   r"s[fv]\+?)(?:\s[^\\]*)?|!.*|c(?:onnect)?(?:\s+(?:gridpay|-))?\s*)")
 
 
 def sql_text(rel):
-    return "\n".join("" if DISPLAY.fullmatch(line) else line
-                     for line in learner_file(rel).read_text(errors="replace").splitlines())
+    """The SQL of a learner's file. In psql, \\g and \\gx end a statement as a semicolon does."""
+    lines = learner_file(rel).read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    return "\n".join("" if ASIDE.fullmatch(line) else re.sub(r"\\gx?\s*$", ";", line) for line in lines)
 
 
 def slip(text, error):
@@ -108,6 +116,8 @@ def slip(text, error):
         return f" Double quotes mark the name of a column or a table. A text goes into single quotes: '{column[1]}'."
     if word in ("psql", "cd", "PGUSER", "$"):
         return " That is a command for the terminal. The file holds only the SQL: no psql, and no quotes round the query."
+    if word == ":" and re.search(r"(?<!:):['\"]?[A-Za-z_]", code):
+        return " The colon marks a variable of psql, and Check sends the file to the server without psql. Write the value itself in its place."
     if word and re.search(r";\s*" + re.escape(word), code) and word.upper() in (
             "FROM", "WHERE", "AND", "GROUP", "HAVING", "ORDER", "LIMIT", "UNION", "JOIN"):
         return f" A semicolon ends the query, and here one stands in front of {word}. Only the last line needs one."
@@ -116,45 +126,101 @@ def slip(text, error):
     return ""
 
 
-def run_sql_file(rel, dbname="gridpay"):
-    """Runs the SQL of a learner's .sql file, read-only, and returns the rows of its last result as lists of texts.
-    The SQL goes to the server through psycopg: psql's own backslash commands are refused (all but the display ones), so
-    nothing in the file runs in this checker."""
-    text = sql_text(rel)
-    if any(line.lstrip().startswith("\\") for line in text.splitlines()):
-        fail(f"{rel} has a psql command (a line starting with a backslash). Keep only SQL in this file.")
-    if not text.strip() or all(not line.strip() or line.lstrip().startswith("--") for line in text.splitlines()):
+# What a file says about transactions is left out: Check runs the file inside one of its own, and takes that one back.
+FRAME = re.compile(r"(begin|start|commit|end|rollback|abort|savepoint|release|set\s+((local|session)\s+)?(transaction|characteristics))\b", re.I)
+QUERY = re.compile(r"\(|(select|with|values|table)\b", re.I)
+
+
+def run_statements(c, rel, change=lambda statement: statement):
+    """Runs a learner's file as psql -f does, one statement after the other, and returns what its queries print. A plan that was asked for
+    beside the report (EXPLAIN) is left out."""
+    todo = [s for s in statements(sql_text(rel)) if not FRAME.match(s)]
+    if any(QUERY.match(s) for s in todo):
+        todo = [s for s in todo if not re.match(r"explain\b", s, re.I)]
+    printed = []
+    for statement in todo:
+        cur = c.execute(change(statement))
+        if cur.description is not None:
+            printed.append(Rows(cur, statement))
+    return printed
+
+
+def pick(printed, names):
+    """The report among the results of a file: the last one that has the task's columns. Without their names, the last with as many columns."""
+    fits = ([r for r in printed if names and set(names) <= set(r.columns)] or [r for r in printed if len(r.columns) == len(names)] or printed)
+    if not fits:
         return Rows()
+    fits[-1].others = len(printed) - 1
+    return fits[-1]
+
+
+def run_sql_file(rel, names=()):
+    """Runs the SQL of a learner's .sql file, read-only, and returns the rows of its report as lists of texts (pick() says which result
+    that is). The SQL goes to the server through psycopg, without psql, so nothing in the file runs in this checker."""
+    text = sql_text(rel)
+    own = next((line.strip() for line in text.splitlines() if line.lstrip().startswith("\\")), None)
+    if own:
+        fail(f"{rel} has a command of psql that Check cannot follow: {own[:60]}. Use that one in your terminal. The file needs only the SQL.")
     # Read-only and the time limit come with the connection, not from a SET: a file that lists settings (chapter 4) must see
     # here what it shows in the learner's own psql.
-    with connect(dbname, options="-c default_transaction_read_only=on -c statement_timeout=20s") as c:
+    with connect(options="-c default_transaction_read_only=on -c statement_timeout=20s") as c:
         try:
             with c.transaction():
-                cur = c.execute(text)
-                result = Rows()
-                while True:
-                    if cur.description is not None:
-                        result = Rows(cur)
-                    if not cur.nextset():
-                        break
+                printed = run_statements(c, rel)
                 raise Rollback
         except Rollback:
-            return result
+            return pick(printed, names)
         except errors.ReadOnlySqlTransaction:
             fail(f"{rel} tried to change something; this file should only read.")
+        except errors.LockNotAvailable:
+            raise
+        except errors.QueryCanceled:
+            fail(f"{rel} had not finished after 20 seconds, so Check stopped it. Run it yourself with psql -f, and look at its plan: does it read a "
+                 "big table again and again? If it is quick for you, the computer was only busy: press Check again.")
         except psycopg.Error as e:
             said = str(e).splitlines()[0]
             fail(f"{rel} stops with an error: {said}." + (slip(text, said) or " Run it yourself with psql -f and read the message."))
 
 
 def in_order(got, names):
-    """A task names its columns; it does not say in which order they stand. When all the names are there, this puts the rows
-    into the task's order, so that each check can go by the place."""
-    if got.columns != names and sorted(got.columns) == sorted(names):
+    """A task names its columns; it does not say in which order they stand, and a column or two more do no harm (SELECT * is another matter).
+    When all the names are there, this puts the rows into the task's order, so that each check can go by the place, and notes the others."""
+    if got.columns != names and set(names) <= set(got.columns) and len(got.columns) <= len(names) + 3:
         at = [got.columns.index(n) for n in names]
+        got.extra = [n for i, n in enumerate(got.columns) if i not in at]
         got[:] = [[row[i] for i in at] for row in got]
         got.columns = list(names)
     return got
+
+
+def answer_of(rel, names):
+    """The report of a learner's file, its columns in the task's order."""
+    return in_order(run_sql_file(rel, names), names)
+
+
+def plan_of(rel, got, how="FORMAT JSON"):
+    """The plan of the query behind a report. The settings that the file makes in front of it (SET timezone, SET work_mem) hold here too."""
+    with connect() as c, c.transaction():
+        c.execute("SET LOCAL statement_timeout = '30s'")
+        for statement in statements(sql_text(rel)):
+            if statement == got.statement:
+                break
+            if re.match(r"(set|reset)\b", statement, re.I) and not FRAME.match(statement):
+                c.execute(statement)
+        return c.execute(f"EXPLAIN ({how}) {got.statement}").fetchone()[0][0]
+
+
+def tidy(*notes):
+    """The end of a pass message: what could be better in an answer that does its job."""
+    notes = [n for n in notes if n]
+    return f"{'One thing' if len(notes) == 1 else 'Some things'} could be better: {'; '.join(notes)}." if notes else None
+
+
+def beside(rel, got):
+    """For tidy(): what the file prints and the task does not ask for."""
+    more = f"the task does not ask for the column{'s' if len(got.extra) > 1 else ''} {', '.join(got.extra)}" if got.extra else None
+    others = f"{rel.rsplit('/', 1)[-1]} prints something else as well, and a report is easier to read alone" if got.others else None
+    return more, others
 
 
 def well_named(got, names, example):
@@ -165,13 +231,12 @@ def well_named(got, names, example):
 
 
 def name_remark(got, names):
-    """The same where the names are no part of the job: the answer passes, and the message says what could be better."""
+    """The same where the names are no part of the job: the answer passes, and tidy() says what could be better."""
     odd = [n for n, mine in zip(names, got.columns) if n != mine]
-    return (f"One thing could be better: the task calls {'one column' if len(odd) == 1 else 'the columns'} {', '.join(odd)}, and AS gives a "
-            "column its name.") if odd else None
+    return f"the task calls {'one column' if len(odd) == 1 else 'the columns'} {', '.join(odd)}, and AS gives a column its name" if odd else None
 
 
-TOKEN = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\w*)\$.*?\$\1\$|--[^\n]*|/\*.*?\*/|;""", re.S)
+TOKEN = re.compile(r"""\b[eE]'(?:[^'\\]|''|\\.)*'|'(?:[^']|'')*'|"(?:[^"]|"")*"|\$(\w*)\$.*?\$\1\$|--[^\n]*|/\*.*?\*/|;""", re.S)
 
 
 def statements(text):
@@ -188,24 +253,18 @@ def statements(text):
     return [s.strip() for s in out if s.strip()]
 
 
-def another_night(rel, change, reference):
+def another_night(rel, change, reference, names):
     """Some answers are right only tonight: rows that are typed in, or an order that nobody asked for and that happens to fit.
     So the learner's file runs once more after a small change to the data, in a transaction that is rolled back. Returns the
     learner's rows and those of the reference query, or None if that was not possible (somebody holds a lock): then the first
     look has to do. Keep the change small, or make it in a temporary copy: rows that were inserted and rolled back still fill
     the table's file."""
-    own = re.compile(r"(begin|start|commit|end|rollback|abort|savepoint|release|set|reset)\b", re.I)
-
     def look(c):
         c.execute(change)
         want = Rows(c.execute(reference))
         c.execute("SET LOCAL transaction_read_only = on")
-        got = Rows()
-        for statement in statements(sql_text(rel)):
-            if not own.match(statement):
-                cur = c.execute(statement.replace("pg_catalog.", ""))  # a change may put a copy in front of a system view
-                got = Rows(cur) if cur.description is not None else got
-        return got, want
+        printed = run_statements(c, rel, lambda s: s.replace("pg_catalog.", ""))  # a change may put a copy in front of a system view
+        return in_order(pick(printed, names), names), want
     try:
         return trial(look)
     except psycopg.Error:
@@ -321,7 +380,7 @@ SIZES = """SELECT relname, pg_size_pretty(pg_relation_size(oid)), pg_size_pretty
 
 def size_report():
     rel, names = "01-on-call/sizes.sql", ["table_name", "table_size", "indexes_size", "total_size"]
-    got = in_order(run_sql_file(rel), names)
+    got = answer_of(rel, names)
     want = rows(SIZES)
     if not got:
         fail("sizes.sql printed no rows yet. Write the query below the TODO.")
@@ -371,9 +430,9 @@ def size_report():
             fail(f"indexes_size for {name} should be {indexes}: pg_indexes_size(...) measures it.", indexes, r[2] or "nothing")
     # Tonight the order by the indexes' size fits as well, by luck: consumers and wallets have indexes of the same size. With one
     # more index of 2 MB, wallets is third by its total size, second by its indexes and fourth by its own data.
-    again = another_night(rel, "CREATE INDEX ON wallets (balance_paise, updated_at, meter_id)", SIZES)
+    again = another_night(rel, "CREATE INDEX ON wallets (balance_paise, updated_at, meter_id)", SIZES, names)
     if again:
-        now, right = in_order(again[0], names), again[1]
+        now, right = again
         if now == got:
             fail("The numbers are typed in, so your report says the same every night. Check gave wallets one more index "
                  "(and took it away again), and sizes.sql did not notice. Let the query measure: SELECT ... FROM pg_class.",
@@ -382,8 +441,9 @@ def size_report():
             fail("The order is right tonight, but by luck. Check gave wallets one more index (and took it away again), and then your "
                  "report did not go by the total size. Order by pg_total_relation_size(...), the biggest first.",
                  ", ".join(r[0] for r in right), ", ".join(r[0] for r in now))
-    _asks_for_order(rel, "pg_total_relation_size(oid) DESC")
+    order = _asks_for_order(got, "pg_total_relation_size(oid) DESC")
     well_named(got, names, "pg_size_pretty(...) AS table_size")
+    return tidy(*beside(rel, got), order)
 
 
 PASS["find_sessions"] = "The runaway export's query is cancelled and its session kept: the gentle tool first."
@@ -397,9 +457,17 @@ PAGES = """SELECT t AS table_name, pg_relation_size(t) / 8192 AS pages, n AS row
            FROM (SELECT 'recharges' AS t, count(*) AS n FROM recharges UNION ALL SELECT 'meters', count(*) FROM meters) AS x"""
 
 
+def _numbers(values):
+    """Texts as numbers, so that 3029100.00 is the same as 3029100. None when one of them is no number."""
+    try:
+        return [float(v) for v in values]
+    except (TypeError, ValueError):
+        return None
+
+
 def page_count():
     rel, names = "02-inside-a-table/pages.sql", ["table_name", "pages", "rows", "rows_per_page"]
-    got = in_order(run_sql_file(rel), names)
+    got = answer_of(rel, names)
     if not got:
         fail("pages.sql printed no rows yet. Write the query below the TODO.")
     by = {r[0].removeprefix("public."): r for r in got}
@@ -432,16 +500,18 @@ def page_count():
 
     # The same file while recharges has 2,000 rows less: numbers that are typed in, and the server's own counters, stand still. (A
     # DELETE, because an INSERT makes the table's file longer even when it is rolled back, and here the learner counts its pages.)
-    again = another_night(rel, "DELETE FROM recharges WHERE id <= 2000", PAGES)
+    again = another_night(rel, "DELETE FROM recharges WHERE id <= 2000", PAGES, names)
     if again:
-        now = {r[0].removeprefix("public."): r for r in in_order(again[0], names)}.get("recharges", [""] * 4)
+        now = {r[0].removeprefix("public."): r for r in again[0]}.get("recharges", [""] * 4)
         right = next(r for r in again[1] if r[0] == "recharges")
-        if now[1:3] != right[1:3]:
+        if _numbers(now[1:3]) != _numbers(right[1:3]):  # as numbers: 1746.0000 pages are 1746 pages
             fail("Right tonight, but not counted by your query. Check took 2,000 recharges away for a moment (and put them back), and pages.sql "
                  "did not notice. The task asks for numbers that are measured now: pg_relation_size(...) and count(*).",
                  f"{right[1]} pages, {right[2]} rows", f"{now[1]} pages, {now[2]} rows")
     well_named(got, names, "count(*) AS rows")
-    return "One thing could be better: the task asks for two rows, recharges and meters, and yours has more." if len(got) != 2 else None
+    whole = all(v.isdigit() for t in ("recharges", "meters") for v in by[t][1:3])
+    return tidy(*beside(rel, got), None if len(got) == 2 else "the task asks for two rows, recharges and meters, and yours has more",
+                None if whole else "pages and rows are whole numbers, and yours show digits behind the point: round(...) takes them away")
 
 
 def toast_size():
@@ -469,11 +539,25 @@ def toast_size():
         fail(f"The column is gone, but {what} REPACK writes a fresh copy of meters without them (older name: VACUUM FULL)." + (
              " Your file has such a statement: it has to name meters, stand behind DROP COLUMN, and psql must answer without an error."
              if packs else ""), "about 6 MB in total", f"{total // 1024} kB in total, {toast // 1024} kB of TOAST")
-    sql = re.sub(r"--[^\n]*", "", learner_file("02-inside-a-table/reclaim.sql").read_text(errors="replace"))
-    measured = len(re.findall(r"\bpg_(?!size_)\w*_size\s*\(", sql, re.I))
-    if measured < 3:
+    sql = " ; ".join(statements(sql_text("02-inside-a-table/reclaim.sql")))
+    measured, shown = len(re.findall(r"\bpg_(?!size_)\w*_size\s*\(", sql, re.I)), _printed_by("02-inside-a-table/reclaim.sql")
+    sizes = rows("""SELECT s::text, pg_size_pretty(s) FROM unnest(ARRAY[pg_relation_size('meters'), pg_total_relation_size('meters'),
+                    (SELECT pg_relation_size(reltoastrelid) FROM pg_class WHERE oid = 'meters'::regclass)]) AS s""")
+    if measured < 3 and not all(shown & set(size) for size in sizes):  # one function can print more than one of them
         fail("The space is back. Now let reclaim.sql prove it: at its end, print the size of the main file, of its TOAST table, "
              "and the total.", "three sizes at the end of reclaim.sql", f"{measured or 'no'} size function{'s' if measured > 1 else ''} in the file")
+
+
+def _printed_by(rel):
+    """All the values that the queries of a file print. A query that stops with an error prints nothing."""
+    seen = set()
+    for statement in statements(sql_text(rel)):
+        if QUERY.match(statement):
+            try:
+                seen |= {v.strip() for row in trial(lambda c: Rows(c.execute(statement))) for v in row}
+            except psycopg.Error:
+                pass
+    return seen
 
 
 PASS["page_count"] = "Pages and rows measured now, not estimated: about 117 recharges fit on one 8 kB page."
@@ -484,12 +568,18 @@ chapter("inside-a-table", page_count=page_count, toast_size=toast_size)
 # ---------- chapter 3: never lose a recharge ----------
 
 WAL = """SELECT userid::regrole::text AS role, calls, pg_size_pretty(wal_bytes) AS wal, wal_bytes / calls AS wal_per_call,
-                left(query, 60) AS query FROM pg_stat_statements ORDER BY wal_bytes DESC LIMIT 3"""
+                left(query, 60) AS query, query AS whole FROM pg_stat_statements ORDER BY wal_bytes DESC LIMIT 3"""
+
+
+def _first_60(mine, whole):
+    """Are these the first 60 characters of a statement? Written on one line, without its line breaks, they are as good."""
+    plain, own = " ".join(whole.split()), " ".join(mine.split())
+    return mine == whole[:60] or (plain.startswith(own) and len(mine) <= 60 and (len(mine) >= 55 or own == plain))
 
 
 def wal_bytes():
     rel, names = "03-wal/wal.sql", ["role", "calls", "wal", "wal_per_call", "query"]
-    got = in_order(run_sql_file(rel), names)
+    got = answer_of(rel, names)
     if not got:
         fail("wal.sql printed no rows yet. Write the query below the TODO.")
 
@@ -510,7 +600,7 @@ def wal_bytes():
                 fail(first + "The wal column should be pg_size_pretty(wal_bytes).", w[2], r[2])
             if not re.fullmatch(r"\d+", r[3]) or abs(int(r[3]) - float(w[3])) > 1:
                 fail(first + f"wal_per_call for {w[0]} should be wal_bytes / calls, as a whole number.", round(float(w[3])), r[3] or "nothing")
-            if r[4] != w[4]:
+            if not _first_60(r[4], w[5]):
                 fail("The query column should hold the first 60 characters of the statement: left(query, 60).", w[4], r[4] or "nothing")
     with connect() as c:
         compare(got, Rows(c.execute(WAL)))
@@ -518,12 +608,13 @@ def wal_bytes():
     again = another_night(rel, """CREATE TEMP TABLE pg_stat_statements AS SELECT * FROM public.pg_stat_statements;
                                   UPDATE pg_stat_statements SET calls = 40000, wal_bytes = 62914560 WHERE ctid = (
                                     SELECT ctid FROM pg_stat_statements WHERE userid = 'recharge_api'::regrole ORDER BY wal_bytes DESC LIMIT 1)""",
-                          WAL)
+                          WAL, names)
     if again:
-        compare(in_order(again[0], names), again[1], "Right for tonight, and not for another night: Check ran the file with a copy of the "
-                "statistics in which the recharges had written the most. ")
-    _asks_for_order(rel, "wal_bytes DESC")
+        compare(*again, "Right for tonight, and not for another night: Check ran the file with a copy of the statistics in which the recharges had "
+                "written the most. ")
+    order = _asks_for_order(got, "wal_bytes DESC")
     well_named(got, names, "userid::regrole AS role")
+    return tidy(*beside(rel, got), order)
 
 
 def commit_setting():
@@ -533,6 +624,10 @@ def commit_setting():
                        WHERE d.datname = 'gridpay' AND s.setrole = 0""")
     api = _source("recharge_api", setting)[0]
     if any(r[0] == "synchronous_commit=off" for r in db_level):
+        if api == _source("billing", setting)[0] == "on":
+            fail("Recharges and billing are durable now. But the setting of the database is still there, so every role without a setting of its own "
+                 "gets off, and the next application that handles money as well. The task leaves that to the meter feed alone: take it away from "
+                 "the database, and give it to the role meter_feed.", "off for meter_feed only", "off for the whole database")
         auto = one("SELECT count(*) FROM pg_file_settings WHERE name = 'synchronous_commit' AND applied")
         hint = (" ALTER SYSTEM changes the server's default, but a setting on the database wins over it." if auto else
                 " durability.sql has a statement for it: run the file, and read what psql answers." if "alter database" in said else "")
@@ -586,16 +681,17 @@ def work_mem_fix():
         fail("work_mem changed for every session, not just reports. It is per sort, per connection: with 100 connections, a big "
              f"value everywhere can run the server out of memory. Take it back ({undo or 'see pg_settings.source'}) and set it "
              "on the role reports.", "4 MB for everyone else", _size(everyone))
-    if one("SELECT count(*) FROM pg_file_settings WHERE name = 'work_mem' AND sourcefile LIKE '%auto.conf'"):
-        fail("ALTER SYSTEM wrote work_mem into postgresql.auto.conf, but this server is started with -c work_mem=4MB "
-             "on its command line, which wins (pg_settings says source: command line). And for every session it "
-             "would be risky anyway. Undo it with ALTER SYSTEM RESET work_mem, and set it on the reports role.",
-             "work_mem on the reports role", "ALTER SYSTEM")
+    for_all = one("SELECT count(*) FROM pg_file_settings WHERE name = 'work_mem' AND sourcefile LIKE '%auto.conf'")
     with connect(user="reports") as c:
         mine, source = c.execute("SELECT setting::int, source FROM pg_settings WHERE name = 'work_mem'").fetchone()
         if mine < 4096:
             fail(f"reports has {_size(mine)} now, less than before: for work_mem a number without a unit means kB. Write the unit, "
                  "in quotes: '32MB'.", "a value in MB", _size(mine))
+        if mine == 4096 and for_all:
+            fail("ALTER SYSTEM wrote work_mem into postgresql.auto.conf, but this server is started with -c work_mem=4MB "
+                 "on its command line, which wins (pg_settings says source: command line). And for every session it "
+                 "would be risky anyway. Undo it with ALTER SYSTEM RESET work_mem, and set it on the reports role.",
+                 "work_mem on the reports role", "ALTER SYSTEM")
         if mine == 4096:
             fail("A new session of reports still starts with a work_mem of 4 MB, so the statement's sorts go to disk." + (
                  _not_in_force("04-configuration/memory.sql", "work_mem", "reports") or
@@ -617,7 +713,8 @@ def work_mem_fix():
     if most > 0.9 * mine:  # measured with the rows of a month of 31 days: 12 and 13 MB spill, 14 MB holds both sorts
         fail(f"Both sorts fit, but only just: the bigger one takes {most:,} of the {mine:,} kB. Next month there are more rows, and "
              "it goes to disk again. The task asks for some room.", f"clearly more than {most:,} kB", f"{mine:,} kB")
-
+    return tidy(for_all and "ALTER SYSTEM has left work_mem in postgresql.auto.conf. The command line wins over it here, but a server that is started "
+                "without that line would give the big value to every session (ALTER SYSTEM RESET work_mem; takes it out)")
 
 
 CHANGED = """SELECT name, setting, unit, source FROM pg_settings
@@ -626,7 +723,7 @@ CHANGED = """SELECT name, setting, unit, source FROM pg_settings
 
 def setting_source():
     rel, names = "04-configuration/settings.sql", ["name", "setting", "unit", "source"]
-    got = in_order(run_sql_file(rel), names)
+    got = answer_of(rel, names)
     if not got:
         fail("settings.sql printed no rows yet. Write the query below the TODO.")
     if any(len(r) != 4 for r in got):
@@ -640,7 +737,8 @@ def setting_source():
     by_value = ("" if "boot_val" not in said else " You compare values with boot_val. A file may set the very value that is the default "
                 "(max_connections = 100 stands in postgresql.conf), and Postgres works out some values by itself. The column source "
                 "says where a value comes from.")
-    extra = set(listed) - set(right) - {"statement_timeout", "default_transaction_read_only"}  # these two are Check's own
+    own = {"statement_timeout", "default_transaction_read_only", "lock_timeout", "pg_stat_statements.track"}  # Check's own connection made these
+    extra = set(listed) - set(right) - own
     if extra:
         fail("Leave out the settings your own connection made (sources client and session), those that Postgres overrides, and the "
              "defaults." + by_value, "only settings made by the server's files, its command line, a database or a role",
@@ -653,7 +751,8 @@ def setting_source():
     for r in got:
         w = want[right.index(r[0])]
         for i, column in ((1, "setting"), (2, "unit"), (3, "source")):
-            if r[i] != w[i]:
+            nothing = not w[i] and (not re.search(r"\w", r[i]) or r[i].strip("() ").lower() in ("none", "null", "n/a", "no unit"))
+            if r[i] != w[i] and not nothing:  # a dash for an empty unit is as good
                 fail(f"The right settings. But for {r[0]}, the column {column} of pg_settings says {w[i] or 'nothing'}, and your "
                      f"list shows {r[i] or 'nothing'} there.", w[i] or "nothing", r[i] or "nothing")
     if listed != right:
@@ -664,9 +763,9 @@ def setting_source():
     if "pg_settings" in said:
         again = another_night(rel, """CREATE TEMP TABLE pg_settings AS SELECT * FROM pg_catalog.pg_settings ORDER BY md5(name);
                                       UPDATE pg_settings SET setting = '60000', source = 'database' WHERE name = 'statement_timeout';
-                                      UPDATE pg_settings SET setting = '3000', source = 'user' WHERE name = 'lock_timeout'""", CHANGED)
+                                      UPDATE pg_settings SET setting = '3000', source = 'user' WHERE name = 'lock_timeout'""", CHANGED, names)
         if again:
-            now, then = [r[0] for r in in_order(again[0], names)], [w[0] for w in again[1]]
+            now, then = [r[0] for r in again[0]], [w[0] for w in again[1]]
             lost = [n for n in ("statement_timeout", "lock_timeout") if n not in now]
             if lost:
                 fail("Right for tonight, when every change stands in a file or on the command line. The task also asks for what is set "
@@ -676,8 +775,7 @@ def setting_source():
             if now != then:
                 fail("The order is right tonight, but by luck: nothing in your query asks for it. End it with ORDER BY source, name.",
                      "ORDER BY source, name", "another order")
-    _asks_for_order(rel, "source, name")
-    return name_remark(got, names)
+    return tidy(*beside(rel, got), _asks_for_order(got, "source, name"), name_remark(got, names))
 
 
 PASS["work_mem_fix"] = "The statement sorts in memory for reports, and everyone else keeps the safe 4 MB."
@@ -771,33 +869,59 @@ def history_index():
              "built with CONCURRENTLY", "built with a plain CREATE INDEX")
 
 
-def _single_statement(rel):
-    found = statements(sql_text(rel))
-    if not found:
-        fail(f"{rel} has no query.")
-    if len(found) > 1:
-        fail(f"Keep one query in {rel}.", "one statement", len(found))
-    return found[0]
+def _brackets(sql):
+    """An SQL text with (0), (1) and so on in the place of what stands in its brackets, and the list of what stood there."""
+    outer, inside, depth = "", [], 0
+    for ch in re.sub(r"'(?:[^']|'')*'", "''", sql):
+        if ch == ")" and depth:
+            depth -= 1
+            if not depth:
+                outer += f"({len(inside) - 1})"
+        if depth:
+            inside[-1] += ch
+        elif ch not in "()":
+            outer += ch
+        if ch == "(":
+            depth += 1
+            if depth == 1:
+                inside.append("")
+    return outer, inside
 
 
-def _asks_for_order(rel, column):
-    """Without ORDER BY the rows may still come in the right order, because of the plan that Postgres happens to choose. An ORDER BY in
-    a subquery or in a window (OVER) does not order the result: only what stands outside of all brackets counts."""
-    queries = [s for s in statements(sql_text(rel)) if re.match(r"\(|(select|with|values|table)\b", s, re.I)]  # not BEGIN, not COMMIT
-    outer = re.sub(r"'(?:[^']|'')*'", "''", queries[-1] if queries else "").strip()
-    while outer.startswith("(") and outer.endswith(")") and "(" not in outer[1:-1]:
-        outer = outer[1:-1]
-    while "(" in outer and (less := re.sub(r"\([^()]*\)", " ", outer)) != outer:
-        outer = less
-    if not re.search(r"\border\s+by\b", outer, re.I):
+def order_of(sql, named=()):
+    """Where a query asks for the order of its rows: "outside" of all brackets; "inside", in the subquery or the WITH query whose rows it
+    simply passes on; or nowhere (""). The ORDER BY of a window (OVER) or of a function orders no result."""
+    outer, inside = _brackets(sql)
+    if re.search(r"\border\s+by\b", outer, re.I):
+        return "outside"
+    if whole := re.fullmatch(r"\s*\((\d+)\)\s*", outer):
+        return order_of(inside[int(whole[1])], named)
+    if re.search(r"\b(group\s+by|union|except|intersect|join|distinct)\b", outer, re.I):
+        return ""
+    source = re.search(r"\bfrom\s+(?:\((\d+)\)|(\w+))(?:\s+(?:as\s+)?\w+)?(?:\s*\(\d+\))?(?:\s+(?:where|limit|offset|fetch)\b.*)?\s*$", outer, re.I | re.S)
+    if not source:
+        return ""
+    queries = {**dict(named), **{name.lower(): inside[int(n)] for name, n in
+                                 re.findall(r"(\w+)\s*(?:\(\d+\)\s*)?as\s+(?:(?:not\s+)?materialized\s*)?\((\d+)\)", outer, re.I)}}
+    below = inside[int(source[1])] if source[1] else queries.pop(source[2].lower(), "")  # a subquery, or the name of a WITH query
+    return "inside" if below and order_of(below, queries) else ""
+
+
+def _asks_for_order(got, column):
+    """Without ORDER BY the rows may still come in the right order, because of the plan that Postgres happens to choose. Returns a note for
+    tidy() when only the subquery asks for the order."""
+    place = order_of(got.statement)
+    if not place:
         fail("The rows are right and in the right order, but only by luck: the order comes from the plan that Postgres chose this "
              f"time, and nothing in your query asks for it. Another plan gives another order. End the query with ORDER BY {column}.",
              f"ORDER BY {column}", "no ORDER BY")
+    return None if place == "outside" else ("the ORDER BY stands inside the brackets. Postgres keeps that order here, and SQL does not promise it: "
+                                            f"put ORDER BY {column} at the end of the query")
 
 
-def _no_explain(rel):
+def _no_explain(rel, got):
     """A learner looks at a plan by putting EXPLAIN in front of the query, and forgets to take it off again."""
-    if re.match(r"explain\b", _single_statement(rel), re.I):
+    if re.match(r"explain\b", got.statement, re.I):
         name = rel.rsplit("/", 1)[-1]
         fail(f"{rel} starts with EXPLAIN, so it prints a plan instead of the answer. Take EXPLAIN out of the file again. "
              f"(This shows the plan and leaves the file as it is: (echo EXPLAIN ANALYZE; cat {name}) | psql)",
@@ -806,20 +930,14 @@ def _no_explain(rel):
 
 def plan_read():
     rel = "05-slow-recharge/daily.sql"
-    _no_explain(rel)
-    got = run_sql_file(rel)
+    got = answer_of(rel, ["recharges", "rupees"])
+    _no_explain(rel, got)
     want = rows("""SELECT count(*), sum(amount_paise) / 100 FROM recharges WHERE status = 'success'
                    AND created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'""")[0]
-    if not got or [str(v) for v in got[0][:2]] != [str(v) for v in want]:
+    mine = _numbers(got[0][:2]) if got else None
+    if mine != _numbers(want):
         actual = " | ".join(got[0]) if got else "no rows"
         hint = ""
-        try:
-            same = got and [float(v) for v in got[0][:2]] == [float(v) for v in want]
-        except ValueError:
-            same = False
-        if same:
-            fail("The numbers are right, but your SELECT shows them in another form. Only the WHERE has to change: take the SELECT line back as it "
-                 "was.", f"{want[0]} | {want[1]}", actual)
         ahead = " India is five and a half hours ahead of UTC, so the offset is +05:30, not -05:30."
         others = {("27", "+00", "28", "+00"): " That is 27 November in UTC, the server's time zone: from 05:30 to 05:30 India time. Write the "
                                               "limits with their offset, such as '2026-11-27 00:00+05:30'.",
@@ -829,22 +947,21 @@ def plan_read():
                   ("26", "+05:30", "27", "+05:30"): " That is 26 November. The report is about the 27th.",
                   ("28", "+05:30", "29", "+05:30"): " That is 28 November. The report is about the 27th."}
         for (a, a_zone, b, b_zone), why in others.items():
-            if got and [str(v) for v in got[0][:2]] == [str(v) for v in rows(
+            if mine and mine == _numbers(rows(
                     f"""SELECT count(*), sum(amount_paise) / 100 FROM recharges WHERE status = 'success'
-                        AND created_at >= '2026-11-{a} 00:00{a_zone}' AND created_at < '2026-11-{b} 00:00{b_zone}'""")[0]]:
+                        AND created_at >= '2026-11-{a} 00:00{a_zone}' AND created_at < '2026-11-{b} 00:00{b_zone}'""")[0]):
                 hint = why
                 break
         every = rows("""SELECT count(*), sum(amount_paise) / 100 FROM recharges
                         WHERE created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'""")[0]
-        if got and [str(v) for v in got[0][:2]] == [str(v) for v in every]:
+        if mine and mine == _numbers(every):
             hint = (" The day is right, but the failed and the refunded recharges are in the report now: status = 'success' has to "
                     "stay in the WHERE.")
         fail("The answer changed: yesterday in India time had other totals." + hint, f"{want[0]} | {want[1]}", actual)
-    with connect() as c:
-        plan = c.execute("EXPLAIN (FORMAT JSON) " + _single_statement("05-slow-recharge/daily.sql")).fetchone()[0][0]["Plan"]
+    plan = plan_of(rel, got)["Plan"]
     if not any(n.get("Relation Name") == "recharges" for n in plan_nodes(plan)):
         fail("The numbers are right, and your query does not look at recharges to find them. The report has to count, every morning anew: only the "
-             "WHERE changes.", "a query on recharges", " ".join(_single_statement(rel).split())[:80])
+             "WHERE changes.", "a query on recharges", " ".join(got.statement.split())[:80])
     if any(n["Node Type"] == "Seq Scan" and n.get("Relation Name") == "recharges" for n in plan_nodes(plan)):
         fail("Same answer, but the plan still reads every recharge (Seq Scan). An index on created_at cannot help when "
              "the WHERE puts created_at inside a function or a cast; compare created_at itself with a range.",
@@ -859,8 +976,8 @@ def plan_read():
                                   (1, 10000000, 'upi', 'success', '2026-11-26 23:59:59.7+05:30'), (1, 20000000, 'upi', 'success', '2026-11-27 00:00+05:30'),
                                   (1, 40000000, 'upi', 'success', '2026-11-27 23:59:59.7+05:30'), (1, 80000000, 'upi', 'success', '2026-11-28 00:00+05:30')""",
                           """SELECT count(*), sum(amount_paise) / 100 FROM recharges WHERE status = 'success'
-                             AND created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'""")
-    if again and again[0] and again[0][0][:2] != again[1][0]:
+                             AND created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'""", ["recharges", "rupees"])
+    if again and again[0] and _numbers(again[0][0][:2]) != _numbers(again[1][0]):
         try:
             off = round((float(again[0][0][1]) - float(want[1])) / 100000)  # which of the four (1, 2, 4 and 8) were counted
         except ValueError:
@@ -872,6 +989,9 @@ def plan_read():
                if off and not off & 2 else "")
         fail("The same totals tonight, but not every night: Check added four recharges at the edges of the day for a moment (and took them away "
              "again)." + why, " | ".join(again[1][0]), " | ".join(again[0][0][:2]))
+    shown = " | ".join(got[0][:2])
+    return tidy(*beside(rel, got), None if shown == f"{want[0]} | {want[1]}" else
+                f"the report now prints {shown}, and it printed {want[0]} | {want[1]} before: only the WHERE had to change")
 
 
 PASS["add_index"] = "The history page reads a few index pages instead of the whole table: under a millisecond."
@@ -936,8 +1056,8 @@ def _rows_differ(got, want, by):
 
 def join_plan():
     rel, names = "06-reading-plans/last_recharge.sql", ["serial", "name", "phone", "last_recharge"]
-    _no_explain(rel)
-    got = in_order(run_sql_file(rel), names)
+    got = answer_of(rel, names)
+    _no_explain(rel, got)
     answer = """SELECT m.serial, c.name, c.phone, max(r.created_at) FROM meters m JOIN consumers c ON c.id = m.consumer_id
                 LEFT JOIN recharges r ON r.meter_id = m.id WHERE m.substation_id = 5 AND m.feeder_id = 41
                 GROUP BY m.serial, c.name, c.phone ORDER BY m.serial"""
@@ -950,16 +1070,13 @@ def join_plan():
         if len(got) > len(want):
             fail("More rows than before. The list has one row for each meter of feeder 41 in substation 5.", len(want), len(got))
         _rows_differ([r[:4] for r in got], want, "serial")
-    if any(len(r) != 4 for r in got):
-        fail("Right rows, with more columns than the list has: serial, name, phone, last_recharge.", 4, len(got[0]))
-    with connect() as c:
-        c.execute("SET statement_timeout = '30s'")
-        plan = {"Execution Time": 1e9}
-        for _ in range(3):  # the fastest of three: on a busy computer one run says little
-            one_run = c.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + _single_statement(rel)).fetchone()[0][0]
-            plan = min(plan, one_run, key=lambda p: p["Execution Time"])
-            if plan["Execution Time"] < 500 or any(n.get("Actual Loops", 1) > 100 for n in plan_nodes(plan["Plan"])):
-                break
+    if got.extra or any(len(r) != 4 for r in got):
+        fail("Right rows, with more columns than the list has: serial, name, phone, last_recharge.", 4, len(got[0]) + len(got.extra))
+    plan = {"Execution Time": 1e9}
+    for _ in range(3):  # the fastest of three: on a busy computer one run says little
+        plan = min(plan, plan_of(rel, got, "ANALYZE, FORMAT JSON"), key=lambda p: p["Execution Time"])
+        if plan["Execution Time"] < 500 or any(n.get("Actual Loops", 1) > 100 for n in plan_nodes(plan["Plan"])):
+            break
     nodes = list(plan_nodes(plan["Plan"]))
     if any(n.get("Parent Relationship") == "SubPlan" for n in nodes):
         fail("The plan still has a SubPlan: the subquery runs once per meter.", "a join, recharges read once",
@@ -969,18 +1086,18 @@ def join_plan():
     if repeated:
         fail("recharges is still read once per meter (a Seq Scan with loops above 1), for example through LATERAL. "
              "Join and GROUP BY instead.", "loops=1", f"loops={repeated[0]['Actual Loops']}")
-    if plan["Execution Time"] > 1000:
-        fail("Same rows, but it still takes too long.", "well under a second", f"{plan['Execution Time']:.0f} ms")
-    _asks_for_order(rel, "m.serial")
+    if plan["Execution Time"] > 1000 and plan["Execution Time"] > 8 * (ours := _plan(answer)["Execution Time"]):  # both on the same busy computer
+        fail("Same rows, but it still takes too long.", f"about {ours:.0f} ms", f"{plan['Execution Time']:.0f} ms")
+    order = _asks_for_order(got, "m.serial")
     # In this database every meter has the same number as its consumer, so a join on the wrong pair of ids gives the same rows. One meter
     # of the list belongs to another consumer for a moment.
-    again = another_night(rel, "UPDATE meters SET consumer_id = 7 WHERE id = 360", answer)
-    if again and [r[:4] for r in in_order(again[0], names)] != again[1]:
+    again = another_night(rel, "UPDATE meters SET consumer_id = 7 WHERE id = 360", answer, names)
+    if again and [r[:4] for r in again[0]] != again[1]:
         mine, right = next(((g, w) for g, w in zip(again[0], again[1]) if g != w), (["fewer rows"], again[1][0]))
         fail("Right tonight, because every meter happens to have the same number as its consumer. Check gave meter 360 to another consumer for a "
              "moment, and your list was wrong. A meter names its consumer in consumer_id, and a recharge its meter in meter_id: join on these.",
              " | ".join(right), " | ".join(mine))
-    return name_remark(got, names)
+    return tidy(*beside(rel, got), order, name_remark(got, names))
 
 
 PASS["fix_estimate"] = "The planner now knows a feeder belongs to one substation: it expects about 250 meters, not 12."
@@ -1133,7 +1250,7 @@ def brin_readings():
     _named("readings_read_at_brin", next(i[0] for i in brins if i[0] in used), [i[0] for i in brins if i[2] == "read_at"])
 
 
-PASS["partial_index"] = "The refund queue has its own small index: the failed recharges only, under a megabyte."
+PASS["partial_index"] = "The refund queue has its own small index: it holds the failed recharges and nothing else."
 PASS["brin_readings"] = "A few kilobytes of BRIN index find one hour among 2.88 million readings."
 chapter("index-kinds", partial_index=partial_index, brin_readings=brin_readings)
 
@@ -1141,17 +1258,17 @@ chapter("index-kinds", partial_index=partial_index, brin_readings=brin_readings)
 # ---------- chapter 8: finding the worst query ----------
 
 TOP = """SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 3) AS mean_ms,
-                round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1) AS share, left(query, 60) AS query
+                round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1) AS share, left(query, 60) AS query, query AS whole
          FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 5"""
 
 
 def top_query():
     rel, names = "08-top-queries/top.sql", ["calls", "total_ms", "mean_ms", "share", "query"]
-    got = run_sql_file(rel)
+    got = run_sql_file(rel, names)
     if not got:
         fail("top.sql printed no rows yet. Write the query below the TODO.")
     want = rows("""SELECT calls, round((100 * total_exec_time / sum(total_exec_time) OVER ())::numeric, 1), total_exec_time,
-                          mean_exec_time, left(query, 60) FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 5""")
+                          mean_exec_time, left(query, 60), query FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 5""")
     if len(got) != 5:
         fail("Five rows: the five statements with the most total time (LIMIT 5).", 5, len(got))
     if any(len(r) != 5 for r in got):
@@ -1176,14 +1293,14 @@ def top_query():
     if abs(share - float(want[0][1])) > 1.0:
         fail("share is 100 * this statement's total_exec_time / the total of all statements "
              "(sum(total_exec_time) OVER () gives that total on every row).", want[0][1], got[0][3])
-    for r, (calls, _, total, mean, text) in zip(got[:2], want):  # nothing runs these two any more: their numbers stand still
+    for r, (calls, _, total, mean, text, whole) in zip(got[:2], want):  # nothing runs these two any more: their numbers stand still
         for column, shown, real, slack, form, source in (
                 ("total_ms", r[1], total, 1, r"\d+(\.0)?", "total_exec_time, rounded to whole milliseconds: round(total_exec_time)"),
                 ("mean_ms", r[2], mean, 0.0011, r"\d*\.?\d{1,3}", "mean_exec_time with 3 decimals: round(mean_exec_time::numeric, 3)")):
             if not re.fullmatch(form, shown) or abs(float(shown) - real) > slack:
                 fail(f"{column} of the statement with {calls} calls should be its {source}.",
                      round(real) if column == "total_ms" else f"{real:.3f}", shown or "nothing")
-        if r[4] != text:
+        if not _first_60(r[4], whole):
             fail("The query column should hold the first 60 characters of the statement: left(query, 60).", text,
                  r[4] or "nothing")
     if any(not re.fullmatch(r"\d+(\.\d)?", r[3].strip()) for r in got) or not any("." in r[3] for r in got):
@@ -1194,11 +1311,11 @@ def top_query():
         INSERT INTO pg_stat_statements (userid, dbid, toplevel, queryid, query, calls) SELECT 'postgres'::regrole,
           (SELECT oid FROM pg_database WHERE datname = 'gridpay'), true, n, 'SELECT ' || n || ' AS n', n FROM generate_series(1, 30) AS n;
         UPDATE pg_stat_statements AS p SET total_exec_time = 9000.0 / x.n, mean_exec_time = 9000.0 / x.n / p.calls
-          FROM (SELECT ctid AS row, row_number() OVER (ORDER BY md5(query)) AS n FROM pg_stat_statements) AS x WHERE p.ctid = x.row""", TOP)
+          FROM (SELECT ctid AS row, row_number() OVER (ORDER BY md5(query)) AS n FROM pg_stat_statements) AS x WHERE p.ctid = x.row""", TOP, names)
     if again and again[0]:
         def wrong(mine, right):
             """The first column that is not right, or None."""
-            if mine[4] != right[4] or mine[0] != right[0]:
+            if not _first_60(mine[4], right[5]) or mine[0] != right[0]:
                 return "query"
             for name, a, b, slack in zip(names[1:4], mine[1:4], right[1:4], (1, 0.0011, 0.11)):
                 try:
@@ -1216,21 +1333,28 @@ def top_query():
                        "cuts the list." if column == "share" and re.fullmatch(r"\d+(\.\d+)?", mine[3]) and abs(float(mine[3]) - part) < 0.6 else
                        f" Look at {column}.")
                 fail(f"Right for tonight's numbers. Check also ran your file with a copy of the statistics that has other numbers, and there line "
-                     f"{i + 1} is not right." + why, " | ".join(right), " | ".join(mine))
-    _asks_for_order(rel, "total_exec_time DESC")
+                     f"{i + 1} is not right." + why, " | ".join(right[:5]), " | ".join(mine))
+    order = _asks_for_order(got, "total_exec_time DESC")
     well_named(got, names, "round(total_exec_time) AS total_ms")
+    return tidy(*beside(rel, got), order)
 
 
 def fix_n_plus_1():
     rel = "08-top-queries/low_balance.sql"
-    if any(DISPLAY.fullmatch(line) for line in learner_file(rel).read_text(errors="replace").splitlines()):
-        fail("low_balance.sql has a psql command (a line starting with a backslash). page.py sends this file to the server as "
+    if any(ASIDE.fullmatch(line) or re.search(r"\\gx?\s*$", line) for line in learner_file(rel).read_text(errors="replace").splitlines()):
+        fail("low_balance.sql has a psql command (it begins with a backslash). page.py sends this file to the server as "
              "it is, and the server does not know such commands: keep only SQL in this file.")
     names = ["serial", "name", "phone", "balance_paise"]
-    got = run_sql_file(rel)
+    got = run_sql_file(rel, names)
     if not got:
         fail("low_balance.sql has no query yet. Write it below the TODO.")
-    _no_explain(rel)
+    _no_explain(rel, got)
+    if len(statements(sql_text(rel))) > 1:
+        fail("Keep one query in low_balance.sql, and nothing else: page.py sends the whole file to the server as its one query.", "one statement",
+             len(statements(sql_text(rel))))
+    if got.columns != names and sorted(got.columns) == sorted(names):
+        fail("The right four columns, in another order. page.py takes them by their places: serial, name, phone, balance_paise.",
+             ", ".join(names), ", ".join(got.columns))
     answer = """SELECT m.serial, c.name, c.phone, w.balance_paise FROM meters m JOIN consumers c ON c.id = m.consumer_id
                 JOIN wallets w ON w.meter_id = m.id WHERE c.circle_id = 3 AND w.balance_paise < 5000 ORDER BY m.serial"""
     with connect() as c:
@@ -1242,11 +1366,11 @@ def fix_n_plus_1():
         _rows_differ([r[:4] for r in got], want, "serial")
     if any(len(r) != 4 for r in got):
         fail("Right rows, with more columns than the page shows: serial, name, phone, balance_paise.", 4, len(got[0]))
-    _asks_for_order(rel, "m.serial")
+    order = _asks_for_order(got, "m.serial")
     # Two things that nobody can see tonight: no wallet holds exactly 5000 paise, and every meter has the same number as its consumer.
     first, second = (int(r[0][2:]) for r in want[:2])
     again = another_night(rel, f"""UPDATE wallets SET balance_paise = 5000 WHERE meter_id = {first};
-        UPDATE meters SET consumer_id = (SELECT max(id) FROM consumers WHERE circle_id = 3) WHERE id = {second}""", answer)
+        UPDATE meters SET consumer_id = (SELECT max(id) FROM consumers WHERE circle_id = 3) WHERE id = {second}""", answer, names)
     if again and [r[:4] for r in again[0]] != again[1]:
         if any(r[3] == "5000" for r in again[0]):
             fail("The same rows tonight, but a wallet with exactly 5000 paise would be on your list, and it is not under 5000: < and not <=. (Check "
@@ -1255,7 +1379,7 @@ def fix_n_plus_1():
         fail("Right tonight, because every meter happens to have the same number as its consumer. Check gave one meter to another consumer for a "
              "moment, and your list was wrong. A meter names its consumer in consumer_id, and a wallet its meter in meter_id: join on these.",
              " | ".join(right), " | ".join(mine))
-    return name_remark(got, names)
+    return tidy(order, name_remark(got, names))
 
 
 PASS["top_query"] = "You can rank where the server's time goes, and see that the busiest statement is a cheap one."
@@ -1287,6 +1411,8 @@ def _lands_in(when):
                 return c.execute("INSERT INTO readings (meter_id, read_at, kwh) VALUES (42, %s, 0.4) "
                                  "RETURNING tableoid::regclass::text, (SELECT pg_get_expr(relpartbound, oid) = 'DEFAULT' "
                                  "FROM pg_class WHERE oid = readings.tableoid)", (when,)).fetchone()
+        except errors.LockNotAvailable:
+            raise
         except psycopg.Error:
             return None
     return trial(insert)
@@ -1480,6 +1606,8 @@ def no_negative():
             return ""
         except errors.CheckViolation as e:
             return e.diag.constraint_name or "(a rule that is not a constraint)"
+        except errors.LockNotAvailable:
+            raise
         except psycopg.Error as e:
             return f"(an error: {e.diag.message_primary})"
     stops = {(m, v): trial(lambda c: write(c, m, v)) for m in (1, 3171) for v in (-1, 0)}
@@ -1510,6 +1638,31 @@ def no_negative():
              f"task: ALTER TABLE wallets RENAME CONSTRAINT {names[0]} TO {rule};", rule, names[0])
 
 
+# How people say that something is not there, and the reasons that are another matter.
+NOT_THERE = re.compile(
+    r"\b(no|not|none|nobody|without|missing|unknown|unable|invalid|absent|lacks?|never|cannot|unavailable|nah?i+[nm]?|wrong meter|lookup failed)\b|"
+    r"\b(((do|does|did|is|was|are|were|has|had|have|could|would)n|can)['\u2019]?t)\b|\bnon-?exist|\bfailed to find\b", re.I)
+OTHER_REASON = re.compile(r"enough|sufficient|balance|\bfunds|overdra|too (little|low|much)|below zero|negative|exceed", re.I)
+
+
+def names_the_meter(message, missing, other):
+    """The error of transfer() is written by the learner. It has to tell the support desk which meter has no wallet, in any words. Returns what
+    is wrong with it for that purpose, or None. The words around a number, up to the next number, belong to it."""
+    text = re.sub(r"\b(0|zero) (?=rows?\b|wallets?\b|records?\b)", "no ", message, flags=re.I)
+    parts = re.split(r"(\d+)", text)  # words, number, words, number, ..., words
+    around = [(int(parts[i]), parts[i - 1] + " " + parts[i + 1]) for i in range(1, len(parts), 2)]
+    if missing not in [n for n, _ in around] and other in [n for n, _ in around]:
+        return f"names the wrong meter: {other} has a wallet, and {missing} has none"
+    if missing not in [n for n, _ in around]:
+        return f"does not say which meter it is. The support desk has to repair the right number, so it needs to read {missing}"
+    if any(n == other and (re.search(r"\bone of (them|the|these)\b|\beither\b", text, re.I) or (
+            NOT_THERE.search(words) and re.search(r"wal+et", words, re.I))) for n, words in around):
+        return f"does not say which of the two meters it is. It is {missing}, and {other} has a wallet"
+    if not any(n == missing and NOT_THERE.search(words) and not OTHER_REASON.search(words) for n, words in around):
+        return f"does not say what is wrong with meter {missing}: it has no wallet"
+    return None
+
+
 def atomic_transfer():
     if one("SELECT to_regprocedure('transfer(integer,integer,integer)')") is None:
         fail("There is no transfer(integer, integer, integer) function in the database yet. Load it with psql -f transfer.sql, and read what psql "
@@ -1525,6 +1678,8 @@ def atomic_transfer():
         try:
             with c.transaction():
                 c.execute("SELECT transfer(%s, %s, %s)", (a, b, amount))
+        except errors.LockNotAvailable:
+            raise
         except psycopg.Error as e:
             error = f"{type(e).__name__}: {e.diag.message_primary}"
         after, n_after = snapshot(c)
@@ -1551,6 +1706,8 @@ def atomic_transfer():
                     "Set it to now() in both wallets.")
         return None
 
+    other_words = []
+
     def all_or_nothing(c):
         poor, has = c.execute("""SELECT meter_id, balance_paise FROM wallets WHERE meter_id <> 1 AND balance_paise >= 0
                                  ORDER BY balance_paise, meter_id LIMIT 1""").fetchone()
@@ -1573,8 +1730,11 @@ def atomic_transfer():
                 return (f"transfer{args} stops, but at the INSERT into transfers, with an error about a foreign key. Record the move last, "
                         f"when both wallets have been found: then the error is the one of the task, no wallet for meter {missing}.")
             if missing and not re.search(rf"no wallet for meter\D*{missing}\b", err, re.I):
-                return (f"transfer{args} stops, but with the message '{err.split(': ', 1)[-1]}'. The support desk needs to read which "
-                        f"meter it is: no wallet for meter {missing}.")
+                said = err.split(": ", 1)[-1]
+                unclear = names_the_meter(said, missing, next(m for m in args[:2] if m != missing))
+                if unclear:
+                    return f"transfer{args} stops, and nothing has changed. But its message, '{said}', {unclear}."
+                other_words.append(said)
         return None
 
     problem = trial(good) or trial(all_or_nothing)
@@ -1590,6 +1750,8 @@ def atomic_transfer():
         elif "succeeded, but" in problem and "check FOUND" in problem and "found" in code:
             hint = " Ask FOUND directly after each of the two UPDATEs: the next statement sets it again."
         fail(problem + hint)
+    return tidy(other_words and f"the task calls this error 'no wallet for meter ...', and yours says '{other_words[0]}'. That is as clear to read, and "
+                "somebody who searches the log for the task's words will not find it")
 
 
 PASS["no_negative"] = "No wallet can go below zero, whatever any application does."
@@ -1648,6 +1810,7 @@ def lost_update():
                "that only one session can have." if "deadlock" in errs[0] else
                "The recharge API runs at a stricter isolation level now, and nothing in it tries again after this error. Take that setting back "
                "(ALTER ROLE recharge_api RESET default_transaction_isolation) and let credit() lock the row." if "could not serialize" in errs[0] else
+               "For ten seconds something else held the lock. Is a transaction of your own still open in another terminal?" if "lock timeout" in errs[0] else
                "Under the default isolation, a locked read should make the second one wait, not fail." + (
                    " SKIP LOCKED leaves a locked row out, as if it were not there." if "no wallet" in errs[0] else ""))
         fail(f"A credit failed: {errs[0].removeprefix('ERROR ')}. {why}", "both arrive", "one failed")
@@ -1801,11 +1964,16 @@ def good_timeout(setting, role, low, high, example, missing, rel):
                  "Run SELECT pg_reload_conf();", f"{allowed} in a new session", "0 (no limit)")
         fail(missing + _not_in_force(rel, setting, role, "the role" if role != "postgres" else "the database"),
              f"{allowed} in a new session", "0 (no limit)")
-    if ms < low:
+    if ms < 1000:
         fail(f"A new session gets {setting} = {shown}, which is far too short to work with. A number without a unit means "
              f"milliseconds: write the unit, as in {example}.", allowed, shown)
+    if ms < low:
+        fail(f"A new session gets {setting} = {shown}. That is shorter than the task asks for: somebody who stops to think would lose the session.",
+             allowed, shown)
     if ms > high:
-        fail(f"A new session gets {setting} = {shown}. That is too long: people would wait for minutes.", allowed, shown)
+        fail(f"A new session gets {setting} = {shown}. That is too long: " + (
+             "a forgotten transaction would keep its locks all that time." if role == "postgres" else
+             "the task asks for a few seconds, because the consumer waits all that time for an answer."), allowed, shown)
     return source
 
 
@@ -1869,7 +2037,7 @@ chapter("02-checkout-frozen", kill_blocker=kill_blocker, idle_timeout=idle_timeo
 # ---------- chapter 13: the deadlock at month end ----------
 
 def read_deadlock():
-    got = in_order(run_sql_file("13-deadlocks/deadlock.sql"), ["meter_a", "meter_b"])
+    got = answer_of("13-deadlocks/deadlock.sql", ["meter_a", "meter_b"])
     if not got:
         fail("deadlock.sql printed no rows yet. Read the log and answer below the TODO.")
     answer = got[-1]
@@ -1883,7 +2051,7 @@ def read_deadlock():
     if int(float(answer[0])) != pair[0]:
         fail("The right two wallets, but the other way round: meter_a is the smaller id.", "the smaller id first",
              " | ".join(answer))
-    return name_remark(got, ["meter_a", "meter_b"])
+    return tidy(name_remark(got, ["meter_a", "meter_b"]))
 
 
 def ordered_updates():
@@ -1998,9 +2166,14 @@ chapter("deadlocks", read_deadlock=read_deadlock,
 
 def find_bloat():
     rel, columns = "14-vacuum/bloat.sql", ["table_name", "live", "dead", "dead_pct", "size", "last_autovacuum"]
+    if one("SELECT to_regclass('public.labbox_empty')") is not None:  # until 25 December 2026 Check could leave its own table behind
+        with connect() as c:
+            c.execute("DROP TABLE public.labbox_empty")
     by_autovacuum = "SELECT relname FROM pg_stat_user_tables WHERE last_autovacuum IS NOT NULL"
     cleaned = {r[0] for r in rows(by_autovacuum)}
-    got = in_order(run_sql_file(rel), columns)
+    got = answer_of(rel, columns)
+    for r in got:
+        r[0] = r[0].removeprefix("public.")
     cleaned_since = {r[0] for r in rows(by_autovacuum)}  # autovacuum may come while the report runs
     if not got:
         fail("bloat.sql printed no rows yet. Write the query below the TODO.")
@@ -2041,7 +2214,7 @@ def find_bloat():
         if r[0] not in cleaned_since and re.search(r"\d", r[5]):
             fail(f"The last column shows a time for {r[0]}, but autovacuum has never cleaned that table. Is it last_vacuum, the last "
                  "VACUUM that someone ran by hand? The report needs last_autovacuum.", "nothing", r[5])
-    _asks_for_order("14-vacuum/bloat.sql", "n_dead_tup DESC")
+    order = _asks_for_order(got, "n_dead_tup DESC")
 
     def with_an_empty_table(c):
         """The same report in a database with one new, empty table. The transaction is rolled back."""
@@ -2049,7 +2222,9 @@ def find_bloat():
         c.execute("SET LOCAL transaction_read_only = on")
         try:
             with c.transaction():
-                c.execute(sql_text("14-vacuum/bloat.sql"))
+                run_statements(c, rel)  # never the file's own COMMIT: it would keep the new table
+        except (errors.LockNotAvailable, errors.QueryCanceled):  # a busy computer, and not the report
+            return None
         except psycopg.Error as e:
             return str(e).splitlines()[0]
     stops = trial(with_an_empty_table)
@@ -2062,9 +2237,11 @@ def find_bloat():
     numbers = {"wallets": (900, 100, "10.0"), "consumers": (300, 700, "70.0"), "meters": (1000, 500, "33.3"), "recharges": (8000, 300, "3.6")}
     again = another_night(rel, "CREATE TEMP TABLE pg_stat_user_tables AS SELECT * FROM pg_catalog.pg_stat_user_tables; " + "; ".join(
         f"UPDATE pg_stat_user_tables SET n_live_tup = {a}, n_dead_tup = {d} WHERE relname = '{t}'" for t, (a, d, _) in numbers.items()),
-        "SELECT relname FROM pg_stat_user_tables WHERE n_dead_tup > 0 ORDER BY n_dead_tup DESC")
+        "SELECT relname FROM pg_stat_user_tables WHERE n_dead_tup > 0 ORDER BY n_dead_tup DESC", columns)
     if again and "pg_stat_user_tables" in sql_text(rel).lower():
-        now, right = [r for r in in_order(again[0], columns) if r and r[0] in numbers], [r[0] for r in again[1]]
+        for r in again[0]:
+            r[0] = r[0].removeprefix("public.")
+        now, right = [r for r in again[0] if r[0] in numbers], [r[0] for r in again[1]]
         if [r[0] for r in now] != right:
             fail("Right for tonight, when only wallets has dead versions. Check also ran your report with a copy of the view in which four tables "
                  "have some, and there it did not begin with the most: order by n_dead_tup, the number of dead versions, and DESC.",
@@ -2079,6 +2256,7 @@ def find_bloat():
                 fail(f"Right for tonight. But with {live:,} live and {dead_now:,} dead versions, dead_pct should be {pct}: 100.0 times the dead, divided by "
                      "live and dead together, with one decimal.", pct, r[3] or "nothing")
     well_named(got, columns, "n_dead_tup AS dead")
+    return tidy(*beside(rel, got), order)
 
 
 def vacuum_blocker():
@@ -2328,11 +2506,12 @@ def restore_check():
     nightly = rows("SELECT (SELECT count(*) FROM wallets), (SELECT count(*) FROM recharges)", dbname="gridpay_nightly")[0]
     if nightly[0] != 50000:
         fail("gridpay_nightly should hold last night's backup, restored: 50,000 wallets.", 50000, nightly[0])
-    script = "\n".join(l for l in learner_file("16-backups/nightly_backup.sh").read_text().splitlines()
-                        if not l.strip().startswith("#"))
-    if "exclude" in script:
-        fail(f"Last night's backup restored {nightly[1]} recharges: the nightly script still leaves data out "
-             "(--exclude-table-data). Fix nightly_backup.sh.", "no --exclude options", "an --exclude option")
+    # What the script does, without its comments (also those behind a command) and without what it says with echo.
+    script = re.sub(r"(?m)^\s*(#|echo\b|printf\b).*|\s#.*", "", learner_file("16-backups/nightly_backup.sh").read_text(errors="replace")).replace("\\\n", " ")
+    leaves_out = re.search(r"--exclude[\w-]*", script) or re.search(r"\bpg_dump\b.*?\s(-T\S*|-N\S*|--schema-only|-s)(?=\s|$)", script)
+    if leaves_out:
+        fail(f"Last night's backup restored {nightly[1]} recharges, and the nightly script still has the option {leaves_out[leaves_out.lastindex or 0]}, "
+             "which leaves something out. Fix nightly_backup.sh.", "a script that backs up everything", leaves_out[leaves_out.lastindex or 0])
     toc = _toc("16-backups/nightly.dump")
     if toc is None:
         fail("Run the fixed script once (bash nightly_backup.sh, from the chapter's folder) to prove it works. It has to leave its file there, "
@@ -2544,6 +2723,8 @@ def _as_role(role, sql):
             with c.transaction():
                 c.execute(f'SET LOCAL ROLE "{role}"')
                 return c.execute(sql).fetchall()
+        except errors.LockNotAvailable:
+            raise
         except psycopg.Error as e:
             return str(e).splitlines()[0]
     return trial(run)
@@ -2721,46 +2902,203 @@ def capstone_prevent():
         fail(f"recharge_api has its lock_timeout, but your own role gets one as well ({shown}), and it is not the only one: the first try is "
              "still there. A migration or a backup may have good reasons to wait longer. Take it back: "
              f"{_take_back('lock_timeout', source, 'postgres')}", "only recharge_api", f"postgres: {shown}")
-    _good_report(learner_file("20-capstone/report.md").read_text(errors="replace"))
+    return tidy(*_good_report(learner_file("20-capstone/report.md").read_text(errors="replace")))
 
 
-# What a sentence about each cause usually has in it. Whoever writes in other words passes too, if either idea is there in some form.
-OPEN_TRANSACTION = re.compile(r"transaction|commit|\bbegin\b|\bidle\b|\bopen(ed)?\b|forgot|\block|\bheld\b|\bhold|\bblock|support|session|\btx\b|\btxn\b", re.I)
-MISSING_INDEX = re.compile(r"\bindex|\bindic|\bidx\b|_idx|seq(uential)?[ _-]*scan|(whole|entire|full|complete)[ -]table|table scan|"
-                           r"(every|all( the)?|million|1,?000,?000)[ \w]* (row|recharge)|clean[ -]?up|dropp?ed", re.I)
-CLOCK = re.compile(r"\b\d{1,2}\s?[:.h]\s?\d{2}\b|\b[012]\d[0-5]\d\s?(h|hrs|hours|ist|utc)?\b|\b\d{1,2}\s?(a\.?\s?m|p\.?\s?m|o'?clock)\b|"
-                   r"\b(minutes?|quarter|half) (past|to|after)\b", re.I)
+# The four parts of report.md: what each one is about, the starter's TODO for it, and what people call it. The headings, the clock times and the two
+# causes are found in any words. What the check cannot judge passes, and tidy() says what a good report has there.
+HOURS = r"(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})"
+PARTS = {
+    "timeline": ("what happened when", "what happened when, from the first alert to the fix: clock times, what you saw, what you did",
+                 r"time ?-?lines?|what happened( when)?|chronology|(sequence|course) of (the )?(events|night)|events|(incident |event )?log"),
+    "cause": ("why it happened", "the two causes (one holds a row, one makes a query slow), and how you found each one: which view, which plan",
+              r"(root )?caus\w*|(root )?reasons?|why( it happened| did it happen)?|what caused \w+|diagnosis|analysis"),
+    "fix": ("what you changed", "what you changed tonight, and how you checked it worked",
+            r"fix(es|ed)?|resolution|repairs?|remedy|solutions?|mitigation|recovery|what (i|we) (changed|did|repaired|fixed)( tonight)?|changes|"
+            r"(immediate )?actions? taken|immediate actions?"),
+    "prevention": ("what stops it next time", "what you changed so it cannot happen this way again, and what you would still do in daylight",
+                   r"prevent\w*( measures| actions)?|next (time|steps)|follow[ -]?ups?|action items|actions|measures|lessons( learne?[dt])?|improvements?|"
+                   r"recommendations?|(in|for) (the )?future|never again"),
+}
+CLOCK = re.compile(
+    r"(?<![\d.:])\d{1,2}\s?:\s?[0-5]\d|(?<![\d.:/])\d{1,2}\.[0-5]\d(?![\d.]|\s?(ms|s|sec|seconds|%|[kmg]b)\b)|\b\d{1,2}\s?h\s?[0-5]\d\b|"
+    r"\b0\d[0-5]\d\s?(h|hrs?|hours)?\b(?!-)|\b[12]\d[0-5]\d\s?(h|hrs?|hours|ist|utc)\b|\b\d{1,2}\s?(a\.?\s?m|p\.?\s?m)\b|"
+    rf"\b{HOURS}\s?o\s?'?\s?clock\b|\b(minutes?|quarter|half|twenty|{HOURS[1:-1]})\s+(past|to|after)\s+{HOURS}\b|"
+    rf"\b{HOURS}\s+((in the|at)\s+(early\s+)?(morning|night)|baje)\b")
+
+
+def _any(*forms):
+    return re.compile("|".join(forms))
+
+
+_T = r"(transactions?|transcations?|transations?|txns?|tx)"
+_I = r"\b(\w*_idx|idx|(re)?index\w*|indices|indeks|access path)\b"
+# Why the recharges had to wait: a transaction that was left open, or its lock.
+HELD = _any(
+    rf"\b{_T}\b", r"\b(un)?commit", r"\broll(ed)?[ -]?back", r"\bidle\b", r"\bblock(s|ed|ing|er|ers)?\b", r"\bblocked_by\b", r"\block(s|ed|ing)?\b",
+    r"\bbegin\b", r"\b(held|hold|holds|holding|kept|keeps|keeping|owned)\b.{0,25}\b(row|wallet)\b", r"\b(row|wallet)\b.{0,50}\b(held|holding|stuck)\b",
+    r"\b(wait\w*|queue\w*|chain)\b[^.;]{0,40}\b(session|psql|support|engineer|colleague|somebody|someone)\b", r"\bleft\b.{0,30}\b(open|hanging|unfinished)\b",
+    r"\b(unfinished|half-?done|pending|incomplete)\b.{0,30}\b(update|change|correction|fix|repair|work)\b",
+    r"\b(session|psql|terminal|update|change|fix|correction)\b.{0,40}\b(open|pending|incomplete|not (yet )?(finished|closed|saved|ended|completed)|"
+    r"never (finished|closed|saved|ended|completed)|nobody (had )?closed|forgotten|hanging|did not finish|khul[ai])\b")
+NOT_HELD = _any(
+    r"\b(no|not a|not any|without( any| a)?|nobody (held|had|has|holds)( a| any)?|neither( a)?|nor( a)?|(was|is)n't (a|any))\s+(\w+\s+)?"
+    rf"(locks?|blockers?|{_T})\b", rf"\b(locks?|{_T})\b.{{0,20}}\b((was|is|were|are) not|(was|is)n't) (the (problem|cause|reason)|involved)\b")
+# Why the History tab was slow: an index that is gone, or a table that is read from one end to the other.
+_GONE = "(" + "|".join((
+    r"drop\w*|remov\w*|delet\w*|gone|miss(ing|ed|es)?|lost|lack\w*|without|no longer|any ?more|any longer|absent|disappear\w*",
+    r"not (there|present|available|found)",
+    r"clean\w*|clear\w* away|t(ook|aken) away|thr(ew|own)|destroy\w*|wip\w*|eras\w*|(does|did|do)(n't| not) (exist|have)|never existed|less|hata\w*|nahi\w*",
+    r"gayab|unused|need(s|ed)?|only (its |the |a )?primary key|only recharges_pkey|not (been )?(built|created)|badly (chosen|cleaned)|forgotten|wish\w*")) + ")"
+NO_INDEX = _any(
+    rf"\b(could|can)(n't| ?not) (\w+ )?use\b[^.;]{{0,20}}{_I}", rf"{_I}[^.;]{{0,90}}\b{_GONE}\b", rf"\b{_GONE}\b[^.;]{{0,90}}{_I}",
+    r"\bno (\w+ ){0,2}(index|idx|indices|indexes)\b", r"\bseq(uential)?[ _.-]*scans?\b", r"\btable[ -]scans?\b", r"\brow by row\b",
+    r"\brows removed by filter\b",
+    r"\b(full|whole|entire|complete|poor[ia]|pur[ia]|all( of)?( the)?|every( single)?|each( of the)?)\s+(\w+\s+){0,3}"
+    r"(tables?|tabels?|rows?|recharges?|records?|scans?)\b",
+    r"\bscan\w*\b.{0,30}\b(million|table|all|every|everything|rows)\b", r"\btable\b.{0,20}\bfrom (the )?(start|beginning|top|first)\b",
+    r"\b(read\w*|look\w*|walk\w*|go|went|check\w*|sort\w*)\b.{0,30}\b(everything|million|1,?000,?000|(ten|10) lakh)\b",
+    r"\b(million|1,?000,?000|(ten|10) lakh|999,?98\d)\s+(\w+\s+)?(rows?|recharges?|records?)\b", r"\bonly\b.{0,25}\bprimary key\b")
+INDEX_FINE = _any(
+    rf"{_I}[^.;]{{0,40}}\b((was|is|were|are) (still )?(there|fine|ok|okay|good|present|used|valid|in place|not (the (problem|cause|reason)|involved))|"
+    r"(has|had) nothing to do)\b")
+
+
+# People tell the same in many other words. A clause that speaks of one side with words of its own counts too, with a remark. It does not count when it
+# only says what the consumers saw, or that nobody knows.
+WALLET_SIDE = re.compile(r"\b(4242|8812|wallets?|row|record|balance|psql|session|connection|manual\w*|by hand|edit\w*|recharge (api|problem|alert)|"
+                         r"(first|other) (alert|one|cause|problem|thing)|alert (a|one|1)|"
+                         r"support('s)? (session|tool|engineer|person|agent|desk|colleague|staff|executive|operator))\b")
+HISTORY_SIDE = re.compile(r"\b(histor\w*|tab|pages?|index\w*|indice|scan\w*|plan(ner)?|clean-?\s?up|job|script|lookup|search|removal|counters?|"
+                          r"(second|other) (alert|one|cause|problem|thing)|alert (b|two|2))\b")
+UNKNOWN = re.compile(r"\b(not|nobody|no one|cannot|never)\s+(\w+ )?(know\w*|say|explain\w*|find|clear|sure|understand|look(ed)?)\b|"
+                     r"n't (know|say|explain|find|look)|"
+                     r"\bno (explanation|idea|clue|time|cause|reason)\b|\bun(known|clear)\b|\bwill (look|check|investigate|find|see|write)\b|\bby itself\b|"
+                     r"\bto be (investigated|checked|clarified|found)\b|\bunder investigation\b|\bsee (the )?(above|below|timeline)\b")
+SEEN = set("""
+a about after again alert alerts all also and any are because been before being both but came can cause caused causes come consumer consumers could
+cpu critical database did does during each errors even every everything failed failing first five for from get got gridpay had has have her here him
+his how hundreds into its just last later like made many meter meters minutes more morning much night not now off only other our out over people
+percent problem problems queries query really recharge recharges same second see seen she slow slower slowly some still such than that the their them
+then there these they this time timed timeout timeouts times tonight too two up us use used user users very warning was way well went were what when
+where which while who why will with working would yesterday you your
+""".split())
+
+
+def _told(cause, clear, denied, side):
+    """How well a cause is told: "clear", "perhaps" (somebody's own words that this check cannot judge), or "" (not at all)."""
+    cause = denied.sub(" ", cause)
+    if clear.search(cause):
+        return "clear"
+    for sentence in re.split(r"[.;](?:\s|$)", cause):
+        for clause in [] if UNKNOWN.search(sentence) else re.split(r",|\b(?:and|but|so|because|since|y|und)\b", sentence):
+            if side.search(clause) and len([w for w in re.findall(r"[^\W\d_]{3,}", side.sub(" ", clause)) if w not in SEEN]) >= 1:
+                return "perhaps"
+    return ""
+
+
+def _plain(text):
+    """A text without its marks and line breaks, in small letters, with straight apostrophes and dashes."""
+    text = re.sub(r"[\u2018\u2019\u00b4`]", "'", re.sub(r"[\u2010-\u2015]", "-", text))
+    return " ".join(re.sub(r"[*#|>\"\u201c\u201d]", " ", text).lower().split())
+
+
+def _parts_of(text):
+    """The four parts of a report as {name: text}. A heading is a line with #, in bold, underlined, or a name with a colon behind it. When several
+    fit, the one that says it best wins; more of that kind (Cause 1, Cause 2) belong together, and a sub-heading belongs to the part it stands in."""
+    lines, heads, code = text.splitlines(), [], False
+    for i, line in enumerate(lines):
+        point = r"\s*(?:[-*+]\s+|\d+[.)]\s*)?"
+        if re.match(r"\s*(```|~~~)", line):
+            code = not code
+        if code:  # a # in a block of code is a comment
+            continue
+        if m := re.match(r"\s{0,3}(#{1,6})\s*(.+?)[\s#]*$", line):
+            heads.append((i, len(m[1]), m[2], "", 2))
+        elif i + 1 < len(lines) and line.strip() and re.fullmatch(r"\s*(={3,}|-{3,})\s*", lines[i + 1]):
+            heads.append((i, 7, line, "", 1))
+        elif m := re.match(point + r"(?:\*\*|__)(.+?)(?:\*\*|__)\s*[:.]?\s*(.*)$", line):
+            heads.append((i, 7, m[1], m[2], 1))
+        elif m := re.match(point + r"([A-Za-z][A-Za-z ]{2,30}?)\s*:\s*(.*)$", line):
+            heads.append((i, 8, m[1], m[2], 0))
+    fits = []
+    for i, level, title, rest, least in heads:
+        title = re.sub(r"^[\W\d_]*(the )?|[\W_]+$", "", re.sub(r"\(.*?\)", " ", _plain(title)))
+        for name, (_, _, called) in PARTS.items():
+            how = 0 if re.fullmatch(called, title) else 1 if re.match(rf"({called})\b", title) else 2 if re.search(rf"\b({called})\b", title) else 9
+            if how <= least:
+                fits.append((how, level, i, name, rest))
+    mine, best = {}, {}
+    for how, level, i, name, rest in sorted(fits):
+        if i not in mine and (name not in best or (how <= 1 and best[name][0] <= 1 and level == best[name][1] and level <= 6)):
+            mine[i] = (name, level, rest)
+            best.setdefault(name, (how, level))
+    found = {}
+    for i, (name, level, rest) in sorted(mine.items()):
+        body = [rest]
+        for j in range(i + 1, len(lines)):
+            if j in mine or any(k == j and other <= min(level, 6) for k, other, *_ in heads):
+                break
+            body.append("" if re.fullmatch(r"\s*[=-]{3,}\s*", lines[j]) else lines[j])
+        found[name] = (found.get(name, "") + "\n" + "\n".join(body)).strip()
+    return found
 
 
 def _good_report(text):
-    sections = re.split(r"^##\s+", text, flags=re.M)[1:]
-    found = {sec.splitlines()[0].strip().lower(): sec for sec in sections if sec.strip()}
-    said = {}
-    for name in ("timeline", "cause", "fix", "prevention"):
-        body = next((v for k, v in found.items() if k.startswith(name)), None)
-        if body is None:
-            fail(f"report.md has no '## {name.capitalize()}' section.", "Timeline, Cause, Fix, Prevention", ", ".join(found) or "none")
-        words = len(body.split()) - 1
-        asked = {"timeline": "from the first alert to the fix: clock times", "cause": "(one holds a row, one makes a query slow)",
-                 "fix": "and how you checked it worked", "prevention": "and what you would still do in daylight"}[name]
-        if "TODO" in body or asked in " ".join(body.split()):
-            fail(f"The {name.capitalize()} section of report.md still has its TODO: replace it with what happened.",
-                 "your own sentences", "TODO")
-        if words < 10:
-            fail(f"The {name.capitalize()} section is there. Two or three sentences would help the team; it has {max(words, 0)} words.",
-                 "a few sentences", f"{max(words, 0)} words")
-        said[name] = " ".join(body.split("\n", 1)[-1].lower().split())
+    """The report of chapter 20. Fails when a part is missing or empty, when the timeline has no clock time, or when one of the two causes is not told.
+    Returns notes for tidy()."""
+    found, said, notes = _parts_of(text), {}, []
+    for name, (about, todo, _) in PARTS.items():
+        title = name.capitalize()
+        if name not in found:
+            fail(f"report.md has four parts, each under its own heading, and there is none about {about} ({title}).", "Timeline, Cause, Fix, Prevention",
+                 ", ".join(n.capitalize() for n in PARTS if n in found) or "no heading")
+        body = _plain(found[name])
+        left = re.compile(r"(todo\W*)?" + r"\s+".join(map(re.escape, todo.lower().split())) + r"\W*")
+        own = left.sub(" ", body)
+        words = [w for w in own.split() if re.search(r"\w", w)]
+        fresh = [w for w in words if w.strip(".,:;()!?-") not in re.findall(r"[\w-]+", todo.lower() + " todo")]
+        if len(words) < 8 or len(fresh) < 4:
+            if "todo" in body or left.search(body) or len(fresh) * 3 < len(words):
+                fail(f"The {title} section of report.md still has its TODO: replace it with what happened.", "your own sentences", "TODO")
+            fail(f"The {title} section is there. Two or three sentences would help the team; it has {len(words)} words.", "a few sentences",
+                 f"{len(words)} words")
+        if left.search(body) or (name != "prevention" and re.match(r"\W*todo\b", own)):
+            notes.append(f"the TODO still stands under {title}")
+        said[name] = own
     if not CLOCK.search(said["timeline"]):
-        fail("The Timeline tells what happened, and not when. Give the moments their clock times: 02:04 the alerts, and so on.",
-             "times such as 02:06", "none")
-    for idea, what in ((MISSING_INDEX, "the missing index, which made the History tab slow"),
-                       (OPEN_TRANSACTION, "the open transaction, which held the wallet of meter 4242")):
-        if not idea.search(said["cause"]):
-            fail(f"The Cause section explains one of the two alerts. There were two causes tonight, and it says nothing about {what}.",
-                 "both causes", f"nothing about {what.split(',')[0]}")
+        fail("The Timeline tells what happened, and not when. Give the moments their clock times: 02:04 the alerts, and so on.", "times such as 02:06", "none")
+    # Written in another script (Devanagari, Tamil): nothing here can judge the words.
+    unread = [name for name, own in said.items() if 2 * sum(ch.isascii() for ch in own if ch.isalpha()) < sum(ch.isalpha() for ch in own)]
+    foreign = "cause" in unread
+    held = foreign or _told(said["cause"], HELD, NOT_HELD, WALLET_SIDE)
+    slow = foreign or _told(said["cause"], NO_INDEX, INDEX_FINE, HISTORY_SIDE)
+    both = "One or two sentences in your own words are enough, with what showed it to you."
+    if not held and not slow:
+        fail("The Cause section does not explain the two alerts yet. Each had a cause of its own: something held the wallet of meter 4242, and something was "
+             "missing for the History tab. " + both, "both causes", "neither of them")
+    if not slow:
+        fail("The Cause section tells why the recharges had to wait. The other alert had a cause of its own, and it is not there yet: the missing index, "
+             "which made the History tab slow. " + both, "both causes", "one of them")
+    if not held:
+        fail("The Cause section tells why the History tab was slow. The other alert had a cause of its own, and it is not there yet: the transaction that "
+             "was left open, and held the wallet of meter 4242. " + both, "both causes", "one of them")
     if len(set(said.values())) < 4:
         fail("Two sections of report.md say the same. Each one answers its own question: when, why, what you changed, and "
              "what stops it next time.", "four different sections", "the same text twice")
+    if foreign:
+        notes.append("Check cannot read this script, so look yourself: does Cause tell both, the open transaction and the missing index, with what "
+                     "showed them to you")
+    if held == "perhaps":
+        notes.append("under Cause, a reader should find at once what held the wallet of meter 4242: the support engineer's transaction, which was still open")
+    if slow == "perhaps":
+        notes.append("under Cause, a reader should find at once what had happened to the index, and what Postgres had to do without it")
+    proof = r"check|verif|test|confirm|tried|trial|look|saw|see|proof|prove|compar|measur|explain|plan\b|again|dekha|\d\s?ms\b|works?\b|fine|fast"
+    if not re.search(proof, said["fix"]) and "fix" not in unread:
+        notes.append("under Fix, say also how you know that it worked: the test recharge, the new plan")
+    if not re.search(r"time-?\s?out|limit|second|minute|\d\s?s\b|setting", said["prevention"]) and "prevention" not in unread:
+        notes.append("under Prevention, name the two settings as well, they are what guards the next night")
+    return notes
 
 
 PASS["capstone_fix"] = "Recharges flow again and the History tab is fast: both causes found and fixed, without a restart."
@@ -2781,6 +3119,10 @@ def main():
                 report(task, True, PASS.get(task, "ok") + (f" {remark}" if remark else ""))
             except Fail as e:
                 report(task, False, "Not yet: " + str(e), e.expected, e.actual)
+            except errors.LockNotAvailable:
+                report(task, False, "Not yet: Check had to wait for a lock on one of Gridpay's tables, and gave up. Is a transaction of your own still "
+                       "open in another terminal (a BEGIN without COMMIT or ROLLBACK), or does a statement still run there? End it, and press Check "
+                       "again.")
             except Exception as e:  # a bug in the check itself, or something the learner broke badly
                 report(task, False, f"The check could not finish: {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
 

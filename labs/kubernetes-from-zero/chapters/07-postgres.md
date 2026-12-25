@@ -177,9 +177,11 @@ The usual slips:
 
 - **`db-0` stuck `Pending`, and its claim too**: `kubectl describe pvc data-db-0 -n busboard` says why; usually the
   class name is misspelt, or `busboard-retain` was not made in chapter 6.
-- **`CreateContainerConfigError`**: the Secret `db-credentials` is missing.
-- **A StatefulSet's claim templates cannot be changed** after creation (`Forbidden: updates to statefulset spec for
-  fields other than ...`). Delete the StatefulSet with `kubectl delete statefulset db -n busboard` and apply again;
+- **`db-0` stuck in `ContainerCreating`**, and `FailedMount ... secret "db-credentials" not found` in the events of
+  `kubectl describe pod db-0 -n busboard`: make the Secret of the step before. The pod then starts by itself, within two
+  minutes.
+- **A StatefulSet's claim templates cannot be changed** after creation, nor can its `serviceName` (`field is immutable`).
+  Delete the StatefulSet with `kubectl delete statefulset db -n busboard` and apply again;
   the claim `data-db-0` stays, with its data. If that claim itself has a wrong size or class, delete it as well.
 
 Press **Check**.

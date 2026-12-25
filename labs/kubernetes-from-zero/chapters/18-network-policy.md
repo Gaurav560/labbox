@@ -83,8 +83,9 @@ pods listen, and not 80, the port of its Service.
 
 Kubernetes only stores policies. A part of the cluster's network has to enforce them. Here that is k3s's built-in network policy
 controller (it comes from the kube-router project). Some cluster networks do not enforce policies at all, and then every policy is
-silently ignored. And k3s's controller needs a moment to notice a new pod: when we measured it, a pod could still send anywhere in
-its first half second. Both are worth a test on any new cluster.
+silently ignored. And k3s's controller needs a moment to notice a new pod. When we measured it, a pod could still send anywhere in its
+first half second. And in its first moments it was refused at the database, although a policy lets it in there. So a program that starts
+should try more than once: the backup of chapter 14 waits until the database answers. Both are worth a test on any new cluster.
 :::
 
 :::step{type=predict title="Guess first" file="18-network-policy/practice/lock-api.yaml" line="1-11"}
@@ -278,7 +279,8 @@ outside has no such rule, so its way out is open. And `db.yaml` and `cache.yaml`
 
 1. In `18-network-policy/k8s/db.yaml`, let in only the components `api`, `api-canary`, `migrate` and `backup`.
 2. In `cache.yaml`, let in only `api`, `api-canary` and `feed`.
-3. Apply, then try four connections that the board needs, and four that it does not:
+3. Apply, then try four connections that the board needs, and four that it does not. (Every try starts a pod of its own, so this takes
+   a minute or two.)
 
 ```bash run
 cd /workspace/18-network-policy && kubectl apply -f k8s/ && for e in "web api 80" "api db 5432" "api cache 6379" "feed cache 6379" "web db 5432" "none api 80" "outside db 5432" "outside cache 6379"; do bash try-edge.sh $e; done
@@ -318,7 +320,7 @@ The usual slips:
   is safe only as long as each of them has a closed way out. Check opens the way out for its own test pods, so that your way in decides.
 - **`operator: In` with `values: api`**: `values` takes a list, in brackets.
 
-Press **Check**. It tries these connections and six more, with pods of its own.
+Press **Check**. It tries these connections and ten more, with pods of its own.
 :::
 
 :::step{type=history title="From flat networks to zero trust"}

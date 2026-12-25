@@ -9,4 +9,8 @@ SELECT format('DROP DATABASE %I WITH (FORCE)', datname) FROM pg_database WHERE d
 SELECT format('DROP ROLE %I', rolname) FROM pg_roles WHERE rolname NOT LIKE 'pg\_%' AND rolname <> 'postgres' \gexec
 ALTER SYSTEM RESET ALL;
 SELECT pg_reload_conf();
+-- What was set for the role postgres, or for all roles, belongs to no database and would outlive this one: an idle timeout of a minute from
+-- chapter 12 would end the forgotten sessions of chapters 14 and 20 before the learner has seen them.
+ALTER ROLE postgres RESET ALL;
+ALTER ROLE ALL RESET ALL;
 CREATE DATABASE gridpay;

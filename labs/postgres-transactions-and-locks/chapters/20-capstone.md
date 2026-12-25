@@ -233,7 +233,8 @@ The app gets an answer after a few seconds, and can try again or tell the consum
 the evidence for each, what you changed and how you verified it, and what should change in daylight.
 
 Press **Check**. It reads both settings and your report's four sections: a clock time in the timeline, both causes (the
-open transaction and the missing index) under Cause, and a few sentences of your own everywhere.
+open transaction and the missing index) under Cause, and a few sentences everywhere. Your own words are fine: no certain word
+has to be in it.
 :::
 
 :::step{type=try title="What should have rung at 01:45" file="20-capstone/alerts.sql" lines="11-24"}

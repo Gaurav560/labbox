@@ -171,8 +171,9 @@ api-7887c9bf6d-r9nz2   1/1     Running             0          10s
 
 The replacement (`k6gt5`) was made **while the old pod was still stopping**. The ReplicaSet does not wait: a pod being
 deleted no longer counts, so it acts at once. If a node died, its pods would be replaced the same way on
-other nodes, after the control plane decides the node is gone (by default about five minutes after it stops
-answering, to avoid moving everything because of a short network blip).
+other nodes, after the control plane decides the node is gone. By default that takes almost six minutes: after 50 seconds
+without a sign the node counts as unhealthy, and its pods get five more minutes, to avoid moving everything because of a
+short network blip.
 :::
 
 :::step{type=concept title="Labels decide who belongs"}
@@ -193,7 +194,7 @@ api-7887c9bf6d-r9nz2   1/1     Running   0          15s   app.kubernetes.io/comp
 is only a matter of labels, you can **take a pod out** without killing it: change one of its labels.
 
 ```bash run
-p=$(kubectl get pods -n busboard -l app.kubernetes.io/component=api --field-selector status.phase=Running -o name | head -1); kubectl label $p -n busboard app.kubernetes.io/component=quarantine --overwrite; sleep 3; kubectl get pods -n busboard -L app.kubernetes.io/component | grep -E "^(NAME|api-)"; kubectl get $p -n busboard -o jsonpath="owner: [{.metadata.ownerReferences}]{'\n'}"
+p=$(kubectl get pods -n busboard -l app.kubernetes.io/component=api --sort-by=.metadata.creationTimestamp -o name | tail -1); kubectl label $p -n busboard app.kubernetes.io/component=quarantine --overwrite; sleep 3; kubectl get pods -n busboard -L app.kubernetes.io/component | grep -E "^(NAME|api-)"; kubectl get $p -n busboard -o jsonpath="owner: [{.metadata.ownerReferences}]{'\n'}"
 ```
 
 ```text
@@ -303,7 +304,7 @@ REVISION  CHANGE-CAUSE
 Still revision 1: changing the number of copies is not a new version of the pod template, so no new ReplicaSet was
 made. The next change to the template (chapter 5) makes revision 2.
 
-Press **Check**. It deletes one of your pods, and expects two ready pods again within 45 seconds.
+Press **Check**. It deletes one of your pods, and waits until two ready pods are there again.
 :::
 
 :::step{type=history title="From ReplicationController to Deployment"}

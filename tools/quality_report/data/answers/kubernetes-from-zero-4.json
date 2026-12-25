@@ -1,0 +1,93 @@
+{
+ "lab": "kubernetes-from-zero",
+ "tasks": [
+  {
+   "chapter": "autoscaling",
+   "task": "api_hpa",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 36,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted before: a second metric for the memory that keeps all four copies for ever; selectPolicy: Disabled, so that no copy is ever taken away; the labels of web. Two autoscalers for one Deployment (the older one from a try under another name) stop each other, and Check blamed a missing CPU request; the same for a wrong apiVersion under scaleTargetRef. With a memory metric written first, the praise called the memory's 66% the API's CPU."
+  },
+  {
+   "chapter": "autoscaling",
+   "task": "scale_under_load",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: an autoscaler that never has fewer than 3 copies, crowd or not. With a maximum of 2, another target or a second autoscaler Check made a crowd for over two minutes and then asked two questions; now it says the cause at once. Both tasks failing took 243 of the 300 seconds."
+  },
+  {
+   "chapter": "backups",
+   "task": "cron_backup",
+   "right_tried": 4,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 30,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before: 0 2 */1 * * and 0 2 * * 0-6, two other ways to write every night. Accepted before: suspend: true, so that no backup ever starts, and ttlSecondsAfterFinished: 100, which deletes the three good Jobs that the task wants to keep. A Secret's name typed wrong took three minutes and ended with '(nothing)'."
+  },
+  {
+   "chapter": "backups",
+   "task": "restore_drill",
+   "right_tried": 8,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: a typed number of rows, the number from the live database, a copy of the live database without any dump, and a script that prints the newest name and restores the oldest file. Refused before: Check pressed directly after apply, and a log that says the dump and the number in one line. A learner who had never run the backup read only a line of ls."
+  },
+  {
+   "chapter": "gateway",
+   "task": "gateway_route",
+   "right_tried": 9,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: the path /api with the type Exact, a filter that cuts /api off on the way (the API answers 404 in JSON), and / with the type Exact. Refused before: Check pressed directly after apply (Traefik uses a changed route a moment later), a regular expression for /api, and a rule for testers by header in front. Now who answers decides, nginx or uvicorn, as in the lesson's step on Ingress."
+  },
+  {
+   "chapter": "gateway",
+   "task": "canary_split",
+   "right_tried": 7,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: the split at the rule for / as well, which the task wants to stay as it is. Refused before: Check pressed directly after apply (0 of 200), a regular expression, a rule for testers in front. The container's port for the canary gave '0 reached the canary' without the cause."
+  },
+  {
+   "chapter": "pod-security",
+   "task": "restricted_namespace",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: web and Redis still running with Docker's rights, the pod of an old Job, a pod of one's own. One cause: a dry run of the label looks at the pods only when the label would change, so once it was set Check never saw a loose pod, and praised every state. The lesson's step 4 said that this silence means that all pods pass; it is corrected."
+  },
+  {
+   "chapter": "pod-security",
+   "task": "guardrails",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: a binding for the namespace busboard by its name alone, where the task wants every namespace with the label, and rules without any message. A rule that looks for the word latest anywhere passes, with a remark."
+  }
+ ]
+}

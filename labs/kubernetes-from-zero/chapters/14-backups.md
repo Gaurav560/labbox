@@ -49,7 +49,7 @@ spec:
 
 | Field | Means |
 |---|---|
-| `schedule` | cron's five fields: minute, hour, day of the month, month, day of the week (0 or 7 is Sunday). A `*` means "every" |
+| `schedule` | cron's five fields: minute, hour, day of the month, month, day of the week (0 is Sunday, 6 is Saturday). A `*` means "every" |
 | `timeZone` | read the schedule in this time zone. Without it, the controller's own clock counts, usually UTC, and 02:00 UTC is 07:30 in India |
 | `concurrencyPolicy` | what happens when the last run is not done yet: `Allow` runs both (the default), `Forbid` skips the new one, `Replace` stops the old one |
 | `successfulJobsHistoryLimit`, `failedJobsHistoryLimit` | how many finished Jobs, with their logs, to keep (3 and 1 when you say nothing) |
@@ -167,6 +167,15 @@ a compressed dump in Postgres' "custom format" (the one that `pg_restore` reads)
 `backups`, on the Retain class, apart from the database's disk. The script prints the file it wrote, and keeps only the
 newest seven dumps.
 
+Four things in the file are there for the bad nights:
+
+| In the file | Why |
+|---|---|
+| `set -e` | The shell stops at the first error. Without it, the shell goes on after a failed `pg_dump`, the last command ends well, and the Job counts as `Complete`. It would leave an empty file every night, and after seven such nights the script would have deleted every good dump. |
+| `until pg_isready ...`, 30 seconds at most | A database that starts again at 2 am is no reason to lose a night: the script waits until it answers. If it stays silent, `pg_dump` tries in any case, and says what is wrong. |
+| `pg_dump ... -f "$f.part"`, then `mv` | Only a finished dump gets a name that ends in `.dump`. Nobody can take a half-written file for a backup. |
+| `restartPolicy: Never` | Each try gets a pod of its own, and the pod of a failed try stays, with its log. With `OnFailure` the container starts again in the same pod, and after the last failed try Kubernetes deletes this pod, and the log with it. |
+
 A dump on the same machine as the database is still not "somewhere else". A real setup copies each dump off the
 cluster, to object storage in another region (S3, Google Cloud Storage), often with a second job. The restore drill
 that follows works the same either way.
@@ -175,7 +184,7 @@ that follows works the same either way.
 :::step{type=task task=cron_backup title="Your turn: a nightly backup" file="14-backups/k8s/db-backup.yaml" line="10-15"}
 1. `14-backups/k8s/db-backup.yaml` has its script, and two TODOs where the timetable and the limits belong. Fill them so that
    the backup
-   - runs every night at 02:00, India time;
+   - runs every night at 02:00, read in India's time zone;
    - is skipped when the one before still runs: two dumps at once only add load;
    - keeps its last 3 good Jobs and its last failed one;
    - tries a failing dump again, two times at most;
@@ -222,11 +231,26 @@ CronJob/db-backup {"cronjob.kubernetes.io/instantiate":"manual"}
 Owned by the CronJob (so the history limits clean it up), and marked as started by hand. Running a CronJob now is also how
 you **test** one: its first run should not be the one at 2 am.
 
+What does a bad night look like? For this lesson, the backup once got a wrong host name, `dbx`. Three minutes later, this stood in
+the cluster:
+
+```text
+NAME                   STATUS     COMPLETIONS   DURATION   AGE
+job.batch/bad-night    Failed     0/1           2m43s      2m43s
+NAME                         READY   STATUS      RESTARTS   AGE
+pod/bad-night-7hlgd          0/1     Error       0          2m43s
+pod/bad-night-jfgfs          0/1     Error       0          50s
+pod/bad-night-qq5hg          0/1     Error       0          111s
+```
+
+One try, two more, each in a pod of its own, and then the Job gave up. Its log says why:
+`pg_dump: error: could not translate host name "dbx" to address: Try again`. No dump came in that night, and no older one was deleted.
+
 The usual slips:
 
-- **`unknown time zone`**: a typo in the zone's name. It must be a name from the time zone database, such as
-  `Asia/Kolkata`.
-- **The backup fails with `password authentication failed`** or `could not translate host name "db"`: the Secret
+- **`unknown time zone`**: a typo in the zone's name, or an old name. Many computers still say `Asia/Calcutta`; this cluster
+  knows only today's name, `Asia/Kolkata`.
+- **The Job is `Failed`, and its log says `password authentication failed`** or `could not translate host name "db"`: the Secret
   `db-credentials` (chapter 7) or the database's Service is missing.
 - **`persistentvolumeclaim "backups" not found`**: apply `backups-pvc.yaml` too.
 - **`unknown field "spec.backoffLimit"`**: a CronJob has no such field. It belongs to the Job, under `jobTemplate.spec`.
@@ -343,11 +367,13 @@ The usual slips:
 - **`field is immutable`**: the template of a Job cannot change. `kubectl delete job restore -n busboard`, then apply again.
 - **The log says `TODO`**: that was the starter's placeholder. Delete the Job in the same way, and apply your version.
 - **The Job is `Complete`, but a line of the log says `ERROR`**: a shell script goes on after a failed command, and its last
-  one decides. Read the whole log, or put `set -e` on the first line of the script: then it stops at the first error.
+  one decides. Put `set -e` on its first line, as in the backup: then it stops at the first error, and the Job fails.
+- **`database "busboard_restore" already exists`**: an earlier drill left it behind. One of the tools removes it, and comes first.
 - **`pg_restore: error: input file appears to be a text format dump`**: the dump was written without `-Fc`. A plain SQL dump
   is restored with `psql -f`.
 
-Press **Check**.
+Press **Check**. It puts a newer dump, with one stop more, into `/backups`, and runs your drill once more, over a scratch database that
+already has something in it. Then it reads the new log, and takes its dump and its stop away again.
 :::
 
 :::step{type=history title="Five backups, none working"}
@@ -403,6 +429,7 @@ You can now:
 - write a CronJob with a schedule, a time zone, a concurrency policy and history limits, and a Job template with
   retries and a deadline;
 - run a CronJob now with `kubectl create job --from=cronjob/...`, to test it;
+- write a script so that a failed backup is a failed Job (`set -e`), and keep the log of every try (`restartPolicy: Never`);
 - move a file with an API version that is gone (`no matches for kind`) to the one that your cluster serves;
 - back up Postgres with `pg_dump -Fc` to a claim of its own, and keep only the newest dumps;
 - restore a dump into a scratch database with `pg_restore`, and compare it with the live one;

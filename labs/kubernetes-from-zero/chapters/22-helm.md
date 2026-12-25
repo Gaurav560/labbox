@@ -357,6 +357,9 @@ The usual slips:
   note of the unfinished revision. It is a Secret, and carries the status as a label:
   `kubectl delete secret -n busboard -l owner=helm,name=busboard,status=pending-upgrade` (or `pending-install`, if the history says so).
   Then do step 1 again.
+- **`UPGRADE FAILED: conflict occurred while applying object`**: an earlier `kubectl apply` or `kubectl patch` of yours has set the same
+  field. As long as both said the same value, nobody complained, and now Helm wants another one. Give the upgrade `--force-conflicts`, as at
+  the takeover.
 - **The rollback says "success", and the board still says 10**: you went to the revision that was running already. Which revision came
   **before** the upgrade? The history tells you.
 - **`Phase: Failed` from `helm test`**: its pod got no answer from the API. `kubectl logs busboard-test-board -n busboard` says what it saw,
@@ -550,7 +553,7 @@ about the access log? Then install it, as a release of its own in a namespace of
 
 ```bash run
 cd /workspace/22-helm/practice && helm upgrade --install staff /tmp/traefik.tgz -n staff --create-namespace -f staff-door.yaml > /dev/null; kubectl rollout status deployment/staff-traefik -n staff --timeout=90s; kubectl get service staff-traefik -n staff
-curl -s --noproxy "*" -o /dev/null -w "the staff's door says %{http_code}\n" http://$(kubectl get service staff-traefik -n staff -o jsonpath="{.spec.clusterIP}")/depot; sleep 2; kubectl logs -n staff deployment/staff-traefik --tail=1
+curl -s -o /dev/null -w "the staff's door says %{http_code}\n" http://$(kubectl get service staff-traefik -n staff -o jsonpath="{.spec.clusterIP}")/depot; sleep 2; kubectl logs -n staff deployment/staff-traefik --tail=1
 ```
 
 ```text

@@ -55,7 +55,7 @@ Each line is one decision from this course:
 | network policies | 18 | everything is denied by default, and some connections are allowed |
 | budgets and autoscaling | 13, 19 | a drain cannot take the database or every copy of the API; an autoscaler looks after the API |
 | tokens and secrets | 5, 16, 23 | no API token in any pod but the operator's; the feed reads its token from a file |
-| backup scheduled | 14 | tonight's backup will start by itself |
+| backup scheduled | 14, 17 | tonight's backup will start by itself, and its pod is allowed to run |
 
 Four of the nine fail. One of them is the release itself, which has not happened yet. The other three are drift. The list tells you what
 goes wrong, and not what somebody did. To find that out is your work.
@@ -103,7 +103,8 @@ So there are three questions for each failing item, in this order:
 
 :::step{type=task task=release_chart title="Your turn: put the week right, release 1.0.0" file="24-ship/charts/busboard/Chart.yaml" line="5-6"}
 1. Find the three changes, and put each of them back. The table above says which chapter set the item up, and that chapter's files are still
-   in `/workspace`. Run the checklist again after every repair. After the first one, two changes and the release are left:
+   in `/workspace`. Where two chapters have a file of the same name, the later one counts. Run the checklist again after every repair. After
+   the first one, two changes and the release are left:
 
 ```bash run
 cd /workspace/24-ship && python3 release_check.py | grep -E "FAIL|of 9"
@@ -185,6 +186,132 @@ behind each colon. The script does not answer the first three; the cluster does.
 has, and which budgets there are?
 
 Press **Check**. It reads your report and runs the same drill once more.
+:::
+
+:::step{type=try title="On your own: the LED display at Old Fort"}
+Busboard 1.0 is out, and the next wish is already on the table. At the stop Old Fort hangs an old LED display. It cannot show a web
+page. All it can do is fetch a text file every ten seconds, `http://board.varunpur.local/led.txt`, and show it in amber letters. The
+developers have written the program for that, and on this machine it runs already:
+
+```bash run
+mkdir -p /workspace/24-ship/led && cd /workspace/24-ship/led && cat > led.py <<'END'
+"""led.py: plain text for the LED display at Old Fort, which cannot show a web page.
+GET /led.txt: the number of each route, and the minutes until its next bus. GET /health: "ok", this program is alive."""
+import json, os, signal, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+API_URL = os.environ["API_URL"]                          # where the arrivals are: http://.../api/arrivals
+signal.signal(signal.SIGTERM, lambda *_: os._exit(0))    # asked to stop: stop
+
+def led_txt():
+    try:
+        routes = json.load(urllib.request.urlopen(API_URL, timeout=3))["routes"]
+        return 200, "".join(f"{r['route']:>2} {r['next_min']:>3} min\n" for r in routes)
+    except Exception as why:
+        print("no arrivals:", why, flush=True)
+        return 503, "NO ARRIVALS\n"
+
+class Led(BaseHTTPRequestHandler):
+    def do_GET(self):
+        pages = {"/led.txt": led_txt, "/health": lambda: (200, "ok\n")}
+        status, text = pages.get(self.path, lambda: (404, "not here\n"))()
+        self.send_response(status)
+        self.end_headers()
+        self.wfile.write(text.encode())
+
+    def log_message(self, *_):
+        pass
+
+ThreadingHTTPServer(("", 8080), Led).serve_forever()
+END
+API_URL=http://127.0.0.1:30080/api/arrivals timeout 3 python3 led.py & sleep 1; curl -s localhost:8080/led.txt; wait
+```
+
+```text
+ 1   0 min
+ 4   3 min
+ 7   3 min
+ 9  19 min
+12  10 min
+15   2 min
+```
+
+That is the number of each route, and the minutes until its next bus. In the cluster, nobody has ever heard of this program. **Give it a
+home there, by all the rules of this course.** Its name is `led`: the name of its Service, which listens on port 80, and its label
+`app.kubernetes.io/component`. The release 1.0.0 stays as it is today, so your files go into the folder `24-ship/led`, and not into the
+chart.
+
+This time there is no Check, no TODO and no recipe. You are done when all of this is true:
+
+| What you look at | What it must say |
+|---|---|
+| `/led.txt`, through the front door of chapter 15 | a line for each of the six routes |
+| somebody deletes a pod of `led` while the display goes on asking | `200`, every time |
+| the doors of chapter 18 | `led` reaches the API, but neither Postgres nor Redis. A pod from outside does not reach `led` |
+| the API is gone for a moment | the display reads `NO ARRIVALS`, and every pod of `led` is still ready, with 0 restarts |
+| the release checklist | 9 of 9, as before |
+
+You can see all of it in one go. This takes about two minutes:
+
+```bash
+cd /workspace/24-ship
+ask() { curl -s -m 5 -H "Host: board.varunpur.local" "$@" 127.0.0.1/led.txt; }
+
+echo "== the display"; ask
+echo "== one pod of led is deleted, and the display goes on asking"
+kubectl delete -n busboard --wait=false $(kubectl get pods -n busboard -l app.kubernetes.io/component=led -o name | head -1)
+for i in $(seq 60); do ask -o /dev/null -w "%{http_code}\n"; sleep 0.2; done | sort | uniq -c
+echo "== the doors"
+for e in "led api 80" "led db 5432" "led cache 6379" "outside led 80"; do bash /workspace/18-network-policy/try-edge.sh $e; done
+echo "== the API is gone for a moment"
+kubectl scale deployment/api -n busboard --replicas=0; sleep 20; ask
+kubectl get pods -n busboard -l app.kubernetes.io/component=led
+kubectl scale deployment/api -n busboard --replicas=2; kubectl rollout status deployment/api -n busboard | tail -1
+echo "== the release"; python3 release_check.py | tail -1
+```
+
+With our solution, it says:
+
+```text
+== the display
+ 1   7 min
+ 4   2 min
+ 7   2 min
+ 9  18 min
+12   9 min
+15   1 min
+== one pod of led is deleted, and the display goes on asking
+pod "led-65b44f4c5f-nb7g6" deleted from busboard namespace
+     60 200
+== the doors
+led     -> api   80    open
+led     -> db    5432  blocked
+led     -> cache 6379  blocked
+outside -> led   80    blocked
+== the API is gone for a moment
+deployment.apps/api scaled
+NO ARRIVALS
+NAME                   READY   STATUS    RESTARTS   AGE
+led-65b44f4c5f-r2tp6   1/1     Running   0          78s
+led-65b44f4c5f-z6h7n   1/1     Running   0          107s
+deployment.apps/api scaled
+deployment "api" successfully rolled out
+== the release
+9 of 9 pass; add --drill for the drill
+```
+
+A wrong result tells you where to look:
+
+| You see | Look here |
+|---|---|
+| a Deployment with `0/2`, and no pod at all | `kubectl get events -n busboard` says who refused the pods, and why (chapter 17) |
+| a page full of HTML | no route knows `/led.txt`, so the web front has answered (chapter 15) |
+| `Bad Gateway` | the pods are fine, and nobody lets the Gateway in (chapter 18) |
+| `NO ARRIVALS`, although the board shows some | the way from `led` to the API has two ends (chapter 18) |
+| `no available server` | no pod of `led` is ready. What does your readiness probe ask? (chapter 9) |
+
+Take as long as you like, tomorrow too. Chapters 0, 4, 9, 11, 15, 17 and 18 have what you need. (To begin again:
+`kubectl delete -f /workspace/24-ship/led/`.) One way to do it is further down, in "Go deeper: a home for the LED display".
 :::
 
 :::step{type=concept title="What you built, and what one node does not teach"}
@@ -343,6 +470,107 @@ Which of these can a cluster with one node not show you?
 The drill showed the other two on this machine. For a node that dies, and for upgrading a control plane without an outage, you need several
 machines.
 :::
+:::
+
+:::step{type=deep-dive title="Go deeper: a home for the LED display"}
+Look here after your own try. Yours may look different and be just as good. We made an image, with five lines in `24-ship/led/Dockerfile`:
+
+```dockerfile
+FROM python:3.15-slim
+WORKDIR /app
+COPY led.py .
+USER 10001
+CMD ["python", "led.py"]
+```
+
+And one file, `24-ship/led/led.yaml`. (The braces are the short way to write the same YAML, as in chapter 18.)
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: led, namespace: busboard, labels: {app.kubernetes.io/part-of: busboard, app.kubernetes.io/component: led}}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app.kubernetes.io/component: led}}
+  template:
+    metadata: {labels: {app.kubernetes.io/part-of: busboard, app.kubernetes.io/component: led}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: led
+          image: busboard-led:1.0.0
+          imagePullPolicy: Never
+          env: [{name: API_URL, value: "http://api/api/arrivals"}]
+          readinessProbe: {httpGet: {path: /health, port: 8080}, periodSeconds: 2}
+          livenessProbe: {httpGet: {path: /health, port: 8080}}
+          lifecycle: {preStop: {sleep: {seconds: 5}}}
+          resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 48Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: led, namespace: busboard}
+spec: {selector: {app.kubernetes.io/component: led}, ports: [{port: 80, targetPort: 8080}]}
+---
+# A route of its own. The route of the board stays as it is, because the more exact path wins.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: led, namespace: busboard}
+spec:
+  parentRefs: [{name: busboard}]
+  hostnames: [board.varunpur.local]
+  rules:
+    - matches: [{path: {type: Exact, value: /led.txt}}]
+      backendRefs: [{name: led, port: 80}]
+---
+# The doors of led: in from Traefik, out to the API, and no other.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: led, namespace: busboard}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/component: led}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/component: api}}}]
+      ports: [{port: 8080}]
+---
+# The other side of that second door. Policies add up, so the API's own policy stays as it is.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: api-from-led, namespace: busboard}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/component: api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/component: led}}}]
+      ports: [{port: 8080}]
+---
+# A drain may take one pod of led at a time, and never both.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: led, namespace: busboard}
+spec: {minAvailable: 1, selector: {matchLabels: {app.kubernetes.io/component: led}}}
+```
+
+```bash
+cd /workspace/24-ship/led && docker build -t busboard-led:1.0.0 . && kubectl apply -f led.yaml
+```
+
+- **Nothing that was there has changed.** The route, the policies and the budget are objects of their own. So one `kubectl delete -f` takes
+  the display away again, and the board does not notice.
+- **The probes ask `/health`, and not `/led.txt`.** We tried the other one, too. Without the API both pods were no longer ready, and the
+  display got `no available server` from the Gateway, and not `NO ARRIVALS` from us. An honest answer is better than none (chapter 9).
+- **Two copies.** With one, the display missed 17 of its 60 answers in the first try and 9 in the second, until the new pod was ready.
+  With two it missed none, three times in a row.
+- **The memory is measured,** as in chapter 11: `kubectl top` says 15 to 20 Mi for each pod.
+- **Just as right:** no image at all, but the program in a ConfigMap, started by the API's image, which has Python on board. We tried it,
+  and it works. But then a change of the program is no new version that you can take back. And the next step is the chart: `led` as a
+  template in it, and version 1.1.0 (chapter 22). Then the checklist wants a new line as well.
 :::
 
 :::step{type=recap}

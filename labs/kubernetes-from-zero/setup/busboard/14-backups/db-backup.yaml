@@ -23,7 +23,7 @@ spec:
             app.kubernetes.io/part-of: busboard
             app.kubernetes.io/component: backup
         spec:
-          restartPolicy: OnFailure
+          restartPolicy: Never           # each try gets a pod of its own, and a failed one keeps its log
           containers:
             - name: dump
               image: postgres:19-alpine
@@ -31,8 +31,14 @@ spec:
                 - sh
                 - -c
                 - |
+                  set -e                         # stop at the first error: a failed dump is a failed Job
+                  rm -f /backups/*.part          # what a failed try left behind
+                  # the database may be starting at this very moment: wait until it answers, 30 seconds at most
+                  end=$(( $(date +%s) + 30 ))
+                  until pg_isready -q || [ $(date +%s) -gt $end ]; do sleep 1; done
                   f=/backups/busboard-$(date +%Y%m%d-%H%M%S).dump
-                  pg_dump -Fc -f "$f" postgres
+                  pg_dump -Fc -f "$f.part" postgres
+                  mv "$f.part" "$f"              # only a finished dump gets this name
                   ls -l "$f"
                   # keep the newest seven dumps
                   ls -1t /backups/*.dump | tail -n +8 | xargs -r rm -f

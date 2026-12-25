@@ -196,8 +196,8 @@ this statement needs today.
 From now on, every new session of `reports` must have enough `work_mem` for the monthly statement to sort in memory. Every
 other session keeps its 4 MB.
 
-You have what you need: the value from your own tries (leave some room, because next month the table is bigger), and from
-chapter 3 the way to give one role its own setting. Write the statement in `memory.sql`, below the TODO, and run it with
+You have what you need: the value from your own tries (leave some room, because next month the table is bigger, but
+take no more than 256 MB, a quarter of this server's memory), and from chapter 3 the way to give one role its own setting. Write the statement in `memory.sql`, below the TODO, and run it with
 `psql -f memory.sql` in `/workspace/04-configuration`. Then run the statement again as reports, in a new session and
 without `PGOPTIONS`:
 

@@ -1,0 +1,137 @@
+{
+ "lab": "kubernetes-from-zero",
+ "tasks": [
+  {
+   "chapter": "inside-a-pod",
+   "task": "feed_pod",
+   "right_tried": 6,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused before: docker.io/library/redis:8.12-alpine, the same image under its full name, and Check pressed right after apply. A learner who corrected the file and did not delete the pod read that the cluster refuses the file, without the way out. A pod in the namespace default, a feed without a token and a Redis on another port have their own words now."
+  },
+  {
+   "chapter": "inside-a-pod",
+   "task": "sidecar_job",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "seed moved under initContainers in place of cache: the message described another state of the pod (1/2 NotReady); now it says why nothing moves. A Job in the namespace default is named."
+  },
+  {
+   "chapter": "deployments",
+   "task": "api_deployment",
+   "right_tried": 9,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: a Deployment without a number of copies (one copy) and one with five; the task asks for three. Refused before: Check pressed right after apply or right after going from three to two, and a bare pod that is just ending. A program that crashes was told to wait; now its last line is quoted."
+  },
+  {
+   "chapter": "deployments",
+   "task": "scale_declarative",
+   "right_tried": 7,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "With the bare pod of chapter 1 still there: 'api does not have two ready pods yet. Expected 2, got 3'. A reason with a colon and no quotes, a number as the reason, annotations one level too deep, a label in place of an annotation: each has plain words now."
+  },
+  {
+   "chapter": "services-dns",
+   "task": "api_service",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before: a targetPort by name when the learner had given the API's port that name. Accepted before: a port entry without a name, or with another one; the task names it http. A targetPort that names no port, a headless Service, UDP and a Service with another name each have their own words now; matchLabels under selector is explained in plain ones."
+  },
+  {
+   "chapter": "services-dns",
+   "task": "cache_and_preview",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Whoever changed the label of Redis' Deployment in place of the Service's selector was told to delete the Deployment and apply again, and then had the misspelt name in both: now Check says which of the two is right. Whoever repaired the cluster only passes, and reads that the file would bring the fault back. A node port outside the range was 'Fill the file and apply it'."
+  },
+  {
+   "chapter": "storage",
+   "task": "persistent_cache",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 35,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Refused before: appendonly in a config file, although the running Redis writes its file; now Redis itself is asked. Accepted before: a claim without the two labels, or with another component, which the task names; and two copies of Redis on the one disk, which the chapter warns of. 256mb, a claim with another name, Redis' files in another folder and a strategy written as one word have their own words now."
+  },
+  {
+   "chapter": "storage",
+   "task": "retain_class",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: a class without the part-of label, or with a misspelt one; the task asks for it. The label can be added by applying again, and the message says so. A class copied with uid, creationTimestamp and resourceVersion passes: the cluster ignores them."
+  },
+  {
+   "chapter": "postgres",
+   "task": "db_statefulset",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted before: three copies, which are three separate databases behind one name (the chapter's own warning). Without the Secret, Check waited two minutes and said 'waiting: ContainerCreating'; now it names the Secret after half a minute. A claim template without the two labels passes with a remark: tried on the cluster, the StatefulSet puts them on the claim itself."
+  },
+  {
+   "chapter": "postgres",
+   "task": "migrate_job",
+   "right_tried": 5,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before: a third migration of the learner's own beside the two files. The message said that a Job cannot be changed; tried on the cluster, the two numbers of the task can, by applying again. A Job that has given up has no pod and no log any more, and Check pointed at that log; now it looks at the source of the volume first."
+  },
+  {
+   "chapter": "whole-board",
+   "task": "whole_board",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: Services without the two labels, with the label of the API copied, or with a port that has another name than http; the task's text names all of it, and says now that the labels stand under metadata. web as a NodePort works and passes, with a remark about the second open port."
+  },
+  {
+   "chapter": "whole-board",
+   "task": "web_config",
+   "right_tried": 7,
+   "right_refused_before_repair": 5,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before, though it works: a mount path with a slash at its end, a projected volume, the one file mounted with subPath, a config under another file name, a stop of the learner's own in the database, OK in capitals. They pass now, some with a remark. An answer that is nearly right (204, 503, <p>ok</p>, 404) was asked whether web had restarted, or was called the board page."
+  }
+ ]
+}

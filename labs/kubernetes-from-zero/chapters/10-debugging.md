@@ -131,6 +131,10 @@ nodes can run two different "latest" images.
 
 **The repair** follows from the cause: name a tag that exists, and set the policy that fits an image that was built on the
 node (chapter 0's table). Not "delete the pod", which is a common reflex: the new pod would ask for the same image.
+
+Write the policy into the file, although the table says that a tag such as `1.1.0` gets a good one by itself. That is true for a
+new Deployment. This one has `Always` stored already, as you have just seen, and `kubectl apply` leaves alone what your file does
+not mention. With a new tag and no policy, the node would go on asking Docker Hub.
 :::
 
 :::step{type=concept title="A container that dies too fast to look inside"}
@@ -159,8 +163,9 @@ gone:
 1. **The API.** Repair it in `10-debugging/staging.yaml`, as the step above concludes.
 2. **The feed.** Find its fault yourself, with the three commands of the last table: what does the program miss, where
    should it come from, and what is there instead? Then repair it. There are two good ways: make the Secret again so that
-   it fits the volume (chapter 8 showed how to replace an object that exists), or leave the Secret and tell the volume
-   which key becomes which file (`kubectl explain pod.spec.volumes.secret.items`).
+   it fits the volume (the token is in `busboard/secrets/feed_token.txt`, as in chapter 5, and chapter 8 showed how to replace
+   an object that exists), or leave the Secret and tell the volume which key becomes which file
+   (`kubectl explain pod.spec.volumes.secret.items`).
 3. Apply, restart the feed so that its pod mounts the repaired Secret, and wait:
 
 ```bash run

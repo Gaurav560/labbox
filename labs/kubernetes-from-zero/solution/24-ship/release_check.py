@@ -46,7 +46,10 @@ def need(kind: str, name: str, ns: str | None = NS, how: str = "") -> dict:
     obj = get(kind, name, ns)
     if obj is None:
         where = f" in namespace {ns}" if ns else ""
-        raise Fail(f"There is no {kind} named {name}{where} yet. {how}".strip(), expected=f"{kind}/{name}", actual="none")
+        astray = ns not in (None, "default") and get(kind, name, "default") is not None
+        lost = (f" There is one in the namespace default, where this command or file put it. It belongs in {ns}: name the namespace with `-n {ns}`, or in the "
+                f"file with the line `namespace: {ns}` under metadata. Then delete the one in default.") if astray else ""
+        raise Fail(f"There is no {kind} named {name}{where} yet. {how}".strip() + lost, expected=f"{kind}/{name}", actual="one in the namespace default" if astray else "none")
     return obj
 
 
@@ -97,6 +100,9 @@ def _dry(obj: dict) -> tuple[bool, str]:
 
 def item_chart():
     rel = {x["name"]: x for x in _helm("list")}.get("busboard") or {}
+    if str(rel.get("status")).startswith("pending"):
+        raise Fail("an earlier helm command was cut off in the middle, and Helm refuses every further upgrade: roll back to the last revision that was deployed, then upgrade again",
+                   f"{CHART}, deployed", f"{rel['chart']}, {rel['status']}")
     if rel.get("chart") != CHART or rel.get("status") != "deployed":
         raise Fail("the release busboard does not run version 1.0.0 of the chart", f"{CHART}, deployed",
                    f"{rel.get('chart', 'no release')}, {rel.get('status', 'nothing deployed')}")
@@ -185,10 +191,18 @@ def item_tokens():
     return "no API token but the operator's; the feed reads its token from a file"
 
 
+OLDER_BACKUP = ("The CronJob's pod has not all the security settings that the level restricted asks for; chapter 14's file has none. Chapter 17 wrote the newer file, "
+                "with the settings: apply 17-pod-security/k8s/db-backup.yaml")
+
+
 def item_backup():
     spec = need("cronjob", "db-backup")["spec"]
     if spec.get("suspend"):
         raise Fail("no backup of the database will start tonight", "a schedule that runs", "a schedule that is paused")
+    ok, said = _dry({"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "labbox-check-backup", "namespace": "busboard", "labels": {"labbox.check": "1"}},
+                     "spec": spec["jobTemplate"]["spec"]["template"]["spec"]})
+    if not ok and "PodSecurity" in said:
+        raise Fail(f"a backup would start tonight, and busboard would refuse its pod. {OLDER_BACKUP}", "a pod that the level restricted takes", said.split("forbidden: ")[-1][:250])
     return f"the next backup starts by itself ({spec.get('schedule')}, {spec.get('timeZone')})"
 
 
@@ -198,11 +212,13 @@ def item_front_door():
     if conds.get("Accepted") != "True" or conds.get("ResolvedRefs") != "True":
         raise Fail("the route board is not accepted, or a Service that it names is missing", "Accepted and ResolvedRefs True",
                    ", ".join(f"{k} {v}" for k, v in conds.items()) or "no conditions")
-    code, body = http_get("http://127.0.0.1/api/arrivals", headers=HOST, wait=20)
-    data = json.loads(body) if code == 200 else {}
-    if data.get("source") != "live" or data.get("age_s", 99) > 10:
-        raise Fail("the board behind the Gateway shows no fresh arrivals", "200, live, less than 10 s old", f"{code} {body[:80]}")
-    return f"board.varunpur.local shows live arrivals ({data['age_s']} s old)"
+    for _ in range(20):                          # a release has perhaps just restarted the feed: the next arrivals come in some seconds
+        code, body = http_get("http://127.0.0.1/api/arrivals", headers=HOST, wait=20)
+        data = json.loads(body) if code == 200 and body.startswith("{") else {}
+        if data.get("source") == "live" and data.get("age_s", 99) <= 10:
+            return f"board.varunpur.local shows live arrivals ({data['age_s']} s old)"
+        time.sleep(2)
+    raise Fail("the board behind the Gateway shows no fresh arrivals", "200, live, less than 10 s old", f"{code} {body[:80]}")
 
 
 def item_monitoring():
@@ -218,21 +234,29 @@ def item_monitoring():
 
 
 def item_db_crash():
+    kubectl("wait", "--for=condition=Ready", "pod/db-0", "-n", "busboard", "--timeout=90s")      # a release has perhaps just restarted it
     before = kubectl("exec", "db-0", "-n", "busboard", "--", "psql", "-U", "postgres", "-tAc", "select count(*) from stops").stdout.strip()
+    if not before.isdigit():
+        raise Fail("the database does not answer, so there is nothing to try out yet", "db-0 is ready, and has the table stops",
+                   kubectl("get", "pod", "db-0", "-n", "busboard", "--no-headers").stdout.strip() or "no pod db-0")
+    old = need("pod", "db-0")["metadata"]["uid"]
     kubectl("delete", "pod", "db-0", "-n", "busboard", "--wait=false", check=True)
     start = time.time(); arrivals = []; code, body = 0, ""
     time.sleep(3)
-    while time.time() - start < 100:
+    while time.time() - start < 150:
         a, _ = http_get("http://127.0.0.1/api/arrivals", headers=HOST)
         arrivals.append(a)
-        code, body = http_get("http://127.0.0.1/api/stops", headers=HOST, timeout=8)
-        if code == 200 and body.count('"route"') == int(before or 0) and get("pod", "db-0"):
+        try:
+            code, body = http_get("http://127.0.0.1/api/stops", headers=HOST, timeout=8)
+        except Fail as f:                        # no answer within 8 seconds: ask again
+            code, body = 0, f.message
+        if code == 200 and body.count('"route"') == int(before) and (get("pod", "db-0") or {"metadata": {"uid": old}})["metadata"]["uid"] != old:
             if set(arrivals) != {200}:
                 raise Fail("while db-0 was gone, the arrivals failed too: the API should need only Redis for them", "200 each time",
                            ", ".join(str(x) for x in arrivals))
             return f"db-0 deleted: the stops were back after {round(time.time() - start)} s, all {before} of them; the arrivals never stopped"
         time.sleep(1)
-    raise Fail("after db-0 was deleted, /api/stops did not come back with every stop", f"{before} stops within 100 s", f"{code} {body[:80]}")
+    raise Fail("after db-0 was deleted, /api/stops did not come back with every stop", f"{before} stops within 150 s", f"{code} {body[:80]}")
 
 
 def item_drain():
@@ -246,22 +270,45 @@ def item_drain():
     raise Fail("a drain would take db-0 away", "refused", (r.stderr or r.stdout).strip()[-150:])
 
 
+def _dump_in(log: str) -> tuple[str, int | None]:
+    """The dump that a backup's log names, and its size in bytes when the log says it (the script ends with `ls -l`)."""
+    if lines := re.findall(r"\s(\d+)\s+\w{3}\s+\d+\s+[\d:]+\s+(/backups/\S+\.dump)(?!\S)", log):
+        return lines[-1][1], int(lines[-1][0])
+    names = re.findall(r"/backups/\S+\.dump(?!\S)", log)
+    return names[-1] if names else "", None
+
+
+def _no_pod(job: str) -> str:
+    """Why the cluster makes no pod for this Job, in its own words, or nothing."""
+    r = kubectl("get", "events", "-n", "busboard", "-o", "json", "--field-selector", f"involvedObject.kind=Job,involvedObject.name={job},reason=FailedCreate")
+    said = [e.get("message", "") for e in json.loads(r.stdout)["items"]] if r.returncode == 0 else []
+    return said[-1] if said else ""
+
+
 def item_backup_runs():
     name = f"labbox-check-release-{uuid.uuid4().hex[:5]}"
     kubectl("create", "job", name, "-n", "busboard", "--from=cronjob/db-backup", check=True)
-    st = {}
     try:
-        for _ in range(90):
-            st = (get("job", name) or {}).get("status", {})
-            if st.get("succeeded"):
-                m = re.search(r"/backups/\S+\.dump", kubectl("logs", f"job/{name}", "-n", "busboard").stdout)
-                if not m:
-                    raise Fail("the backup's log names no .dump file", "/backups/...dump", "none")
-                return f"a backup ran, and wrote {m.group(0)}"
-            if st.get("failed", 0) > 2:
-                break
+        st, end = {}, time.time() + 180
+        while time.time() < end and not st.get("succeeded") and not any(c["type"] == "Failed" and c["status"] == "True" for c in st.get("conditions", [])):
             time.sleep(2)
-        raise Fail("a backup that was started from db-backup did not complete", "Complete", json.dumps(st)[:200])
+            st = (get("job", name) or {}).get("status", {})
+            if not st.get("active") and "PodSecurity" in (refused := _no_pod(name)):
+                raise Fail(f"the cluster refuses the pod of a backup. {OLDER_BACKUP}", "a backup that runs", refused.split("forbidden: ")[-1][:250])
+        # by label: a Job that needed a second try has two pods, and `kubectl logs job/...` would read only one of them
+        log = kubectl("logs", "-n", "busboard", "-l", f"batch.kubernetes.io/job-name={name}", "--tail=-1").stdout.strip()
+        wrong = next((x for x in log.splitlines() if "error" in x.lower()), "")[:200]
+        if not st.get("succeeded"):
+            raise Fail("a backup that was started from db-backup did not complete", "Complete",
+                       wrong or (log.splitlines() or [_no_pod(name)[-250:] or "not finished, and nothing in its log"])[-1][:250])
+        file, size = _dump_in(log)
+        if not file:
+            raise Fail("the backup's log names no .dump file", "/backups/...dump", "none")
+        if size == 0:
+            raise Fail("a backup ran and counts as complete, but its file is empty: pg_dump did not reach the database. The network policies refuse a new pod in its first seconds, and the "
+                       "script did not wait. Write the line `until pg_isready -q; do sleep 1; done` above pg_dump in 17-pod-security/k8s/db-backup.yaml, and apply this file",
+                       "a dump with something in it", "0 bytes" + (f"; {wrong}" if wrong else ""))
+        return f"a backup ran, and wrote {file}"
     finally:
         kubectl("delete", "job", name, "-n", "busboard", "--ignore-not-found", "--wait=false")
 

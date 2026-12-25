@@ -73,8 +73,8 @@ All ten pods in the namespace break the level, for the same four reasons. They a
 more rights than it started with, it has every capability that Docker gives, nothing forbids it to run as root, and no seccomp profile (a
 list of the kernel calls that it may make) is named.
 
-`labeled (server dry run)` means that nothing was changed. Enforcement never touches running pods. It would refuse the **next** pod, so the
-first restart of anything would fail. That is why the label comes last.
+`labeled (server dry run)` means that nothing was changed. Enforcement never touches running pods. It would refuse the **next** one, so the
+first rollout would fail, and so would every pod that has to be made anew. That is why the label comes last.
 :::
 
 :::step{type=try title="Hardening, workload by workload"}
@@ -119,7 +119,7 @@ Two settings matter more than they look:
 WARNING: password file "/etc/db/pgpass" has group or world access; permissions should be u=rw (0600) or less
 ```
 
-  and then failed to log in. The Jobs and the backup now start with `install -m 600 /etc/db/pgpass /tmp/pgpass` (a
+  and then failed to log in. The Jobs and the backup now run `install -m 600 /etc/db/pgpass /tmp/pgpass` first (a
   private copy, owned by their own user) and point `PGPASSFILE` at the copy. Hardening often turns up a small fight
   like this one, between a program's own safety checks and how Kubernetes delivers files.
 :::
@@ -196,19 +196,22 @@ stops in busboard_restore: 6
    (The warning in the middle is no failure. The namespace got its label while the old pods still ran. A moment later, all of them were
    replaced.)
 
-4. Ask the dry run again (nothing to warn about now), and try a careless pod:
+4. Ask once more what the level has against the pods that run now, and try a careless pod:
 
 ```bash run
-kubectl label --dry-run=server --overwrite ns busboard pod-security.kubernetes.io/enforce=restricted; kubectl run plain -n busboard --image=busybox:1.37 -- sleep 60
+kubectl label --dry-run=server --overwrite ns busboard pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/enforce-version=v1.37; kubectl run plain -n busboard --image=busybox:1.37 -- sleep 60
 ```
 
 ```text
-namespace/busboard not labeled (server dry run)
+namespace/busboard labeled (server dry run)
 Error from server (Forbidden): pods "plain" is forbidden: violates PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "plain" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "plain" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "plain" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "plain" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
 ```
 
-"not labeled" is no error: the label is there already. No warning means that no pod would be refused. The plain pod is
-refused, with a list of what it lacks. The board kept running throughout.
+No warning this time: every pod that runs now would pass. The command names a version of the level, too, and that has a reason. The
+dry run looks at the pods only when it would change something, and the label itself is there already. The command of the concept step
+would answer `not labeled` now, and that says nothing about the pods, good or bad.
+
+The plain pod is refused, with a list of what it lacks. The board kept running throughout.
 
 The usual slips:
 
@@ -326,8 +329,9 @@ deployment.apps/api configured (server dry run)
 
 An image tagged `latest` and an image without a tag break the first rule. `busboard-api:1.2.0` has a good tag, so now the second rule
 answers: `kubectl create deployment` writes no limits. The API as it runs keeps both rules, and passes. (Your messages will have your own
-words. And this policy looks only at the list `containers`: init containers stand in a list of their own, so a policy for a whole company
-would check both.)
+words. And two gaps are left, which a policy for a whole company would close. Init containers stand in a list of their own. And in
+`registry.example:5000/api` the colon belongs to a port: there is no tag, and a rule that only looks for a colon lets it pass. A careful
+rule looks at what stands behind the last `/`.)
 
 (`grep` hides a Pod Security **warning** here. For a Deployment, Pod Security only warns, because it judges pods, when they are
 made. Your policy refuses the Deployment itself, before a single pod is tried.)
@@ -341,6 +345,8 @@ The usual slips:
   looks for? A new policy also needs a few seconds.
 - **`undeclared reference to 'c'`**: `c` exists only inside of `.all(c, ...)`.
 - **`no such key: limits`**: the container without limits has no such field, and asking for it is an error. `has(...)` first.
+- **`no such key: spec`, and nobody can delete a Deployment**: the policy looks at all operations (`"*"`). A DELETE brings no new object, so
+  there is nothing to read. Name only the two operations that you mean.
 
 Press **Check**. It tries a few Deployments and StatefulSets of its own.
 :::
@@ -365,8 +371,8 @@ You add `pod-security.kubernetes.io/enforce=restricted` to a namespace whose run
 - [x] Nothing yet, but each of them is refused when it is made anew
 - [ ] They get the missing settings when their node restarts them
 :::explain
-Enforcement checks pods when they are created. The running ones go on, and the next restart or rollout fails. That is why you
-dry-run the label first, repair every workload, and set the label last.
+Enforcement checks pods when they are made. The running ones go on, also when a container in them starts again, and the next rollout
+fails. That is why you dry-run the label first, repair every workload, and set the label last.
 :::
 :::
 

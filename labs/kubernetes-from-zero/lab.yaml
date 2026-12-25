@@ -170,7 +170,7 @@ chapters:
         hints:
           - "The API's pods have addresses that change, and no name leads to them yet. In k8s/api-service.yaml, the spec of the Service is empty: it says neither which pods it stands for, nor which port goes where."
           - "Two parts are missing under spec: selector, with labels like those under matchLabels in chapter 3 (but one level higher), and ports, a list. The library's Service in the lesson has both."
-          - "The selector has the part-of label and the component label of the API's pods. The one entry under ports has port 80 and targetPort 8080. Apply the file, then ask for the endpoint slices of api."
+          - "The selector has the part-of label and the component label of the API's pods. The one entry under ports has the name http, port 80 and targetPort 8080. Apply the file, then ask for the endpoint slices of api."
         examples:
           - call: kubectl get endpointslices -n busboard -l kubernetes.io/service-name=api
             gives: "api-dn7gc   IPv4   8080   10.252.0.29,10.252.0.31"
@@ -224,8 +224,8 @@ chapters:
         xp: 15
         hints:
           - "Redis still keeps its data inside its own container: there is no claim cache-data, and nothing in k8s/cache.yaml points at one."
-          - "Two files. The library's claim in the step about claims has every line that k8s/cache-data.yaml needs, with other values. In k8s/cache.yaml, logbook.yaml shows where strategy, args, the mount and the volume stand."
-          - "The claim: ReadWriteOnce, class local-path, 256Mi. In cache.yaml: a strategy of type Recreate next to replicas; args with the three words redis-server, --appendonly and yes; a volume of type persistentVolumeClaim with claimName cache-data, and its mount at /data. Apply both files."
+          - "Two files. The library's claim in the step about claims has every line that k8s/cache-data.yaml needs, with other values; only the two labels are missing there. In k8s/cache.yaml, logbook.yaml shows where strategy, args, the mount and the volume stand."
+          - "The claim: the two labels, ReadWriteOnce, class local-path, 256Mi. In cache.yaml: a strategy of type Recreate next to replicas; args with the three words redis-server, --appendonly and yes; a volume of type persistentVolumeClaim with claimName cache-data, and its mount at /data. Apply both files."
         examples:
           - call: kubectl get pvc -n busboard
             gives: "cache-data   Bound   pvc-...   256Mi   RWO   local-path"
@@ -279,7 +279,7 @@ chapters:
         hints:
           - "The web front runs, but nobody can reach it: no Service leads to it, inside the cluster or from this machine."
           - "Add two Services at the end of k8s/web.yaml, each after a line with ---. Your two files from chapter 4, api-service.yaml and api-preview.yaml, are the pattern: one plain, one of type NodePort."
-          - "Service web: the web pods' two labels as selector, port and targetPort 8080. Service web-preview: the same, with type NodePort and nodePort 30080. Apply the file."
+          - "Service web: the two labels under metadata, the web pods' two labels as selector, and one port named http, with port and targetPort 8080. Service web-preview: the same, with type NodePort and nodePort 30080. Apply the file."
         examples:
           - call: curl -s 127.0.0.1:30080/api/arrivals
             gives: '{"city": "Varunpur", ..., "source": "live", ...}'
@@ -524,7 +524,7 @@ chapters:
         xp: 15
         hints:
           - "Two manifests in k8s/ have TODOs where all others have two blocks called securityContext, and the namespace has a TODO of its own. After every change the folder must be applied: the cluster decides, not the file."
-          - "Put web.yaml next to api.yaml: the same two blocks go to the same two places, one as deep as the container's image, one as deep as the word containers. Only the user is another one. For the namespace, the warning of the dry run already contains the label that you need."
+          - "Put web.yaml next to api.yaml: the same two blocks go to the same two places, one as deep as the container's image, one as deep as the word containers. Only the user is another one. For the namespace, the command of the dry run already contains the label that you need."
           - "In both files: no privilege escalation, a read-only root and ALL capabilities dropped for the container; for the pod runAsNonRoot, the number 10001 three times (user, group, fsGroup) and the seccomp type RuntimeDefault. In namespace.yaml the label that ends in /enforce, with the value restricted. Then delete the old Jobs and apply the folder."
         examples:
           - call: kubectl get ns busboard --show-labels
@@ -552,7 +552,7 @@ chapters:
         hints:
           - "Two short files. One closes everything and names nothing; the other opens a single door for everybody. If the board is dead after you applied them, look at the second one: without names, nothing works."
           - "Take web.yaml as the pattern and leave things out. For the first file: an empty selector instead of labels, both directions in policyTypes, and no rules below. For the second, look at how api.yaml describes Traefik, a pod in another namespace, and turn from into to."
-          - "00-default-deny.yaml ends after policyTypes with the two words in one list. 01-dns.yaml has podSelector {} and policyTypes with Egress alone; its one egress rule has a to with one dash (a namespaceSelector on kubernetes.io/metadata.name and, below it, a podSelector on k8s-app), and beside it ports with two entries: UDP 53 and TCP 53."
+          - "Both begin as web.yaml does, with a name, the namespace and the label. 00-default-deny.yaml ends after policyTypes with the two words in one list. 01-dns.yaml has podSelector {} and policyTypes with Egress alone; its one egress rule has a to with one dash (a namespaceSelector on kubernetes.io/metadata.name and, below it, a podSelector on k8s-app), and beside it ports with two entries: UDP 53 and TCP 53."
         examples:
           - call: kubectl get networkpolicy -n busboard
             gives: "default-deny   <none> ... allow-dns   <none> ..."
@@ -579,7 +579,7 @@ chapters:
         hints:
           - "Two objects of the same kind go into pdb.yaml, with three dashes between them, and one line goes into api.yaml. The budgets differ in one word and one number: the first counts what stays, the second what may be missing."
           - "The library's budget for search is the pattern: change the name, the namespace and the label. For the database, take the other of the two fields in the table. The grace period stands beside the word containers in api.yaml."
-          - "The budget api has minAvailable with the number 1 and selects the component api; the budget db has maxUnavailable with the number 0 and selects the component db. In api.yaml, terminationGracePeriodSeconds is as deep as containers, and its value is 20."
+          - "Both budgets carry Busboard's label under metadata. The budget api has minAvailable with the number 1 and selects the component api; the budget db has maxUnavailable with the number 0 and selects the component db. In api.yaml, terminationGracePeriodSeconds is as deep as containers, and its value is 20."
         examples:
           - call: kubectl get pdb -n busboard
             gives: "api   1   N/A   1 ... db   N/A   0   0"
@@ -638,7 +638,7 @@ chapters:
           - "In the base: an entry busboard-config with three literals written as NAME=value, and an entry web-config whose files list has default.conf. In overlays/prod: three images, each with a name (busboard-api, busboard-feed, busboard-web) and a newTag, the feed's in quotes, and under replicas the name api with a count of 2."
         examples:
           - call: 'kubectl kustomize overlays/prod | grep -E "image:|busboard-config"'
-            gives: "name: busboard-config-g97g2bb497 ... image: busboard-api:1.3.0"
+            gives: "name: busboard-config-fd86b5h85c ... image: busboard-api:1.3.0"
       - id: apply_prod
         title: a setting that rolls out by itself
         xp: 15

@@ -392,7 +392,10 @@ The usual slips:
   state resources for all of its containers together (since Kubernetes 1.34). Then the LimitRange gives the container its
   defaults, they do not fit under the pod's numbers, and the new pod is refused.
 - **A rollout that never finishes**: `kubectl events -n busboard --types=Warning` says why. `must be greater than or equal
-  to aggregate container requests` is the slip above. `exceeded quota` means that the quota has no room for the new pod.
+  to aggregate container requests` is the slip above. `exceeded quota` means that the quota has no room for the new pod. Often one
+  pod takes all of it: `cpu: 50` asks for 50 cores, where `50m` was meant. That pod stays `Pending` for ever, and the quota counts
+  it, even after you have corrected the file. Delete that pod, then start the others again:
+  `kubectl rollout restart deployment -n busboard`.
 - **`db-0` is Burstable**: its CPU limit is missing, or a limit differs from its request.
 
 Press **Check**.
@@ -565,6 +568,10 @@ container.
 If the loop above prints "not yet" twenty times, the resize has not arrived: `kubectl events -n ch11 --for pod/hog` shows
 `ResizeStarted` and `ResizeCompleted` when it has. If you deleted the hog by accident, `sh /lab/setup/11-resources.sh`
 plants a fresh one.
+
+Did you give it more than 256 MiB first, and want to go back? This cluster can make a memory limit larger while the container
+runs, and not smaller: the events then show `ResizeError` and `cannot decrease memory limits`. Plant a fresh hog with the same
+script, wait until it has restarted once, and give that one 256 MiB.
 
 Press **Check**.
 :::

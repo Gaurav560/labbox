@@ -298,6 +298,8 @@ The usual slips:
 
 - **`PHASE` stays empty, and the log names `busroutes`**: is the group `busboard.io` in your rule, and not the core group?
 - **`busroutes/status`** in a Forbidden message: the second row of the table. A right on `busroutes` does not include it.
+- **`PHASE` says `Synced`, and Check still misses a right**: the word stands in the route since the last time that everything worked.
+  The log, and Check, tell you about now.
 - **`unknown field "roleRef"`** for the ClusterRole: the line with `---` in front of it is missing, so kubectl reads two objects as one.
 
 Press **Check**. It deletes `busroute-7`, adds a route of its own, and removes it again.

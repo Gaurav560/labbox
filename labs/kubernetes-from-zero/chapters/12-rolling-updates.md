@@ -44,6 +44,9 @@ busboard-api:1.1.0 179MB
 Both versions are on the machine now, and nothing in the cluster has changed: an image is only a file until a manifest names
 it. (The API's tests are a stage of their own in the Dockerfile. To run them:
 `docker build --target test /workspace/12-rolling-updates/api-1.2.0`.)
+
+Chapter 0's `build.sh` cannot do this job. It always builds from `busboard/api`, which is the source of 1.1.0: with
+`build.sh api 1.2.0` you would get the old program with a new number on it.
 :::
 
 :::step{type=concept title="How a rolling update moves"}
@@ -203,7 +206,7 @@ up again.
    the same pause added for its nginx.)
 
 ```bash run
-cd /workspace/12-rolling-updates && kubectl apply -f k8s/web.yaml -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard && curl -s 127.0.0.1:30081/version; echo
+cd /workspace/12-rolling-updates && kubectl apply -f k8s/web.yaml -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard && sleep 2 && curl -s 127.0.0.1:30081/version; echo
 ```
 
 ```text
@@ -223,7 +226,11 @@ deployment "api" successfully rolled out
 {"version":"1.2.0"}
 ```
 
-The waiting lines repeat while each new pod serves its 5 seconds. The versions that went before are kept:
+The waiting lines repeat while each new pod serves its 5 seconds. Why `sleep 2` once more? The pods that this update stopped
+were made before the pause existed, so they went without it, and a request in that second could still be lost. From the next
+update on, every pod knows the pause.
+
+The versions that went before are kept:
 
 ```bash run
 kubectl rollout history deployment/api -n busboard; kubectl get rs -n busboard -l app.kubernetes.io/component=api
@@ -291,7 +298,8 @@ What the asking pod saw:
 
 The usual slips:
 
-- **`unknown field "spec.maxSurge"`**: `maxSurge` and `maxUnavailable` stand below `strategy`, `rollingUpdate`.
+- **`unknown field "spec.maxSurge"`**, at the end of a very long message: `maxSurge` and `maxUnavailable` stand below
+  `strategy`, `rollingUpdate`.
 - **`ErrImageNeverPull`** in `kubectl get pods`: the image `busboard-api:1.2.0` is not on this machine yet. Build it (the
   first step of this chapter).
 - **`unknown field "spec.template.spec.lifecycle"`**: `lifecycle` belongs into the container, at the depth of `image`.
@@ -425,8 +433,8 @@ Your numbers depend on how often you restarted the API. Read the end of the list
 again. Its old number is gone, because the same ReplicaSet was taken up again under a new one. In the second table, the ReplicaSet
 with `cache-v2` still exists, with 0 pods. It does nothing, and it tells you tomorrow what exactly was tried tonight.
 
-(No ReplicaSet with `cache-v2` in the list? Then the hotfix was never pushed: run the first block of "A bad hotfix", and take
-it back after that.)
+(No ReplicaSet with `cache-v2` in the list? Then the hotfix was never pushed, or five newer versions have come after it: run
+the first block of "A bad hotfix", and take it back after that.)
 
 Press **Check**.
 :::
@@ -446,10 +454,11 @@ The undo brought back what the file says. (No output at all from `diff` means: n
 
 There is a second way to take such a change back, and it starts from the file. `kubectl apply` would not have helped here: it
 removes only what an earlier version of **the file** had put there, and the variable `REDIS_URL` never stood in it.
-`kubectl replace` is stricter. It makes the object exactly what the file says, and whatever the file does not mention goes:
+`kubectl replace` is stricter. It makes the object exactly what the file says, and whatever the file does not mention goes.
+(`--save-config` leaves the note that the next `apply` compares with. Without it, `apply` would warn, as in chapter 8.)
 
 ```bash run
-cd /workspace/12-rolling-updates && kubectl replace -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard
+cd /workspace/12-rolling-updates && kubectl replace --save-config -f k8s/api.yaml && kubectl rollout status deployment/api -n busboard
 ```
 
 ```text

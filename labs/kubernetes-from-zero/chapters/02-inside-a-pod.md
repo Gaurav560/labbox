@@ -33,7 +33,7 @@ feed-bare   0/1     Error    2 (20s ago)   25s
 ```
 
 (`kubectl run` makes a one-container pod from the command line: handy for experiments, never for anything you keep.)
-Two restarts in 25 seconds, and between attempts the status says `Error`, then `CrashLoopBackOff`. The program's own
+One or two restarts in 25 seconds, and between attempts the status says `Error`, then `CrashLoopBackOff`. The program's own
 words are in its log:
 
 ```bash run
@@ -177,11 +177,12 @@ every two seconds, without publishing anything. `Running` only means the process
 Apply the prototype as it is:
 
 ```bash run
-cd /workspace/02-inside-a-pod && kubectl apply -f k8s/feed-proto.yaml; sleep 12; kubectl get pod feed-proto -n busboard
+cd /workspace/02-inside-a-pod && kubectl apply -f k8s/feed-proto.yaml && kubectl wait --for=condition=Ready pod/feed-proto -n busboard --timeout=60s && sleep 6; kubectl get pod feed-proto -n busboard
 ```
 
 ```text
 pod/feed-proto created
+pod/feed-proto condition met
 NAME         READY   STATUS    RESTARTS   AGE
 feed-proto   1/1     Running   0          12s
 ```
@@ -205,7 +206,7 @@ this pod's network.
 Why does the token go to `/etc/feed`, and not to `/run/secrets` where the Docker course kept it? Because Kubernetes
 already uses that folder: it mounts every pod's **service account token** (the pod's own identity for the API, chapter
 16) at `/var/run/secrets/kubernetes.io/serviceaccount`, and `/var/run` is `/run`. When this course was written with
-the token at `/run/secrets`, read-only, the container could not even be created:
+the token at `/run/secrets`, read-only, the container could not even start:
 
 ```text
 error mounting "/var/lib/kubelet/pods/02680d58-.../volumes/kubernetes.io~projected/kube-api-access-vl82d" to rootfs at "/var/run/secrets/kubernetes.io/serviceaccount": ... make mountpoint "/var/run/secrets/kubernetes.io/serviceaccount": mkdirat ... read-only file system
@@ -215,8 +216,9 @@ So the feed reads its token wherever `FEED_TOKEN_FILE` says, and the manifest sa
 :::
 
 :::step{type=task task=feed_pod title="Your turn: Redis as a sidecar" file="02-inside-a-pod/k8s/feed-proto.yaml" line="25-26"}
-1. In `02-inside-a-pod/k8s/feed-proto.yaml`, replace the TODO with a second entry in the list `initContainers`: a
-   sidecar named `cache` that runs the image `redis:8.12-alpine`. It must start before the feed and stay up beside it.
+1. In `02-inside-a-pod/k8s/feed-proto.yaml`, replace the TODO with a second entry in the list `initContainers`, after
+   `render-config`: a sidecar named `cache` that runs the image `redis:8.12-alpine`. It must start before the feed and stay up
+   beside it.
 2. Most of a pod cannot change once it exists, so delete the old one, then apply and wait:
 
 ```bash run

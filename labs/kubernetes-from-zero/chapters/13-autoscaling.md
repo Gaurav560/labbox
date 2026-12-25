@@ -122,7 +122,9 @@ The usual slips:
 
 - **`unknown field "spec.targetCPUUtilizationPercentage"`**: that is the older API, `autoscaling/v1`. `autoscaling/v2` has the
   list `metrics`.
-- **`cpu: <unknown>/60%` that does not go away**: the step "An autoscaler that sees nothing", further down, is about that.
+- **`cpu: <unknown>/60%` that does not go away**: are there two autoscalers for the API, one of them from a try under another name?
+  `kubectl get hpa -n busboard` lists them. The cluster lets neither of the two work, so delete the wrong one. The other cause, a missing
+  request, is the subject of the step "An autoscaler that sees nothing", further down.
 
 Press **Check**.
 :::

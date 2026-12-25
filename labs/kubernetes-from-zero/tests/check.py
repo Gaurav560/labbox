@@ -8,6 +8,7 @@ matters" message when the task passes and raises common.Fail(message, expected, 
 import importlib
 import json
 import os
+import signal
 import sys
 import traceback
 
@@ -46,16 +47,28 @@ CHAPTERS = {
 }
 
 
+# Tasks without a manifest of their own: whether the chapter's files are applied is no help with them.
+NO_MANIFEST = {"kill_and_pause", "cluster_facts", "hog_resize"}
+
+
+def words(x) -> str:
+    """A list or a dict as a learner would write it down, without Python's brackets and quotes."""
+    if isinstance(x, dict):
+        return ", ".join(f"{k}: {words(v)}" for k, v in x.items()) or "nothing"
+    return (", ".join(map(words, x)) or "nothing") if isinstance(x, (list, tuple, set)) else str(x)
+
+
 def emit(task: str, passed: bool, message: str, expected=None, actual=None) -> None:
     r = {"task": task, "passed": passed, "message": message}
     if expected is not None:
-        r["expected"] = str(expected)
+        r["expected"] = words(expected)
     if actual is not None:
-        r["actual"] = str(actual)
+        r["actual"] = words(actual)
     print("@@RESULT " + json.dumps(r), flush=True)
 
 
 def main() -> None:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))      # out of time: the checks still take their own pods, Jobs and files away (`finally`)
     only = os.environ.get("LABBOX_CHAPTER") or None
     for number, (chapter, (module, folder, tasks)) in enumerate(CHAPTERS.items()):
         if only and chapter != only:
@@ -77,7 +90,8 @@ def main() -> None:
                 msg = getattr(mod, t)(here)
                 emit(t, True, msg)
             except Fail as f:
-                emit(t, False, f.message + ("" if "apply" in f.message.lower() else unapplied(here)), f.expected, f.actual)
+                files = "" if t in NO_MANIFEST else unapplied(here, t, only_refused="apply" in f.message.lower())
+                emit(t, False, f.message + files, f.expected, f.actual)
             except Exception as e:
                 traceback.print_exc()
                 emit(t, False, f"The check stopped with an error it did not expect: {type(e).__name__}: {e}")

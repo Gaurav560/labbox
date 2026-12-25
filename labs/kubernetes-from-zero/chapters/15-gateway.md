@@ -23,11 +23,11 @@ Ingress, and split the API's traffic 90/10 with a canary, using nothing but two 
 :::
 
 :::step{type=concept title="Three objects, three owners"}
-Since 1924, visitors who arrive in Mumbai by boat come ashore at one arch, the Gateway of India, and go on into the city from
-there. A cluster's gateway is that arch: one front door, through which every outside request enters and is sent on its way.
+The Gateway of India in Mumbai was finished in 1924. Important guests who came by ship stepped ashore there, and entered the city
+through its arch. A cluster's gateway is that arch: one front door, through which every outside request enters and is sent on its way.
 
 :::photo{src="/lesson-images/kubernetes/gateway-of-india.webp" alt="The Gateway of India in Mumbai, a large basalt arch with four turrets, with a crowd of visitors on the plaza in front of it under a blue sky" credit="A.Savin" license="Free Art License" source="https://commons.wikimedia.org/wiki/File%3AMumbai_03-2016_30_Gateway_of_India.jpg"}
-The Gateway of India, Mumbai: one front door for everyone arriving.
+The Gateway of India, Mumbai: the city's front door to the sea.
 :::
 
 The Gateway API splits the old Ingress into three kinds of object, because three different people own them:
@@ -84,8 +84,9 @@ Passengers reach Traefik on port 80 of the node. Which port should the listener 
 - [ ] Any free port, because the GatewayClass picks the real one
 - [x] The port on which Traefik's program itself listens
 :::explain
-A Gateway describes ports of the gateway program. The passengers' port 80 belongs to the Service in front of it, which passes
-the connection on to another port. The next step shows which one that is.
+Traefik compares the port of a listener with the ports on which its own program listens. The passengers' port 80 belongs to the
+Service in front of it, which passes the connection on to another port. The next step shows which one that is. (Other gateway
+programs have other rules: with many of them, port 80 is the right answer.)
 :::
 :::
 
@@ -110,10 +111,10 @@ gateway.gateway.networking.k8s.io "try-80" deleted from busboard namespace
 gateway.gateway.networking.k8s.io "try-8000" deleted from busboard namespace
 ```
 
-A Gateway's ports are the **gateway program's** ports, and each controller has its own rule for them. Traefik serves a
-listener only when one of its **entry points** (the ports on which it listens) has the same number. Its entry point for plain
-HTTP is 8000, and the Service passes port 80 on to it. Other controllers make other choices (Envoy Gateway makes a new Service
-for each Gateway, with your ports), so read the guide of your controller once.
+Each controller has its own rule for the port of a listener. Traefik serves a listener only when one of its **entry points** (the
+ports on which its program listens) has the same number. Its entry point for plain HTTP is 8000, and the Service passes port 80 on
+to it. With many other controllers you write the port that the outside uses, so 80. Envoy Gateway, for example, makes a new Service
+for each Gateway, with your ports. So read the guide of your controller once.
 
 The good news is in the output: the Gateway API reports such problems in plain words, on the object itself.
 
@@ -202,8 +203,8 @@ The usual slips:
 
 - **`Accepted=False` or `Programmed=False`** on the Gateway: the listener names a port that is none of Traefik's entry points.
 - **`ResolvedRefs=False`** on the route: a backend's name or port is not one that the Services have. The message says which.
-- **`/` answers and `/api/arrivals` is a page**, not JSON: the rule for `/api` is missing or misspelt, so the request went to
-  `web`.
+- **Everything answers, and Check still misses the rule for `/api`**: the rule is not there, or its path is misspelt. The request
+  goes to `web` then, and nginx passes it on to the API, as in chapter 8. It works, and takes the longer way.
 
 Press **Check**.
 :::
@@ -214,7 +215,7 @@ Every route reports two conditions for each Gateway it belongs to: **Accepted** 
 exist, and leaves your file alone:
 
 ```bash run
-cd /workspace/15-gateway && sed "s/name: web$/name: webb/" k8s/route.yaml | kubectl apply -f - && sleep 3; kubectl get httproute board -n busboard -o jsonpath="{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}: {.message}{'\n'}{end}"; curl -s -o /dev/null -w "/ -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/; curl -s -o /dev/null -w "/api/arrivals -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals
+cd /workspace/15-gateway && sed "s/name: web\b/name: webb/" k8s/route.yaml | kubectl apply -f - && sleep 3; kubectl get httproute board -n busboard -o jsonpath="{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}: {.message}{'\n'}{end}"; curl -s -o /dev/null -w "/ -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/; curl -s -o /dev/null -w "/api/arrivals -> %{http_code}\n" -H "Host: board.varunpur.local" 127.0.0.1/api/arrivals
 ```
 
 ```text

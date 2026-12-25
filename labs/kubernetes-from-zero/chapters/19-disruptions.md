@@ -284,16 +284,17 @@ spec:
 Give your node the first label, and no node the second:
 
 ```bash run
-kubectl label node lab disk=ssd && kubectl apply -f /workspace/19-disruptions/practice/pickers.yaml && sleep 6; kubectl get pods wants-ssd wants-tape -n default; kubectl describe pod wants-tape -n default | tail -1
+kubectl label node lab disk=ssd && kubectl apply -f /workspace/19-disruptions/practice/pickers.yaml && kubectl wait --for=condition=Ready pod/wants-ssd -n default --timeout=60s; kubectl get pods wants-ssd wants-tape -n default; kubectl describe pod wants-tape -n default | tail -1
 ```
 
 ```text
 node/lab labeled
 pod/wants-ssd created
 pod/wants-tape created
+pod/wants-ssd condition met
 NAME         READY   STATUS    RESTARTS   AGE
-wants-ssd    1/1     Running   0          6s
-wants-tape   0/1     Pending   0          6s
+wants-ssd    1/1     Running   0          7s
+wants-tape   0/1     Pending   0          7s
   Warning  FailedScheduling  6s    default-scheduler  0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
 ```
 
@@ -301,11 +302,12 @@ One runs. The other is **Pending**, and will be until some node has that label. 
 pod`: `didn't match Pod's node affinity/selector`. Now give the node a tape drive instead of the SSD, as far as labels go:
 
 ```bash run
-kubectl label node lab disk=tape --overwrite && sleep 6; kubectl get pods wants-ssd wants-tape -n default; kubectl delete -f /workspace/19-disruptions/practice/pickers.yaml --grace-period=1; kubectl label node lab disk-
+kubectl label node lab disk=tape --overwrite && kubectl wait --for=condition=Ready pod/wants-tape -n default --timeout=60s; kubectl get pods wants-ssd wants-tape -n default; kubectl delete -f /workspace/19-disruptions/practice/pickers.yaml --grace-period=1; kubectl label node lab disk-
 ```
 
 ```text
 node/lab labeled
+pod/wants-tape condition met
 NAME         READY   STATUS    RESTARTS   AGE
 wants-ssd    1/1     Running   0          12s
 wants-tape   1/1     Running   0          12s
@@ -331,16 +333,17 @@ spec:
 Taint your node, and let them knock:
 
 ```bash run
-kubectl taint nodes lab maintenance=planned:NoSchedule && kubectl apply -f /workspace/19-disruptions/practice/visitors.yaml && sleep 8; kubectl get pods visitor cleaner -n default; kubectl get pod visitor -n default -o jsonpath="{.status.conditions[?(@.type=='PodScheduled')].message}{'\n'}"
+kubectl taint nodes lab maintenance=planned:NoSchedule && kubectl apply -f /workspace/19-disruptions/practice/visitors.yaml && kubectl wait --for=condition=Ready pod/cleaner -n default --timeout=60s; kubectl get pods visitor cleaner -n default; kubectl get pod visitor -n default -o jsonpath="{.status.conditions[?(@.type=='PodScheduled')].message}{'\n'}"
 ```
 
 ```text
 node/lab tainted
 pod/visitor created
 pod/cleaner created
+pod/cleaner condition met
 NAME      READY   STATUS    RESTARTS   AGE
-visitor   0/1     Pending   0          8s
-cleaner   1/1     Running   0          8s
+visitor   0/1     Pending   0          3s
+cleaner   1/1     Running   0          3s
 0/1 nodes are available: 1 node(s) had untolerated taint(s). preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
 ```
 
@@ -351,14 +354,15 @@ away, too.) A drain closes a node in the same way: it puts a taint on it.
 Take the taint away again, with a minus at its end:
 
 ```bash run
-kubectl taint nodes lab maintenance=planned:NoSchedule- && sleep 8; kubectl get pods visitor cleaner -n default; kubectl delete -f /workspace/19-disruptions/practice/visitors.yaml --grace-period=1
+kubectl taint nodes lab maintenance=planned:NoSchedule- && kubectl wait --for=condition=Ready pod/visitor -n default --timeout=60s; kubectl get pods visitor cleaner -n default; kubectl delete -f /workspace/19-disruptions/practice/visitors.yaml --grace-period=1
 ```
 
 ```text
 node/lab untainted
+pod/visitor condition met
 NAME      READY   STATUS    RESTARTS   AGE
-visitor   1/1     Running   0          17s
-cleaner   1/1     Running   0          17s
+visitor   1/1     Running   0          9s
+cleaner   1/1     Running   0          9s
 pod "visitor" deleted from default namespace
 pod "cleaner" deleted from default namespace
 ```
@@ -387,7 +391,7 @@ Start it, and look at what it found. Then delete its pod, and see what happens:
 
 ```bash run
 kubectl apply -f /workspace/19-disruptions/practice/log-collector.yaml && kubectl rollout status daemonset/log-collector -n default --timeout=60s; kubectl get daemonset -A; sleep 2; kubectl logs daemonset/log-collector -n default | head -4
-kubectl delete pod -n default -l app=log-collector --grace-period=1; sleep 4; kubectl get pods -n default -l app=log-collector
+kubectl delete pod -n default -l app=log-collector --grace-period=1; sleep 2; kubectl wait --for=condition=Ready pod -n default -l app=log-collector --timeout=60s; kubectl get pods -n default -l app=log-collector
 ```
 
 ```text
@@ -395,15 +399,16 @@ daemonset.apps/log-collector created
 Waiting for daemon set "log-collector" rollout to finish: 0 of 1 updated pods are available...
 daemon set "log-collector" successfully rolled out
 NAMESPACE     NAME                     DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR   AGE
-default       log-collector            1         1         1       1            1           <none>          2s
-kube-system   svclb-traefik-c3796c69   1         1         1       1            1           <none>          15m
+default       log-collector            1         1         1       1            1           <none>          3s
+kube-system   svclb-traefik-73810695   1         1         1       1            1           <none>          3m34s
 lab keeps the logs of these pods:
      10 busboard
-      3 default
+      1 default
       5 kube-system
-pod "log-collector-8t7ws" deleted from default namespace
+pod "log-collector-27hbl" deleted from default namespace
+pod/log-collector-frtml condition met
 NAME                  READY   STATUS    RESTARTS   AGE
-log-collector-lf7hz   1/1     Running   0          4s
+log-collector-frtml   1/1     Running   0          4s
 ```
 
 The collector counts the pods of each namespace that have a folder with logs on this node. (One that was deleted a moment ago can still
@@ -520,6 +525,9 @@ The usual slips:
 
 - **`no PriorityClass with name busboard-critical was found`**: the class has to exist before a pod asks for it. Apply
   `priority.yaml` first.
+- **`may not be changed in an update`**, or `field is immutable`: a PriorityClass keeps its value and its policy for good. Delete it with
+  `kubectl delete priorityclass busboard-critical`, and apply the corrected file. If the database runs with the old number already, make
+  its pod anew: `kubectl rollout restart statefulset/db -n busboard`.
 - **An API pod stays Pending**: the hard rule is still there. Run the `undo` of point 2.
 - **`unknown field "...preferredDuringSchedulingIgnoredDuringExecution[0].labelSelector"`**: in a wish, the selector and the
   `topologyKey` stand one level deeper, in `podAffinityTerm`.

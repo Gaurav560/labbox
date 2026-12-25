@@ -223,6 +223,8 @@ kubectl get pod api-solo -o jsonpath="{.spec.containers[0].image}  {.status.cont
 busboard-api:1.1.0  docker://sha256:cccd578409f94d2f60ac187bed046b18796d3c3c90ee0335693ab30e21a0086b
 ```
 
+(Your long number may be another one. It names one exact build of the image.)
+
 A thermostat is the oldest controller in most homes. You set a temperature (the spec); it measures the room (the
 status); when they differ, it switches the heating on or off, and then it measures again, for ever.
 
@@ -446,8 +448,8 @@ The usual slips:
   `metadata`, two spaces further in than the word `labels:`.
 - **The new pod is in `default` too**: the line `namespace: busboard` is missing under `metadata`.
 
-Press **Check**. It also checks the pod was applied rather than created (the API server records which tool last
-changed each field: `kubectl get pod api-solo -n busboard -o yaml --show-managed-fields`).
+Press **Check**. It also looks whether the pod was applied rather than created: `apply` leaves its copy of your file on
+the object (`kubectl get pod api-solo -n busboard -o yaml` shows it under `annotations`).
 :::
 
 :::step{type=concept title="Asking the cluster anything"}

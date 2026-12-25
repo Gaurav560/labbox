@@ -23,6 +23,7 @@ spec:
             - sh
             - -c
             - |
+              set -e
               f=$(ls -1t /backups/*.dump | head -1)
               echo "restoring $f"
               dropdb --if-exists busboard_restore
