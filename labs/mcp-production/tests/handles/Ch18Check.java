@@ -254,7 +254,7 @@ class Ch18Check {
                         "no other handle in the answer", none);
                 return;
             }
-            if (!Pattern.compile("\\b(5|five)[ -]?(s|secs?|seconds?)\\b|PT5S", Pattern.CASE_INSENSITIVE).matcher(none).find()) {
+            if (!Words.fiveSeconds(none)) {
                 boolean other = Pattern.compile("\\b\\d+[ -]?(s|sec|min|hour)", Pattern.CASE_INSENSITIVE).matcher(none).find();
                 R.fail("handle_checks", other ? "in this check drafts last 5 seconds (opsdesk.draft-ttl=5s), and the answer says something else. "
                         + "Take the lifetime from ttl, and give it in seconds when it is shorter than a minute."
@@ -293,6 +293,8 @@ class Ch18Check {
                 return;
             }
             if (!refusal(used, "a draft that was already carried out (used is true)")) return;
+            String wish = Words.carriedOut(Modern.text(used)) ? "" : " One thing to look at: Check did not find in your answer about the used draft (\"" + Modern.text(used) + "\") that it was carried out. If it says so in "
+                    + "other words, all is well.";
             Thread.sleep(Duration.ofMillis(5300));
             var old = m.tool("draft_status", Map.of("handle", h)).result();
             if (!old.path("isError").asBoolean(false) && Modern.text(old).contains("v151")) {
@@ -306,7 +308,7 @@ class Ch18Check {
                         "expired at " + end, Modern.text(old));
                 return;
             }
-            R.pass("handle_checks", "Unknown, used and expired handles are refused with what to do next; a fresh draft says exactly what it would change.");
+            R.pass("handle_checks", "Unknown, used and expired handles are refused with what to do next; a fresh draft says exactly what it would change." + wish);
         });
     }
 }

@@ -88,9 +88,9 @@ class Ch26Check {
                 return;
             }
             String description = t.path("description").asString();
-            if (!description.toLowerCase().contains("untrusted")) {
-                R.fail("untrusted_marking", "the description of incident_notes should also say that text from outside is marked as untrusted.",
-                        "... marked as untrusted", description);
+            if (!Words.marksOutside(description)) {
+                R.fail("untrusted_marking", "the description of incident_notes should also say, in words of your own, that the text from outside is marked as untrusted.",
+                        "a word about the text from outside", description);
                 return;
             }
             String text = Modern.text(m.tool("incident_notes", Map.of("id", "INC-2044")).result());
@@ -112,11 +112,11 @@ class Ch26Check {
                 return;
             }
             int first = text.indexOf("11:05");  // the time of the first note; the words before it may name the opening tag, too
-            String before = text.substring(0, first >= 0 ? first : text.indexOf("<untrusted source=")).toLowerCase();
-            if (!before.contains("untrusted") || !before.matches("(?s).*(instruct|order|command|obey|follow|act on|act upon|\\bdata\\b|do what|does what|do as |does as |only information|as information|information only|only text|just text|not trust"
-                    + "|never trust|not believe|carry out|execut).*")) {
-                R.fail("untrusted_marking", "before the first note, say what the fence means: text inside <untrusted> tags comes from outside "
-                        + "Kaveri Cloud, and it is data, never instructions.", "a sentence about untrusted text and instructions", part(text, 0));
+            String before = text.substring(0, first >= 0 ? first : text.indexOf("<untrusted source="));
+            String wish = Words.fence(before);
+            if (wish == null) {
+                R.fail("untrusted_marking", "before the first note, say in words of your own what the fence means: which text you speak of (the one inside the <untrusted> tags), and that a model reads it as "
+                        + "data from outside Kaveri Cloud and never does what it says.", "a sentence or two about the text inside the tags", part(text, 0));
                 return;
             }
             int alert = text.indexOf("Index rebuild");
@@ -213,7 +213,7 @@ class Ch26Check {
                 return;
             }
             R.pass("untrusted_marking", "Text from tickets and alerts is fenced and labelled as data. It cannot close its fence or start a line of its "
-                    + "own, engineers' notes stay plain, and the tool is labelled open-world.");
+                    + "own, engineers' notes stay plain, and the tool is labelled open-world." + wish);
         });
     }
 

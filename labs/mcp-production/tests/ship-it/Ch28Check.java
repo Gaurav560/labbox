@@ -24,10 +24,6 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 class Ch28Check {
 
-    /** Ways to say that a name is the old one. */
-    static final Pattern OLD = Pattern.compile("(?i)\\b(deprecated|obsolete|outdated|legacy|retired|superseded|replaced|renamed|no longer|any ?more|is old"
-            + "|(be|is|gets) removed|(old|older|former|previous) (name|tool)|new name|now called|go(es)? away)\\b");
-
     static final int PORT = Ports.free();
     static final FakeAuth AUTH = new FakeAuth();
 
@@ -317,14 +313,15 @@ class Ch28Check {
                         + "only the name did.", ABOUT, dNew.isEmpty() ? "(nothing)" : dNew);
                 return;
             }
-            // The first sentence is the one that a person and a model read first. Any word for "old" will do there.
-            if (!OLD.matcher(d.split("(?<=[.;:!])\\s", 2)[0]).find()) {
+            // The first sentence is the one that a person and a model read first. Any words for "old" will do there.
+            String wish = Words.old(d);
+            if (wish == null) {
                 R.fail("deprecated_alias", "a model or a person who looks at get_incident cannot see at once that this is the old name. Its description should begin with "
                         + "that, for example with the word Deprecated.", "Deprecated: ...", d.isEmpty() ? "(nothing)" : d);
                 return;
             }
-            if (!d.contains("incident_details") || !d.contains("2.0.0")) {
-                R.fail("deprecated_alias", "get_incident's description says that it is old, but not " + (d.contains("incident_details") ? "until when it works."
+            if (!d.toLowerCase().contains("incident_details") || !Words.untilTwo(d)) {
+                R.fail("deprecated_alias", "get_incident's description says that it is old, but not " + (d.toLowerCase().contains("incident_details") ? "until when it works."
                         : "what to use instead.") + " It names the new tool and the release in which the old name goes.", "incident_details and 2.0.0", d);
                 return;
             }
@@ -370,7 +367,7 @@ class Ch28Check {
                 return;
             }
             R.pass("deprecated_alias", "incident_details is the new name. get_incident still gives the same answers, and says what to use instead and until when. Opsdesk "
-                    + "announces 1.1.0.");
+                    + "announces 1.1.0." + wish);
         });
     }
 }

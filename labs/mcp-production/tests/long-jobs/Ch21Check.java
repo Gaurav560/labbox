@@ -78,17 +78,6 @@ class Ch21Check {
     @Autowired
     JobStore jobs;
 
-    /** Does this answer say how long an export of 4 hours takes, about? 2 seconds, 2000 ms, PT2S, half a second for each hour. */
-    static boolean twoSeconds(String text) {
-        if (Pattern.compile("(?i)half a second|\\b0[.,]5|\\btwo\\b|\\bthree seconds").matcher(text).find()) return true;
-        Matcher m = Pattern.compile("(?i)(\\d+(?:[.,]\\d+)?)\\s*(ms|milli\\w*|s|sec\\w*)\\b").matcher(text);
-        while (m.find()) {
-            double seconds = Double.parseDouble(m.group(1).replace(',', '.')) / (m.group(2).toLowerCase().startsWith("m") ? 1000 : 1);
-            if (seconds >= 1.5 && seconds <= 3.5) return true;
-        }
-        return false;
-    }
-
     static String id(String text) {
         Matcher m = JOB.matcher(text);
         return m.find() ? m.group(1) : null;
@@ -136,8 +125,9 @@ class Ch21Check {
                 return;
             }
             String told = text.replace(id, "").replaceAll("(?i)\\b(4|24)[ -]hours?\\b", "");
-            if (!told.contains("job_status") || !twoSeconds(told)) {
-                R.fail("job_handle", !told.contains("job_status") ? "the answer gives the id, and not what to do with it. Say that job_status tells how the job is going."
+            boolean follow = told.toLowerCase().contains("job_status");
+            if (!follow || !Words.twoSeconds(told)) {
+                R.fail("job_handle", !follow ? "the answer gives the id, and not what to do with it. Say that job_status tells how the job is going."
                         : "the answer should also say about how long the export will take, so that the model does not ask every second: half a second for each hour, here 2 seconds.",
                         "... about 2 seconds. Ask job_status with this id ...", text);
                 return;
@@ -310,15 +300,17 @@ class Ch21Check {
                 return;
             }
             String promise = Modern.text(c.result());
-            if (!Pattern.compile("(?i)hour|job_status|next|soon|shortly|moment|current|before").matcher(promise).find()) {
-                R.fail("job_cancel", "cancel_job sounds as if the job were over, and at that moment it is still reading an hour of logs. In its last hour it does not stop at all. Say that it stops before "
-                        + "its next hour, and that job_status tells how it ended.", "it stops before its next hour", promise);
+            if (!Words.stopsLater(promise)) {
+                R.fail("job_cancel", "whoever reads your answer cannot know that the job is still at work: it first reads the hour of logs that it has begun, and in its last hour it does not stop at all. Say when it "
+                        + "stops, before its next hour, and that job_status tells how it ended.", "it stops before its next hour", promise);
                 return;
             }
             int then = READ.get();
             var again = m.tool("cancel_job", Map.of("id", id)).result();
-            if (!Modern.text(again).toLowerCase().contains("already")) {
-                R.fail("job_cancel", "cancelling a finished job should change nothing and say it already finished.", "already cancelled ...", Modern.text(again));
+            String wish = Words.overBefore(Modern.text(again));
+            if (wish == null) {
+                R.fail("job_cancel", "this job was over when cancel_job was called a second time, and the answer reads as if it stopped only now. Cancelling a finished job changes nothing: say that it is completed, "
+                        + "cancelled or failed already.", "already cancelled ...", Modern.text(again));
                 return;
             }
             // Time for three more hours of logs: the word "cancelled" alone stops nothing. (One hour may still have been on its way.)
@@ -353,7 +345,7 @@ class Ch21Check {
                 return;
             }
             R.pass("job_cancel", "A 24-hour export was cancelled while working (\"" + last + "\"), a second cancel changed nothing, and the "
-                    + "finished job expired after its time.");
+                    + "finished job expired after its time." + wish);
         });
     }
 }
