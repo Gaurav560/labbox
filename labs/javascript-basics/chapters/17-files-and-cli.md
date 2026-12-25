@@ -199,14 +199,18 @@ Items 0 and 1 are node and the file; `argv[2]` is `june.csv`, `argv[3]` is `--to
 :::
 
 :::step{type=task task=playlist_cli title="Your turn: the playlist tool"}
-Open `cli.js` and make it a real tool:
+Now Mixtape gets a tool that anybody can use, without opening one of your files. When `cli.js` is finished, it behaves
+like this:
 
-- `node cli.js playlist.csv` prints two lines: how many songs and their total length, then the longest song. The seconds
-  of the length always have two digits, `3:05` and not `3:5`: `padStart` (chapters 7 and 13) does that;
-- a playlist with no songs prints only the first line, `0 songs, 0:00 in all`, because it has no longest song;
-- with no file name, it prints a usage line with `console.error` and exits with code **2**;
-- with a missing file, it prints `File not found: <the path>` with `console.error` (no stack trace) and exits with
-  code **1**.
+| What people type | What they see | Exit code |
+|---|---|---|
+| `node cli.js playlist.csv` | two lines: how many songs, and how long they are together. Then the longest one | 0 |
+| a playlist without a single song | only the first line, `0 songs, 0:00 in all` | 0 |
+| `node cli.js`, and no file name | one line that says how to use the tool | 2 |
+| `node cli.js missing.csv`, and there is no such file | `File not found: missing.csv`, and no stack trace | 1 |
+| the name of a folder | Node's own error. The folder is there, so "File not found" would be a lie | not 0 |
+
+This is the first row of the table, to the letter:
 
 ```bash run
 cd /workspace/17-files-and-cli && node cli.js playlist.csv; echo "exit $?"
@@ -218,15 +222,12 @@ Longest: Slow Sunday
 exit 0
 ```
 
-`readPlaylist` throws an error whose `error.code` is `"ENOENT"` when the file is missing: catch that one, and let any
-other error go on (`throw error;`), as chapter 14 advised. When someone types the name of a folder, for example, the
-code is `"EISDIR"`, and "File not found" would be a lie. Then try the other two cases:
+The seconds always have two digits: three minutes and five seconds are `3:05`. And what a tool says about a problem goes
+to standard error, and only there. The two rows with a problem look like this in the terminal:
 
 ```bash run
 cd /workspace/17-files-and-cli && node cli.js missing.csv; echo "exit $?"; node cli.js; echo "exit $?"
 ```
-
-A finished tool prints (we ran one):
 
 ```text
 File not found: missing.csv
@@ -235,10 +236,12 @@ Usage: node cli.js <playlist.csv>
 exit 2
 ```
 
-Your usage line may say it in your own words; it only has to go to `console.error`. Then press **Check**.
+(The line about the use may have other words in yours.) For the last row, type `node cli.js .`: the dot stands for the
+folder that you are in.
 
-The usual slip, tried against the real check: printing `File not found` with `console.log`. On screen it looks
-identical, but it went to standard output, and the check reads standard error: it reports `got exit code 1 and ""`.
+Your `readPlaylist` is in `cli.js` already. Everything below it is for you to decide, also the order in which you build
+it. One row of the table after the other is a good way to go. When all five are right, press **Check**. It brings
+playlists of its own.
 :::
 
 :::step{type=concept title="Ask the user, and wait for the answer" file="17-files-and-cli/ask.js" line="11-36"}

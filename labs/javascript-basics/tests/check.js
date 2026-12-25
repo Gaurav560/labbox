@@ -10,7 +10,7 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const { spawnSync } = require("node:child_process");
 
 const W = process.env.LABBOX_WORKSPACE || "/check/workspace";
-const SECONDS_PER_TASK = 12; // two tasks a chapter stay far below the 60 seconds LabBox gives the whole check, also on a busy server
+const SECONDS_PER_TASK = 15; // three tasks a chapter stay below the 60 seconds LabBox gives the whole check, also on a busy server
 
 // ---------- comparing two values ----------
 
@@ -144,6 +144,7 @@ const PASS = {
   common_items: "What both lists share, each once, sorted. A Set makes the question \"is it in there?\" fast, however long the list is.",
   passing: "The marks of 40 or more, in their order, 40 itself included. With filter, that is one readable line.",
   sort_by_length: "Shortest first, ties in alphabetical order, and the caller's array untouched. sort changes the array it is called on, so that matters.",
+  top_artists: "A long list of plays became a short list of names: the times added up, put in order, cut off after n. Nobody showed you the way: you found it.",
   same_tracks: "You compared what the two arrays hold. === alone only asks \"is it the same array?\"",
   id_maker: "Each maker remembers its own count between calls, and no other code can touch it. That is a closure, and JavaScript uses them everywhere.",
   save_playlist: "A playlist turned into JSON text: now it can go into a file, a database or across the internet.",
@@ -248,7 +249,9 @@ function errorTip(e, file) {
   if (noMethod === "includes" && /new Set\(/.test(source)) return "A Set answers that question with has. includes belongs to arrays and texts.";
   if (noMethod === "push" && /new Set\(/.test(source)) return "A Set has add. push belongs to arrays.";
   if (/^(filter|map|sort|toSorted|join|slice)$/.test(noMethod) && /new Set\(/.test(source)) return `${noMethod} belongs to arrays, and a Set is none. Square brackets with three dots in them, [...set], make an array of a Set.`;
+  if (/^(filter|map|sort|toSorted|slice|forEach|reduce)$/.test(noMethod) && /= *\{ *\}/.test(source)) return `${noMethod} belongs to arrays, and an object made with { } is none. Object.entries(...) makes an array of its pairs, a key and its value each (chapter 10).`;
   return /^Assignment to constant variable/.test(says) ? "A const keeps its value. If the value has to change, make the name with let."
+    : /is not iterable/.test(says) && /= *\{ *\}/.test(source) ? "for...of and [...] cannot walk through an object made with { }. Object.entries(...) makes an array of its pairs, a key and its value each (chapter 10)."
     : /is not iterable/.test(says) ? "for...of and [...] walk through a text, an array, a Set or a Map, and this is none of them. For a number, use a for loop with a counter. A method such as toLowerCase has to be called, with ( ), before it gives you anything."
     : /\.length is not a function/.test(says) ? "length is a property, not a method: write it without ( )."
     : /\.toFixed is not a function/.test(says) ? "toFixed belongs to a number, and what stands in front of the dot is a text by now. Call toFixed first, and join the texts after that."
@@ -290,7 +293,7 @@ function silentSlip(fn) {
   if (/\bcase [^:]*:\s*\w+ = [^;]*;\s*(case|default)\b/.test(bare)) return "A case runs on into the next one, until a break stops it. So the last line wins: each case needs a break; at its end.";
   if (/[!=]==? *(Number\.)?NaN\b|\bNaN *[!=]==?/.test(bare)) return "Nothing is ever equal to NaN, not even NaN itself, so that question always gets the same answer. Ask Number.isNaN(...).";
   if (/\b(if|while) *\( *!? *[\w."]+\.indexOf\([^()]*\) *\)/.test(bare)) return "indexOf answers with a position. 0, the first place, counts as false, and -1, not found, counts as true. For a yes or a no, ask includes.";
-  if (/\.(sort|toSorted)\( *\(\w+, *\w+\) *=> *[\w.]+ *[<>]=? *[\w.]+ *\)/.test(bare)) return "A compare function has to give back a number: below 0, 0 or above 0. < and > give only true or false.";
+  if (/\.(sort|toSorted)\( *\(\w+, *\w+\) *=> *[\w.[\]]+ *[<>]=? *[\w.[\]]+ *\)/.test(bare)) return "A compare function has to give back a number: below 0, 0 or above 0. < and > give only true or false.";
   if (/\.(filter|map|flatMap|find|some|every|sort|toSorted|reduce)\(\s*(\([^()]*\)|\w+)\s*=>\s*\{(?![^{}]*\breturn\b)[^{}]*\}/.test(bare)) return "An arrow function with { } needs a return; without the { } it gives its answer back by itself.";
   const again = /([\w.\]]+) *=\+ ?([\w.]+(?:\[[^\]]*\])?)/.exec(bare);
   if (again) return `=+ stores ${again[2]} anew every time, and what was in ${again[1]} is gone. To add it to what is there, the plus stands in front: +=.`;
@@ -978,6 +981,60 @@ const TASKS = {
     m.sortByLength(mine);
     const alias = /\b(?:const|let|var) (\w+) = words;/.exec(code)?.[1];
     if (!same(mine, words)) return fail(task, `the answer is right, but sortByLength changed the array it was given. ${alias ? `${alias} = words makes no copy, only a second name for the same array. ` : ""}sort works on the array itself, so sort a copy: [...words].`, `after the call, still ${show(words)}`, `after the call, ${show(mine)}`);
+    pass(task);
+  } },
+  top_artists: { chapter: "09-array-methods", file: "11-array-methods/year.js", run(task, m) {
+    const code = String(m.topArtists);
+    const played = (...list) => list.map(([artist, title, seconds]) => ({ artist, title, seconds }));
+    // Every known slip gives another answer here: by plays, by a single play, by the alphabet, as they came in, the shortest first.
+    const year = played(["Wild Geese", "Low Tide", 150], ["Tin Drum", "The Long Road", 400], ["Red Kites", "Up There", 120], ["Red Kites", "Up There", 125], ["Wild Geese", "Low Tide", 140], ["Red Kites", "One More Hill", 115]);
+    const tie = played(["Wild Geese", "Low Tide", 200], ["Tin Drum", "Tick", 50], ["Red Kites", "Up There", 120], ["Red Kites", "Home", 80]);
+    const two = played(["Tin Drum", "Tick", 95], ["Red Kites", "Up There", 300]);
+    const totals = (plays) => {
+      const time = new Map();
+      for (const { artist, seconds } of plays) time.set(artist, (time.get(artist) ?? 0) + seconds);
+      return [...time].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1));
+    };
+    const onPlays = (plays, n) => `topArtists(plays, ${n}), on plays of ${[...new Set(plays.map((p) => p.artist))].map((artist) => `${artist} (${plays.filter((p) => p.artist === artist).map((p) => p.seconds).join(" + ")} seconds)`).join(", ")},`;
+    const tip = (plays, n) => (got) => {
+      const ranking = totals(plays), names = ranking.map(([artist]) => artist);
+      if (typeof got === "string") return "That is one text. The task wants an array with the names in it, so leave out join.";
+      if (typeof got === "number") return "The task wants the names of the artists, in an array.";
+      if (isObject(got) && !Array.isArray(got)) return "That is your tally, every artist with a time. The task wants only the names, in an array, the longest time first.";
+      if (!Array.isArray(got)) return "";
+      if (!got.length) return `An empty array is the answer only when nothing was played. Here ${n} names are wanted, the ones with the most time.`;
+      if (got.some((x) => Array.isArray(x))) return "Those are pairs, a name and its time. The task wants the names alone: take only the name out of every pair.";
+      if (got.some((x) => isObject(x))) return "Those are whole objects. The task wants only the names of the artists.";
+      if (got.some((x) => typeof x === "number")) return "Those are the times. The task wants the names that belong to them.";
+      if (n > names.length && got.includes(undefined)) return `There are only ${names.length} artists here, fewer than n. Behind the last one stands nothing, and reading it gives undefined. Stop when no artist is left.`;
+      if (got.includes(undefined) || got.includes("undefined")) return "undefined stands in the answer: something was read that is not there. Every play has the properties artist, title and seconds, all in small letters.";
+      if (got.some((x) => plays.some((p) => p.title === x))) return "title is the name of the song. The task asks for the artists.";
+      if (got.includes("artist") || got.includes("play.artist")) return "With a dot, the property is always called artist. To use the name that a variable holds, write square brackets, as in counts[key] (chapter 10).";
+      const twice = got.find((x, i) => got.indexOf(x) !== i);
+      if (twice) return `${twice} stands there twice, because every play was ranked on its own. Give each artist one total first, and compare those.`;
+      const strange = got.find((x) => !names.includes(x));
+      if (strange !== undefined) return "The names have to come from the plays that the function is given.";
+      if (got.length > n && same(got.slice(0, n), names.slice(0, n))) return "The order is right. n says how many of them to give back: keep only the first ones.";
+      if (got.length === 1 && got[0] === plays[0].artist) return "Only the first play was looked at. Is there a return inside the loop? It ends the function at once.";
+      if (got.length !== Math.min(n, names.length)) return n > names.length ? "There are fewer artists than n here, and then all of them belong in the answer." : `${n} names are wanted here, the ones with the most time.`;
+      if (plays === tie && same([...got].sort(), names.slice(0, n).sort())) return `${names[0]} and ${names[1]} have the same time, 200 seconds, so the alphabet decides, and ${names[0]} stands first. ${/\|\| *\(? *[\w.[\]]+ *[<>] *[\w.[\]]+ *\)?(?! *\?)/.test(code) ? "< and > give only true or false, and a compare function has to give back a number. localeCompare gives you one." : /localeCompare/.test(code) ? "Your code does compare the names, but from Z to A: turn the two round." : "That rule has to stand in your code, too."}`;
+      if (/(\w+\[[\w.]+\]) *(\+=|= *\1 *\+)/.test(code) && !/\?\?|\|\| *0|\bif\b|\?/.test(code)) return "When an artist comes up for the first time, there is no total yet. undefined + a number makes NaN, and NaN cannot be put in order. Start every artist at 0.";
+      const count = (artist) => plays.filter((p) => p.artist === artist).length;
+      if (plays === year && same(got, [...names].sort((x, y) => count(y) - count(x)).slice(0, n))) return "That ranks them by how often they were played. The task asks for the time: a long song counts for more than a short one.";
+      const asText = [...ranking].sort((x, y) => (String(x[1]) < String(y[1]) ? 1 : String(x[1]) > String(y[1]) ? -1 : 0));
+      if (plays !== year && asText[0][0] !== names[0] && got[0] === asText[0][0]) return `Here ${asText[0][0]} stands at the top with only ${asText[0][1]} seconds. That happens when the times are compared as texts: "${asText[0][1]}" comes after "${ranking[0][1]}", as b comes after a. Compare them as numbers.`;
+      if (same(got, [...names].reverse().slice(0, n))) return "The shortest time comes first there. The longest belongs at the top, so the comparison has to be turned round.";
+      return `Added up, the times are ${ranking.map(([artist, time]) => `${artist} ${time}`).join(", ")}. ${plays === year && got[1] === "Wild Geese" ? "So all the plays of an artist belong together, not only one of them." : "The longest comes first."}`;
+    };
+    const none = (got) => (got === undefined || (Array.isArray(got) && !got.length) ? "" : "Nothing was played, so there is no artist to name: [].");
+    if (!cases(task, m, "topArtists", [...[[year, 2], [tie, 2], [two, 5]].map(([plays, n]) => [[plays, n], totals(plays).slice(0, n).map(([artist]) => artist), tip(plays, n), onPlays(plays, n)]),
+      [[[], 3], [], none, undefined, "A year without a single play gives an empty array."]])) return;
+    const mine = structuredClone(year);
+    m.topArtists(mine, 2);
+    if (!same(mine, year)) {
+      const how = mine.length !== year.length ? "there are fewer plays in it" : same(mine.map((p) => p.title), year.map((p) => p.title)) ? "the plays hold other seconds" : "the plays stand in another order";
+      return fail(task, `the answer is right, but topArtists changed the array it was given, and the app still needs it. ${/order/.test(how) ? "sort works on the array itself, so sort an array of your own." : "Keep your totals in an object or an array of your own, and leave the plays alone."}`, "after the call, the array is as it was", `after the call, ${how}`);
+    }
     pass(task);
   } },
 

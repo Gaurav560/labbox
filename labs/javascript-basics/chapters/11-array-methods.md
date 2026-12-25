@@ -18,7 +18,7 @@ methods `filter`, `map`, `reduce`, `find` and `sort`.
 
 :::mission
 Write `passing`, which keeps the marks of 40 or more in one line, and `sortByLength`, which sorts words with a tie rule
-of its own.
+of its own. Then find your own way to a listener's artists of the year.
 :::
 :::
 
@@ -218,6 +218,43 @@ The usual slips, each one tried on a lab machine:
   the line starts with `'fig'`. The check looks at the array afterwards.
 :::
 
+:::step{type=task task=top_artists title="Your turn: the artists of the year"}
+In December, Mixtape has a small present for every listener: the names of the artists they spent the most time with. The
+app has kept a record all year. Every time a song was played, it wrote down one object, such as
+`{ artist: "The Lanes", title: "Neon Lanes", seconds: 198 }`.
+
+Open `year.js` and make `topArtists(plays, n)` give back the names of the `n` artists with the most listening time, the
+longest time first. At the bottom of the file stands a very short year, with six plays:
+
+| Artist | What was played | Time |
+|---|---|---|
+| Blue Umbrella | Paper Boats twice, Rain Intro | 180 + 180 + 40 = 400 seconds |
+| The Lanes | Neon Lanes, Slow Sunday | 198 + 312 = 510 seconds |
+| Monsoon Club | Monsoon Drive | 245 seconds |
+
+So the best two are `["The Lanes", "Blue Umbrella"]`. Blue Umbrella was played more often, but only the time counts.
+
+And this is what happens in the special cases:
+
+| Situation | The answer |
+|---|---|
+| two artists have the same time | the one that comes first in the alphabet stands first |
+| there are fewer artists than `n` | all of them |
+| nothing was played | `[]` |
+
+The array `plays` belongs to the app. After the call, it is just as it was before.
+
+This time you choose the way. Nobody tells you which method to take or where to begin, and there is more than one good
+answer. You have learned everything that it takes, in this chapter and in the ones before it.
+
+```bash run
+cd /workspace/11-array-methods && node year.js
+```
+
+Before you start, it prints `[]`. When it prints `[ 'The Lanes', 'Blue Umbrella' ]`, press **Check**. It brings years of
+its own, with other artists.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which method gives back a single value, not an array?
@@ -273,6 +310,7 @@ You can now:
 - Write arrow functions, and know when they return automatically.
 - Use `filter`, `map`, `find` and `reduce`, and chain them so code reads like a sentence.
 - Sort by your own rule with a compare function and a tie-break, on a copy.
+- Find your own way from a long list of records to a short answer.
 - Explain why `map(parseInt)` gives `[10, NaN, 2]`, and fix it.
 
 :::photo{src="/lesson-images/javascript/js-11-sketch.webp" alt="Sketchnote: Array methods and arrows. filter, map, find and reduce call a small arrow function for every item and build something new; they leave the original array as it was. Flow: the array, filter keeps this one, map says what it becomes, reduce makes one value, the result. Remember: an arrow like n goes to n times 2 returns by itself, with braces you need return; find gives the first match or undefined; map passes item, position and array to your function; sort changes the array, sort a copy and add a tie-break." ai="true"}

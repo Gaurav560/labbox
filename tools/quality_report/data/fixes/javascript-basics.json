@@ -1061,6 +1061,30 @@
    "was": "% 3 was told 'positions start at 0'; a weak test only 'test exactly one hour'",
    "now": "'your code knows only playlists of three songs'; assert.ok with a note, an own copy, test.skip, notEqual, a try around the assert and a missing test are named",
    "kind": "other"
+  },
+  {
+   "where": "chapter 11, new task top_artists",
+   "was": "Its two tasks used one method each, close to the worked example.",
+   "now": "A third task states only the result: the artists with the most listening time of a year. Adding up, putting in order and cutting off come together, and the learner finds the way.",
+   "round": 4
+  },
+  {
+   "where": "chapter 9, the worked example before cart_total",
+   "was": "The example was the answer with other names (totalSeconds).",
+   "now": "Another problem now (likedTitles), with real output.",
+   "round": 4
+  },
+  {
+   "where": "chapter 16, fetch_all",
+   "was": "The text named Promise.all and the steps.",
+   "now": "The text says how long it may take and in which order the prices come; the way moved into the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 17, playlist_cli",
+   "was": "The text named every call.",
+   "now": "A table of what people type, what they see and the exit code; the way moved into the hints.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1184,5 +1208,8 @@
   "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, at the end)",
   "cmds": "03-decisions, 06-arrays, 09-array-methods, closures, modules-and-json, 11-classes: 41 commands; shown output lines matched 84/88 = 95%; the rest is meant so (a shuffle by chance, scope.js and length.mjs that stop with an error on purpose)",
   "answers_tried_by_hand": "125 right and 557 wrong answers for 20 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task; validate strict; all earlier answers of round 4 (2,723 in both courses) judged as before; by hand on a learner's machine"
  }
 }

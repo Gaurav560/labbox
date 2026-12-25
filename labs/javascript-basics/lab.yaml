@@ -10,7 +10,7 @@ track: languages
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [javascript, beginner]
 level: beginner
-estimated_minutes: 885
+estimated_minutes: 900
 cover: cover.svg
 cover_credit: { by: "Logos: javascript", source: "devicon (MIT)" }
 # What a learner needs to know first (shown on the course page; owner, 24 November).
@@ -337,7 +337,7 @@ chapters:
 - id: 09-array-methods
   title: Array methods and arrow functions
   file: chapters/11-array-methods.md
-  minutes: 45
+  minutes: 60
   folder: 11-array-methods
   tasks:
   - id: passing
@@ -359,6 +359,22 @@ chapters:
     - call: sortByLength(["banana", "fig", "apple", "kiwi", "date"])
       gives: '["fig", "date", "kiwi", "apple", "banana"]'
       note: ties alphabetical
+  - id: top_artists
+    title: 'year.js: topArtists(plays, n)'
+    hints:
+    - Take a pencil first, and find the best two of the six plays by hand. What did you have to write down for every artist,
+      before you could compare them?
+    - That is a tally, as in chapter 10. Only this time a play does not add 1, but its seconds. And a list of pairs, an
+      artist with a time, can be put in order by two rules, one for the time and one for a tie.
+    - Three parts. Add up the seconds under the name of each artist. Make a list of pairs from that object (chapter 10 shows
+      how) and sort it, the longest time first, and by name when two times are equal. Then keep the first n, and take only
+      the name out of each pair.
+    examples:
+    - call: topArtists(year, 2)
+      gives: '["The Lanes", "Blue Umbrella"]'
+      note: 510 seconds and 400 seconds
+    - call: topArtists([], 3)
+      gives: '[]'
 - id: closures
   title: Comparing arrays, and closures
   file: chapters/12-closures.md
@@ -492,9 +508,14 @@ chapters:
   - id: fetch_all
     title: 'prices.js: fetchAll(items, fetchPrice)'
     hints:
-    - Awaiting inside the loop waits for each price before asking for the next one.
-    - Call fetchPrice for every item first, without await, to get an array of promises.
-    - Promise.all waits for all of them and keeps their order.
+    - Go through the starter lap by lap. When does it ask for the second price, before the first one is there or after? Which
+      word in the loop makes it so?
+    - A call without await starts the work and hands you a receipt at once. In the worked example there were two receipts,
+      and each had a name of its own. Here nobody knows how many there will be. Where do you keep things that you cannot
+      name one by one?
+    - First an array with one receipt for every item, and no await in there. map makes one thing out of each item (chapter
+      11), and a loop with push does the same. After that, wait a single time, for all of them together. The worked example
+      has the tool for it, and it keeps the order.
     examples:
     - call: fetchAll(["cookie", "bun"], fetchPrice)
       gives: '[30, 15]'
@@ -538,10 +559,14 @@ chapters:
   - id: playlist_cli
     title: 'cli.js: the playlist tool'
     hints:
-    - The file name the user typed is process.argv[2]. When it is missing, print a usage line with console.error.
-    - Wrap readPlaylist in try and catch. A missing file throws an error whose code is ENOENT.
-    - End with process.exit, which takes the number, 1 for a missing file and 2 for no file name. Minutes and seconds come from the total with
-      Math.floor and the remainder, two digits for the seconds. Look for the longest song only when there are songs.
+    - Look at the table once more. Which row can the program recognise before it opens any file? Which ones while it reads, and
+      which only afterwards, when it holds the songs? That is also a good order for your code.
+    - What the user typed is process.argv[2], and it is undefined when nothing was typed. readPlaylist throws when it cannot
+      read. Catch that error and look at its code. ENOENT means that there is no such file, and every other error has to go on
+      (chapter 14). console.error writes to standard error, and process.exit ends the program with the number you give it.
+    - Now the good rows. Add up the seconds of all songs. Math.floor gives you the whole minutes, the remainder % gives you
+      the seconds, and padStart gives them their two digits (chapter 13). For the longest song, remember the best one so far,
+      as longestTitle did in chapter 6, but only when there is a song at all.
     examples:
     - call: node cli.js playlist.csv
       gives: '4 songs, 17:36 in all'

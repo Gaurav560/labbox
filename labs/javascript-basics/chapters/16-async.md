@@ -235,27 +235,32 @@ with `Promise.all` 1.5 to 1.8 seconds. That is no gain worth speaking of.
 :::
 
 :::step{type=task task=fetch_all title="Your turn: fetch every price at once"}
-Open `prices.js`. `fetchAll(items, fetchPrice)` works, but waits for one price before asking for the next. Make it start
-every fetch at once, and still give back the prices **in the items' order**.
-
-The worked example started two prices, each by its own name. Here the list can have any length, so start one fetch for
-**each item**, and collect the promises in an array.
+Open `prices.js` and start it. Its first line shows three prices, and how long it took to get them:
 
 ```bash run
 cd /workspace/16-async && node prices.js
 ```
 
-The first line shows the prices and the time they took: `[ 30, 15, 20 ] after 301 ms` before your change, and about
-100 ms after it (we saw 101). Each price is the length of the item's name times 5, a stand-in for a real price list. The
-two lines below it belong to the next task. Then press **Check**: it measures how many fetches run at the same time.
+```text
+[ 30, 15, 20 ] after 301 ms
+```
 
-The usual slips, each one tried on a lab machine:
+The prices are right. (Each one is the length of the item's name times 5, a stand-in for a real price list.) But
+`fetchAll(items, fetchPrice)` asks for one price, waits 100 ms for the answer, and only then asks for the next. A shop
+with fifty things would keep its customers waiting for five seconds.
 
-- Starting every fetch, but giving back the promises themselves: that is an array of receipts,
-  `[ Promise { <pending> }, ... ] after 0 ms`, not prices. The check says exactly that.
-- `items.map(item => await fetchPrice(item))`: `await` inside an arrow that is not `async`. Node refuses the whole
-  file with a confusing message, `SyntaxError: missing ) after argument list`, pointing at the `await`. You do not need
-  an `await` in there at all: start first, and wait once, for all of them together.
+Change `fetchAll`, so that all the prices together take no longer than the slowest one alone:
+
+- Every price is asked for at the same time, with a call of `fetchPrice` for each item.
+- The answer is still an array with the prices themselves, **in the order of the items**. That is so even when the last
+  price is the first one to arrive.
+- The list of items can have any length.
+
+When it works, the line says about 100 ms (we saw 101). The way there is yours to find. If you see
+`Promise { <pending> }` on it, you know what you are holding: receipts, and no prices yet.
+
+The two lines below the first one belong to the next task. Press **Check** when the time is right: it brings a
+`fetchPrice` of its own, and counts how many fetches run at the same time.
 :::
 
 :::step{type=concept title="Retrying a flaky task"}

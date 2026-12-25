@@ -120,24 +120,33 @@ Each shelf in the cart holds one record with the same labels.
 :::
 :::
 
-:::step{type=example title="Worked example: total length of a playlist"}
+:::step{type=example title="Worked example: the titles of the songs you like"}
 ```js
-function totalSeconds(songs) {
-  let total = 0;
+function likedTitles(songs) {
+  const titles = [];
   for (const song of songs) {
-    total = total + song.seconds;
+    if (song.liked) {
+      titles.push(song.title);
+    }
   }
-  return total;
+  return titles;
 }
 
-totalSeconds([{ title: "Monsoon Drive", seconds: 245 }, { title: "Neon Lanes", seconds: 198 }])   // 443
+likedTitles([
+  { title: "Monsoon Drive", liked: true },
+  { title: "Neon Lanes", liked: false },
+  { title: "Paper Boats", liked: true },
+])   // ["Monsoon Drive", "Paper Boats"]
 ```
 
-1. A running total, exactly like chapter 5.
-2. Each item is an object, so read the property you need: `song.seconds`.
-3. An empty playlist gives `0`, because the loop never runs.
+1. On every lap, `song` is one whole object, with everything that belongs to it.
+2. One property decides: `song.liked` is `true` or `false` already, so it can stand in the `if` alone.
+3. Another property is what you want to keep: `song.title` goes into the new array (chapter 8). The rest of the object
+   stays where it was.
+4. An empty playlist gives `[]`, because the loop never runs.
 
-Your first task adds up a list of objects too. There, each line of the cart needs a small sum of its own first.
+Your first task goes through a list of objects as well. There, each object holds two numbers, and in the end you want
+only one.
 :::
 
 :::step{type=task task=cart_total title="Your turn: the cart total"}
