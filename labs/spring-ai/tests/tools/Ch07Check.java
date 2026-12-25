@@ -69,6 +69,14 @@ class Ch07Check {
         return "all that the model reads about this tool is \"" + d + "\". The tool needs a description: say in one sentence what it tells, and for which day, with @Tool(description = \"...\").";
     }
 
+    /** Does the model read somewhere, in the tool's description or in the parameter's, how it should write the date? */
+    static boolean tellsTheForm(JsonNode fn) {
+        String d = (fn.path("description").asString("") + " " + fn.path("parameters").path("properties").path("date")).toLowerCase();
+        return Pattern.compile("y{2,4}\\W?m{1,2}\\W?d{1,2}|\\biso\\b|iso.?8601|\\b\\d{4}-\\d{2}-\\d{2}\\b|year\\W{1,3}month\\W{1,3}day|\"format\":\"date\"").matcher(d).find();
+    }
+
+    static final String NO_FORM = "the model does not read in which form it should send the date. It may write \"next Monday\" or 30.11.2026 then, and LocalDate.parse cannot read either. Tell it the form YYYY-MM-DD in the description of the parameter.";
+
     /** The numbers in a tool's result, without its times and dates: in "11:00" and "2026-11-28" no seats are counted. */
     static Set<String> numbers(String result) {
         Set<String> out = new HashSet<>();
@@ -108,8 +116,21 @@ class Ch07Check {
                 R.fail("opening_hours_tool", "the parameter date has no description, so the model has to guess how to write a date. Tell it the form with @ToolParam(description = \"...\").", "a description such as: the date, as YYYY-MM-DD", "none");
                 return;
             }
+            if (!tellsTheForm(fn)) {
+                R.fail("opening_hours_tool", NO_FORM, "the date, as YYYY-MM-DD", fn.path("parameters").path("properties").path("date").path("description").asString(""));
+                return;
+            }
+            String asked = String.join(" / ", FakeOpenAi.texts(first, "user"));
+            if (!asked.equals("Is the museum open on 30 November?")) {
+                R.fail("opening_hours_tool", "the model was asked something else than the visitor's question. Keep the starter's .user(q).", "Is the museum open on 30 November?", asked);
+                return;
+            }
             String monday = toolResult();
-            if (AI.chatRequests.size() < 2 || !monday.toLowerCase().contains("closed")) {
+            if (AI.chatRequests.size() > 1 && monday.replace("\"", "").strip().matches("Done|null|")) {
+                R.fail("opening_hours_tool", "the model asked for openingHours(2026-11-30), a Monday, and your tool gave nothing back. Return the sentence: what a tool only prints stays in the terminal, and the model never reads it.", "Closed ...", monday);
+                return;
+            }
+            if (AI.chatRequests.size() < 2 || !(monday.toLowerCase().contains("closed") || monday.replace(" ", "").contains("\"open\":false"))) {
                 R.fail("opening_hours_tool", "the model asked for openingHours(2026-11-30), a Monday; the answer sent back should say the museum is closed.", "Closed ...", monday);
                 return;
             }
@@ -123,6 +144,16 @@ class Ch07Check {
             }
             if (!tuesday.contains("10:00") || !tuesday.contains("18:00")) {
                 R.fail("opening_hours_tool", "on a Tuesday the tool should give the opening hours.", "Open ... 10:00 to 18:00 ...", tuesday);
+                return;
+            }
+            for (String[] day : new String[][]{{"2026-12-06", "a Sunday", "open"}, {"2026-12-07", "a Monday", "closed"}, {"2026-12-09", "a Wednesday", "open"}}) {
+                AI.reset();
+                callTool("openingHours", "{\"date\":\"" + day[0] + "\"}");
+                ask("Is the museum open on " + day[0] + "?");
+                String said = toolResult();
+                boolean open = said.contains("10:00") && said.contains("18:00"), closed = said.toLowerCase().contains("closed") || said.replace(" ", "").contains("\"open\":false");
+                if (day[2].equals("open") ? open : closed) continue;
+                R.fail("opening_hours_tool", day[0] + " is " + day[1] + ", and the museum is " + day[2] + " then. Closed only on a Monday, and on every Monday: ask the date for its day of the week.", day[2].equals("open") ? "Open ... 10:00 to 18:00 ..." : "Closed ...", said);
                 return;
             }
             R.pass("opening_hours_tool", "The model asked for openingHours, Spring AI ran your method, and the real hours went back to the model: no more invented hours.");
@@ -148,6 +179,10 @@ class Ch07Check {
                 R.fail("show_times_tool", "the tool needs a parameter called date, like the first one: the model fills it in by this name.", "date", shows.path("parameters").path("properties").toString());
                 return;
             }
+            if (!tellsTheForm(shows)) {
+                R.fail("show_times_tool", NO_FORM, "the date, as YYYY-MM-DD", shows.path("parameters").path("properties").path("date").path("description").asString("no description"));
+                return;
+            }
             String result = toolResult();
             if (!result.contains("16:00") || !result.contains("Black Holes") || numbers(result).isEmpty()) {
                 R.fail("show_times_tool", "the tool's result should be the schedule's shows for that date, with times, titles and free seats.", "11:00 ..., 14:00 ..., 16:00 Black Holes, 11 seats", result);
@@ -155,6 +190,10 @@ class Ch07Check {
             }
             if (!numbers(result).containsAll(List.of("4", "11"))) {
                 R.fail("show_times_tool", "the model asked for Saturday 2026-11-28, and got the seats of another day. Pass the date that the model sends on to schedule.showsOn(...).", "11:00 Journey to the Moon, 4 seats ... 16:00 Black Holes, 11 seats", result);
+                return;
+            }
+            if (!result.contains("14:00") || !result.contains("The Life of Stars") || !result.contains("11:00") || !result.contains("Journey to the Moon")) {
+                R.fail("show_times_tool", "one of the three shows is missing. The full one belongs in the list too: only then can the model tell a visitor that the 14:00 show is booked out.", "11:00 Journey to the Moon, 14:00 The Life of Stars, 16:00 Black Holes", result);
                 return;
             }
             AI.reset();

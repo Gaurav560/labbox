@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -48,12 +47,6 @@ class Ch15Check {
     @Autowired
     MockMvc mvc;
 
-    String call(String path, String... params) throws Exception {
-        var req = get(path);
-        for (int i = 0; i + 1 < params.length; i += 2) req = req.param(params[i], params[i + 1]);
-        return mvc.perform(req).andReturn().getResponse().getContentAsString();
-    }
-
     /** All the text of the messages with this role in a request, whether plain or in parts. */
     static String text(JsonNode request, String role) {
         StringBuilder b = new StringBuilder();
@@ -83,17 +76,57 @@ class Ch15Check {
         return out.toByteArray();
     }
 
-    /** The longer side, in pixels, of the picture that travelled to the model in this request (0 when there is none). */
-    static int longerSide(JsonNode request) throws Exception {
+    /** The picture that travelled in a request: its type as the request names it, the words in the same message, and its longer side in pixels. */
+    record Sent(String type, String words, int side) {}
+
+    /** The first picture in a user message of this request, or null. */
+    static Sent picture(JsonNode request) throws Exception {
         for (JsonNode m : request.path("messages")) {
+            if (!"user".equals(m.path("role").asString())) continue;
+            StringBuilder words = new StringBuilder();
+            String url = null;
             for (JsonNode p : m.path("content")) {
-                String url = p.path("image_url").path("url").asString("");
-                if (!url.startsWith("data:image/")) continue;
-                BufferedImage picture = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(url.substring(url.indexOf(',') + 1))));
-                return picture == null ? 0 : Math.max(picture.getWidth(), picture.getHeight());
+                words.append(p.path("text").asString("")).append(" ");
+                String u = p.path("image_url").path("url").asString("");
+                if (url == null && u.startsWith("data:image/")) url = u;
             }
+            if (url == null) continue;
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(url.substring(url.indexOf(',') + 1))));
+            return new Sent(url.substring(5, url.indexOf(';')), words.toString(), image == null ? 0 : Math.max(image.getWidth(), image.getHeight()));
         }
-        return 0;
+        return null;
+    }
+
+    /** What both tasks need: one request with the picture, as a JPEG, and the big photo of a phone made small. Says what is wrong, or returns the picture. */
+    static Sent sent(String task, boolean big) throws Exception {
+        JsonNode request = AI.chat(-1);
+        Sent picture = picture(request);
+        String words = text(request, "user").strip();
+        if (picture == null && words.isEmpty()) {
+            R.fail(task, "neither a question nor a picture reached the model: the request has no user message. A user message needs a text, also when it carries a picture.");
+            return null;
+        }
+        if (picture == null) {
+            R.fail(task, "the question reached the model without the picture. Put both into one user message: the user spec takes a text and media.", "a text and a picture", "only a text: " + cut(words));
+            return null;
+        }
+        if (!picture.type().equals("image/jpeg")) {
+            R.fail(task, "the picture travelled under the wrong type. Photos.shrink makes a JPEG, and its type stands ready in the variable type.", "image/jpeg", picture.type());
+            return null;
+        }
+        if (AI.chatRequests.size() > 1) {
+            R.fail(task, "the model was asked " + AI.chatRequests.size() + " times for one photo, and every call costs money. One request carries the question and the picture.", "1 request", AI.chatRequests.size() + " requests");
+            return null;
+        }
+        if (big && picture.side() > 1024) {
+            R.fail(task, "the visitor's original photo went to the model. Send picture, the small copy: it costs far fewer tokens.", "at most 1024 pixels wide", picture.side() + " pixels wide");
+            return null;
+        }
+        if (big && picture.side() < 768) {
+            R.fail(task, "the photo was made too small. In the lesson's table the model recognised the pendulum with 768 pixels, and no longer with 640. Keep the 1024 of the variable picture.", "1024 pixels wide", picture.side() + " pixels wide");
+            return null;
+        }
+        return picture;
     }
 
     String send(String path, String... params) throws Exception {
@@ -106,79 +139,82 @@ class Ch15Check {
         return mvc.perform(req).andReturn().getResponse().getContentAsString();
     }
 
-    /** Does the last user message of this request carry the picture, as a JPEG? */
-    static boolean hasPicture(JsonNode request) {
-        for (JsonNode m : request.path("messages")) {
-            if (!"user".equals(m.path("role").asString())) continue;
-            for (JsonNode p : m.path("content")) {
-                if (p.path("image_url").path("url").asString("").startsWith("data:image/jpeg;base64,")) return true;
-            }
-        }
-        return false;
-    }
-
     @Test
     void imageQuestion() {
         R.task("image_question", () -> {
-            AI.reset();
-            AI.script = b -> FakeOpenAi.Reply.text("A brass ball on a long wire: the Foucault pendulum.");
-            String answer = send("/look", "q", "What is this exhibit?");
-            JsonNode req = AI.chat(-1);
-            if (!hasPicture(req)) {
-                R.fail("image_question", "the question reached the model without the picture. Put both into one user message: the user spec takes a text and media.");
-                return;
-            }
-            if (!text(req, "user").contains("What is this exhibit?")) {
-                R.fail("image_question", "the picture arrived, but the question did not. Send the text and the media together.", "What is this exhibit?", cut(text(req, "user")));
-                return;
-            }
-            if (!answer.contains("Foucault pendulum")) {
-                R.fail("image_question", "return the model's answer.", "A brass ball on a long wire: the Foucault pendulum.", cut(answer));
-                return;
-            }
-            send(bigPhoto(), "/look", "q", "What is this exhibit?");
-            int side = longerSide(AI.chat(-1));
-            if (side > 1024) {
-                R.fail("image_question", "the visitor's original photo went to the model. Send picture, the small copy: it costs far fewer tokens.", "at most 1024 pixels wide", side + " pixels wide");
-                return;
+            for (boolean big : new boolean[]{false, true}) {
+                String question = big ? "Why does the ball never stop?" : "Who built this one?", says = big ? "A motor under the floor helps it a little." : "The museum's own workshop did.";
+                AI.reset();
+                AI.script = b -> FakeOpenAi.Reply.text(says);
+                String answer = send(big ? bigPhoto() : PNG, "/look", "q", question);
+                if (AI.chatRequests.isEmpty()) {
+                    R.fail("image_question", "POST /look never asked the model.", says, cut(answer));
+                    return;
+                }
+                Sent picture = sent("image_question", big);
+                if (picture == null) return;
+                if (!picture.words().contains(question)) {
+                    if (text(AI.chat(-1), "user").contains(question)) R.fail("image_question", "the question and the picture went out in two messages. They belong together in one user message: the user spec takes a text and media.", "one user message", "two user messages");
+                    else R.fail("image_question", "the picture arrived, but the visitor's question did not. It is in the parameter q.", question, cut(picture.words()));
+                    return;
+                }
+                if (!answer.contains(says)) {
+                    R.fail("image_question", "the model answered, but /look gave back something else. Return the text of its answer.", says, cut(answer));
+                    return;
+                }
             }
             R.pass("image_question", "The question and the picture travelled together in one message, as a data URL: Atlas can see.");
         });
     }
 
+    static final java.util.List<String> EXHIBITS = java.util.List.of("Foucault pendulum", "Planetarium dome", "Mangalyaan model", "Vikram lander model", "Rajasaurus skull",
+            "DNA double helix", "Camera obscura", "Prism room", "Whispering dishes", "Bicycle generator", "Solar tree");
+
     @Test
     void exhibitFromPhoto() {
         R.task("exhibit_from_photo", () -> {
-            AI.reset();
-            AI.script = b -> FakeOpenAi.Reply.text("{\"exhibit\": \"Prism room\", \"clue\": \"A rainbow spreads across the floor from a glass prism.\"}");
-            JsonNode r = JSON.readTree(send("/identify"));
-            if (AI.chatRequests.isEmpty()) {
-                R.fail("exhibit_from_photo", "the model was never asked. Send the picture with a question that lists the exhibits.");
-                return;
-            }
-            JsonNode req = AI.chat(-1);
-            if (!hasPicture(req)) {
-                R.fail("exhibit_from_photo", "the model was asked without the picture. The user message needs both: the question and the picture.");
-                return;
-            }
-            String user = text(req, "user");
-            if (!user.contains("Foucault pendulum") || !user.contains("Solar tree")) {
-                R.fail("exhibit_from_photo", "the question should list every name in EXHIBITS, so the model picks one of the museum's own exhibits.", "a question listing Foucault pendulum, ..., Solar tree", cut(user));
-                return;
-            }
-            if (!user.toLowerCase().contains("none")) {
-                R.fail("exhibit_from_photo", "the question does not say what to answer for a photo of something else. Ask for the word none in that case, so that the website can rely on it.", "a question that offers the answer none", cut(user));
-                return;
-            }
-            if (!"Prism room".equals(r.path("exhibit").asString(""))) {
-                R.fail("exhibit_from_photo", "return the model's answer as a Sighting: the chain can end with entity(...) and the class of a record.", "{\"exhibit\":\"Prism room\", ...}", cut(r.toString()));
-                return;
-            }
-            send(bigPhoto(), "/identify");
-            int side = longerSide(AI.chat(-1));
-            if (side > 1024) {
-                R.fail("exhibit_from_photo", "the visitor's original photo went to the model. Send picture, the small copy: it costs far fewer tokens.", "at most 1024 pixels wide", side + " pixels wide");
-                return;
+            for (boolean big : new boolean[]{false, true}) {
+                String says = big ? "{\"exhibit\":\"none\",\"clue\":\"A steam engine outdoors.\"}" : "{\"exhibit\":\"Prism room\",\"clue\":\"A rainbow spreads across the floor from a glass prism.\"}";
+                AI.reset();
+                AI.script = b -> FakeOpenAi.Reply.text(says);
+                String body = send(big ? bigPhoto() : PNG, "/identify");
+                if (AI.chatRequests.isEmpty()) {
+                    R.fail("exhibit_from_photo", "the model was never asked. Send the picture with a question that lists the exhibits.");
+                    return;
+                }
+                Sent picture = sent("exhibit_from_photo", big);
+                if (picture == null) return;
+                String asked = picture.words().split("Your response should be in JSON", 2)[0].strip();  // the learner's own words, without what Spring AI adds
+                var hole = java.util.regex.Pattern.compile("\\{([A-Za-z_]\\w*)}").matcher(asked);
+                if (hole.find()) {
+                    R.fail("exhibit_from_photo", "nobody filled the placeholder {" + hole.group(1) + "}, so the model read it as it stands. Give the template its value with .param(name, value), as in chapter 2.", "the names of the exhibits", cut(asked));
+                    return;
+                }
+                var missing = EXHIBITS.stream().filter(n -> !asked.contains(n)).toList();
+                if (!missing.isEmpty()) {
+                    R.fail("exhibit_from_photo", "the question should offer every name in EXHIBITS, so that the model picks one of the museum's own exhibits.", "all " + EXHIBITS.size() + " names", missing.size() + " missing, for example " + missing.get(0) + ", in: " + cut(asked));
+                    return;
+                }
+                if (EXHIBITS.stream().anyMatch(n -> java.util.regex.Pattern.compile(n + "\\p{L}|\\p{L}" + n).matcher(asked).find())) {
+                    R.fail("exhibit_from_photo", "the names run into each other, and the model cannot see where one ends. String.join(\", \", list) puts a comma between them.", "Foucault pendulum, Planetarium dome, ...", cut(asked.substring(Math.max(0, asked.indexOf(EXHIBITS.get(0))))));
+                    return;
+                }
+                if (!asked.toLowerCase().contains("none")) {
+                    R.fail("exhibit_from_photo", "the question does not say what to answer for a photo of something else. Ask for the word none in that case, so that the website can rely on it.", "a question that offers the answer none", cut(asked));
+                    return;
+                }
+                if (!asked.toLowerCase().replaceAll("none\\s+(of|fits?|match(es)?|appl(y|ies))\\b", "").contains("none")) {
+                    R.fail("exhibit_from_photo", "the word none stands in your question, but not as the answer. Tell the model to answer with exactly this word when the photo shows something else.", "for example: ... answer none.", asked.length() > 160 ? "..." + asked.substring(asked.length() - 160) : asked);
+                    return;
+                }
+                if (!(picture.words() + AI.chat(-1).path("response_format")).contains("\"clue\"")) {
+                    R.fail("exhibit_from_photo", "the model was not told the shape to answer in. End the chain with entity(...) and the record Sighting: Spring AI then adds the record's JSON schema to the request, and reads the answer into it.");
+                    return;
+                }
+                if (!JSON.readTree(says).equals(JSON.readTree(body))) {
+                    R.fail("exhibit_from_photo", "the model gave a Sighting, but /identify gave back something else.", says, cut(body));
+                    return;
+                }
             }
             R.pass("exhibit_from_photo", "A photo in, a Sighting out: the exhibit's name, from the museum's own list, and the clue that gave it away.");
         });

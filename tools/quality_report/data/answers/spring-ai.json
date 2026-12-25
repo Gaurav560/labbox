@@ -1,0 +1,203 @@
+{
+ "lab": "spring-ai",
+ "tasks": [
+  {
+   "chapter": "why-ai",
+   "task": "first_call",
+   "right_tried": 14,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "a second call for the same question passed: the task now says once, Check refuses it; the message for an empty request was only the library's; the message for the untouched starter gave the whole chain away"
+  },
+  {
+   "chapter": "why-ai",
+   "task": "model_alias",
+   "right_tried": 10,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "refused as long as the first task was open: Check now asks the app itself; one message for every slip: quotes, a space, a comment and another name now each have their own"
+  },
+  {
+   "chapter": "streaming",
+   "task": "stream_answer",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Check ignored every space, never looked at the question, and the fake model sent all pieces at once, so waiting for the whole answer passed. Now the fake model stops in the middle until the first piece has arrived; pieces are compared one by one"
+  },
+  {
+   "chapter": "streaming",
+   "task": "stream_events",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "the same holes, and a done event with a text; a done that came too early was told to add one"
+  },
+  {
+   "chapter": "structured",
+   "task": "tour_plan",
+   "right_tried": 15,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "a fixed 60 passed: Check asks for 60 and for 45 minutes; two calls passed; long messages showed the whole schema in place of the learner's own words"
+  },
+  {
+   "chapter": "structured",
+   "task": "exhibit_list",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "a fixed interest and two calls passed; code that breaks when fewer than three names come (the lesson's own dinosaurs) passed"
+  },
+  {
+   "chapter": "memory",
+   "task": "session_memory",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "DELETE was never tried: a session under another name, or in another service, passed and Atlas never forgot anybody; the session advisors registered twice passed; a session named after the question or a fixed name was told to add what was there"
+  },
+  {
+   "chapter": "memory",
+   "task": "memory_window",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "with the session advisors on the ChatClient twice (one line for each TODO) the message said: cut too early; the same for one session for all visitors; swapped numbers were praised for the right moment"
+  },
+  {
+   "chapter": "advisors",
+   "task": "usage_advisor",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Check never looked at the visitor's answer, so an advisor that gives back an empty response passed; four model calls for two questions were told: the questions did not reach the model"
+  },
+  {
+   "chapter": "advisors",
+   "task": "language_advisor",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "the line twice, or glued to the last rule, passed; the changed copy that was not returned, and a line in the user message, got the message of the untouched starter"
+  },
+  {
+   "chapter": "etl",
+   "task": "read_cards",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "a text reader, only the first document of a card, and every card twice passed: Check now compares with what a MarkdownDocumentReader makes of each card and names the card; one card left out was told that names are double; a file name with a bracket in it broke the fake model's embeddings (every chapter with a vector store)"
+  },
+  {
+   "chapter": "etl",
+   "task": "split_and_load",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "chunks of 10 tokens and a cut by hand passed: the text now says chunk size 100, and Check looks at the longest chunk; whole documents beside the chunks were told: not split"
+  },
+  {
+   "chapter": "vision",
+   "task": "image_question",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Check asked the lesson's own question, so a fixed question passed; the picture in a second message, a copy of 512 pixels (the lesson measured that the model sees nothing there) and two calls passed; a JPEG sent as PNG was told: no picture"
+  },
+  {
+   "chapter": "vision",
+   "task": "exhibit_from_photo",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "content() in place of entity(), names glued together by a list given as the parameter, the word none used in the sentence but not as the answer, a copy of 256 pixels and two calls all passed; only 2 of the 11 names were looked for"
+  },
+  {
+   "chapter": "agents",
+   "task": "route_question",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "the prompts of all desks at once passed; a first call without ROUTER, or with content(), was told only a Java or JSON error: both now have their own message"
+  },
+  {
+   "chapter": "agents",
+   "task": "improve_loop",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "a rewrite without the rules or without WRITER, the first draft reviewed or sent back every time, and old feedback passed: Check now reads every review and rewrite; a review without REVIEWER or as text got a JSON error or: nobody rewrote it. A hint forgot the rules"
+  },
+  {
+   "chapter": "live",
+   "task": "assemble_atlas",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "a guard with only one of the four private words, tools without their schedule, retrieval twice, a memory outside the app's session service (New visitor would forget nothing) and replaced rules passed; session advisors twice were told: cut too early"
+  },
+  {
+   "chapter": "live",
+   "task": "live_chat",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "two calls for one message, only the first source, and a lost or replaced sentence of the guard passed"
+  }
+ ]
+}

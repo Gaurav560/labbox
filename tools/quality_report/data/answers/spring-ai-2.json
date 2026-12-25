@@ -1,0 +1,247 @@
+{
+ "lab": "spring-ai",
+ "tasks": [
+  {
+   "chapter": "prompts",
+   "task": "system_prompt",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "identity and one nice wish, or a style alone, passed although the task asks for five parts: Check now names the parts that are missing, with a wide list of words for each and only a length test for other languages"
+  },
+  {
+   "chapter": "prompts",
+   "task": "prompt_template",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Check asked with the values of the starter's own comment, so fixed values passed; never compared the answer; a .system(...) that replaces Atlas's rules and two calls passed; refused as long as the first task was open; 'STException: null' said nothing"
+  },
+  {
+   "chapter": "options",
+   "task": "chat_options",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Check never looked at the question, Atlas's rules, the number of calls or the returned text, although the task says that they stay as they are"
+  },
+  {
+   "chapter": "options",
+   "task": "token_usage",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "the example's question typed in, or a system prompt of its own, passed"
+  },
+  {
+   "chapter": "tools",
+   "task": "opening_hours_tool",
+   "right_tried": 9,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "closed on Sundays too, one known Monday, a date form that nobody tells the model (or DD.MM.YYYY, which the code cannot read) and a lost question passed; {open: false} was refused"
+  },
+  {
+   "chapter": "tools",
+   "task": "show_times_tool",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "a tool that hides the full show passed, although the message praised that it can be named; no description of the date passed"
+  },
+  {
+   "chapter": "tool-safety",
+   "task": "confirm_booking",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "a booking with other seats than the visitor asked for passed: Check now compares date, time and seats"
+  },
+  {
+   "chapter": "tool-safety",
+   "task": "tool_context",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "date and time exchanged, always one seat, and the name kept under another parameter passed; a tool that stopped with an error was told: make the booking work first; the whole context as the name was told: the model chose Sam"
+  },
+  {
+   "chapter": "mcp",
+   "task": "mcp_server",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "the weather station's sentence, or one word, as the instructions passed; a space behind the name could not be seen in the message"
+  },
+  {
+   "chapter": "mcp",
+   "task": "mcp_tools",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "a server with only two of the four tools passed; a method called museumTools, natural after the example weatherTools, stops the app because the class MuseumTools has this name already: the lesson warns of it now, and Check explains it"
+  },
+  {
+   "chapter": "embeddings",
+   "task": "cosine_similarity",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "nothing to repair: every slip was refused, with both numbers and its reason"
+  },
+  {
+   "chapter": "embeddings",
+   "task": "nearest_exhibit",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "with the first task open the message blamed the search: it now names Similarity.cosine"
+  },
+  {
+   "chapter": "vector-store",
+   "task": "add_documents",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "the list added twice, or again in every round of the loop (78 embeddings for 12 cards), passed"
+  },
+  {
+   "chapter": "vector-store",
+   "task": "search_cards",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "thresholds of 0.45 and 0.55 passed, and a list with the worst card first; a fixed question or a threshold of 0.6 was told: k is ignored"
+  },
+  {
+   "chapter": "rag",
+   "task": "rag_answer",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "thresholds of 0.3 and 0.4, the advisor twice and replaced rules passed; a topK of 1 was told: there is no advisor"
+  },
+  {
+   "chapter": "rag",
+   "task": "cite_sources",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "with the first task open the message sent to the context of the response"
+  },
+  {
+   "chapter": "evaluation",
+   "task": "retrieval_eval",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "a search with a filter on the golden file passed, and such a measurement always looks perfect"
+  },
+  {
+   "chapter": "evaluation",
+   "task": "judge_answer",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "a judge that carries Atlas's system prompt, a verdict asked twice and a lost answer passed"
+  },
+  {
+   "chapter": "guardrails",
+   "task": "question_limit",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "nothing to repair in the check: all ten slips were refused with their reason; the last hint was the finished line and is now a hint"
+  },
+  {
+   "chapter": "guardrails",
+   "task": "private_words",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "nothing to repair: a list that is too broad, too short or cut apart, small letters only and a rule in the prompt were all refused with a clear reason"
+  },
+  {
+   "chapter": "production",
+   "task": "answer_cost",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Check asked the lesson's own question, so a fixed question passed, and replaced rules too; a rounded 0 was told only: whole numbers"
+  },
+  {
+   "chapter": "production",
+   "task": "ai_metrics",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "only beans was tried: env, info, loggers and everything but beans and env could stand open to the web"
+  }
+ ]
+}

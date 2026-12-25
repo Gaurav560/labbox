@@ -280,7 +280,7 @@ Below it stand the question, the answer and the text of the documents. The model
 Finish `GET /ask/judged?q=...`. Atlas's answer is ready in `answer`, and the documents that were found are in `used`. Now a second model
 grades the answer:
 
-- a `RelevancyEvaluator`, on a client of its own, gets the question, the documents and the answer;
+- a `RelevancyEvaluator`, on a client of its own, gets the question, the documents and the answer, in one call;
 - `relevant` is its verdict: `true` for YES, `false` for NO.
 
 The usual slip: giving the judge a builder that comes from `atlas`. Then the judge carries Atlas's system prompt and its search (see the

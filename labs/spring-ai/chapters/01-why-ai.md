@@ -189,7 +189,8 @@ same.
 In `AskController.java`, make `GET /ask?q=...` pass the visitor's question to the model and give back the model's
 answer, instead of the placeholder text.
 
-- The question is in the parameter `q`. It has to reach the model word for word, as the user message.
+- The question is in the parameter `q`. It has to reach the model word for word, as the user message, and only once: every
+  call costs money.
 - Use the `ChatClient` that the constructor keeps in the field `chat`.
 - The method returns a `String`: the text of the answer and nothing around it.
 

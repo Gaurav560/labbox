@@ -43,13 +43,21 @@ result() { # task passed message
 
 # The first compile error in words: the file, the place, and for "cannot find symbol" also which one.
 compile_error() { # log
-  local line sym
+  local line sym gives needs reason
   line=$(grep -m1 -E "\[ERROR\] .*\.java:\[[0-9]+" "$1" | sed -E 's/.*\/src\/(main|test)\/java\///; s/^\[ERROR\] //; s/[;. ]+$//')
-  case $line in *"cannot find symbol")
-    sym=$(grep -m1 -E "^ +symbol: " "$1" | sed -E 's/^ +symbol: +//; s/java\.lang\.//g')
-    [ -n "$sym" ] && line="$line: $sym" ;;
+  case $line in
+    *"cannot find symbol")
+      sym=$(grep -m1 -E "^ +symbol: " "$1" | sed -E 's/^ +symbol: +//; s/java\.lang\.//g')
+      [ -n "$sym" ] && line="$line: $sym" ;;
+    *"has incompatible bounds")  # javac's words for: this expression has another type than the one that is needed here
+      gives=$(grep -m1 -E "^ +equality constraints: " "$1" | sed -E 's/^ +equality constraints: +//')
+      needs=$(grep -m1 -E "^ +(upper|lower) bounds: " "$1" | sed -E 's/^ +(upper|lower) bounds: +//; s/,java\.lang\.Object$//')
+      [ -n "$gives" ] && [ -n "$needs" ] && line="${line%: inference variable*}: this gives a value of the type $gives, and the type $needs is needed here" ;;
+    *"cannot be applied to given types")
+      reason=$(grep -m1 -E "^ +reason: " "$1" | sed -E 's/^ +reason: +//; s/^varargs mismatch; //')
+      [ -n "$reason" ] && line="$line: $reason" ;;
   esac
-  printf '%s' "$line"
+  printf '%s' "$line" | sed -E 's/\b([a-z_][A-Za-z0-9_]*\.)+([A-Z])/\2/g'  # class names without their packages
 }
 
 # "tests failures" summed over the surefire reports of one Maven run.
@@ -135,7 +143,12 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
       # The deepest "Caused by" is the real reason; drop its exception class name so it reads plainly.
       why=$(grep -E "^Caused by: " "$log" | tail -1 | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //' | cut -c1-220)
       [ -n "$why" ] || why=$(grep -m1 -E "Application run failed|APPLICATION FAILED TO START" -A2 "$log" | grep -m1 -vE "^\s*$" | cut -c1-220)
-      case $why in "'value' must only contain valid chars"*) why="the list of endpoints in application.properties has a sign that does not belong there. Put commas between the names" ;; esac
+      case $why in
+        "'value' must only contain valid chars"*) why="the list of endpoints in application.properties has a sign that does not belong there. Put commas between the names" ;;
+        "Invalid bean definition with name '"*"Cannot register bean definition"*)
+          why=$(printf '%s' "$why" | sed -E "s/^Invalid bean definition with name '([^']*)'.*/two beans want the name \1. A @Bean method gives its bean the method's own name, and a class such as MuseumTools has the name museumTools already. Give your method another name/") ;;
+        "Documents list cannot be empty"*) why="${why%.}. The vector store was given an empty list, and it refuses that: look first at the method that reads the cards, because nothing came out of it" ;;
+      esac
       why=$(printf '%s' "$why" | sed -E 's/[. ]+$//')
       fail_all "$missing" "the app did not start in the check: ${why:-see Output}."
     fi

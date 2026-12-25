@@ -179,9 +179,9 @@ elements are still arriving: nothing waits for the whole stream.
 :::
 
 :::step{type=task task=stream_events title="Your turn: token events and a done event" file="04-streaming/src/main/java/com/atlas/StreamController.java" line="39"}
-Finish `GET /stream/events?q=...`. It streams the same answer, now as named events:
+Finish `GET /stream/events?q=...`. It asks the model the visitor's question, once, and streams the answer as named events:
 
-- every piece of the answer is one event named **`token`**, with the piece as its data;
+- every piece of the answer is one event named **`token`**, with the unchanged piece as its data;
 - after the last piece comes exactly one event named **`done`**, with an empty text (`""`) as its data.
 
 You have all the parts: the stream of the first task, an event with a name, `map` for "every piece", and `concatWith` for

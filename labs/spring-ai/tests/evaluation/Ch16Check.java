@@ -82,7 +82,7 @@ class Ch16Check {
     /**
      * A store whose answers we know. It obeys topK and similarityThreshold, as every store does. For the golden questions:
      * the 1st finds its card in first place, the 2nd in third place, the 3rd only in fourth place, the 4th in first place
-     * but with a similarity of 0.30, and the 5th finds nothing. All later questions find their card.
+     * but with a similarity of 0.30, and the 5th finds nothing. All later questions find their card, each with two of its chunks.
      */
     static VectorStore knownStore() {
         return (VectorStore) Proxy.newProxyInstance(Ch16Check.class.getClassLoader(), new Class<?>[] {VectorStore.class}, (proxy, method, args) -> {
@@ -98,7 +98,11 @@ class Ch16Check {
     /** A search text that is no golden question, if there was one. */
     static volatile String oddQuery;
 
+    /** Did a search name the card that it wants to find? */
+    static volatile boolean filtered;
+
     static List<Document> known(SearchRequest request) {
+        if (request.hasFilterExpression()) filtered = true;
         int n = 0;
         while (n < Golden.QUESTIONS.size() && !Golden.QUESTIONS.get(n).question().equals(request.getQuery())) n++;
         if (n == Golden.QUESTIONS.size()) {
@@ -111,7 +115,7 @@ class Ch16Check {
             case 2 -> List.of(doc("other-1.md", 0.60), doc("other-2.md", 0.50), doc("other-3.md", 0.45), doc(card, 0.40));
             case 3 -> List.of(doc(card, 0.30), doc("other-1.md", 0.20));
             case 4 -> List.of(doc("other-1.md", 0.40), doc("other-2.md", 0.38));
-            default -> List.of(doc(card, 0.60), doc("other-1.md", 0.40));
+            default -> List.of(doc(card, 0.60), doc(card, 0.50), doc("other-1.md", 0.40));
         };
         return ranked.stream().filter(d -> d.getScore() >= request.getSimilarityThreshold()).limit(request.getTopK()).toList();
     }
@@ -141,10 +145,11 @@ class Ch16Check {
                 return;
             }
             if (live.path("hits").asInt(-1) + live.path("misses").size() != all) {
-                R.fail("retrieval_eval", "hits and misses together should be all golden questions. We counted " + live.path("hits") + " hits and " + live.path("misses").size() + " misses.");
+                R.fail("retrieval_eval", "hits and misses together should be all golden questions, each of them counted once (also when two chunks of its card were found). We counted " + live.path("hits") + " hits and " + live.path("misses").size() + " misses.");
                 return;
             }
             oddQuery = null;
+            filtered = false;
             JsonNode r = measuredWithKnownStore();
             List<String> misses = new ArrayList<>();
             for (JsonNode m : r.path("misses")) misses.add(m.asString());
@@ -153,10 +158,14 @@ class Ch16Check {
             List<String> expected = List.of(fourth, weak, nothing);
             if (oddQuery != null) {
                 R.fail("retrieval_eval", "the store was asked for \"" + cut(oddQuery) + "\". Search for the golden question itself, word for word.");
+            } else if (filtered) {
+                R.fail("retrieval_eval", "your search has a filter that already names the card. Atlas does not know beforehand which card holds the answer, so such a measurement always looks good. Search all chunks, and compare the files afterwards.");
             } else if (misses.stream().anyMatch(m -> Golden.QUESTIONS.stream().noneMatch(g -> g.question().equals(m)))) {
                 R.fail("retrieval_eval", "misses should list the golden questions themselves, so that you can read what went wrong.", expected.toString(), cut(misses.toString()));
             } else if (misses.contains(first) && !misses.contains(nothing)) {
                 R.fail("retrieval_eval", "hits and misses look swapped: a question whose card was found is a hit.");
+            } else if (misses.contains(first)) {
+                R.fail("retrieval_eval", "every question was counted as a miss, also one whose card came first. One fitting chunk makes a hit: compare the golden file with the metadata file of each chunk.", expected.toString(), cut(misses.toString()));
             } else if (misses.contains(third)) {
                 R.fail("retrieval_eval", "a card in third place, with a similarity of 0.40, was counted as a miss. A question is a hit when its card is anywhere among the 3 closest chunks of 0.35 or more.");
             } else if (!misses.isEmpty() && !misses.contains(nothing)) {
@@ -168,7 +177,7 @@ class Ch16Check {
             } else if (!misses.equals(expected)) {
                 R.fail("retrieval_eval", "misses should list the questions whose card was not found, in the order of the golden set.", expected.toString(), cut(misses.toString()));
             } else if (r.path("hits").asInt(-1) != all - expected.size()) {
-                R.fail("retrieval_eval", "hits should count the questions whose card was found.", String.valueOf(all - expected.size()), r.path("hits").toString());
+                R.fail("retrieval_eval", r.path("hits").asInt(-1) > all ? "hits is higher than the number of questions. Two chunks of the same card can be found for one question: count the question, not its chunks." : "hits should count the questions whose card was found.", String.valueOf(all - expected.size()), r.path("hits").toString());
             } else {
                 R.pass("retrieval_eval", "All " + all + " golden questions are searched and counted, and the misses are listed. Now every change can be compared with a number.");
             }
@@ -195,8 +204,16 @@ class Ch16Check {
                     R.fail("judge_answer", "the question and the answer are exchanged, so the judge grades the question. Both are Strings, and Java cannot warn you. An EvaluationRequest wants the question first and the answer last.", "question, documents, answer", "answer, documents, question");
                     return;
                 }
-                if (judgeRequest.contains("Context information is below")) {
-                    R.fail("judge_answer", "the judge's ChatClient carries Atlas's search. Give the judge a new client of its own, made from the model.");
+                if (judgeRequest.contains("Context information is below") || judgeRequest.contains("You are Atlas")) {
+                    R.fail("judge_answer", "the judge's ChatClient carries Atlas's " + (judgeRequest.contains("You are Atlas") ? "system prompt, so the judge thinks that it is Atlas." : "search.") + " Give the judge a new client of its own, made from the model.");
+                    return;
+                }
+                if (AI.chatRequests.size() > 2) {
+                    R.fail("judge_answer", "one question called the model " + AI.chatRequests.size() + " times. Two calls are enough: one for the answer, and one for the verdict.", "2 calls", AI.chatRequests.size() + " calls");
+                    return;
+                }
+                if (!"The wire is 15 metres long.".equals(r.path("answer").asString(""))) {
+                    R.fail("judge_answer", "the visitor should still get Atlas's answer in the field answer, unchanged.", "The wire is 15 metres long.", r.path("answer").asString(""));
                     return;
                 }
                 boolean expected = verdict.equals("YES");

@@ -60,7 +60,7 @@ chapters:
     xp: 20
     hints:
     - 'The ChatClient is already built in the constructor: start a request with chat.prompt().'
-    - 'The visitor''s question is the user message: .user(q). Then send it and wait with .call().'
+    - 'The visitor''s question is the user message: .user(q). Then choose the way that waits for the whole answer: .call().'
     - End the chain with content(), which gives the answer's text, and return that.
     examples:
     - call: curl -sS localhost:8080/ask?q=Hello
@@ -137,9 +137,9 @@ chapters:
     title: stream the answer
     xp: 20
     hints:
-    - 'Replace .call() with .stream(): the answer then arrives as a Flux, piece by piece.'
+    - 'Build the chain of the earlier chapters, with .stream() where .call() stood: the answer then arrives as a Flux, piece by piece.'
     - 'After stream(), content() gives a Flux<String>. Return it: Spring sends each piece as an event.'
-    - The method already produces text/event-stream; just return the Flux from the chat chain.
+    - 'The method needs one return and nothing around it: a prompt, the user message with q, the way (stream), the text (content).'
     examples:
     - call: curl -sSN /stream?q=Why is the sky blue?
       gives: 'data: The ... data:  sky ...'
@@ -148,8 +148,8 @@ chapters:
     xp: 20
     hints:
     - Start from the same Flux<String> of pieces.
-    - .map(piece -> ServerSentEvent.builder(piece).event("token").build()) names each piece.
-    - concatWith(Flux.just(...)) adds one last event, built with .event("done").
+    - 'map(...) turns each piece into an event. Build it like the greeting in the worked example: the piece goes into builder(...), the name token into event(...).'
+    - 'concatWith(...) adds a second Flux behind the first: Flux.just(...) with a single event, named done, whose text is "". Return the Flux that concatWith gives back.'
     examples:
     - call: curl -sSN /stream/events?q=...
       gives: event:token ... event:done
@@ -163,9 +163,9 @@ chapters:
     title: a tour plan as a record
     xp: 20
     hints:
+    - 'Spring AI adds the JSON schema of your record to the prompt and reads the answer into the record. You write only the request, and name the record at the end of the chain.'
     - entity(SomeRecord.class) at the end of the chain, instead of content(), returns a record.
-    - Use a template for the minutes, then .call().entity(TourPlan.class).
-    - Spring AI adds TourPlan's JSON schema to the prompt for you, and reads the JSON answer into the record.
+    - 'The request is a template, as in chapter 2: u.text(...) with {minutes} in it, and u.param(...) for its value. After call(), entity(...) takes the class of the record TourPlan.'
     examples:
     - call: /tour?minutes=60
       gives: '{title, stops: [...]}'
@@ -191,7 +191,7 @@ chapters:
     xp: 20
     hints:
     - Memory is an advisor on the ChatClient, built on the session service the constructor receives.
-    - defaultAdvisors(SessionAdvisors.builder(sessions).build()) in the builder; then every call needs a session id.
+    - 'The ChatClient builder has defaultAdvisors(...). It takes the advisors that SessionAdvisors builds from sessions, as in the staff helper. From then on, every call needs a session id.'
     - In chat(), name the session for this call with SessionAdvisors.session(...), passing the visitor id, before call().
     examples:
     - call: /chat?visitor=ria ... then What is my name?
@@ -201,8 +201,8 @@ chapters:
     xp: 20
     hints:
     - Compaction needs a trigger (when) and a strategy (what to keep), set together on the SessionAdvisors builder.
-    - new TurnCountTrigger(8) fires when the view holds more than 8 turns.
-    - WindowCompactionStrategy.builder().lastTurns(4).build() keeps the last 4 turns; pass both to compaction(...).
+    - 'The trigger is a TurnCountTrigger. Its number is the most turns that may stay uncut: it fires when there are more.'
+    - 'The strategy is a WindowCompactionStrategy: its builder has lastTurns(...), the number of turns that stay. Both go into compaction(...), before the build() of the SessionAdvisors builder.'
     examples:
     - call: 10 questions in one session
       gives: the 10th carries only the last 4 turns
@@ -255,7 +255,7 @@ chapters:
     hints:
     - The controller already passes the visitor in the tool context, under the key visitor.
     - A tool method can take a ToolContext parameter; the model never sees it.
-    - Replace the visitorName parameter with ToolContext context, and read context.getContext().get("visitor").
+    - 'The parameter visitorName goes, and a ToolContext takes its place. Its method getContext() gives you the map that the controller filled: read the visitor from it.'
     examples:
     - call: model asks to book for Sam
       gives: the booking is Ria's
@@ -281,7 +281,7 @@ chapters:
     hints:
     - request.context().get(LANGUAGE) is the language the controller passed, or null.
     - 'Requests are immutable: request.mutate().prompt(...).build() makes a changed copy.'
-    - prompt.augmentSystemMessage(system -> system.mutate().text(...).build()) adds your line to the end of the system text.
+    - 'prompt.augmentSystemMessage(system -> system.mutate().text(...).build()) gives a changed prompt. Its new text is the old one, system.getText(), then a line end, then your line with the language.'
     examples:
     - call: /ask?q=...&lang=Marathi
       gives: an answer in Marathi
@@ -483,8 +483,7 @@ chapters:
     hints:
     - Compare question.length() with maxChars before anything else in adviseCall.
     - GuardrailRefusal.generation(text) makes a refusal; ChatResponse.builder().generations(List.of(...)) wraps it.
-    - Return ChatClientResponse.builder().chatResponse(refusal).context(request.context()).build() instead of calling the
-      chain.
+    - 'ChatClientResponse has a builder too: it takes the refusal as its chatResponse, and the context of the request. Return that response, and the chain is never called.'
     examples:
     - call: /ask?q=(a 336-character attack)
       gives: That question is too long for me. ...
@@ -508,7 +507,7 @@ chapters:
     title: the cost of an answer
     xp: 20
     hints:
-    - End the chain with .chatResponse() to get the whole response, metadata included.
+    - End the chain with chatResponse() in place of content() to get the whole response, metadata included.
     - response.getMetadata().getUsage() has getPromptTokens() and getCompletionTokens().
     - Cost is tokens in times INPUT_PER_MILLION, plus tokens out times OUTPUT_PER_MILLION, each divided by a million.
     examples:
@@ -536,7 +535,7 @@ chapters:
     hints:
     - 'First call: the ROUTER system prompt, the question, and entity(...) with the Routing record; read its desk().'
     - 'Second call: the chosen desk''s prompt from DESKS, the same question, and the answer''s text.'
-    - 'Return both: new Routed(desk, answer).'
+    - 'Return both in one Routed: the desk that the router chose, and the text of the second call.'
     examples:
     - call: /agent/route?q=Are you open on Sunday?
       gives: '{desk: VISIT, ...}'
@@ -544,9 +543,9 @@ chapters:
     title: review and rewrite
     xp: 20
     hints:
-    - In a loop, ask system(REVIEWER) to check the draft against RULES, as .entity(Review.class).
+    - 'In a loop, the reviewer comes first: its system prompt is REVIEWER, its user message holds RULES and the draft, and its answer comes back as a Review.'
     - Stop when review.approved() is true or drafts has reached 3.
-    - Otherwise ask system(WRITER) to rewrite, giving it the draft and review.feedback(), and count the draft.
+    - 'Otherwise the writer rewrites it: the system prompt is WRITER, and the user message holds RULES, the draft and review.feedback(). The new text takes the place of the old draft, and it counts as one more.'
     examples:
     - call: /agent/label?exhibit=the prism room
       gives: '{text: ..., drafts: 1 to 3}'

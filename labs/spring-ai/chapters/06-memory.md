@@ -104,7 +104,8 @@ In `06-memory`, give Atlas memory. Two places in `ChatController` need a change:
 - **The constructor.** Every call of this `ChatClient` gets the session advisors, built on the session service that the
   constructor receives (`sessions`).
 - **The method `chat(...)`.** Every call runs in the session of the visitor who asks. The visitor's id arrives in the
-  parameter `visitor`.
+  parameter `visitor`, and it is the name of the session too: the method `forget` below deletes the session under this name
+  when the visitor leaves.
 
 The staff helper above has both parts. Replace its fixed desk by the visitor.
 
@@ -205,8 +206,8 @@ carries more than 8 earlier turns, however long the conversation runs.
 Visitors ask short things and leave. Give the session advisors a compaction for them: once a session holds **more than 8
 turns**, keep only its **last 4** in the view.
 
-It belongs to the `SessionAdvisors` builder in the constructor, like the one for the staff above, with the museum's numbers
-for visitors.
+It belongs to the `SessionAdvisors` builder that already stands in the constructor, like the one for the staff above, with
+the museum's numbers for visitors. (A second `defaultAdvisors` line would keep and send every message twice.)
 
 The usual slip: swapping the two numbers. A trigger of 4 with a window of 8 keeps 8 turns in the view instead of 4, twice
 the tokens. Check holds a ten-question conversation and counts what the ninth and the tenth request carry.

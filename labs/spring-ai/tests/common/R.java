@@ -43,7 +43,9 @@ public final class R {
             boolean theirs = t.getClass().getSimpleName().equals("ServletException") || inTheirCode(t);
             Throwable root = t;
             while (theirs && root.getCause() != null && root.getCause() != root) root = root.getCause();
-            fail(task, (theirs ? "your code stopped with " : "the check stopped with ") + root.getClass().getSimpleName() + ": " + String.valueOf(root.getMessage()).lines().findFirst().orElse(""));
+            String kind = root.getClass().getSimpleName(), said = root.getMessage() == null ? "" : ": " + root.getMessage().lines().findFirst().orElse("");
+            if (kind.equals("STException")) said += ". It came from a template: between two braces there has to be one name, like {age}, without spaces or other signs";
+            fail(task, (theirs ? "your code stopped with " : "the check stopped with ") + kind + said);
         }
     }
 

@@ -170,8 +170,13 @@ The server is there, but it offers nothing yet. In `McpConfig.java`, offer the `
 client. Write a method like the one of the weather station: it gets the `MuseumTools`, and it returns them as a
 `ToolCallbackProvider`.
 
-The usual slip: forgetting `@Bean`. Then Spring never calls the method. We tried it, and the server answered the question for its
-tools with an empty list: `{"tools":[]}`. No error, again.
+The usual slips:
+
+- Forgetting `@Bean`. Then Spring never calls the method. We tried it, and the server answered the question for its tools with an
+  empty list: `{"tools":[]}`. No error, again.
+- Naming the method `museumTools`. A bean gets the name of its method, and the class `MuseumTools` is a bean with exactly this name
+  already. Two beans cannot share a name, so the app does not start: "The bean 'museumTools' ... could not be registered." Any other
+  name will do.
 
 Restart the app: **Ctrl+C** in Terminal 1, then
 

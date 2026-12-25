@@ -179,7 +179,7 @@ all the way to the answer's list of sources.
 :::step{type=task task=split_and_load title="Your turn: split and load" file="13-etl/src/main/java/com/atlas/ExhibitEtl.java" line="49"}
 Finish `splitAndLoad(...)`:
 
-- the documents are split with a `TokenTextSplitter`, into chunks of at most **100 tokens**;
+- the documents are split with a `TokenTextSplitter`. Its chunk size is **100 tokens**: no chunk is longer than that;
 - the chunks go into the vector store (`store`, as in chapter 12);
 - the method returns the chunks, because the report counts them.
 

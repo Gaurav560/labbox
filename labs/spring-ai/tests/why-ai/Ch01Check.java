@@ -2,14 +2,14 @@ package com.atlas.check;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @AutoConfigureMockMvc
 class Ch01Check {
     static final FakeOpenAi AI = new FakeOpenAi();
-    static final JsonMapper JSON = JsonMapper.builder().build();
+    static final String QUESTION = "When is the planetarium show?";
 
     @DynamicPropertySource
     static void ai(DynamicPropertyRegistry r) {
@@ -34,6 +34,9 @@ class Ch01Check {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    ObjectProvider<ChatClient.Builder> builders;
+
     String call(String url) throws Exception {
         return mvc.perform(get(url)).andReturn().getResponse().getContentAsString();
     }
@@ -43,18 +46,35 @@ class Ch01Check {
         R.task("first_call", () -> {
             AI.reset();
             AI.script = b -> FakeOpenAi.Reply.text("The planetarium show starts at 4 pm.");
-            String body = call("/ask?q=When is the planetarium show?");
+            String body;
+            try {
+                body = call("/ask?q=" + QUESTION);
+            } catch (jakarta.servlet.ServletException e) {
+                Throwable root = e;
+                while (root.getCause() != null) root = root.getCause();
+                if (!AI.chatRequests.isEmpty() || !String.valueOf(root.getMessage()).startsWith("`messages` is required")) throw e;
+                R.fail("first_call", "the request had no message in it, so there was nothing to send. Put the visitor's question into the chain as the user message, before .call().");
+                return;
+            }
             if (AI.chatRequests.isEmpty()) {
-                R.fail("first_call", "GET /ask never called the model. Build the request with chat.prompt(), add the visitor's question with .user(q), then .call().content().", "the model's answer", body);
+                R.fail("first_call", "/ask answered without asking the model. Build the chain of the worked example in this method, with the visitor's question in it, and return what it gives. (Spring AI sends nothing before the last link of the chain asks for the text.)", "the model's answer", body);
                 return;
             }
             var users = FakeOpenAi.texts(AI.chat(-1), "user");
-            if (users.isEmpty() || !users.get(users.size() - 1).equals("When is the planetarium show?")) {
-                R.fail("first_call", "the model was called, but the visitor's question was not sent as the user message.", "When is the planetarium show?", users.toString());
+            if (users.isEmpty()) {
+                R.fail("first_call", "the model was called, but the request has no user message. The visitor's question belongs there.", QUESTION, "no user message");
+                return;
+            }
+            if (!users.get(users.size() - 1).equals(QUESTION)) {
+                R.fail("first_call", "the model was called, but the user message is not the visitor's question, word for word. The question is in the parameter q.", QUESTION, users.get(users.size() - 1));
+                return;
+            }
+            if (AI.chatRequests.size() > 1) {
+                R.fail("first_call", "the model was asked " + AI.chatRequests.size() + " times for one question, and every call costs money. Call it once, and keep the answer in a variable if you need it again.", "1 call", AI.chatRequests.size() + " calls");
                 return;
             }
             if (!body.equals("The planetarium show starts at 4 pm.")) {
-                R.fail("first_call", "the question reached the model, but /ask did not return the model's answer.", "The planetarium show starts at 4 pm.", body);
+                R.fail("first_call", "the question reached the model, but /ask gave back something else than the text of its answer.", "The planetarium show starts at 4 pm.", body);
                 return;
             }
             R.pass("first_call", "Atlas asked the model and returned its answer: your first AI endpoint.");
@@ -65,14 +85,19 @@ class Ch01Check {
     void modelAlias() {
         R.task("model_alias", () -> {
             AI.reset();
-            call("/ask?q=Hello");
-            if (AI.chatRequests.isEmpty()) {
-                R.fail("model_alias", "first make /ask call the model (the task before this one), so the check can see which model it asks for.");
-                return;
+            try {
+                call("/ask?q=Hello");
+            } catch (jakarta.servlet.ServletException e) {
+                // /ask is the other task: which model the app asks for can be seen without it.
             }
+            if (AI.chatRequests.isEmpty()) builders.getObject().build().prompt("Hello").call().content();
             String model = AI.chat(-1).path("model").asString("");
             if (!model.equals("ai-chat")) {
-                R.fail("model_alias", "the request asks for the model \"" + model + "\". This course's chat model is ai-chat: write exactly that after spring.ai.openai.chat.model= in application.properties, without quotes and without a space at the end.", "ai-chat", model);
+                String why = model.equals("\"ai-chat\"") || model.equals("'ai-chat'") ? "The quotes count as part of the name: leave them out."
+                        : model.strip().equals("ai-chat") ? "A space at the end of the line counts as part of the name: take it away."
+                        : model.startsWith("ai-chat") ? "Everything behind the = counts as part of the name, a comment too: only the alias may stand there."
+                        : "The gateway knows only its aliases: write the one for this course's chat model after spring.ai.openai.chat.model=, and only there. (Of two lines with the same name, the last one counts.)";
+                R.fail("model_alias", "the app asks for the model \"" + model + "\". " + why, "ai-chat", "\"" + model + "\"");
                 return;
             }
             R.pass("model_alias", "Every request now names ai-chat, the model LabBox gives this course.");

@@ -58,6 +58,39 @@ class Ch08Check {
         return JSON.readTree(mvc.perform(post("/book/" + id + "/confirm").param("yes", String.valueOf(yes))).andReturn().getResponse().getContentAsString());
     }
 
+    BookingService.Booking lastBooking() {
+        return bookings.bookings().get(bookings.bookings().size() - 1);
+    }
+
+    /** Is the last booking the one that the model asked for? Says so if not. */
+    boolean asAskedFor(String task) {
+        BookingService.Booking b = lastBooking();
+        if ("2026-11-28".equals(b.date()) && "16:00".equals(b.time()) && b.seats() == 2) return true;
+        R.fail(task, "a booking was made, but not the one that was asked for. Hand the date, the time and the seats on to the BookingService as they come, in the order that its method book wants.", "2 seats, 2026-11-28, 16:00", b.seats() + (b.seats() == 1 ? " seat, " : " seats, ") + b.date() + ", " + b.time());
+        return false;
+    }
+
+    /** What the tool said to the model last, or an empty text. */
+    static String toolSaid() {
+        for (int i = AI.chatRequests.size() - 1; i >= 0; i--) {
+            var said = FakeOpenAi.texts(AI.chat(i), "tool");
+            if (!said.isEmpty()) return said.get(said.size() - 1);
+        }
+        return "";
+    }
+
+    /** The parameters of bookSeats that ask the model for a person, by their names. */
+    static java.util.List<String> askedPersons(JsonNode request) {
+        var out = new java.util.ArrayList<String>();
+        for (JsonNode t : request.path("tools")) {
+            for (var p : t.path("function").path("parameters").path("properties").properties()) {
+                String all = (p.getKey() + " " + p.getValue().path("description").asString("")).toLowerCase();
+                if (java.util.regex.Pattern.compile("name|visitor|who\\b|guest|person|customer|user").matcher(all).find()) out.add(p.getKey());
+            }
+        }
+        return out;
+    }
+
     @Test
     void confirmBooking() {
         R.task("confirm_booking", () -> {
@@ -84,9 +117,10 @@ class Ch08Check {
             JsonNode again = book("ria");
             confirm(again.path("pendingId").asString(""), true);
             if (bookings.bookings().size() != before + 1) {
-                R.fail("confirm_booking", "after the visitor's yes, the booking should be made.", (before + 1) + " bookings", bookings.bookings().size() + " bookings");
+                R.fail("confirm_booking", "after the visitor's yes, the booking should be made." + (toolSaid().isEmpty() ? "" : " The tool said: " + toolSaid()), "1 new booking", (bookings.bookings().size() - before) + " new bookings");
                 return;
             }
+            if (!asAskedFor("confirm_booking")) return;
             R.pass("confirm_booking", "The booking waited for a yes: a no booked nothing, a yes booked two seats. The model can ask; only the visitor decides.");
         });
     }
@@ -101,7 +135,8 @@ class Ch08Check {
             String id = r.path("pendingId").asString("");
             if (!id.isEmpty()) confirm(id, true);
             if (bookings.bookings().size() == before) {
-                R.fail("tool_context", "no booking was made at all, so there is no visitor to check. Make the booking work first.");
+                R.fail("tool_context", toolSaid().isEmpty() ? "no booking was made at all, so there is no visitor to check. Make the booking work first."
+                        : "the tool stopped before it booked anything, and told the model: " + toolSaid() + " (When get(...) finds nothing under your key, it gives null. BookingController shows the key that the app uses.)", "a booking for ria", "no booking");
                 return;
             }
             String who = bookings.bookings().get(bookings.bookings().size() - 1).visitor();
@@ -109,15 +144,20 @@ class Ch08Check {
                 R.fail("tool_context", "the booking was made for nobody. The app puts the visitor into the tool context under one exact key: look in BookingController for its spelling.", "ria", String.valueOf(who));
                 return;
             }
+            if (!"ria".equals(who) && !"Sam".equals(who)) {
+                R.fail("tool_context", "the booking was made for \"" + who + "\", and the app had named ria. The tool context is a map: take the one value out of it that stands under the app's key for the visitor.", "ria", who);
+                return;
+            }
             if (!"ria".equals(who)) {
                 R.fail("tool_context", "the model chose whose booking it was (it said Sam). The name must not be one of the tool's parameters: the tool has to read the visitor from the tool context, where the app puts it.", "ria", String.valueOf(who));
                 return;
             }
-            JsonNode first = AI.chat(0);
-            if (first.toString().contains("visitorName")) {
-                R.fail("tool_context", "the booking is right, but the tool still asks the model for a visitorName. Remove that parameter: the model should not even be able to try.");
+            var persons = askedPersons(AI.chat(0));
+            if (!persons.isEmpty()) {
+                R.fail("tool_context", "the booking is right, but the tool still asks the model who books: it has the parameter " + persons.get(0) + ". Remove it: the model should not even be able to try.", "date, time, seats", "date, time, seats, " + String.join(", ", persons));
                 return;
             }
+            if (!asAskedFor("tool_context")) return;
             AI.reset();
             bookTwoSeats();
             String second = book("meera").path("pendingId").asString("");

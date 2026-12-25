@@ -85,7 +85,19 @@ class Ch18Check {
         R.task("answer_cost", () -> {
             AI.reset();
             AI.script = b -> FakeOpenAi.Reply.text("Open from 10:00 to 18:00.");
-            JsonNode r = JSON.readTree(call("/ask/metered", "q", "When are you open?"));
+            String q = "Is the museum open on a public holiday?";
+            JsonNode r = JSON.readTree(call("/ask/metered", "q", q));
+            if (!AI.chatRequests.isEmpty()) {
+                String user = text(AI.chat(-1), "user").strip(), system = text(AI.chat(-1), "system");
+                if (!user.equals(q)) {
+                    R.fail("answer_cost", "the model was asked something else than the visitor's question. It is in the parameter q.", q, user);
+                    return;
+                }
+                if (!system.contains("You are Atlas")) {
+                    R.fail("answer_cost", "the request went out without Atlas's rules. A .system(...) in the chain takes the place of the default: leave it out.", "You are Atlas, ...", system.isBlank() ? "no system message" : cut(system));
+                    return;
+                }
+            }
             if (!"Open from 10:00 to 18:00.".equals(r.path("answer").asString(""))) {
                 R.fail("answer_cost", "answer should hold the model's text.", "Open from 10:00 to 18:00.", cut(r.toString()));
                 return;
@@ -107,7 +119,7 @@ class Ch18Check {
             double expected = (42 * inPrice + 8 * outPrice) / 1_000_000, cost = r.path("costUsd").asDouble();
             if (Math.abs(cost - expected) > 1e-9) {
                 if (cost == 0) {
-                    R.fail("answer_cost", "costUsd is 0. With two whole numbers Java cuts off everything after the point: 42 / 1_000_000 is 0. Multiply by the price first.", dollars(expected), "0");
+                    R.fail("answer_cost", "costUsd is 0. With two whole numbers Java cuts off everything after the point: 42 / 1_000_000 is 0. Multiply by the price first. (Rounding to a few decimals gives 0 too: one answer costs far less than a cent.)", dollars(expected), "0");
                 } else if (Math.abs(cost - (42 * outPrice + 8 * inPrice) / 1_000_000) < 1e-9) {
                     R.fail("answer_cost", "the two prices are swapped: the tokens in have the lower price.", dollars(expected), dollars(cost));
                 } else {
@@ -140,8 +152,14 @@ class Ch18Check {
                 R.fail("ai_metrics", "metrics is open, but health is closed now. The property lists every endpoint that should be open, with commas between them.");
                 return;
             }
-            if (mvc.perform(get("/actuator/beans")).andReturn().getResponse().getStatus() == 200) {
-                R.fail("ai_metrics", "more endpoints are open than the task asks for: /actuator/beans shows every part of the app to anybody. Open only health and metrics.");
+            // Every open endpoint stands on the page /actuator. A few are asked for by name as well, in case that page is switched off.
+            var open = new java.util.TreeSet<String>();
+            var index = mvc.perform(get("/actuator")).andReturn().getResponse();
+            if (index.getStatus() == 200) for (String link : JSON.readTree(index.getContentAsString()).path("_links").propertyNames()) open.add(link.split("-")[0]);
+            for (String name : new String[]{"beans", "env", "info", "loggers", "mappings", "configprops", "conditions"}) if (mvc.perform(get("/actuator/" + name)).andReturn().getResponse().getStatus() == 200) open.add(name);
+            open.removeAll(java.util.List.of("self", "health", "metrics"));
+            if (!open.isEmpty()) {
+                R.fail("ai_metrics", "more endpoints are open than the task asks for: " + String.join(", ", open) + ". Each of them tells strangers something about your app" + (open.contains("beans") || open.contains("env") ? ", for example how it is built and set up" : "") + ". Open only health and metrics.", "health, metrics", "health, metrics, " + String.join(", ", open));
                 return;
             }
             R.pass("ai_metrics", "Spring AI counts every token it sends and receives: gen_ai.client.token.usage is live on /actuator/metrics.");

@@ -892,6 +892,251 @@
    "was": "A learner's price can end in a long tail (0.000023800000000000003 in our last run), and the lesson did not say why.",
    "now": "Two sentences: a double cannot hold every decimal fraction exactly; round it for people, BigDecimal for real bills.",
    "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/FakeOpenAi.java, streamed answers",
+   "was": "the fake model sent all pieces at once, words with the space behind them, and no last chunk with the tokens",
+   "now": "it sends the chunks of the real gateway (an empty first one, words with their space in front, a last one without a choice) and can stop in the middle, so a check sees whether the pieces really come one by one",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/FakeOpenAi.java, embeddings",
+   "was": "a text with a ] in it cut the list of inputs, and the app stopped with 'embedding vector must not be empty'",
+   "now": "the request is read as JSON; every chapter with a vector store uses it",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.sh, compile errors",
+   "was": "'inference variable T has incompatible bounds', 'cannot be applied to given types', long package names",
+   "now": "the message says which type the code gives and which one is needed, adds javac's reason, and shows class names without packages; an empty list for the vector store sends the learner to the method that reads the cards",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/R.java",
+   "was": "'your code stopped with STException: null'",
+   "now": "an exception without words is shown without 'null', and one from a template says that a placeholder is one name without spaces",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-ai/Ch01Check.java, first_call; chapters/01-why-ai.md:192",
+   "was": "the same question asked twice passed; the first message printed the whole chain; an empty request got the library's words",
+   "now": "the task says once, every call costs money, and Check refuses two; each slip has its own message without the solution",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-ai/Ch01Check.java, model_alias",
+   "was": "a right application.properties was refused as long as the first task was open; one message for every slip",
+   "now": "Check asks the app itself which model it names; quotes, a space, a comment and another name have their own messages",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/streaming/Ch04Check.java, stream_answer",
+   "was": "wrong spaces, a fixed question, a missing event stream, two calls, and waiting for the whole stream (collectList().block()) passed",
+   "now": "the pieces are compared one by one with the model's, the question is read, and the first piece has to arrive while the model still writes",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/streaming/Ch04Check.java, stream_events; chapters/04-streaming.md:182",
+   "was": "the same holes; a done event with a text passed; done before the last piece was told to add done",
+   "now": "all of that is refused with its reason; the text says: once, and the piece unchanged",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/structured/Ch05Check.java, tour_plan; chapters/05-structured.md:116",
+   "was": "'60 minutes' typed in passed, two calls too; messages showed 30 lines of schema",
+   "now": "Check asks for 60 and for 45 minutes, counts the calls, compares the whole plan, and shows only the learner's own words",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/structured/Ch05Check.java, exhibit_list; chapters/05-structured.md:307",
+   "was": "a fixed interest and two calls passed; subList(0, 3) passed and breaks at the lesson's own dinosaurs",
+   "now": "the second visitor likes dinosaurs and gets one name; the text says: every name that came, also fewer than three",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/memory/Ch06Check.java, session_memory; chapters/06-memory.md:107",
+   "was": "DELETE was never tried: a session under another name, in another service or in the old ChatMemory passed, and Atlas never forgot anybody; the session advisors twice passed",
+   "now": "Check deletes the session and asks again; the text says that the visitor's id is the session's name; every slip has its own message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/memory/Ch06Check.java, memory_window; chapters/06-memory.md:210",
+   "was": "the session advisors twice (one line for each TODO) and one session for all were told: cut too early",
+   "now": "both causes are named; the text warns of a second defaultAdvisors line; swapped numbers have their own message",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/advisors/Ch09Check.java, both tasks",
+   "was": "an empty response for the visitor, the language line twice or glued to the last rule passed; a changed copy that is not returned got the starter's message",
+   "now": "refused, each with its own message; the meter's message names the tokens in and out",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/etl/Ch13Check.java, read_cards",
+   "was": "a text reader (12 documents), only the first document of a card, and every card twice passed; one missing card was told: names are double",
+   "now": "Check compares with what a MarkdownDocumentReader makes of each card, and names the card",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/etl/Ch13Check.java, split_and_load; chapters/13-etl.md:182",
+   "was": "'at most 100 tokens' let chunks of 10 tokens and a cut by hand every 100 letters pass; documents beside the chunks were told: not split",
+   "now": "the text says chunk size 100, Check looks at the longest chunk, and four mix-ups have their own messages",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/vision/Ch15Check.java, both tasks; chapters/15-vision.md:121 and 199",
+   "was": "Check asked the lesson's own question; the picture in a second message, a copy of 256 or 512 pixels, two calls, content() in place of entity(), names glued together and 'none of them, say so' passed; a JPEG sent as PNG was told: no picture",
+   "now": "two questions and photos, one message, one call, 768 to 1024 pixels, all 11 names apart from each other, none as the answer, both fields of the Sighting",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/agents/Ch19Check.java, route_question",
+   "was": "the prompts of all desks at once passed; a first call without ROUTER or with content() got only a Java error",
+   "now": "refused; both have their own message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/agents/Ch19Check.java, improve_loop",
+   "was": "a rewrite without RULES or without WRITER, the first draft reviewed or sent back every time passed; no REVIEWER got a JSON error",
+   "now": "Check reads every review and every rewrite, and the feedback changes from round to round",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/live/Ch20Check.java, assemble_atlas; chapters/20-live.md:107",
+   "was": "a guard for one of the four private words, tools without a schedule, retrieval twice, a memory outside the app's service (New visitor forgets nothing) and replaced rules passed; session advisors twice: cut too early",
+   "now": "all refused with their reason; the lesson's query rewriting still passes",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/live/Ch20Check.java, live_chat; chapters/20-live.md:129",
+   "was": "two calls for one message, only the first source, and a lost sentence of the guard passed",
+   "now": "refused; the sources are compared with the chunks that travelled with the question; the two calls are a named slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, hints of first_call, stream_answer, stream_events, tour_plan, session_memory, memory_window, language_advisor, route_question, improve_loop",
+   "was": "some held a piece of the finished line, one repeated the hint before it, one said call() sends the request, and the last of improve_loop forgot the rules",
+   "now": "they lead to the line without writing it, in the order in which they help",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/prompts/Ch02Check.java, system_prompt",
+   "was": "identity and 'Always be friendly', or a style alone, passed, although the task asks for the five parts",
+   "now": "Check names the parts that are missing (style, other requests, what never to invent), with a wide list of words for each; a prompt in another language is only measured by its length",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/prompts/Ch02Check.java, prompt_template; chapters/02-prompts.md:243",
+   "was": "Check asked with the values of the starter's comment, so fixed values passed; the answer was never compared; a .system(...) that replaces Atlas's rules and two calls passed; refused as long as the first task was open",
+   "now": "two other visitors, the returned text, the rules and the number of calls; the task no longer depends on the first one",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/options/Ch03Check.java, both tasks",
+   "was": "the example's question, a lost answer, replaced rules and two calls passed",
+   "now": "refused, each with its own message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/Ch07Check.java, opening_hours_tool",
+   "was": "closed on Sundays, one known Monday, no form for the date (or DD.MM.YYYY, which the code cannot read) and a lost question passed; a record {open: false} was refused",
+   "now": "five days are asked; the model must read the form YYYY-MM-DD; open: false counts as closed",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/Ch07Check.java, show_times_tool; chapters/07-tools.md:156",
+   "was": "a tool that hides the full show passed, and one without a description of its date",
+   "now": "all three shows are needed; the text says that the parameter needs a description too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tool-safety/Ch08Check.java, both tasks",
+   "was": "date and time exchanged, always one seat, and the name kept under another parameter passed; a tool that stopped with an error was told: make the booking work first",
+   "now": "the booking is compared with the request; any parameter that asks for a person is found; the message shows what the tool said",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/mcp/Ch10Check.java, both tasks",
+   "was": "the weather station's sentence, one word as the sentence, and only two of the four tools passed; a space behind the name could not be seen in the message",
+   "now": "refused; the name stands in quotes in the message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/embeddings/Ch11Check.java, nearest_exhibit",
+   "was": "with the first task open the message blamed the search",
+   "now": "it says that Similarity.cosine is not right yet, and what it gives",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/vector-store/Ch12Check.java, both tasks",
+   "was": "a threshold of 0.6, and the whole list added in every round of the loop (78 embeddings for 12 cards) passed; a fixed question was told: k is ignored",
+   "now": "three searches are compared with the store's own; the cards may be embedded once",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/rag/Ch14Check.java, both tasks",
+   "was": "the advisor twice (the card stands and costs twice) and replaced rules passed; without the first task the message sent to the response's context",
+   "now": "refused with their reason; the message sends to the first task",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/evaluation/Ch16Check.java, both tasks; chapters/16-evaluation.md:283",
+   "was": "a search with a filter on the golden file passed and always looks perfect; a judge with Atlas's system prompt, two verdicts and a lost answer passed",
+   "now": "refused; two chunks of one card count once, and the message says so; the text says: in one call",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/production/Ch18Check.java, answer_cost",
+   "was": "Check asked the lesson's own question, so a fixed question passed, and replaced rules too; rounding to 0 was told only: whole numbers",
+   "now": "another question, the rules, and rounding in the message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/production/Ch18Check.java, ai_metrics",
+   "was": "only beans was tried: env, info, loggers and all the others could stand open",
+   "now": "Check reads the list of open endpoints and names every one that is too much",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, hints of tool_context and question_limit",
+   "was": "both held the finished expression",
+   "now": "they say what to use and leave the line to the learner",
+   "kind": "task"
   }
  ],
  "not_fixed": [
@@ -934,6 +1179,16 @@
    "where": "tests/vector-store/Ch12Check.java, task add_documents",
    "what": "a fixed 12 in the printed line passes",
    "why": "The lesson says that the line is for the learner. To catch it, Check would have to add a card to the learner's project."
+  },
+  {
+   "where": "chapters/05-structured.md, task exhibit_list",
+   "what": "a request that never says 'only the names' passes",
+   "why": "it can be said in too many ways (no descriptions, titles, how the labels call them); a word list would refuse right answers"
+  },
+  {
+   "where": "tests/vector-store/Ch12Check.java, add_documents",
+   "what": "a missing line 'Loaded 12 exhibit cards' does not fail, the message only mentions it",
+   "why": "decided in round 3: the lesson says that the line is for the learner"
   }
  ],
  "report_was_wrong": [
@@ -1067,5 +1322,17 @@
    "cmds": "my 11 chapters with the real model: 98 commands; to look at 0; lost folder 0; shown output lines matched 215/249 = 86%; every difference is a model's wording, an id, a time or a count; Check after each chapter: all 2 tasks pass, 11 of 11",
    "answers_tried_by_hand": "Part 1: 22 of 22 tasks passed at the first try; 26 runs with other right answers accepted; about 100 runs with beginners' mistakes. Part 2, on the repaired checks: my own 11 chapters and 20 other right answers accepted, 32 runs with typical mistakes refused, each with the message meant for it."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ spring-ai, 1 of 1 labs valid",
+  "test_lab": "why-ai,streaming,structured,memory,advisors,etl,vision,agents,live: ✓ spring-ai: starter fails every task, solution passes every task",
+  "cmds": "not run: only sentences of the tasks and hints changed, no command, no output and no starter file, and fix.sh cmds would call the real model in these chapters",
+  "answers_tried_by_hand": "18 tasks, 174 right answers (1 refused before), 327 wrong ones (64 accepted before). All right ones pass and all wrong ones are refused by the checks as they stand now. My own answer of every chapter also went through start, check and stop of fix.sh learner: 18 of 18 tasks pass"
+ },
+ "tests_round_4-2": {
+  "validate": "✓ spring-ai, 1 of 1 labs valid",
+  "test_lab": "prompts,options,tools,tool-safety,mcp,embeddings,vector-store,rag,evaluation,guardrails,production: ✓ spring-ai: starter fails every task, solution passes every task",
+  "cmds": "not run, for the same reason as in the first list. The one new quoted line (chapter 10, the bean museumTools) was seen in a learner's machine: The bean 'museumTools', defined in class path resource [com/atlas/McpConfig.class], could not be registered.",
+  "answers_tried_by_hand": "22 tasks, 108 right answers (2 refused before), 250 wrong ones (46 accepted before). All right ones pass and all wrong ones are refused by the checks as they stand now. My own answer of every chapter also went through start, check and stop of fix.sh learner: 22 of 22 tasks pass"
  }
 }

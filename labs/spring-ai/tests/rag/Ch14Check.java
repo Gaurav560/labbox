@@ -67,6 +67,18 @@ class Ch14Check {
         return search("gallery", 500, 0).stream().filter(d -> user.contains(d.getText())).toList();
     }
 
+    /** A question for which the threshold decides. Among its chunks (the best 3 at most) one has a similarity between lo and hi; words of the fake model's own list make it. Null if there is none. */
+    String between(double lo, double hi) {
+        String[] words = FakeOpenAi.WORDS;
+        for (int set = 1; set < 1 << words.length; set++) {
+            var some = new StringBuilder("Something about");
+            for (int i = 0; i < words.length; i++) if ((set >> i & 1) == 1) some.append(' ').append(words[i]);
+            var best = store.similaritySearch(SearchRequest.builder().query(some.toString()).topK(3).similarityThreshold(0.01).build());
+            if (best.stream().anyMatch(d -> d.getScore() > lo && d.getScore() < hi)) return some.toString();
+        }
+        return null;
+    }
+
     static List<String> files(List<Document> chunks) {
         return chunks.stream().map(d -> String.valueOf(d.getMetadata().get("file"))).distinct().toList();
     }
@@ -75,8 +87,22 @@ class Ch14Check {
     void ragAnswer() {
         R.task("rag_answer", () -> {
             List<Document> sent = sentWith(WIRE);
+            if (!sent.isEmpty() && sent.stream().noneMatch(d -> d.getText().contains("15 metre steel wire"))) {
+                R.fail("rag_answer", "a part of the pendulum card came along, but not the part with the length of its wire. The 3 closest chunks should travel with every question, not " + (sent.size() == 1 ? "only one" : "" + sent.size()) + ": look at topK.", "3 chunks, one with the wire", sent.size() + (sent.size() == 1 ? " chunk" : " chunks"));
+                return;
+            }
             if (sent.stream().noneMatch(d -> d.getText().contains("15 metre steel wire"))) {
                 R.fail("rag_answer", "the question reached the model without the pendulum card. Give the ChatClient a QuestionAnswerAdvisor that is built on the vector store.", "the question and the text of the pendulum card", sent.isEmpty() ? "the question alone" : "chunks of " + files(sent));
+                return;
+            }
+            String user = String.join(" ", FakeOpenAi.texts(AI.chat(-1), "user")), wire = "15 metre steel wire";
+            if (user.indexOf(wire) != user.lastIndexOf(wire)) {
+                R.fail("rag_answer", "the text of the pendulum card stands twice in the request, and you pay for it twice. One QuestionAnswerAdvisor on the ChatClient is enough.", "the card once", "the card twice");
+                return;
+            }
+            String system = String.join(" ", FakeOpenAi.texts(AI.chat(-1), "system"));
+            if (!system.contains("You are Atlas")) {
+                R.fail("rag_answer", "the cards come along, but Atlas's system prompt is gone. A second defaultSystem(...) or a .system(...) takes the place of the first: leave it out.", "You are Atlas, ...", system.isEmpty() ? "no system message" : system);
                 return;
             }
             sent = sentWith(ROBOT);
@@ -89,11 +115,14 @@ class Ch14Check {
                 R.fail("rag_answer", "nearly every card is close to the question \"Which gallery?\", and only the 3 closest chunks should travel with it.", "3 chunks", sent.size() + (sent.size() == 1 ? " chunk" : " chunks"));
                 return;
             }
-            String mixed = "Has the dinosaur robot a ticket for the planetarium pendulum hours?";
-            int expected = search(mixed, 3, 0.35).size();
-            sent = sentWith(mixed);
-            if (sent.size() != expected) {
-                R.fail("rag_answer", "some chunks with a similarity of 0.35 or more were left out. Look at the threshold again: it should be 0.35.", expected + " chunks for a question about many things", sent.size() + (sent.size() == 1 ? " chunk" : " chunks"));
+            // One question whose third chunk is just good enough, and one whose chunk is just too far away.
+            for (double[] range : new double[][]{{0.352, 0.42}, {0.28, 0.345}}) {
+                String border = between(range[0], range[1]);
+                if (border == null) continue;
+                int expected = search(border, 3, 0.35).size();
+                sent = sentWith(border);
+                if (sent.size() == expected) continue;
+                R.fail("rag_answer", (sent.size() < expected ? "a chunk with a similarity just above 0.35 was left out." : "a chunk with a similarity just below 0.35 came along.") + " Look at the threshold again: it should be 0.35.", expected + (expected == 1 ? " chunk" : " chunks") + " for \"" + border + "\"", sent.size() + (sent.size() == 1 ? " chunk" : " chunks"));
                 return;
             }
             R.pass("rag_answer", "The pendulum card travelled with the pendulum question, and a question about robots took no card along: Atlas now answers from the museum's own facts.");
@@ -108,6 +137,10 @@ class Ch14Check {
             JsonNode r = JSON.readTree(call("/ask/sourced", "q", WIRE));
             if (!"The wire is 15 metres long.".equals(r.path("answer").asString(""))) {
                 R.fail("cite_sources", "the answer field should hold the model's answer.", "The wire is 15 metres long.", r.path("answer").asString(""));
+                return;
+            }
+            if (r.path("sources").isEmpty() && !String.join(" ", FakeOpenAi.texts(AI.chat(-1), "user")).contains("15 metre steel wire")) {
+                R.fail("cite_sources", "Atlas does not search the cards yet, so there are no sources to show. Do the rag_answer task first.", "[\"foucault-pendulum.md\"]", r.path("sources").toString());
                 return;
             }
             if (!r.path("sources").toString().contains("foucault-pendulum.md")) {

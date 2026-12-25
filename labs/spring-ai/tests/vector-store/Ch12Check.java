@@ -62,10 +62,27 @@ class Ch12Check {
                 R.fail("add_documents", "the store should hold the 12 exhibit cards, each with its file name.", "12 cards", all.size() + " documents, " + withFile + " with a file");
                 return;
             }
+            long embedded = AI.embeddingRequests.stream().filter(r -> r.contains("15 metre steel wire")).count();
+            if (embedded > 1) {
+                R.fail("add_documents", "the cards are in the store, but the pendulum card alone was embedded " + embedded + " times at the start, and every embedding costs time and money. Add the list once, after the loop that fills it.", "1 time", embedded + " times");
+                return;
+            }
             String quiet = output.getAll().lines().map(l -> l.replaceFirst("^.*? : ", "")).noneMatch(l -> l.matches(".*\\b12\\b.*"))
                     ? " (One thing is missing: no line with the number of cards was printed at the start. It is for you: it tells you when a search makes sense.)" : "";
             R.pass("add_documents", "12 cards in the store, each embedded as it was added, each knowing its file." + quiet);
         });
+    }
+
+    /** A question for which the threshold decides. Among its chunks (the best 5 at most) one has a similarity between lo and hi; words of the fake model's own list make it. Null if there is none. */
+    String between(double lo, double hi) {
+        String[] words = FakeOpenAi.WORDS;
+        for (int set = 1; set < 1 << words.length; set++) {
+            var some = new StringBuilder("Something about");
+            for (int i = 0; i < words.length; i++) if ((set >> i & 1) == 1) some.append(' ').append(words[i]);
+            var best = store.similaritySearch(SearchRequest.builder().query(some.toString()).topK(5).similarityThreshold(0.01).build());
+            if (best.stream().anyMatch(d -> d.getScore() > lo && d.getScore() < hi)) return some.toString();
+        }
+        return null;
     }
 
     @Test
@@ -94,6 +111,20 @@ class Ch12Check {
                         return;
                     }
                 }
+            }
+            // The same search made here: as many cards, with the same scores.
+            String above = between(0.505, 0.58), below = between(0.42, 0.495);  // questions with a card just good enough, and just too far away
+            for (String[] a : new String[][]{{"Where is the pendulum?", "2"}, {above == null ? "Which gallery?" : above, "5"}, {below == null ? "Which gallery?" : below, "5"}, {"Is there a planetarium show?", "3"}}) {
+                var expected = store.similaritySearch(SearchRequest.builder().query(a[0]).topK(Integer.parseInt(a[1])).similarityThreshold(0.5).build());
+                JsonNode got = JSON.readTree(call("/search", "q", a[0], "k", a[1]));
+                boolean same = got.size() == expected.size();
+                for (int i = 0; same && i < expected.size(); i++) same = Math.abs(got.get(i).path("score").asDouble() - expected.get(i).getScore()) < 1e-6;
+                if (same || got.size() > Integer.parseInt(a[1])) continue;
+                var want = expected.stream().map(d -> d.getMetadata().get("file") + " " + String.format("%.2f", d.getScore())).toList();
+                var have = new java.util.ArrayList<String>();
+                for (JsonNode h : got) have.add(h.path("file").asString("") + " " + String.format("%.2f", h.path("score").asDouble()));
+                R.fail("search_cards", "for \"" + a[0] + "\" (k=" + a[1] + ") the store has other cards than you give back. " + (got.size() < expected.size() ? "A card with a similarity of 0.5 or more is missing: is the threshold exactly 0.5?" : got.size() > expected.size() ? "A card with a similarity below 0.5 came along: is the threshold exactly 0.5?" : "Does the question q go into the search, and do the best cards come first?"), want.toString(), have.toString());
+                return;
             }
             if (hits.size() > 2) {
                 R.fail("search_cards", "k=2 asked for at most two cards. Use topK(k).", "at most 2", hits.size() + " cards");

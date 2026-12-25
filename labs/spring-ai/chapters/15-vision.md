@@ -118,7 +118,7 @@ type in `type`.
 
 But then `.user(q)` sends only the question. Finish `POST /look` in `15-vision`:
 
-- the question `q` and the picture travel to the model together, in **one** user message;
+- the question `q` and the picture travel to the model together, in **one** user message and one call;
 - the method returns Atlas's answer as text.
 
 The usual slip: sending `image`, the visitor's original, instead of `picture`. It works, and a photo from a phone then costs fifteen
@@ -196,7 +196,7 @@ Finish `POST /identify`. It returns a `Sighting`: which of the museum's exhibits
 - The question offers the names of all exhibits. They stand in the list `EXHIBITS`, so do not type them again: `String.join(", ", list)`
   writes a list as one text.
 - When the photo shows something else, the answer is to be the word `none`. The question must say so.
-- The picture (the small one) travels in the same message, and the answer comes back as a `Sighting`.
+- One call does it all: the picture (the small one) travels in the same message, and the answer comes back as a `Sighting`.
 
 The usual slip: leaving out `none`. We tried that with a photo of a steam engine, four times. The model never chose a wrong exhibit, but it
 wrote "None of the listed exhibits" twice, "none of these" once, and once nothing at all. A program that waits for `none` cannot work with

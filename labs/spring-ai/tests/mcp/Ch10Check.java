@@ -70,16 +70,24 @@ class Ch10Check {
                     return;
                 }
                 if (protocol().equalsIgnoreCase("STATELESS")) {
-                    R.fail("mcp_server", "a server answered, but one without sessions. The next step of this chapter works with a session id, so choose STREAMABLE.", "spring.ai.mcp.server.protocol=STREAMABLE", "spring.ai.mcp.server.protocol=STATELESS");
+                    R.fail("mcp_server", "a server answered, but one without sessions. The next step of this chapter works with a session id, so choose STREAMABLE. (Of two lines with the same name, the last one counts.)", "spring.ai.mcp.server.protocol=STREAMABLE", "spring.ai.mcp.server.protocol=STATELESS");
                     return;
                 }
                 String name = init.serverInfo().name();
                 if (!"atlas-museum".equals(name)) {
-                    R.fail("mcp_server", "an MCP server answered, but with another name. Set spring.ai.mcp.server.name.", "atlas-museum", name);
+                    boolean marks = name != null && name.replaceAll("[\\s\"']", "").equals("atlas-museum");
+                    R.fail("mcp_server", marks ? "the name is nearly right, but it has a space or quotes around it. In a .properties file everything behind the = belongs to the value: only the name may stand there."
+                            : "an MCP server answered, but with another name. Set spring.ai.mcp.server.name.", "\"atlas-museum\"", "\"" + name + "\"");
                     return;
                 }
                 if (init.instructions() == null || init.instructions().isBlank()) {
                     R.fail("mcp_server", "protocol and name are right. One line is missing: spring.ai.mcp.server.instructions, one sentence of yours that tells clients what this server is for.", "a sentence", "no instructions");
+                    return;
+                }
+                String sentence = init.instructions().strip();
+                if (sentence.startsWith("Rain, wind and temperature") || sentence.split("\\s+").length < 4) {
+                    R.fail("mcp_server", sentence.startsWith("Rain") ? "the instructions are still those of the weather station. Tell clients in your own words what they can ask the museum's server."
+                            : "the instructions are too short to help anybody. Another assistant reads them to decide whether to ask your server: write one sentence that says what it can find out here.", "a sentence of yours about the museum", sentence);
                     return;
                 }
                 R.pass("mcp_server", "A real MCP client connected to /mcp and met atlas-museum: Atlas now speaks the protocol.");
@@ -100,6 +108,11 @@ class Ch10Check {
                 var names = c.listTools().tools().stream().map(McpSchema.Tool::name).collect(Collectors.toList());
                 if (!names.contains("openingHours") || !names.contains("planetariumShows")) {
                     R.fail("mcp_tools", "the server lists no museum tools yet. McpConfig needs a method that returns a ToolCallbackProvider with the MuseumTools, and @Bean above it, or Spring never calls it.", "openingHours, planetariumShows, ...", names.toString());
+                    return;
+                }
+                var missing = java.util.stream.Stream.of("today", "nextDay").filter(n -> !names.contains(n)).toList();
+                if (!missing.isEmpty()) {
+                    R.fail("mcp_tools", "the server offers only a part of the museum's tools. A client that hears \"next Saturday\" needs the date from them too: offer every @Tool method of MuseumTools.", "today, nextDay, openingHours, planetariumShows", names.toString());
                     return;
                 }
                 McpSchema.CallToolResult r = c.callTool(new McpSchema.CallToolRequest("openingHours", Map.of("date", "2026-11-30")));

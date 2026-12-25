@@ -104,8 +104,8 @@ The usual slips:
 - A search without a threshold. Then every question takes three chunks along, also "Do you have a robot?".
 - The list of session advisors among the single advisors. That does not compile.
 
-Press **Check**. It talks to a stand-in for the model, so it costs no tokens: ten questions of one visitor, a phone number and the question
-after it, and a question that is one character too long.
+Press **Check**. It talks to a stand-in for the model, so it costs no tokens: a question that needs a tool, ten questions of one visitor, every
+kind of private words and the question after them, and a question that is one character too long.
 :::
 
 :::step{type=task task=live_chat title="Your turn: the lobby screen's API" file="20-live/src/main/java/com/atlas/LiveController.java" line="36"}
@@ -126,6 +126,7 @@ The usual slips:
 
 - Nothing is done about that `null`. The visitor with the phone number then gets an error, status 500, in place of the kind reminder.
 - The same file stands in the list twice.
+- Two calls, one for the text and one for the documents. You pay twice, and the session saves the message twice. One response holds both.
 
 Press **Check**.
 :::

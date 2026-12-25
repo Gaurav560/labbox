@@ -113,7 +113,8 @@ than `m`.
 In `05-structured`, make `GET /tour?minutes=...` ask the model for a museum tour that takes that many minutes, and return
 the answer as a `TourPlan`.
 
-- Write the request as a prompt template with the placeholder `{minutes}`, as you did for `{age}` in chapter 2.
+- Write the request as a prompt template with the placeholder `{minutes}`, as you did for `{age}` in chapter 2. One visit is
+  one call to the model.
 - Say that the minutes are the total: "Plan a museum tour that takes {minutes} minutes in total." works well.
 - The method already returns a `TourPlan`. The quiz example above shows how a record comes out of the chain. Spring writes
   it as JSON for the website.
@@ -303,7 +304,8 @@ exhibits that fit the visitor's interest, only their names, and returns the name
 
 - The interest is a placeholder of the template, like the minutes of the tour.
 - The record `Suggestions` stands ready at the top of the class. It wraps the list, as `Planets` does above.
-- The method returns the list itself, a `List<String>`, not the record around it.
+- The method returns the list itself, a `List<String>`, not the record around it. It gives back every name that came, also
+  when the model knows fewer than three.
 
 The usual slip: `.entity(List.class)`. Java cannot say "a list of strings" with `List.class`, and it asks the model for a
 bare list again.

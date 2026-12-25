@@ -153,7 +153,7 @@ Add a second tool, **`planetariumShows`**, with the same parameter as the first 
 - The timetable already exists: it is the service in the field `schedule`. Open `ShowSchedule.java` and see what its method
   `showsOn` takes and what it returns.
 - A tool may return a list of records. So give back what the schedule gives you, and let Spring AI write it as JSON.
-- The model needs a description of this tool, too.
+- The model needs a description of this tool, too, and of its parameter: it has to know in which form to send the date.
 
 The usual slip: handing the `String` straight to `showsOn`. It wants a `LocalDate`, so that does not compile.
 

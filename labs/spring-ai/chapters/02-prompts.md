@@ -240,8 +240,8 @@ model combines both, so the answers stay short and the words change. You will se
 :::
 
 :::step{type=task task=prompt_template title="Your turn: explain any exhibit" file="02-prompts/src/main/java/com/atlas/AskController.java" line="30"}
-Finish `GET /explain?exhibit=...&age=...` in `AskController.java`: ask the model to explain the exhibit to a visitor of
-that age, and return the answer's text.
+Finish `GET /explain?exhibit=...&age=...` in `AskController.java`: ask the model, in one call, to explain the exhibit to a
+visitor of that age, and return the answer's text.
 
 - Write the request as a prompt template with two placeholders, `{exhibit}` and `{age}`. The sentence around them is
   yours; the one in the step before this works well.

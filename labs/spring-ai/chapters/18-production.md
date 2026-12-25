@@ -75,9 +75,6 @@ The usual slips:
 - Two calls for one question. The starter gets its text from `ask(q)`. If that call stays beside your new one, the visitor waits twice, you
   pay twice, and the tokens belong to another answer than the text.
 
-(Does your file say 0.15 and 0.60? Then it is from before December 2026, and holds the prices of an older model. Change them to 0.10 and
-0.50.)
-
 Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
 ```bash run

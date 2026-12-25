@@ -24,6 +24,8 @@ public final class FakeOpenAi {
     public final List<String> chatRequests = new CopyOnWriteArrayList<>();
     public final List<String> embeddingRequests = new CopyOnWriteArrayList<>();
     public volatile Function<String, Reply> script = body -> Reply.text("Hello from the fake model.");
+    /** Called once in every streamed answer, when half of its pieces are out and the rest is not written yet. */
+    public volatile Runnable halfway = () -> { };
     private final HttpServer server;
 
     public FakeOpenAi() {
@@ -45,7 +47,11 @@ public final class FakeOpenAi {
         chatRequests.clear();
         embeddingRequests.clear();
         script = body -> Reply.text("Hello from the fake model.");
+        halfway = () -> { };
     }
+
+    /** The pieces in which a streamed answer is sent: words with their own space in front, as a real model sends them. */
+    public static List<String> pieces(String text) { return List.of(text.split("(?= )")); }
 
     /** The i-th chat request as JSON (negative counts from the end: -1 is the last). */
     public JsonNode chat(int i) {
@@ -92,13 +98,17 @@ public final class FakeOpenAi {
         if (stream) {
             ex.getResponseHeaders().add("Content-Type", "text/event-stream");
             ex.sendResponseHeaders(200, 0);
+            // The same chunks as the LabBox gateway sends: a first one with an empty text, the pieces, the end, and a last one with the tokens and no text at all.
+            String chunk = "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"ai-chat\",\"choices\":[%s]%s}\n\n";
             try (OutputStream out = ex.getResponseBody()) {
-                String[] words = r.text().split("(?<= )");
-                for (String w : words) {
-                    out.write(("data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"ai-chat\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"" + esc(w) + "\"},\"finish_reason\":null}]}\n\n").getBytes(StandardCharsets.UTF_8));
-                    out.flush();
+                write(out, chunk.formatted("{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}", ""));
+                List<String> pieces = pieces(r.text());
+                for (int i = 0; i < pieces.size(); i++) {
+                    if (i == (pieces.size() + 1) / 2) halfway.run();
+                    write(out, chunk.formatted("{\"index\":0,\"delta\":{\"content\":\"" + esc(pieces.get(i)) + "\"},\"finish_reason\":null}", ""));
                 }
-                out.write("data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"ai-chat\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));
+                write(out, chunk.formatted("{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}", ""));
+                write(out, chunk.formatted("", ",\"usage\":{\"prompt_tokens\":42,\"completion_tokens\":8,\"total_tokens\":50}") + "data: [DONE]\n\n");
             }
             return;
         }
@@ -110,19 +120,19 @@ public final class FakeOpenAi {
                 + ",\"finish_reason\":\"" + finish + "\"}],\"usage\":{\"prompt_tokens\":42,\"completion_tokens\":8,\"total_tokens\":50}}");
     }
 
+    private static void write(OutputStream out, String text) throws IOException {
+        out.write(text.getBytes(StandardCharsets.UTF_8));
+        out.flush();
+    }
+
     /** A tiny, predictable embedding: one number for each of a few keywords, and a last one for "none of them". Similar texts get similar vectors. */
     static final String[] WORDS = {"pendulum", "planetarium", "show", "gallery", "dinosaur", "robot", "ticket", "hours"};
 
     private static String embeddings(String body) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"input\"\\s*:\\s*\\[(.*?)\\]", java.util.regex.Pattern.DOTALL).matcher(body);
+        JsonNode input = JSON.readTree(body).path("input");
         List<String> inputs = new java.util.ArrayList<>();
-        if (m.find()) {
-            java.util.regex.Matcher s = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(m.group(1));
-            while (s.find()) inputs.add(s.group(1));
-        } else {
-            java.util.regex.Matcher one = java.util.regex.Pattern.compile("\"input\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(body);
-            if (one.find()) inputs.add(one.group(1));
-        }
+        if (input.isArray()) for (JsonNode one : input) inputs.add(one.asString(""));
+        else inputs.add(input.asString(""));
         StringBuilder data = new StringBuilder();
         for (int i = 0; i < inputs.size(); i++) {
             String t = inputs.get(i).toLowerCase();

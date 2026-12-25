@@ -88,6 +88,10 @@ class Ch11Check {
                 return;
             }
             if (!"Rajasaurus".equals(dino) || !"Planetarium dome".equals(dome)) {
+                if (!(Math.abs(Similarity.cosine(new float[]{1, 2}, new float[]{2, 4}) - 1) < 1e-4)) {
+                    R.fail("nearest_exhibit", "the nearest exhibit cannot be found before Similarity.cosine is right: it gives " + Similarity.cosine(new float[]{1, 2}, new float[]{2, 4}) + " for (1, 2) and (2, 4). Do the cosine_similarity task first.", "Rajasaurus, Planetarium dome", dino + ", " + dome);
+                    return;
+                }
                 R.fail("nearest_exhibit", "the nearest exhibit was not the most similar one. Compare the question's vector with each description's using Similarity.cosine, and keep the highest.", "Rajasaurus, Planetarium dome", dino + ", " + dome);
                 return;
             }
