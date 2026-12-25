@@ -1,3 +1,5 @@
+import os
+
 import r
 
 URL, KEY = "http://gw/v1", "sk-lab-very-secret-123"
@@ -28,6 +30,9 @@ def test_settings_from_env():
             return r.failed("settings_from_env", "The two required variables are there and the others have defaults, so this must not raise an error.", "a Settings", str(message).replace(KEY, "(the key)"))
         if not isinstance(s, Settings):
             return r.failed("settings_from_env", "When there is no problem, return a Settings object.", "a Settings", type(s).__name__)
+        if s.base_url != URL and s.base_url == os.environ.get("OPENAI_BASE_URL"):
+            return r.failed("settings_from_env", "Your function reads the real environment (os.environ). Take the values from `env`, the dict that it gets: that is how a "
+                            "check can try every case.", URL, s.base_url)
         if (s.base_url, s.api_key) != (URL, KEY):
             return r.failed("settings_from_env", "base_url comes from OPENAI_BASE_URL and api_key from OPENAI_API_KEY.", URL, s.base_url)
         if s.pilot_limit_rs != 50000 or not isinstance(s.pilot_limit_rs, int):
@@ -90,12 +95,12 @@ def test_smoke_test():
         got = smoke_test(good)
         if seen != [(c[1], c[2]) for c in SMOKE]:
             return r.failed("smoke_test", "Call run(email, received_on) once for every case, in order.", [(c[1][9:25] + "...", c[2]) for c in SMOKE],
-                            [tuple(v if len(v) < 12 else v[9:25] + "..." for v in call) for call in seen])
+                            [tuple(v if len(str(v)) < 12 else str(v)[9:25] + "..." for v in call) for call in seen])
         if not r.same(got, []):
             return r.failed("smoke_test", "Every draft is right here, so return an empty list. A claim that is paid has an empty list of reasons, and an empty list is a list.", [], got)
         seen.clear()
         if not r.same(smoke_test(good, CASES), []) or [e for e, _ in seen] != ["a scooter", "a van", "a bike"]:
-            return r.failed("smoke_test", "Use the cases that are passed in. SMOKE is only the default.", ["a scooter", "a van", "a bike"], [e if len(e) < 12 else e[9:25] + "..." for e, _ in seen])
+            return r.failed("smoke_test", "Use the cases that are passed in. SMOKE is only the default.", ["a scooter", "a van", "a bike"], [e if len(str(e)) < 12 else str(e)[9:25] + "..." for e, _ in seen])
 
         def wrong(email, received_on):
             return {"draft": "refer", "reasons": ["above the pilot limit"]}

@@ -404,7 +404,7 @@ chapters:
     xp: 15
     hints:
     - TOOLS is empty and run_tool answers 'not written yet'.
-    - 'One tool: type function, name get_policy, a description, and parameters with a required string policy_no.'
+    - 'One tool: type function, name get_policy, a description that says what comes back and in which unit, and parameters with a required string policy_no.'
     - In run_tool, json.loads the arguments and return json.dumps of the policy, or of an error dict when there is none.
     examples:
     - call: 'run_tool("get_policy", ''{"policy_no": "DS-POL-40185"}'')'

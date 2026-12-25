@@ -26,7 +26,7 @@ def test_from_konkan():
                    "amount_rs": 28000, "photos_attached": True}),
             ({**ROW, "Policy Ref": "", "Vehicle": "", "Loss Date": "", "Cause": "VAN", "Estimate": "", "Photos": ""},
              {"policy_no": None, "vehicle_reg": None, "incident_date": None, "incident_type": "other", "amount_rs": None, "photos_attached": False}),
-            ({**ROW, "Policy Ref": "KM/26/004551", "Vehicle": "MH-04-JK-7890", "Loss Date": "31-12-2026", "Cause": "FIR", "Estimate": "4,999.60", "Photos": "N"},
+            ({**ROW, "Policy Ref": "KM/26/004551", "Vehicle": "MH.04/JK-7890", "Loss Date": "31-12-2026", "Cause": "FIR", "Estimate": "4,999.60", "Photos": "N"},
              {"policy_no": "KM/26/004551", "vehicle_reg": "MH04JK7890", "incident_date": "2026-12-31", "incident_type": "fire",
               "amount_rs": 5000, "photos_attached": False}),
         ]
@@ -35,7 +35,9 @@ def test_from_konkan():
             try:
                 got = from_konkan(row)
             except Exception as e:  # noqa: BLE001 - name the row that stops the adapter
-                return r.failed("from_konkan", f"Your function stopped with {type(e).__name__} ({e}) for this row: {columns}", want, f"stopped with {type(e).__name__}")
+                empty = (" Some of its columns are empty. Ask first whether there is anything in a column, and give None when there is not."
+                         if isinstance(e, ValueError) and "" in columns.values() else "")
+                return r.failed("from_konkan", f"Your function stopped with {type(e).__name__} ({e}) for this row: {columns}.{empty}", want, f"stopped with {type(e).__name__}")
             if not isinstance(got, dict):
                 return r.failed("from_konkan", "Return a dict with the six fields.", want, got)
             for field, meaning in FORM.items():
@@ -63,6 +65,9 @@ RULES = [  # (what the claim is, what differs from CLAIM, the policy, the config
     ("a fire, and only flood is in always_refer", {"incident_type": "fire"}, POLICY, THIRD, []),
     ("a flood, and flood is in always_refer", {"incident_type": "flood"}, POLICY, THIRD, ["flood: always referred"]),
     ("the right form, but no policy was found", {}, None, KONKAN, ["unknown policy"]),
+    ("no policy was found, and the amount is Rs 31,000, with a limit of 30,000 (step 3 does not need a policy)", {"amount_rs": 31000}, None, KONKAN,
+     ["unknown policy", "above the pilot limit"]),
+    ("the number DS-POL-40185, and the pattern in the config is Deccan Shield's", {"policy_no": "DS-POL-40185"}, POLICY, DECCAN, []),
     ("no policy number and no amount", {"policy_no": None, "amount_rs": None}, None, KONKAN, ["no policy number", "no amount"]),
     ("the number KM/26/04577 has five digits instead of six", {"policy_no": "KM/26/04577"}, None, KONKAN, ["policy number not in the expected format"]),
     ("the number KM/26/0045123 has seven digits instead of six (the whole number must fit the pattern)", {"policy_no": "KM/26/0045123"}, None, KONKAN,

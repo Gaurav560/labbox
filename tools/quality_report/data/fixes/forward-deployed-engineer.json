@@ -666,6 +666,132 @@
    "where": "chapters/12-mcp-server.md, a question",
    "was": "The questions did not say that MCP is meant.",
    "now": "What does an MCP client learn about a tool when it connects?"
+  },
+  {
+   "round": 4,
+   "where": "tests/the-role/test_ch01.py, baseline_days",
+   "was": "An answer that asks for the status `pending` was refused with KeyError: Check handed over rows without a status.",
+   "now": "Check hands over whole rows, as in the export.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/the-role/test_ch01.py, baseline_days",
+   "was": "days_to_decide rounded to one place passed, and so did `if days:`, which leaves out a claim that was decided at once (0.0 days).",
+   "now": "A claim of one hour and a claim decided in the same minute are tried, each with a message that names the slip.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/r.py, failed (shared)",
+   "was": "A number given back as a text was answered with 'Expected 10.8, Got 10.8'.",
+   "now": "In all 22 chapters the message adds that the answer looks the same and is a text, not a number.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/discovery/test_ch02.py, classify_email",
+   "was": "`new claim` before `status`, and `complaint` before `documents`, passed, although the task gives the order; so did rules without `attach`, `complaint` or `unhappy`, three words of the table that Check never tried.",
+   "now": "An email with words of both kinds is tried for each order, and one email for each of the three words. The message names the word of the table, None, a wrong name and split().",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/discovery/test_ch02.py, costliest_kind",
+   "was": "`photos` typed into the function passed.",
+   "now": "An inbox in which new claims win is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/messy-data/test_ch04.py, clean_export; 04-messy-data.md, table of the task",
+   "was": "A copy was found only by comparing the whole row, and passed.",
+   "now": "Claim A comes a third time with another date and another amount, in the task's table and in the check.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/extraction/test_ch09.py, extract_claim",
+   "was": "json.loads in front of the class, a caught error with None, and model_construct passed, although the task asks for pydantic's ValidationError.",
+   "now": "A refusal and an answer with a missing field are tried in this task already.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/extraction/test_ch09.py, safe_extract",
+   "was": "The name APIConnectionError typed in, and an except for connection errors alone, passed.",
+   "now": "A client that raises TimeoutError is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/policy-lookup/test_ch10.py, find_clauses",
+   "was": "Counting every repetition of a word passed. Ties, k and wrong forms got one common sentence.",
+   "now": "A clause that says one word four times is tried; six messages of their own.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/policy-lookup/test_ch10.py, cited_answer",
+   "was": "All found clauses in a single line passed, although the task says one per line.",
+   "now": "Refused, with the way out.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/test_ch11.py, policy_tool; lab.yaml, second hint",
+   "was": "A description without the unit passed with a remark, although task, table and TODO ask for it; a run_tool that calls any function of the file by the name the model sends passed.",
+   "now": "The unit is asked for, in the hint as well. A function that is not one of the tools must not run. A description passes with four of the six facts, in the learner's words, and the remark names what is not in it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/test_ch11.py, policy_tool",
+   "was": "Four different mistakes in TOOLS got the same description of the whole structure; a dict without its list 'describes 2 tools'.",
+   "now": "The message names the part.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/test_ch11.py, tool_loop",
+   "was": "A loop that calls get_policy itself and sends a dict as the content of the tool message passed. OpenAI refuses that.",
+   "now": "The content has to be a text, and a tool that is not there is tried. Two results with the same id have a message.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/privacy/test_ch17.py",
+   "was": "Nine wrong lists of flags got the same sentence.",
+   "now": "Patterns, match objects, findall, re.match, True, one flag and a missing key each have their own; so have a text that comes back unchanged and a plus sign without a backslash.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/handover/test_ch21.py, smoke_test",
+   "was": "When a learner did not hand on the day, Check itself stopped with a TypeError.",
+   "now": "The message says how run is called.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/handover/test_ch21.py, settings_from_env",
+   "was": "A function that reads os.environ was told where base_url comes from.",
+   "now": "The message names os.environ and env.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/second-customer/test_ch22.py, customer_rules",
+   "was": "Nothing more after `unknown policy` passed, although only step 2 needs a policy.",
+   "now": "An unknown policy with an amount above the limit is tried; a config with Deccan Shield's pattern has a claim of its own.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/second-customer/test_ch22.py, from_konkan",
+   "was": "Plates had only spaces and dashes; an error on an empty column did not say so.",
+   "now": "A plate with a dot and a slash (`only letters and digits`); the message names empty columns.",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -698,6 +824,11 @@
    "where": "chapters 14 to 22, the calendar of the story",
    "what": "Emails collected on 31 October (chapter 15), a security review in week seven, a shadow week, and live claims from 4 November (data of chapter 22) do not fit into one calendar.",
    "why": "The dates stand in recorded emails, prompts and the data of chapter 22. I only softened the sentence of chapter 20; a learner has to count weeks to notice the rest."
+  },
+  {
+   "where": "04-messy-data clean_export and 22-second-customer customer_rules",
+   "what": "`if not amount` refuses an amount of Rs 0 as `no amount`, and passes.",
+   "why": "The texts say nothing about Rs 0, and a beginner's usual way of asking should not be refused for it."
   }
  ],
  "report_was_wrong": [],
@@ -736,5 +867,11 @@
    "cmds": "The 11 changed chapters: 'forward-deployed-engineer: 71 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 227/230 = 99%'. Six commands differ only by the date, seconds or the model's wording; one is meant to fail (the starter of chapter 8).",
    "answers_tried_by_hand": "Part 1: my own code for all 26 tasks (26 of 26 passed at the first try, no hint used), a second and often a third right answer for each, and about 160 wrong ones, mostly one mistake at a time. Part 2, on the changed checks of chapters 5, 7, 12, 16 and 18: 16 right answers accepted (my own from part 1 among them), 37 wrong ones refused, each with a message that names the mistake. Not tried by hand again: the changed wording of two messages (chapters 8 and 14)."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ forward-deployed-engineer / 1 of 1 labs valid (strict). No em dash in the lab.",
+  "test_lab": "All 22 chapters after the change of the shared helper r.py, then my nine once more on the final state: '✓ forward-deployed-engineer: starter fails every task, solution passes every task'.",
+  "cmds": "messy-data: 'forward-deployed-engineer: 8 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 59/59 = 100%'.",
+  "answers_tried_by_hand": "425 answers for 18 tasks against the final checks: 94 right ones accepted, 331 wrong ones refused, none judged wrongly. Run in the same way. My own answers also went through Check in a learner's machine: 18 of 18 passed. No call to a real model."
  }
 }

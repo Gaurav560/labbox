@@ -310,6 +310,7 @@ These rows, in this order, must come out like this:
 | C again, the same row | rejected: `("C", "duplicate")` |
 | D, `someday`, no amount | rejected with its first problem only: `("D", "bad date")` |
 | E, `04 Jul 2026`, `700.00` | clean |
+| A once more, now with `05/07/2026` and `Rs 2,000` | rejected: `("A", "duplicate")`. The first copy of A stays as it is |
 
 `parse_date` and your `parse_amount` do the reading.
 

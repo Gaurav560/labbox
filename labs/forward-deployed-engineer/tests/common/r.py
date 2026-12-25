@@ -36,7 +36,13 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
     if expected is not None:
         result["expected"] = str(expected)
         result["actual"] = str(actual)
+        if str(expected) == str(actual) and type(expected) is not type(actual):
+            result["message"] += f" Yours looks the same, and it is {KINDS.get(type(actual), 'something else')}, not {KINDS.get(type(expected), 'that')}."
     print("@@RESULT " + json.dumps(result), flush=True)
+
+
+KINDS = {str: "a text", int: "a whole number", float: "a decimal number", bool: "True or False", list: "a list", tuple: "a tuple", dict: "a dict",
+         type(None): "None, which means nothing"}
 
 
 def plain(value):
@@ -78,8 +84,9 @@ def explain(e: BaseException) -> str:
         inside = "" if last is f else f" (it happens in {last.filename[len(here):]}, line {last.lineno}: `{(last.line or '').strip()}`)"
         asked = (" During Check a pretend model answers, and it only says \"Hello from the fake model.\", so a line that asks the model can fail here "
                  "although it works in your terminal.") if model and model.chat_requests else ""
+        plus = " In a pattern, + repeats what stands before it. A real plus sign is written \\+." if "nothing to repeat" in said and "+" in (f.line or "") else ""
         return (f"line {f.lineno} of {f.filename[len(here):]} stops the file, so nothing in it can be checked: `{(f.line or '').strip()}`. "
-                f"It {slow or 'gives ' + said}{inside}.{asked} Fix this line. If it only tries your code, remove it, or move it under "
+                f"It {slow or 'gives ' + said}{inside}.{plus}{asked} Fix this line. If it only tries your code, remove it, or move it under "
                 "`if __name__ == \"__main__\":` at the end.")
     if own:
         f = own[-1]
