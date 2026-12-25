@@ -1,8 +1,8 @@
 :::step{type=story title="One file is getting crowded"}
 Open `app.js` from chapter 6 and scroll. Two middleware functions, the home page, the health check, the apiary route,
 four hive routes, all in one file of about 77 lines. Hivelog will soon add inspections, harvests, keepers and
-reports. At this rate `app.js` reaches a thousand lines, and every change means scrolling past everything else, and
-two keepers' features edited by two people collide in the same file.
+reports. At this rate `app.js` reaches a thousand lines. Every change then means scrolling past everything else, and
+two people who work on two features keep colliding in the same file.
 
 Real projects split their code by **resource**: one file for everything about hives, one for apiaries, one for
 inspections. Express's tool for that is the **router**: a small, separate set of routes that you mount at a path.
@@ -223,8 +223,9 @@ Why does the router file write its paths without `/hives`?
 - [ ] Because the data file already says which records it holds
 - [x] Because `app.js` decides where the router is mounted
 :::explain
-A router does not know or care where it lives. The same file works at `/hives` and at `/v2/hives`, and moving the whole API
-to `/v2` later is one change in `app.js`.
+A router does not know where it lives. Its routes answer at `/hives` and at `/v2/hives` alike, so moving the whole API to
+`/v2` later is a change in `app.js`. One line of ours still names the old address: the `Location` of a new hive.
+Written as `${req.baseUrl}/${hive.id}`, it moves along.
 :::
 :::
 

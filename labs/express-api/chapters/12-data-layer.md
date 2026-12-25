@@ -296,6 +296,8 @@ The usual slips:
 
 - **`BEGIN` through `pool.query`**, as in the guess above: Check sends six harvests at once and finds the total and
   the harvests disagreeing.
+- **One statement left on `pool.query`**, after the `BEGIN`. It does not belong to the transaction. And with six harvests
+  at once Hivelog stands still: five requests hold the five connections, and each of them waits for one more.
 - **No `ROLLBACK` before the 404**: the connection goes back to the pool with its transaction still open, and the next
   request that borrows it starts in the middle of it.
 - **No `release()`**: after a few failed harvests the pool is empty and Hivelog stops answering. Check says

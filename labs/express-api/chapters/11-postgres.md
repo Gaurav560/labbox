@@ -313,7 +313,8 @@ curl "localhost:3000/hives?name=O'Brien"
 ```
 
 The first gives the hives of Manghar Ridge, MR-01 to MR-04. The other two give `[]`: `' OR 1=1 --` is just a strange name
-now, and it matches nothing.
+now, and it matches nothing. (One sign keeps its meaning, because the name is a part of a pattern: `?name=%25`, a percent
+sign written for a URL, lists every hive. That is a very wide search, and no injection. The SQL text stays as you wrote it.)
 
 The validation from chapter 8 helped a little here by accident: `name` may be at most 20 characters, so a longer
 attack, such as one ending in `DELETE FROM inspections`, was refused with a 400 before it reached the SQL. But a length

@@ -219,6 +219,8 @@ The usual slips:
   about a database password in a connection error). Check says `never the error's own message or stack`.
 - **Three parameters**, as in the guess above: Check sees the old HTML page and says `The 500 should answer with JSON`.
 - **Forgetting `console.error`**: the client is safe, but nobody will ever know what broke. Check says so.
+- **No `return` before the first two answers.** The function goes on to the next rule and tries to answer again, and the
+  terminal shows chapter 4's `ERR_HTTP_HEADERS_SENT`.
 
 Press **Check**.
 :::

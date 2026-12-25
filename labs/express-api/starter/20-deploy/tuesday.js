@@ -14,7 +14,10 @@ async function main() {
   hivelog.on("exit", (code, signal) => console.log(signal ? `Hivelog was ended by ${signal}` : `Hivelog ended by itself, exit code ${code}`));
   await new Promise((started) => {
     hivelog.stdout.on("data", (lines) => {
-      for (const line of String(lines).trim().split("\n")) console.log("  Hivelog:", JSON.parse(line).msg);
+      for (const line of String(lines).trim().split("\n")) {
+        const entry = line.startsWith("{") ? JSON.parse(line) : { msg: line }; // a line from console.log is shown as it is
+        console.log("  Hivelog:", entry.msg);
+      }
       started();
     });
   });

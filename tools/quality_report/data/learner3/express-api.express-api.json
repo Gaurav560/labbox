@@ -1,0 +1,1094 @@
+{
+ "lab": "express-api",
+ "job": "express-api",
+ "chapters": [
+  {
+   "id": "how-the-web-works",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Node's own guide 'Anatomy of an HTTP Transaction' and MDN's 'Overview of HTTP'",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "tests (status_codes), seen from the Check message",
+     "quote": "A 405 must say which methods are allowed, in the Allow header.",
+     "what_happens": "I answered HEAD like GET (as HTTP asks) and sent 'Allow: GET, HEAD'. Check refuses it, with 'got: GET, HEAD' under the message. The task text asks for 'Allow: GET', so a learner who follows it word for word is fine.",
+     "fix": "Leave the rule. One sentence in the lesson about HEAD is enough."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests (status_codes), seen from the Check message",
+     "quote": "the check stopped with an error: Unexpected token 'o', \"not found\" is not valid JSON",
+     "what_happens": "Beginner's slip: the 404 body is plain text. The message does not name the request and sounds as if the check itself is broken.",
+     "fix": "Say which request it was and that its body must be JSON, with the body that came."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-how-the-web-works.md:18",
+     "quote": "an agreed set of rules for a conversation, like the order of words in a telegram",
+     "what_happens": "The picture did not help me: few people today know how a telegram is worded. I read the sentence twice.",
+     "fix": "Say it directly: who speaks first, in which order and in what form."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/02-how-the-web-works.md:270",
+     "quote": "any method other than GET on /hives",
+     "what_happens": "curl -I (HEAD) then gets a 405, although HTTP expects every server that answers GET to answer HEAD too. The lesson never mentions HEAD.",
+     "fix": "One sentence in the deep dive: what HEAD is, that Express answers it for you, and that this hand-written server does not."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "raw_server",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "status_codes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "raw_server",
+     "what": "an arrow function with switch on new URL(...).pathname, a small send() helper with res.statusCode, setHeader, write and end, pretty-printed JSON, Content-Type with charset",
+     "accepted": true,
+     "message": "GET /hives answered by hand: a status line, a Content-Type header and JSON text in the body."
+    },
+    {
+     "task": "status_codes",
+     "what": "the same helper: the method is asked inside the /hives case, the 404 is the switch's default",
+     "accepted": true,
+     "message": "405 with an Allow header and 404 with a JSON body: every request gets an honest answer, even the wrong ones."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "raw_server",
+     "what": "res.end(hives) without JSON.stringify; also: no Content-Type; also: no return after res.end",
+     "refused": true,
+     "message": "GET /hives never got an answer: line 16 of raw-server.js stops Hivelog with an error that nothing catches: TypeError [ERR_INVALID_ARG_TYPE] ... The line is: res.end(hives);",
+     "helps": true
+    },
+    {
+     "task": "status_codes",
+     "what": "405 for POST only; also: no Allow header; also: the 404 lines above the /hives checks; also: a plain-text 404",
+     "refused": true,
+     "message": "POST /hives gets its 405, but DELETE /hives answered 404. Every method except GET gets the 405, not only POST",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "01-orders-api",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the official Express routing guide and MDN's Express tutorial, part 4 (Routes and controllers)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/04-routes.md:150-153",
+     "quote": "The function carried on to `res.json(hive)`, which failed because the response was already sent, and Express quietly dropped that failure.",
+     "what_happens": "I ran it with a wrapper around res.json: nothing fails. hive is undefined there, so res.json(undefined) has nothing to send and Node ignores it. Express does not drop failures quietly: when the second answer has a value, the terminal prints 'Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client'. The lesson teaches the opposite of the truth about Express's most common error message, and never shows that message.",
+     "fix": "Give the true reason (nothing left to send, because hive is undefined) and show the ERR_HTTP_HEADERS_SENT line that a second answer with a value prints."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "the Check of create_order",
+     "quote": "`status` is always `\"new\"`; ... some (`id`, `status`) only from Hivelog",
+     "what_happens": "A route that spreads req.body last, so a client can choose its own id and status, passes. The task text calls this the new idea of the task, and nobody tells the learner that it is wrong.",
+     "fix": "Send a body with a status and an id of its own, and expect status new and the next free id."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of get_order",
+     "quote": "`GET /hives/3` answers hive 3 as JSON",
+     "what_happens": "hives[req.params.id - 1] passes, although it gives the wrong hive as soon as one hive has been removed (chapter 5 removes hives).",
+     "fix": "Ask for one hive after another has been taken out of the list; the check already does that for the id of a new hive."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-routes.md:24",
+     "quote": "On the travelling post office trains of the United States",
+     "what_happens": "'Travelling Post Office' was the British name; the American cars were called Railway Post Offices, as the caption of the photo says.",
+     "fix": "Use the name of the caption."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "get_order",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "create_order",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "get_order",
+     "what": "another parameter name (:hiveId), a for loop that compares String(hive.id) with the text, statusCode and send; a second one with filter(...)[0] and parseInt, if/else instead of return",
+     "accepted": true,
+     "message": "GET /hives/:id: a route parameter, turned from text into a number, and an honest 404 when the hive is not there."
+    },
+    {
+     "task": "create_order",
+     "what": "a highestId() helper with a loop, find instead of some, defaults with || and ??, res.set('Location', ...), own error texts; a second one with reduce and an object spread, with id and status last",
+     "accepted": true,
+     "message": "POST /hives: 201 Created, a Location header pointing at the new hive, and 400 for a body that makes no sense."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "get_order",
+     "what": "h.id === req.params.id, text against number; also: no 404 at all",
+     "refused": true,
+     "message": "GET /hives/3 answered 404, but hive 3 exists. req.params.id is the text \"3\", and the ids are numbers: \"3\" === 3 is false. Turn it into a number with Number(req.params.id) first.",
+     "helps": true
+    },
+    {
+     "task": "create_order",
+     "what": "hives.length + 1 as the new id; also: no ?? {}, 200 instead of 201, no Location, apiary not checked, hive never stored",
+     "refused": true,
+     "message": "The check removed hive 4 and added one more hive: it got the id 8. The highest id was 8, so the new one is 9. Work it out from the highest id, not from the length of the list, or two hives share one id.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "middleware",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the Express guides 'Writing middleware' and 'Using middleware'",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "the Check of middleware_order",
+     "quote": "gets **415** with `{\"error\":\"...\"}` and goes no further",
+     "what_happens": "The commonest slip, no return before the 415, passes with the praise 'requireJson stops a non-JSON POST with 415 before any route runs'. In truth the route runs too: the client gets 415, my log says 'POST /hives 400', and the terminal prints 'Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client'. The lesson's slips do not mention it either.",
+     "fix": "Let the check see whether a later function in the chain was reached after the 415, and name the slip in the step."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "the Check of log_middleware",
+     "quote": "prints one line per request once its response has been sent",
+     "what_happens": "Logging right after next(), without the finish event, passes and is praised with 'written when the response has finished'. It only works because every route here answers at once. With the first route that waits (the database, chapter 11) the log would say 200 and 0.0ms for everything. The point of the chapter can be skipped without noticing.",
+     "fix": "Ask a route that answers a little later, and expect its status and a time that fits. Add the slip to the step."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "the Check of log_middleware",
+     "quote": "Nothing was logged: is it registered with app.use, and does it log inside res.on(\"finish\", ...)?",
+     "what_happens": "process.stdout.write with exactly the right line is refused as 'nothing was logged', although the terminal shows the line.",
+     "fix": "Collect what is written to the terminal, not only console.log."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "log_middleware",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "middleware_order",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "log_middleware",
+     "what": "a named function with process.hrtime.bigint(), res.once, and console.log with four separate arguments and req.url; a second one with Date.now() and join(' ')",
+     "accepted": true,
+     "message": "One line per request, written when the response has finished: method, path, status and time. Every request passes through it."
+    },
+    {
+     "task": "middleware_order",
+     "what": "a Set of methods, req.is('json') === false and if/else; a second one that reads the Content-Type header itself and stands after express.json()",
+     "accepted": true,
+     "message": "requireJson stops a non-JSON POST with 415 before any route runs, and lets everything else through with next()."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "log_middleware",
+     "what": "logging before next() without the finish event; also: no next(), req.path instead of the path with its query, no decimal. NOT refused: logging right after next()",
+     "refused": true,
+     "message": "The 404 should be logged too, with its real status: log in res.on(\"finish\"), after the route has answered.",
+     "helps": true
+    },
+    {
+     "task": "middleware_order",
+     "what": "app.use(requireJson) at the end of the file; also: POST only, not registered, app.use(requireJson()), || instead of &&. NOT refused: no return before the 415",
+     "refused": true,
+     "message": "A POST that is not JSON should be stopped with 415. It reached the POST route (which answered 400), so requireJson is missing or registered after the routes.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "routers",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the express.Router part of the official routing guide and MDN's Express tutorial, part 4",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "the Check of mount_router",
+     "quote": "Which children belong to it? There may be none, and then the answer is `[]` with a 200.",
+     "what_happens": "A route that answers 404 whenever the list is empty passes. The step before teaches exactly this difference (no such apiary against an apiary without hives), and Check says all is well.",
+     "fix": "Ask for an apiary whose hives have all been removed, and expect 200 with []."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/07-routers.md:226-227",
+     "quote": "The same file works at `/hives` and at `/v2/hives`, and moving the whole API to `/v2` later is one change in `app.js`.",
+     "what_happens": "I mounted the finished router at /v2/hives: POST answers 'Location: /hives/8', an address that does not exist there, because the address is written inside the route. The chapter taught req.baseUrl one step earlier but never uses it for this.",
+     "fix": "Say that one line of the router still knows its address, the Location header, and that req.baseUrl solves it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of mount_router",
+     "quote": "app.js still has its own /hives routes. Delete them there",
+     "what_happens": "I had written app.get(\"/hives\", hivesRouter) instead of app.use. The message sends me to look for old routes that are not there any more.",
+     "fix": "Tell the two cases apart: a router given to app.get needs app.use."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of hives_router",
+     "quote": "07-routers/routes/hives.js must end with module.exports = ....",
+     "what_happens": "With module.exports = { router } the file does end like that; what is wrong is that it exports an object around the router.",
+     "fix": "Say that the file must export the router itself: module.exports = router."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "hives_router",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "mount_router",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "hives_router",
+     "what": "const { Router } = require('express'), four named functions, router.route('/').get(list).post(create), sendStatus(204), req.baseUrl for the Location, another variable name for the export",
+     "accepted": true,
+     "message": "routes/hives.js is a Router with all four hive routes, written without the /hives prefix: it works wherever it is mounted."
+    },
+    {
+     "task": "mount_router",
+     "what": "app.use('/hives', require('./routes/hives.js')) in one line, the nested route with a loop, another parameter name and if/else; also: the old routes left as comments",
+     "accepted": true,
+     "message": "app.js mounts one router per resource, and GET /apiaries/:id/hives lives with the apiary routes."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "hives_router",
+     "what": "/hives kept in the router's paths; also: module.exports = { router }, no export, app.get inside the router file, DELETE forgotten",
+     "refused": true,
+     "message": "Mounted at /somewhere, GET /somewhere/3 found no route. Inside a router, write the paths without /hives: \"/:id\", not \"/hives/:id\".",
+     "helps": true
+    },
+    {
+     "task": "mount_router",
+     "what": "the old routes left in app.js; also: require line forgotten, mounted without a path, nested route without the 404, text compared with a number. NOT refused: 404 for an apiary that has no hives",
+     "refused": true,
+     "message": "app.js still has its own /hives routes. Delete them there: they live in routes/hives.js now.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "validation",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "zod's own documentation (basic usage, coercion, strict objects) and the validation part of MDN's Express tutorial (part 6, forms)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of validate_hive",
+     "quote": "details should list every problem, one entry per field, with its path: name (too short once trimmed), apiaryId (text, not a number), frames (above 10).",
+     "what_happens": "I left the two defaults out. The browser shows 'got: apiaryId,frames,name,species', so the extra entry is visible, but nothing says why species is there: it is missing in the check's body, and its default was not set.",
+     "fix": "Name the entry that is too many or too few, and for species point at the missing default."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of validate_query",
+     "quote": "It should answer {\"error\":\"invalid query\",\"details\":[{\"path\":\"status\",...}]}.",
+     "what_happens": "I forgot .optional() on apiaryId. The browser shows my whole answer, with one entry too many; the message does not say what is wrong with it.",
+     "fix": "Say which path came unexpectedly and that a missing filter is allowed."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "validate_hive",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "validate_query",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "validate_hive",
+     "what": "schema.parse in try/catch, transform and pipe for the name, z.int().gte(1), z.literal with a list and own messages, spread of the checked value; a second one with the validateBody middleware of the deep dive",
+     "accepted": true,
+     "message": "Every field checked by one schema: types, sizes, allowed values and defaults, and a 400 that lists every problem at once."
+    },
+    {
+     "task": "validate_query",
+     "what": "regex and transform(Number) instead of coerce, species taken from HiveInput.shape, one generic filter over the checked keys",
+     "accepted": true,
+     "message": "Query texts checked and turned into the right types before use: a wrong status is a clear 400, not a silent empty list."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "validate_hive",
+     "what": "checked with the schema, then req.body used anyway; also: trim after min, no trim, coerce for a JSON body, no defaults, no int, apiary not looked up, raw error sent, schema written but not used",
+     "refused": true,
+     "message": "The schema should trim the name: use the parsed data, not req.body.",
+     "helps": true
+    },
+    {
+     "task": "validate_query",
+     "what": "z.number() instead of z.coerce.number(); also: not optional, req.query used after the check, schema written but not used",
+     "refused": true,
+     "message": "GET /hives?apiaryId=3&status=strong is a good query, and it got 400. Query values are text: apiaryId needs z.coerce.number(), which converts it before the check.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "errors",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Express's guide 'Error handling' together with Node's guide 'Debugging Node.js'",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "the Check of error_handler",
+     "quote": "The three rules are three ways out of one function, and each sends exactly one answer.",
+     "what_happens": "Without return before the 400 and the 4xx answers my handler passes, with full praise. In truth it goes on: it logs the client's mistake as if the server had failed, tries to answer a second time, and the terminal prints 'Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client' for every broken JSON body.",
+     "fix": "Let the check notice a second answer to one request, and name the missing return. The same gap is in the Checks of chapters 4 and 6."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of error_handler",
+     "quote": "log it with `console.error(err)`",
+     "what_happens": "console.error(err.message) passes, and Check says 'the log keeps the whole story'. The file and the line are not in that log.",
+     "fix": "Expect the stack in the log, and say that the error itself must be logged."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of not_found",
+     "quote": "(`req.path`, without the query)",
+     "what_happens": "req.originalUrl, with the query in the message, passes.",
+     "fix": "Ask for an unknown path with a query."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of not_found",
+     "quote": "Use the request's own method and path in the message.",
+     "what_happens": "My 404 handler was registered with app.get, so a POST to an unknown path still got Express's HTML page. The message talks about the text of the error and not about the other methods.",
+     "fix": "When the answer is Express's own page, say that the handler does not run for this method (app.use)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of error_handler",
+     "quote": "The 500 should answer with JSON (use res.json(...)).",
+     "what_happens": "With three parameters my handler does use res.json, so the hint sends me the wrong way. The lesson explains it; the message alone does not.",
+     "fix": "Say that Express's own error page came, so the handler did not run: is it the last middleware, with four parameters?"
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "not_found",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "error_handler",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "not_found",
+     "what": "an HttpError class of its own passed on with next(err), so that the error handler answers the 404; a second one with app.all('/{*anything}') and the path cut from originalUrl",
+     "accepted": true,
+     "message": "A JSON 404 for any path Hivelog does not have, placed after every router: the last stop for requests nobody answered."
+    },
+    {
+     "task": "error_handler",
+     "what": "the handler in its own file, with err.statusCode, instanceof SyntaxError and headersSent; a second one with a helper that returns [status, text]",
+     "accepted": true,
+     "message": "One error handler for everything: bad JSON is a 400, 4xx errors keep their status, and a 500 tells the client nothing secret while the log keeps the whole story."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "not_found",
+     "what": "the 404 above the routers; also: app.use('*') from Express 4, a fixed text, no status, plain text, app.get only. NOT refused: the query in the message",
+     "refused": true,
+     "message": "GET /hives/3 (the 404 handler must come after the routers) should answer 200, but it answered 404.",
+     "helps": true
+    },
+    {
+     "task": "error_handler",
+     "what": "err.message sent with the 500; also: three parameters, no console.error, handler above the routes, no 4xx rule, any err.status passed on, rules in the wrong order. NOT refused: no return before the first two answers, console.error(err.message)",
+     "refused": true,
+     "message": "A 500 should answer {\"error\":\"something went wrong on our side\"}, never the error's own message or stack.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "postgres",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "node-postgres's own guide (pooling, queries, data types) and the SQL injection page of the OWASP cheat sheets",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of no_injection",
+     "quote": "`?name=MR` still finds the hives whose name **starts** with MR",
+     "what_happens": "'%MR%', which finds the text anywhere in the name, passes. The task text prints 'starts' in bold.",
+     "fix": "Ask for a text that stands in the middle of a name, such as 01, and expect []."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-postgres.md:145-147",
+     "quote": "so a value can only ever be a value",
+     "what_happens": "With the finished code ?name=%25 (a percent sign) gives every hive, and ?name=_R gives the MR hives: inside a pattern, % and _ still have their meaning. After 'the attack gives []' I did not expect that and wondered whether the hole was still open.",
+     "fix": "One sentence after the task: the pattern signs still work inside the value; that is a wide search, not an injection, and how to switch it off."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "pool_query",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "no_injection",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "pool_query",
+     "what": "a query object { text, values } with a SELECT of my own; a promise chain with catch(next) and WHERE id::text = $1; a borrowed client with release in finally",
+     "accepted": true,
+     "message": "GET /hives/:id reads Postgres through the pool, with the id as a parameter, and an honest 404 for a hive that is not there."
+    },
+    {
+     "task": "no_injection",
+     "what": "name ILIKE $n || '%'; lower(name) LIKE with the pattern signs escaped; starts_with(lower(name), lower($n))",
+     "accepted": true,
+     "message": "The name travels as a parameter, never inside the SQL text: ' OR 1=1 -- is just a strange name that matches nothing."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "pool_query",
+     "what": "Number(req.params.id) straight into the query; also: the id glued into the text, rows instead of rows[0], no 404, no await, no async, SELECT *, a value instead of an array",
+     "refused": true,
+     "message": "GET /hives/abc crashed with 500: Postgres refuses NaN as an integer. Use idFrom and answer 404 when it gives null. The error in the terminal: error: invalid input syntax for type integer: \"NaN\" (line 43 of routes/hives.js).",
+     "helps": true
+    },
+    {
+     "task": "no_injection",
+     "what": "the apostrophe doubled by hand; also: % outside the value, the placeholder in quotes, placeholder before the push, no %, LIKE, =. NOT refused: %name%",
+     "refused": true,
+     "message": "The name is still a part of the SQL text, only with its apostrophe treated by hand. The next special character finds the next hole: put a placeholder in the text, and the name in values.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "data-layer",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "node-postgres's guide 'Transactions' and the layering chapter of the Node.js best practices collection",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "the Check of harvest_tx",
+     "quote": "After a few harvests Hivelog stopped answering: the pool ran out of connections. Give each one back with client.release() in finally, whatever happened.",
+     "what_happens": "I changed only the UPDATE to client.query and left the INSERT on pool.query. My release() was in finally, exactly as the message asks, so I looked for a fault that was not there. The true reason: six requests hold all five connections while each of them waits for a sixth.",
+     "fix": "When a statement between BEGIN and COMMIT goes through the pool, say that, and only otherwise speak of release()."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of harvest_tx",
+     "quote": "The failed request still changed the hive: put both statements in one transaction.",
+     "what_happens": "I had forgotten COMMIT. Nothing at all was stored, not even the good harvest ('got: 0 kg, 0 harvest(s)'), and the message speaks of a failed request that changed the hive.",
+     "fix": "Say what the database holds (0 kg, no harvest) and name the missing COMMIT."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "the Check of repository",
+     "quote": "the hives matching the filters (each optional), ordered by id",
+     "what_happens": "A list that forgot the species filter passes, and so does one without ORDER BY. A learner who loses a filter while moving the code hears that all is well.",
+     "fix": "Ask list for each of the four filters, and for the order after one hive has been changed."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of repository",
+     "quote": "the new hive, with the columns of `COLUMNS`",
+     "what_happens": "create with the old RETURNING list, without honeyKg, passes, although the lesson shows honeyKg in the answer.",
+     "fix": "Expect honeyKg in what create gives back."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of repository",
+     "quote": "the check stopped with an error: invalid input syntax for type integer: \"{\"apiaryId\":1,...",
+     "what_happens": "create(apiaryId, name, species, frames) with four separate arguments. The message sounds as if the check were broken.",
+     "fix": "Say that create takes one object with these fields."
+    }
+   ],
+   "commands": {
+    "ran": 11,
+    "worked": 11,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "repository",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "harvest_tx",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "repository",
+     "what": "arrow functions and exports.x = ..., one fixed SELECT with ($1::text IS NULL OR status = $1) for each filter, DELETE ... RETURNING id, destructured names in the route; also: the unused pool line left in the route",
+     "accepted": true,
+     "message": "All the hive SQL lives in repos/hives.js; the routes only check input and choose status codes."
+    },
+    {
+     "task": "harvest_tx",
+     "what": "an inTransaction helper with an error class for the 404; SELECT ... FOR UPDATE first, INSERT before UPDATE, the answer sent after release; one single statement with WITH",
+     "accepted": true,
+     "message": "Both changes in one transaction: a failed insert rolls the honey back too, so the totals always match the harvests."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "repository",
+     "what": "no await before hives.remove; also: a function not exported, list without a default parameter, remove gives a number, create gives the array, SQL left in the route. NOT refused: a filter lost, no ORDER BY, honeyKg missing",
+     "refused": true,
+     "message": "DELETE /hives/99 answered 404 before the SQL moved, and 204 now. hives.remove gives back a promise: await it, then look at true or false.",
+     "helps": true
+    },
+    {
+     "task": "harvest_tx",
+     "what": "BEGIN through pool.query; also: no ROLLBACK before the 404, none in catch, no release, release only on success, no COMMIT, COMMIT too early, 22008 not mapped, one of the two statements on the pool",
+     "refused": true,
+     "message": "BEGIN goes through pool.query, so each statement may run on a different connection and the transaction does not hold them together. Borrow one connection with pool.connect() and run every statement on it.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "migrations",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the guides of node-pg-migrate and Flyway (which use a runner but do not show one from the inside)",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "the Check of first_migration",
+     "quote": "Undo the file, give the connection back, and throw an error",
+     "what_happens": "A runner that never calls release() passes. In the terminal it prints 'applied: 001_create_tables.sql' and then never ends, because pool.end() waits for the connection: the learner sees a hanging program and a green Check.",
+     "fix": "After migrate(), look whether the pool has every connection back, and say that npm run migrate would hang."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/13-migrations.md:77",
+     "quote": "harvests.js 1815 characters",
+     "what_happens": "The program prints 1835 for the file that is there now.",
+     "fix": "1835."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of first_migration",
+     "quote": "Every file in `DIR` that ends with `.sql`",
+     "what_happens": "Without the filter on .sql the runner passes; a notes.txt in the folder would then be sent to Postgres.",
+     "fix": "Put a file with another ending into the check's folder."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of first_migration",
+     "quote": "a `timestamptz` that is never empty and fills itself with `now()`",
+     "what_happens": "applied_at without NOT NULL and without a default passes, and stays empty for every file.",
+     "fix": "Look whether applied_at has a value."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of add_column",
+     "quote": "the check stopped with an error: Cannot read properties of undefined (reading 'includes')",
+     "what_happens": "My runner had no return at the end. The second task then shows an error of the check's own code.",
+     "fix": "Say that migrate() must give back an array."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "first_migration",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "add_column",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "first_migration",
+     "what": "one borrowed client for the whole run, fs.promises, a SELECT for each file instead of a Set, an error with a cause; a second one that records the name before it runs the file",
+     "accepted": true,
+     "message": "Pending files applied in order, each in its own transaction and recorded in schema_migrations; a second run applies nothing."
+    },
+    {
+     "task": "add_column",
+     "what": "four statements: add the column, fill it, set the default, set NOT NULL",
+     "accepted": true,
+     "message": "A new numbered migration changed the schema, and every database that runs migrate gets the same change, exactly once."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "first_migration",
+     "what": "the name never recorded; also: BEGIN through the pool, no transaction, the error without the file's name, the error swallowed, all names given back, no return, one transaction for all files, CREATE TABLE without IF NOT EXISTS. NOT refused: no release, no .sql filter, applied_at empty",
+     "refused": true,
+     "message": "Each applied file's name should be recorded in schema_migrations.",
+     "helps": true
+    },
+    {
+     "task": "add_column",
+     "what": "the column added to 001; also: no default, no NOT NULL, default true, type text, another column name, a typo, an empty file",
+     "refused": true,
+     "message": "migrations/001_create_tables.sql was changed. Never edit a migration that has run: databases that already applied it would never see the change. Put it in a new file, 002_...sql (Reset lab restores 001).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "static-files",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Express's guide 'Serving static files' and the file upload part of MDN's Express tutorial",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of csv_export",
+     "quote": "a value that holds a comma, a double quote or a line break stands in double quotes",
+     "what_happens": "A function that forgets the line break passes.",
+     "fix": "Give one hive of the check a name with a line break in it."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of serve_static",
+     "quote": "Put it right after the logger, so that the log shows every file that is sent.",
+     "what_happens": "express.static above the logger passes, and no page or style sheet is in the log any more.",
+     "fix": "Look whether GET /style.css was logged."
+    }
+   ],
+   "commands": {
+    "ran": 20,
+    "worked": 20,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "serve_static",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "csv_export",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "serve_static",
+     "what": "in the place of the TODO, after the other middleware, with app.use('/', ...) and `${__dirname}/public`; path.resolve and a wrapper function; the old GET / route kept below",
+     "accepted": true,
+     "message": "public/ is served as it is: the dashboard at /, its style sheet at /style.css, each with the right Content-Type and caching headers."
+    },
+    {
+     "task": "csv_export",
+     "what": "a string that grows, split and join for the quotes, to_char for the date, headers with res.set, no line end after the last row; every value in quotes; res.write line by line",
+     "accepted": true,
+     "message": "A real CSV download: the right type, an attachment name, a header line, and quoting that keeps a comma inside a name from splitting the row."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "serve_static",
+     "what": "express.static('public'), a relative folder; also: the old route first, mounted at /public, path not required. NOT refused: above the logger",
+     "refused": true,
+     "message": "GET / answered 404. If the page shows when you run node server.js inside the chapter's folder, the folder name is relative: express.static(\"public\") looks in the folder node was started from. Use path.join(__dirname, \"public\").",
+     "helps": true
+    },
+    {
+     "task": "csv_export",
+     "what": "no quoting; also: quotes not doubled, only the first one doubled, JSON.stringify, \\n, ids instead of names, wrong order, a Date object, no first line, no attachment, no type, /harvests in the path. NOT refused: line breaks not quoted",
+     "refused": true,
+     "message": "Line 2 of the CSV is not what a spreadsheet expects (oldest first, then by id). A name with a comma must be in double quotes, or the comma splits it into two columns.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Node's guide 'Using Node.js's test runner' and supertest's README; the planted bugs remind me of a mutation testing tool such as Stryker",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "the Check of test_routes",
+     "quote": "line 24 of repos/hives.js stops the test file with an error: Error: Cannot use a pool after calling end on the pool. ... Repair that line, or remove it if it was only there to try something.",
+     "what_happens": "I wrote the tests with .then(...) and forgot await or return, the classic beginner's mistake with async tests. The message sends me to a file of Hivelog that is right, and tells me to repair or remove a good line there. Nothing says that my test ended before its request was answered.",
+     "fix": "When the pool was closed too early, say that a test did not wait for its request: await it, or return the promise. The lesson could name this slip as well."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "test_routes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "test_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "test_routes",
+     "what": "describe and it, supertest's own expect(200, body) and query({...}), partialDeepStrictEqual; a second one with fetch against app.listen(0) and all three checks in one test",
+     "accepted": true,
+     "message": "Your tests pass on a correct Hivelog and fail when a missing hive gets 200 or the status filter is ignored: tests that guard real behaviour."
+    },
+    {
+     "task": "test_errors",
+     "what": "subtests with t.test, expect(201), the Authorization header set by its name, one test that returns its promise",
+     "accepted": true,
+     "message": "Your tests catch a keeper who may delete and a hive with 12 frames: the rules are now guarded, run after run."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "test_routes",
+     "what": "the happy path only; also: status codes without the name and status, no await, a promise neither awaited nor returned, assert.equal on objects, wrong order, a skipped test",
+     "refused": true,
+     "message": "Your 2 test(s) in test/hives.test.js still pass when a missing hive answers 200 with null instead of 404. Add a test that this bug would break.",
+     "helps": true
+    },
+    {
+     "task": "test_errors",
+     "what": "no token in the 201 test; also: an admin's token for the 403, a name that exists, somebody else's apiary, a rule without a test, .set('keeper')",
+     "refused": true,
+     "message": "Your tests in test/auth.test.js fail on a correct Hivelog. Run npm test and read the first failure: \"a keeper may add a hive to their own apiary\" (401 !== 201), line 20: assert.equal(res.status, 201);",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "deploy",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Express's guide 'Health Checks and Graceful Shutdown' and the probe pages of the Kubernetes documentation",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter/20-deploy/tuesday.js:17",
+     "quote": "for (const line of String(lines).trim().split(\"\\n\")) console.log(\"  Hivelog:\", JSON.parse(line).msg);",
+     "what_happens": "The worked example scales.js prints with console.log, so I did the same in server.js. Then the practice program stops with 'SyntaxError: Unexpected token 'S', \"SIGTERM sh\"... is not valid JSON' and a stack trace of tuesday.js, a file I never touched. Check accepts the same code.",
+     "fix": "Print a line that is not JSON as it is."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "the Check of graceful_shutdown",
+     "quote": "A login in progress when SIGTERM arrived never got its answer. ... process.exit ends everything at once, so it belongs inside the callback of server.close",
+     "what_happens": "I called pool.end() before server.close. The login did get an answer, a 500, and my process.exit was inside the callback already. The message sends me to the wrong line. The same text comes for server.closeAllConnections().",
+     "fix": "Tell the cases apart: an answer with 500 (the pool was closed too early) and no answer with everything in the callback (the connections were cut)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the Check of health_check",
+     "quote": "With the database unreachable, /readyz still says that Hivelog is ready. The answer has to wait for the query: without await in front of it...",
+     "what_happens": "I forgot only the status: my body said {\"ready\":false}, with 200. The message speaks of a missing await.",
+     "fix": "When the body says false, speak of the status: a platform reads only the code."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the Check of health_check",
+     "quote": "When the query fails, the reason goes into the log at the level `warn`.",
+     "what_happens": "A route without any log line passes, one that logs an error too, and one that sends the error's text to the client ({\"ready\":false,\"error\":...}).",
+     "fix": "Expect exactly {\"ready\":false} and one line of level 40 in the log."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "health_check",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "graceful_shutdown",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "health_check",
+     "what": "a router of its own with a databaseAnswers() helper that turns the promise into true or false; a second one with a borrowed client and release in finally",
+     "accepted": true,
+     "message": "/healthz says the process is alive, /readyz says it can do real work: 200 with the database, 503 without it."
+    },
+    {
+     "task": "graceful_shutdown",
+     "what": "server.close wrapped in a promise, a loop over both signal names, a timer that is cleared instead of unref; a second one that lets the program end by itself, without process.exit(0)",
+     "accepted": true,
+     "message": "On SIGTERM and on Ctrl + C Hivelog stops taking new connections, finishes the request in progress, closes the pool and exits with 0. A request that never ends cannot hold it up."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "health_check",
+     "what": "no await in front of the query; also: no catch, the query in /healthz, 200 with ready false. NOT refused: no log line, log level error, the error's text sent to the client",
+     "refused": true,
+     "message": "With the database unreachable, /readyz still says that Hivelog is ready. The answer has to wait for the query: without await in front of it, the 200 is sent before the query has failed.",
+     "helps": true
+    },
+    {
+     "task": "graceful_shutdown",
+     "what": "process.exit beside server.close; also: only SIGTERM, no limit, limit with exit code 0, const server forgotten, pool closed first, pool never closed, stop() called instead of handed over, no exit, all connections closed at once. Accepted: no guard against a second signal. I tried two signals by hand: the login still gets its 200 and the exit code is 0, only the first log line stands there twice. Check does send a second signal, so this is right",
+     "refused": true,
+     "message": "The process ended by itself with 0 while the login was still in progress: process.exit ends everything at once, so it belongs inside the callback of server.close, which runs when the last request is done.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Nearly everything a lesson shows is true: I ran all 117 commands of the twelve chapters and the code of the worked examples, and every command worked. Two things did not fit: a file size in chapter 13 and the explanation of the missing return in chapter 4. Each worked example has the shape of the task but another subject, so I could write all 24 tasks from the lesson alone, and each passed at the first try. The messages of Check often name the file, the line and the reason; those of the Postgres and the testing chapter are the best I have seen.",
+ "weakest_thing": "Some Checks praise what they did not look at. The missing return after an answer, the most common Express mistake, passes in three chapters, once with the words 'before any route runs' while the route did run. Logging without the finish event, a client that chooses its own status and a pool connection that never comes back pass as well. A few messages point at a line that is right.",
+ "world_class": "almost",
+ "why": "The text, the examples and the practice programs stand beside the best guides I know, and in some places (the debugger step, the upload step, the planted bugs) above them. Check accepted 47 of the 49 other right answers I tried. The other direction is weaker: of 192 mistakes, 22 that should have been refused got through, and a learner believes a green Check."
+}

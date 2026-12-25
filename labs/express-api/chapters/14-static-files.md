@@ -74,6 +74,9 @@ with the right separator. Why not just `"photos"`? A relative path is read from 
 from the folder of `app.js`. Started as `node server.js` inside the chapter's folder, it works; started from anywhere
 else, as servers and the checks do, every file is suddenly missing.
 
+Everybody can read what stands in this folder, so it holds nothing but files that are meant for everybody. With
+`express.static(__dirname)`, the whole project, `GET /db.js` would send your source code to anyone who asks.
+
 `express.static` also sets the headers that let browsers cache well. This is what Hivelog sends with the front page once
 the task below is done:
 
@@ -437,7 +440,7 @@ Why does the dashboard's JavaScript ask for `hives` rather than `/hives`?
 :::
 - [ ] Because `fetch` adds the slash itself, so `/hives` would ask for `//hives`
 - [ ] Because `/hives` belongs to the API, and a page may only ask for files
-- [x] So that it also works when the page has a longer address
+- [x] So that it also works where the app sits below a longer address
 :::explain
 The browser completes a relative address from the page's own address, so `hives` travels with the page. `/hives` always
 means the top of the host, which inside the Preview tab is not Hivelog.

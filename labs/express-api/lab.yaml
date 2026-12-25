@@ -443,7 +443,7 @@ chapters:
         hints:
           - "The harvests router has no export route yet."
           - "One query joins harvests to hives and apiaries, ordered by date then id; each line joins five values with commas."
-          - "Quote a value holding a comma or a quote (doubling its quotes), and answer with res.type(\"text/csv\") and res.attachment(\"harvests.csv\")."
+          - "Quote a value holding a comma, a double quote or a line break (doubling its quotes), and answer with res.type(\"text/csv\") and res.attachment(\"harvests.csv\")."
         examples:
           - call: "GET /harvests/export.csv"
             gives: "id,hive,apiary,date,kg, then one line per harvest"

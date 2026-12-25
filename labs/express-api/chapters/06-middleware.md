@@ -180,6 +180,9 @@ The usual slips:
 
 - **Logging before `next()`**, without the `"finish"` listener: every line says `200 0.0ms`, even for a 404. Check
   says `The 404 should be logged too, with its real status`.
+- **Logging right after `next()`**, again without the listener. This one looks right today, because every route of this
+  chapter has answered by the time `next()` comes back. A route that waits for a database has not. Check asks a route that
+  answers 202 after 60 milliseconds, and such a logger prints `GET /check-slow 200 0.2ms` for it.
 - **Forgetting `next()`**: every request hangs, and Check reports that the request never got an answer.
 
 Press **Check**.
@@ -254,8 +257,14 @@ curl's `-d` without a `Content-Type` header sends a form (`application/x-www-for
 the phone app was doing. The log line for it reads `POST /hives 415 0.4ms`: the logger stands before `requireJson` in the
 chain, so refused requests are in the log too.
 
-The usual slip: **`app.use(requireJson)` at the end of the file.** The POST route answers first (with its 400), and
-requireJson never runs for it. Check says `It reached the POST route (which answered 400)`.
+The usual slips:
+
+- **`app.use(requireJson)` at the end of the file.** The POST route answers first (with its 400), and requireJson never
+  runs for it. Check says `It reached the POST route (which answered 400)`.
+- **No `return` before the 415.** The client gets its 415, the function goes on to `next()`, and the route runs after all.
+  We tried it: the log said `POST /hives 400`, and the terminal showed
+  `Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client`, chapter 4's sign of two answers
+  to one request.
 
 Press **Check**.
 :::

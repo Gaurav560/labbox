@@ -16,8 +16,8 @@ wrong method, 404 for a wrong path.
 
 :::step{type=concept title="HTTP: a conversation in plain text"}
 The web's language is **HTTP** (HyperText Transfer Protocol). A **protocol** is an agreed set of rules for a
-conversation, like the order of words in a telegram. HTTP's conversation is always the same: the client sends one
-**request**, the server sends back one **response**. Both are plain text with the same three parts:
+conversation: who speaks first, in which order, and in what form. HTTP's conversation is always the same: the client
+sends one **request**, the server sends back one **response**. Both are plain text with the same three parts:
 
 | Part | In a request | In a response |
 |---|---|---|
@@ -348,6 +348,10 @@ next line: that is why the handler says `return` after `res.end`.
 and `app.listen` does exactly that. Every `req` and `res` you use in Express is Node's own object with extra
 methods added: `res.json(value)` is, roughly, `res.setHeader("Content-Type", "application/json")` plus
 `res.end(JSON.stringify(value))`, with a status of 200 unless you set another one.
+
+**HEAD.** One more method is worth knowing. `curl -I` sends a `HEAD` request: it asks for the status line and the headers
+that a GET would get, without the body. HTTP expects a server that answers GET to answer HEAD too, and Express does it for
+every `app.get` by itself. Your `raw-server.js` answers `HEAD /hives` with 405, because nobody wrote that part.
 
 **Query strings by hand.** `req.url` holds the whole path with its query (`/hives?status=weak`). Plain Node makes
 you split it yourself (`new URL(req.url, "http://localhost")` helps); Express gives you `req.query` (chapter 5).

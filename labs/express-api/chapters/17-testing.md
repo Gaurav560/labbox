@@ -163,8 +163,14 @@ red test quick to act on. Put the line back, and run the tests once more.
 Check runs your file against a correct Hivelog (it must pass) and against three copies with a bug planted: a missing hive
 answering 200, the status filter ignored, and hive 3 with a wrong status. Your tests must fail on each of them.
 
-The usual slip: **a test of the happy path only**, such as GET /hives/3 alone: Check says your tests still pass when a
-missing hive answers 200.
+The usual slips:
+
+- **A test of the happy path only**, such as GET /hives/3 alone: Check says your tests still pass when a missing hive
+  answers 200.
+- **A request without `await`.** The test is over before the answer has come. We tried it: it got its ✔ after half a
+  millisecond, and its asserts ran too late to count. Then `helpers.js` closed the pool while the requests were still on
+  their way, and the terminal filled with `Error: Cannot use a pool after calling end on the pool`. That sounds like a
+  fault of Hivelog, and it is one of the test: write `await` in front of every `request(app)`.
 
 Press **Check**.
 :::

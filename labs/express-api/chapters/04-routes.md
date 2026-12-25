@@ -21,9 +21,9 @@ Open `04-routes/app.js`. It has four GET routes now: `/`, `/health`, `/apiaries`
 When a request arrives, Express walks through your routes **in the order you added them** and takes the first one
 whose **method** and **path** both match. If none matches, it answers its own 404, as you saw in chapter 1.
 
-Sorting mail worked the same way long before computers. On the travelling post office trains of the United States,
-clerks read the address on each letter and dropped it into the right pigeonhole, one for each town on the line, while
-the train moved.
+Sorting mail worked the same way long before computers. On the Railway Post Office trains of the United States, clerks
+read the address on each letter and dropped it into the right pigeonhole, one for each town on the line, while the train
+moved.
 
 :::photo{src="/lesson-images/express/mail-sorting.webp" alt="Black and white photo of postal clerks in caps standing in a narrow railway carriage, sorting letters into wooden pigeonholes that line the walls and into bags on racks" credit="Smithsonian Institution" license="No restrictions" source="https://commons.wikimedia.org/wiki/File%3ARailway_Post_Office_Clerks_at_Work_%282551070330%29.jpg"}
 Railway Post Office clerks sorting mail into pigeonholes inside a moving mail car.
@@ -147,10 +147,12 @@ HTTP/1.1 404 Not Found
 The usual slips:
 
 - **Comparing with `req.params.id` directly.** Every hive "is not found", and Check says `req.params.id is the text "3"`.
-- **Forgetting `return`** before the 404. We tried it: the client still got its 404, and the terminal stayed silent.
-  The function carried on to `res.json(hive)`, which failed because the response was already sent, and Express quietly
-  dropped that failure. A bug that hides is the worst kind: in a bigger route, the code after the 404 (an update, a
-  log line) would still run. One request, one response: `return` it.
+- **Forgetting `return`** before the 404. We tried it: the client still got its 404, and the terminal stayed silent. The
+  function carried on to `res.json(hive)`, but `hive` is `undefined` there, so nothing was left to send. That was luck. As
+  soon as the second answer holds something, for example `res.json({ ...hive })`, the terminal shows
+  `Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client`. Remember this one. Nearly
+  always it means that one request got two answers. And in a bigger route, the code after the 404 (an update, a log line) would still
+  run. One request, one response: `return` it.
 
 Press **Check**.
 :::
@@ -267,6 +269,9 @@ The usual slips:
   client. Check sends exactly such a request.
 - **The length of the list as the new id.** `hives.length + 1` is 8 today. Once a hive in the middle has been removed, it
   gives an id that another hive already has.
+- **Spreading the body last**, as in `{ id, status: "new", ...req.body }`. A client may send a `status` or an `id` of its
+  own, and in an object the last value wins. Take the four fields out of the body by name, as the notes route does. Check
+  sends a body with an `id` and a `status` in it.
 - **Forgetting the `Content-Type` header in curl.** `express.json()` then ignores the body, so even a good hive gets
   400. The header is what tells the server how to read the body.
 - **200 instead of 201.** It works, but it hides what happened; Check asks for 201.

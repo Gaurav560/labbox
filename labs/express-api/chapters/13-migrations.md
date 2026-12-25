@@ -74,7 +74,7 @@ for (const name of names) {
 Run in `13-migrations`, it printed:
 
 ```text
-harvests.js 1815 characters
+harvests.js 1835 characters
 inspections.js 1004 characters
 ```
 
@@ -166,11 +166,16 @@ The bottom of `migrate.js` (already written) runs `migrate()` when you start the
 and calls `pool.end()`, which closes the pool's connections. Without it, the open connections would keep the program
 running after its work is done.
 
-The usual slip: **forgetting to record the name.** The first run works, but the second tries 001
-again and stops: `001_create_tables.sql failed: relation "apiaries" already exists`. Check runs `migrate()` twice and
-expects the second run to apply nothing. (To start over with an empty database, run `bash /lab/setup/migrations.sh`.)
+The usual slips (to start over with an empty database, run `bash /lab/setup/migrations.sh`):
 
-Press **Check**. It runs your `migrate()` on an empty database of its own, once more with a broken file added.
+- **Forgetting to record the name.** The first run works, but the second tries 001 again and stops:
+  `001_create_tables.sql failed: relation "apiaries" already exists`. Check runs `migrate()` twice and expects the second
+  run to apply nothing.
+- **No `release()`.** The runner prints `applied: 001_create_tables.sql` and then never ends, because `pool.end()` waits for
+  the connection that was not given back. **Ctrl + C** stops it.
+
+Press **Check**. It runs your `migrate()` on an empty database of its own, and once more with two files added: a broken
+migration, and a text file that is no migration at all.
 :::
 
 :::step{type=try title="A migration that fails"}
@@ -210,8 +215,9 @@ Add Hivelog's second migration: a column `queen_marked` in `hives`, a `boolean` 
 `false` for every hive.
 
 Create a new file in `migrations/`, named `002_add_queen_marked.sql` (any name that starts with `002_` and ends with
-`.sql` works). It holds one statement. The broken file of the step before has the right shape for adding a column, and yours
-needs two more parts after the type: a rule against empty values, and a default.
+`.sql` works). In the editor, click the folder `migrations` in the list of files, and then the button **New file** above
+the list (a page with a plus). The file holds one statement. The broken file of the step before has the right shape for
+adding a column, and yours needs two more parts after the type: a rule against empty values, and a default.
 
 The default matters. The table already has hives, and "never empty" needs a value for each of them. With a default,
 Postgres fills it into every row that is there. Without one it refuses:

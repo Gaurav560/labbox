@@ -571,6 +571,244 @@
    "now": "Four paragraphs in Go deeper: streaming with the memory we measured (139 MB against 365 MB for a file of 300 MB), why Hivelog uses Postgres and not MongoDB, what ?filter[status]=weak gives in Express 5 (tried), and a list of allowed names for ?sort=.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/14-static-files.md, a question",
+   "was": "\"A longer address\" was vague.",
+   "now": "So that it also works where the app sits below a longer address"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/10-rest-design.md, a question",
+   "was": "It did not say that the apiary stands in the body; in the address, 404 would be right.",
+   "now": "`POST /hives` arrives with `\"apiaryId\": 9` in its body, and there is no apiary 9. Which status fits?"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-routes.md, slips of GET /hives/:id",
+   "was": "A forgotten return: 'res.json(hive) failed because the response was already sent, and Express quietly dropped that failure.' Not so: hive is undefined there, nothing fails.",
+   "now": "The true reason, and the line that a second answer with a value prints: Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client, with what it means.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-routes.md, How Express chooses a route",
+   "was": "'travelling post office trains of the United States', the British name",
+   "now": "Railway Post Office, as in the caption of the photo",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-routes.md, slips of POST /hives",
+   "was": "no word about a client that sends its own id or status",
+   "now": "a slip: spreading the body last",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-middleware.md, both tasks",
+   "was": "the two commonest slips were missing: no return before the 415, and a log line right after next()",
+   "now": "both slips, with what the terminal prints",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-routers.md, Quick check 1",
+   "was": "'The same file works at /hives and at /v2/hives': the Location of a new hive still said /hives/8",
+   "now": "says so, and shows req.baseUrl, tried at /v2/hives",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-routers.md, story",
+   "was": "one sentence with three 'and'",
+   "now": "two sentences",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-errors.md, slips of the error handler",
+   "was": "no return before the first two answers was not mentioned",
+   "now": "a slip",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-postgres.md, after the injection task",
+   "was": "?name=%25 lists every hive after the repair, and nothing explained it",
+   "now": "one sentence: a wide search, no injection",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-data-layer.md, slips of the transaction",
+   "was": "one statement left on pool.query was not mentioned",
+   "now": "a slip, with the reason why Hivelog then stands still",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-migrations.md",
+   "was": "'harvests.js 1815 characters'; no word on how to make a new file; no slip about release()",
+   "now": "1835, as printed; the New file button; the slip (the runner prints its line and never ends); what Check adds to the folder",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14-static-files.md, express.static",
+   "was": "no warning about serving the whole project",
+   "now": "two sentences: with express.static(__dirname) GET /db.js sends the source code",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/17-testing.md, slips of the first task",
+   "was": "the forgotten await was not mentioned",
+   "now": "a slip, with the misleading error that it prints",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/02-how-the-web-works.md",
+   "was": "a protocol 'like the order of words in a telegram'; HEAD never mentioned",
+   "now": "said directly; a paragraph about HEAD in the deep dive",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "lab.yaml, third hint of csv_export",
+   "was": "'a comma or a quote'",
+   "now": "'a comma, a double quote or a line break', the rule of the task",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "starter and solution/20-deploy/tuesday.js",
+   "was": "a line from console.log in server.js, as the worked example scales.js prints it, stopped the practice program with a SyntaxError in a file that the learner never touched",
+   "now": "such a line is shown as it is",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, chapters 4, 6, 7, 8, 9, 11, 12, 14",
+   "was": "code that answers and goes on (a forgotten return) passed, in chapter 6 with the praise 'before any route runs' while the route did run",
+   "now": "refused, with the request, its answer, the line that failed afterwards, and 'put return in front of the answer that comes first'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, log_middleware",
+   "was": "a line printed right after next(), without the finish event, passed",
+   "now": "a route that answers after 60 ms shows it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, create_order",
+   "was": "a client could choose id and status; hard-coded species and frames passed",
+   "now": "both are asked",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, get_order",
+   "was": "hives[id - 1] passed",
+   "now": "asked again after one hive has gone",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, mount_router",
+   "was": "404 for an apiary without hives passed",
+   "now": "200 with [] is asked",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, validate_query",
+   "was": "?apiaryId=0 and 1.5 were not asked",
+   "now": "both must get 400",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, not_found, error_handler",
+   "was": "a query in the message and a log without the stack passed",
+   "now": "both refused, with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, pool_query, no_injection",
+   "was": "an id too big for Postgres and '%name%' passed",
+   "now": "both refused (the big id only where the given idFrom knows the limit)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, repository",
+   "was": "a lost filter, no ORDER BY and a missing honeyKg passed",
+   "now": "all four filters, the order and all columns are asked",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, first_migration",
+   "was": "a connection never given back (npm run migrate hangs), files that do not end with .sql and an empty applied_at passed",
+   "now": "all three refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, serve_static, csv_export",
+   "was": "express.static above the logger, the whole project served, and a line break without quotes passed",
+   "now": "all three refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, health_check, graceful_shutdown",
+   "was": "no log line, another level, the error's text sent to the client, and a shutdown that logs nothing passed",
+   "now": "the lines that the task asks for are looked at",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, log_middleware",
+   "was": "a line written with process.stdout.write counted as 'nothing was logged'",
+   "now": "everything that reaches the terminal counts",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, harvest_tx",
+   "was": "one statement left on the pool: 'give each one back with client.release()', which was there. No COMMIT: 'the failed request still changed the hive', although nothing was stored",
+   "now": "a message of its own for each",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, test_routes, test_errors",
+   "was": "a test that does not wait: 'line 24 of repos/hives.js stops the test file ... Repair that line'",
+   "now": "names the test's own line and the missing await",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, graceful_shutdown",
+   "was": "pool closed too early or closeAllConnections: 'process.exit belongs inside the callback', where it was already",
+   "now": "a message of its own for each",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.js, status_codes, validate_hive, validate_query, not_found, error_handler, hives_router, mount_router, repository, add_column, csv_export, health_check",
+   "was": "messages that did not name the real reason, some of them 'the check stopped with an error'",
+   "now": "the reason in one more sentence",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -600,6 +838,21 @@
    "where": "chapters/15-auth.md",
    "what": "With 14 steps and 60 minutes it is the longest chapter of the course.",
    "why": "Ownership and JWT belong here, before chapter 16 builds on them. If the owner adds the planned chapter on sign-in, both steps can move there."
+  },
+  {
+   "where": "status_codes, a handler that answers HEAD and sends 'Allow: GET, HEAD'",
+   "what": "is refused",
+   "why": "The task text asks for 'Allow: GET' word for word, and the browser shows expected and got. The lesson explains HEAD now."
+  },
+  {
+   "where": "get_order, no return before the 404",
+   "what": "passes",
+   "why": "It does no harm there: the second res.json(undefined) has nothing to send. The lesson says why, and that this is luck."
+  },
+  {
+   "where": "graceful_shutdown, no guard against a second signal",
+   "what": "passes",
+   "why": "My first report called this a gap and was wrong. Check already sends a second SIGTERM; with this code the login still gets its 200 and the exit code is 0."
   }
  ],
  "report_was_wrong": [
@@ -645,5 +898,13 @@
    21
   ]
  },
- "model_spend_note": "none: not an AI lab"
+ "model_spend_note": "none: not an AI lab",
+ "tests_round_3": {
+  "express-api": {
+   "validate": "✓ express-api, 1 of 1 labs valid",
+   "test_lab": "✓ express-api: starter fails every task, solution passes every task (all 21 chapters, starter 0/2 and solution 2/2 each, because the check script is shared)",
+   "cmds": "chapters 2 to 9: 41 commands, 'to look at 0'; chapters 11 to 20: 62 commands, 'to look at 1' (the migration that fails on purpose). What else differs is ids, times, or the finished code where the lesson shows the state before the task.",
+   "answers_tried_by_hand": "After the changes: my own answers for all 24 tasks pass; 50 other right answers pass, one is refused on purpose (Allow: GET, HEAD). Of the 22 mistakes that used to pass, 21 are refused and one is harmless. 93 mistakes in all were tried again and refused, each with a message that names the reason. The finished chapters of the live release pass too (this found one rule of mine that was unfair to them; it is limited now)."
+  }
+ }
 }

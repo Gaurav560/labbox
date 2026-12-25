@@ -358,7 +358,7 @@ zod and `Object.assign` look at which fields are there.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-Which status fits "you tried to create a hive in apiary 9, which does not exist"?
+`POST /hives` arrives with `"apiaryId": 9` in its body, and there is no apiary 9. Which status fits?
 :::
 - [ ] 404, because apiary 9 cannot be found
 - [ ] 409, because the hive clashes with the list of apiaries
