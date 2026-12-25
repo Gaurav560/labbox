@@ -13,7 +13,7 @@ tags:
 - rust
 - beginner
 level: beginner
-estimated_minutes: 1365
+estimated_minutes: 1380
 cover_scene: "Wind turbines on a flat coast at dusk, a laptop showing a terminal on a crate in the foreground."
 cover: cover.svg
 cover_credit: { by: "Logo: Rust", source: "Simple Icons (CC0)" }
@@ -455,9 +455,12 @@ chapters:
     title: load a file, with context
     xp: 25
     hints:
-    - load still says todo!().
-    - with_context adds a message about where an error happened, and keeps the cause underneath.
-    - Read the file with context naming it, parse every line with context naming the file and line, and return the readings.
+    - Two things can fail here, reading the file and reading one of its lines. In the example each call that can fail has a sentence of its own.
+      Which two sentences do you need, and what has to be known when the second one is written?
+    - The file needs the same two use lines at its top as examples/limit.rs. The lines of a text come from lines(), and enumerate() numbers them
+      (chapter 13). It counts from 0, and people count from 1.
+    - Read the file with_context naming it. Then go through the numbered lines, give each to parse_reading with_context naming the file and the line, and push
+      the reading into a Vec. The question mark behind each context stops at the first problem.
     examples:
     - call: cargo run -- data/t12.log
       gives: 'Error: data/t12.log, line 3 ... power 9999 kW is more than ...'
@@ -534,9 +537,11 @@ chapters:
     title: parse without copying
     xp: 20
     hints:
-    - parse still says todo!().
-    - next on the split gives Some field or None; the question mark returns None for a short line.
-    - Take four fields, return None if a fifth exists, and build the LogLine from the four slices.
+    - One method of a text takes it apart at a sign (chapter 8). What it hands out are pieces of type &str, and they point into the line. So nothing is
+      copied, as long as you use them as they are.
+    - Then count. Exactly four pieces make a LogLine. Either you gather them in a Vec and look at its length, or you take them one by one with next, and the
+      question mark ends the function with None when a piece is missing.
+    - Give None when there are fewer than four or more than four. Otherwise build Some(LogLine { ... }) from the four pieces, in the order of the line.
     examples:
     - call: LogLine::parse("T07,2026-11-24 10:10,12.4,2100")
       gives: four fields pointing into the line
@@ -648,7 +653,7 @@ chapters:
 - id: smart-pointers
   title: Smart pointers
   file: chapters/24-smart-pointers.md
-  minutes: 50
+  minutes: 60
   folder: 24-smart-pointers
   tasks:
   - id: build_chain
@@ -671,10 +676,27 @@ chapters:
     examples:
     - call: t12.report_fault("blade inspection")
       gives: "crew jobs [\"T12: blade inspection\"]"
+  - id: safety_tags
+    title: a tag that nobody can forget
+    xp: 25
+    hints:
+    - A tag is changed from two sides. The board makes it, and somebody else holds it and lets it go. What does a tag have to know, so that it can
+      take itself off the board at that moment?
+    - The chapter has both halves. In examples/store.rs several owners change one list. In examples/last_owner.rs a value does something at the
+      moment when it goes. And a file in src/ belongs to the library only when lib.rs names it, and other programs reach it only when that line
+      opens it (chapter 12).
+    - Let the board keep its list of tags, each a pair of turbine and person, behind an Rc and a RefCell. hang puts a pair into it and gives back a
+      Tag that holds the same pair and its own Rc to that list. When the Tag goes, it looks for one pair equal to its own and takes out that one
+      alone. people and may_start only read the list.
+    examples:
+    - call: board.people("T12") while Asha's and Ravi's tags hang there
+      gives: '["Asha", "Ravi"]'
+    - call: board.may_start("T12") when both have gone
+      gives: 'true'
 - id: threads
   title: Threads
   file: chapters/25-threads.md
-  minutes: 50
+  minutes: 55
   folder: 25-threads
   tasks:
   - id: scoped_threads
@@ -691,9 +713,12 @@ chapters:
     title: alerts over a channel
     xp: 20
     hints:
-    - No thread is started for the turbines yet, or a turbine without low readings sends a line, too.
-    - In examples/reports.rs each thread owns a sender of its own and sends one text. Here a thread first counts, and sends only if there is something to say.
-    - Spawn a move closure in the scope. It counts the readings below low_kw with a filter, and when the count is more than 0 it sends the line that format! builds from the id and the count.
+    - Who speaks here, and who listens? One thread for each turbine has at most one line to say. One place collects the lines, and it has to
+      learn at some moment that nobody will say anything more.
+    - As in examples/reports.rs, but with a loop, so each turbine's thread gets a clone of the sender. What about the first sender, the one that you
+      cloned? As long as it is there, the receiver waits.
+    - In the scope, spawn a move closure for each turbine. It counts the readings below low_kw with a filter (or a loop), and when there are any, it sends
+      the line that format! builds. Then drop the first sender, collect what the receiver has into a Vec, and sort it.
     examples:
     - call: collect_alerts for T12 with 140, 165, 90 and a limit of 200
       gives: '["T12: 3 low readings"]'

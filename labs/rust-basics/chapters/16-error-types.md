@@ -254,21 +254,16 @@ the standard `Error` trait, so they mix freely.
 :::
 
 :::step{type=task task=load_with_context title="Your turn: load a file, with context" file="16-error-types/src/lib.rs" line="37-42"}
-Finish `load(path)`. It reads a log file and returns all its readings in order. It stops at the first problem, and the
-error says **where** it was:
+Write `load(path)`. It reads a log file and returns all its readings, in the order of the file. At the first problem it stops, and the
+error has two layers, as in the example: on top **where** it happened, and below it **why**.
 
-| The file | Return |
-|---|---|
-| `data/t07.log`, three good lines | `Ok` with three readings |
-| `data/t12.log`, a glitch in the third line | an error with the context `data/t12.log, line 3` |
-| `data/t99.log`, which does not exist | an error with the context `cannot read data/t99.log` |
+| The file | It gives back | On top | Below |
+|---|---|---|---|
+| `data/t07.log`, three good lines | `Ok` with three readings | | |
+| `data/t12.log`, a glitch in the third line | an error | `data/t12.log, line 3` | what `parse_reading` says |
+| `data/t99.log`, which does not exist | an error | `cannot read data/t99.log` | what the operating system says |
 
-Use these words, because the check looks for them. The cause below them comes by itself: from `parse_reading` or from the
-operating system.
-
-You have all the parts. Reading a file with context is in the example. `text.lines()` hands out the lines of a text one by
-one, and `.enumerate()` (chapter 13) numbers them for you. It counts from 0, and people count lines from 1. At the top of
-the file you need the same two `use` lines as the example: `std::fs` and `anyhow::Context`.
+Use exactly these words on top, with the path that `load` got. People count the lines of a file from 1.
 
 ```bash run
 cd /workspace/16-error-types && cargo run -q -- data/t12.log

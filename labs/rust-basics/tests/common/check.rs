@@ -14,6 +14,13 @@ pub fn trying(call: impl Into<String>) {
     *CALL.lock().unwrap() = call.into();
 }
 
+/// What a task's code may be waiting for when it never ends: one more sentence for the learner.
+static WAITS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+pub fn if_it_never_ends(why: &str) {
+    *WAITS.lock().unwrap() = if why.is_empty() { String::new() } else { format!(" {why}") };
+}
+
 /// " The check had called half(3).", or nothing when the test did not say.
 fn called() -> String {
     let call = CALL.lock().unwrap();
@@ -86,13 +93,14 @@ pub fn task(name: &str, check: impl FnOnce() -> Result<String, Fail>) {
         return;
     }
     trying("");
+    if_it_never_ends("");
     let (finished, wait) = std::sync::mpsc::channel::<()>();
     let hung = name.to_string();
     std::thread::spawn(move || {
         let limit = std::time::Duration::from_secs(LIMIT_SECONDS);
         if wait.recv_timeout(limit) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
             let msg = format!("Not yet: your code was still running after {LIMIT_SECONDS} seconds, so Check stopped it. \
-                Something in it never ends. Is there a loop whose condition stays true, or a wait for something that never comes?{}", called());
+                Something in it never ends. Is there a loop whose condition stays true, or a wait for something that never comes?{}{}", called(), WAITS.lock().unwrap());
             emit_result(&hung, false, &msg, None, None);
             std::process::exit(1);
         }
@@ -122,11 +130,14 @@ pub fn task(name: &str, check: impl FnOnce() -> Result<String, Fail>) {
                 let at = if at.is_empty() { at } else { format!(" in {at}") };
                 let loan = if text.starts_with("RefCell already") {
                     " Another loan of the same RefCell was not over yet. A loan with a name lasts until the end of its block, even when you \
-                     do not use the name again. Do without the name, or end the loan with drop()."
+                     do not use the name again. A loan in the head of an `if let`, a `match` or a `for` lasts until the end of that block. Take what \
+                     you need out of the loan in a line of its own and without a name for the loan, or end it with drop()."
                 } else if text.contains("ParseFloatError") || text.contains("ParseIntError") {
                     " `parse` got a text that is not only a number of this type. To see it, print it with {:?} in the line before."
                 } else if text.contains("subtract with overflow") {
                     " The result would be below zero, and this type of number has none below zero."
+                } else if text.starts_with("removal index") {
+                    " The list is shorter than this line expects. When something is taken out of a list, everything behind it moves up by one place."
                 } else if text.contains("multiply with overflow") || text.contains("add with overflow") {
                     " The result is too large for this type of number. Convert to a larger type, or to f64, before you calculate."
                 } else {

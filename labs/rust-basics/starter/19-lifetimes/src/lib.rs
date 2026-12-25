@@ -32,8 +32,7 @@ pub struct LogLine<'a> {
 impl<'a> LogLine<'a> {
     /// Splits "T07,2026-11-24 10:10,12.4,2100" into its four fields, or None.
     pub fn parse(line: &'a str) -> Option<LogLine<'a>> {
-        let mut fields = line.split(',');
         // TODO (task zero_copy): exactly four fields make a LogLine. Fewer or more give None.
-        todo!("a LogLine that begins with {:?}", fields.next())
+        todo!("a LogLine from {line:?}")
     }
 }

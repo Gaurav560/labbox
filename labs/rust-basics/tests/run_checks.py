@@ -39,7 +39,7 @@ CHAPTERS = [
     ("iterators", "21-iterators", "test", ["total_energy", "weak_turbines"]),
     ("testing", "22-testing", "own", ["test_curve", "test_parse"]),
     ("cli", "23-cli", "test", ["cli_args", "read_csv"]),
-    ("smart-pointers", "24-smart-pointers", "test", ["build_chain", "shared_crew"]),
+    ("smart-pointers", "24-smart-pointers", "test", ["build_chain", "shared_crew", "safety_tags"]),
     ("threads", "25-threads", "test", ["scoped_threads", "channel_alerts"]),
     ("async", "26-async", "test", ["concurrent_poll", "with_timeout"]),
     ("speed", "27-speed", "test", ["fast_parse", "borrowed_keys"]),
@@ -170,11 +170,16 @@ def advice(log: str) -> str:
     if len(other) == 1:
         capital = " In Rust a capital letter and a small one are two different letters." if other[0].lower() in similar.group(1).lower() else ""
         return f" Did you mean `{other[0]}`?{capital}"
-    if re.search(r"consider importing this (?:struct|enum|trait|function|macro|type alias)", first):
+    if re.search(r"consider importing this (?:struct|enum|trait|function|macro|type alias|module)", first):
         use = re.search(r"\+ (use [\w:]+;)", first)
         return f" A line is missing at the top of the file{f': `{use.group(1)}`' if use else ', a `use` that brings this name in'}."
     if "borrowed data escapes outside of function" in first and "thread::spawn(" in first:
         return " A thread of `thread::spawn` may run longer than this function, so it may not borrow. A thread of the scope may: `s.spawn`."
+    if "closure may outlive the current function" in first:
+        return " The thread may still be at work when this block is over. With `move` in front of its two bars, the closure owns what it uses."
+    if "of moved value" in first and re.search(r"has type `[\w:]*Sender<", first):
+        return (" This sender is gone already: it was given away or dropped, perhaps in the turn of the loop before. Every thread that sends needs one of "
+                "its own, and `clone()` makes it.")
     if "dyn Any + Send" in first:
         return " `join()` gives a Result, because the thread may have stopped with a panic. `.unwrap()` takes the value out of it."
     if re.search(r"^ *\d+ \|\s*let _ = \(", first, re.M):
@@ -422,6 +427,20 @@ def out_of_reach(task: str, text: str) -> str:
     no_trait = re.search(r"doesn't implement|the trait bound .* is not satisfied", text)
     if task in TRAITS and no_trait:
         return TRAITS[task]
+    if task == "safety_tags" and re.search(r"unresolved import `ch24_smart_pointers::tags`|(?:cannot|could not) find `tags`", text):
+        return ("the library does not know src/tags.rs yet. A file in src/ belongs to it only when lib.rs names it, and other programs reach it only "
+                "when that line opens it for them (chapter 12).")
+    if task == "safety_tags" and text.startswith("unresolved import"):
+        return "the library knows src/tags.rs now, and there is no `Board` in it yet. It has to stand in this file, and it has to be open for others."
+    if task == "safety_tags" and "as mutable, as it is not declared as mutable" in text:
+        return ("your code compiles, but the lines of the task do not compile with it: the `board` there is not `mut`, and one of your methods asks for "
+                "`&mut self`. With `&self`, a value can still be changed when it is inside a RefCell, as in report_fault.")
+    if task == "safety_tags" and re.search(r"cannot move out of|use of moved value", text):
+        return ("your code compiles, but the lines of the task do not compile with it: one of your methods takes the board away from its caller. "
+                "`&self` in the brackets only borrows it.")
+    if task == "safety_tags" and text.startswith("arguments to this method are incorrect"):
+        return ('your code compiles, but the lines of the task do not compile with it: `board.hang("T12", "Asha")` hands over two texts in quotes, and '
+                "each of them is a `&str`.")
     if task == "re_export" and text.endswith("is private") and "pub(crate)" in learners_code("lib"):
         return "`pub(crate)` opens the name only inside this library. Other programs need the plain word `pub`."
     if task == "re_export" and text.endswith("is private"):
@@ -646,13 +665,13 @@ def own_mode(cid, folder, tasks, work, pkg):
 
 
 def test_mode(cid, folder, tasks, work, pkg):
-    """One hidden test for the chapter (check.rs), or one per task (check_<task>.rs) when a task's test would not
-    even compile until that task is done (like a missing `pub use`): then each task is built on its own."""
-    if os.path.exists(f"{T}/{cid}/check.rs"):
-        run_tests(folder, tasks, work, pkg, {"labbox_check": f"{T}/{cid}/check.rs"})
-    else:
-        for t in tasks:
-            run_tests(folder, [t], work, pkg, {f"labbox_{t}": f"{T}/{cid}/check_{t}.rs"})
+    """One hidden test for the chapter (check.rs), and one of its own (check_<task>.rs) for each task whose test would not
+    even compile until that task is done (like a missing `pub use`): those are built one by one."""
+    alone = [t for t in tasks if os.path.exists(f"{T}/{cid}/check_{t}.rs")]
+    if len(alone) < len(tasks):
+        run_tests(folder, [t for t in tasks if t not in alone], work, pkg, {"labbox_check": f"{T}/{cid}/check.rs"})
+    for t in alone:
+        run_tests(folder, [t], work, pkg, {f"labbox_{t}": f"{T}/{cid}/check_{t}.rs"})
 
 
 FLOOD = 5_000_000  # bytes: a program that prints more than this prints in a loop without an end

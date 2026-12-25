@@ -153,49 +153,46 @@ lifetimes"), so the compiler refuses far less code that was right all along.
 :::
 :::
 
-:::step{type=concept title="A struct that borrows" file="19-lifetimes/examples/message.rs" line="2-27"}
+:::step{type=concept title="A struct that borrows" file="19-lifetimes/examples/blades.rs" line="8-27"}
 A struct can hold references too. Then it needs a lifetime, because it must not outlive the thing it points into. This
-example takes a crew message like `Asha: T07 needs oil` apart, without copying a single letter:
+example looks through a list of blades for the best one and the worst one, and hands back both, without copying a single blade:
 
 ```rust
-struct Message<'a> {
-    from: &'a str,
-    text: &'a str,
+struct Extremes<'a> {
+    best: &'a Blade,
+    worst: &'a Blade,
 }
 
-impl<'a> Message<'a> {
-    fn read(line: &'a str) -> Option<Message<'a>> {
-        let mut parts = line.split(": ");
-        let from = parts.next()?;
-        let text = parts.next()?;
-        Some(Message { from, text })
+impl<'a> Extremes<'a> {
+    fn find(blades: &'a [Blade]) -> Option<Extremes<'a>> {
+        let mut best = blades.first()?;
+        let mut worst = best;
+        for blade in blades {
+            if blade.cracks < best.cracks {
+                best = blade;
+            }
+            if blade.cracks > worst.cracks {
+                worst = blade;
+            }
+        }
+        Some(Extremes { best, worst })
     }
 }
 ```
 
-- `Message<'a>` says: a `Message` is valid only as long as the text behind its fields.
-- `impl<'a> Message<'a>` introduces the name first and then uses it, as `impl<T: Copy> Latest<T>` did in chapter 17.
-- `read` connects both: from a line that is valid for `'a` comes a `Message` that is valid for `'a`.
-
-`line.split(": ")` gives an **iterator** (chapter 21): something that hands out one piece at a time. Each `parts.next()` gives
-you `Some(piece)`, or `None` when nothing is left. So `parts` has to be `mut`: every call changes what comes next. And `?`
-turns "nothing left" into `None` for the whole function.
-
-The example's `main` reads one good message and one bad one, and then shows `next()` by itself:
-
-```rust
-let mut pieces = "T07 T12".split(' ');
-println!("{:?}, {:?}, {:?}", pieces.next(), pieces.next(), pieces.next());
-```
+- `Extremes<'a>` says: an `Extremes` is valid only as long as the list behind its fields.
+- `impl<'a> Extremes<'a>` introduces the name first and then uses it, as `impl<T: Copy> Latest<T>` did in chapter 17.
+- `find` connects both: from a list that is valid for `'a` comes an `Extremes` that is valid for `'a`.
+- `blades.first()` gives an `Option`, because an empty list has no first blade. The `?` behind it turns this `None` into the answer of
+  the whole function (chapter 15).
 
 ```bash run
-cd /workspace/19-lifetimes && cargo run -q --example message
+cd /workspace/19-lifetimes && cargo run -q --example blades
 ```
 
 ```text
-Asha says: T07 needs oil
-None
-Some("T07"), Some("T12"), None
+best: T07 B with 0, worst: T12 C with 5
+of no blades at all: None
 ```
 :::
 
@@ -231,19 +228,17 @@ The LogLine's four fields point into the line; when the line is dropped, using t
 :::
 :::
 
-:::step{type=task task=zero_copy title="Your turn: parse without copying" file="19-lifetimes/src/lib.rs" line="23-39"}
-Finish `LogLine::parse(line)`. It takes a log line apart into its four fields. All of them stay texts here, and none is
-copied: each points into the line.
+:::step{type=task task=zero_copy title="Your turn: parse without copying" file="19-lifetimes/src/lib.rs" line="23-38"}
+Write `LogLine::parse(line)`. It takes a log line apart into its four fields. All of them stay texts here, and none is
+copied: each one points into the line.
 
 | The line | Return |
 |---|---|
 | `T07,2026-11-24 10:10,12.4,2100` | `Some(...)` with turbine, time, wind and power |
+| `T07,2026-11-24 10:50,windy,22O0` | `Some(...)`: also four fields. What stands in them does not matter yet |
 | `T07,2026-11-24 10:20,12.9` | `None`: three fields |
 | `a,b,c,d,e` | `None`: five fields |
 | `broken line` | `None`: one field |
-
-The first line of the method is written: `fields` hands out the pieces between the commas, one after the other. Take the
-four you need. Then make sure that nothing is left: what does the iterator say after the last piece?
 
 ```bash run
 cd /workspace/19-lifetimes && cargo run -q
@@ -251,13 +246,13 @@ cd /workspace/19-lifetimes && cargo run -q
 
 You should see two `LogLine`s and one `not a log line`.
 
-The usual slip, tried on this lab's machine: taking four fields and forgetting to look for a fifth. Everything in this
+The usual slip, tried on this lab's machine: four fields are there, and nobody looks for a fifth. Everything in this
 program works, and a line with five fields quietly loses its last one. The check tries such a line.
 
 Press **Check**.
 :::
 
-:::step{type=try title="Views into one string"}
+:::step{type=try title="Views into one string" file="19-lifetimes/examples/message.rs" line="2-17"}
 ```bash run
 cd /workspace/19-lifetimes && cargo run -q
 ```
@@ -270,12 +265,35 @@ not a log line: "broken line"
 ```
 
 `stronger` returned a reference to T07's reading (2,100 against 140 kW). The two `LogLine`s are eight views into one
-`String`, `log`: no field was copied. The broken line has no comma at all, so `split` gives it just one field: the
-first `fields.next()` returned the whole text as the turbine, and the second one, for `time`, found nothing, so its
-`?` returned `None`.
+`String`, `log`: no field was copied. The check confirms that, too: it compares the address of `turbine` with the address of the line,
+and they are the same.
 
-The check also confirms the "no copy" part: it compares the address of `turbine` with the address of the line, and they
-are the same.
+**One piece at a time.** Did you gather the pieces in a `Vec` first? That is fine. The list is new, and the texts in it are not
+copied. But you can do without the list. `split` gives an **iterator** (chapter 21), something that hands out one piece after the other.
+`examples/message.rs` takes a crew message like `Asha: T07 needs oil` apart in this way:
+
+```rust
+fn read(line: &'a str) -> Option<Message<'a>> {
+    let mut parts = line.split(": ");
+    let from = parts.next()?;
+    let text = parts.next()?;
+    Some(Message { from, text })
+}
+```
+
+Each `parts.next()` gives you `Some(piece)`, or `None` when nothing is left, and the `?` ends the function then. (`parts` has to be
+`mut`, because every call changes what comes next.) The example's `main` reads a good message and a bad one, and then shows `next()` by
+itself:
+
+```bash run
+cd /workspace/19-lifetimes && cargo run -q --example message
+```
+
+```text
+Asha says: T07 needs oil
+None
+Some("T07"), Some("T12"), None
+```
 :::
 
 :::step{type=predict title="Guess first"}

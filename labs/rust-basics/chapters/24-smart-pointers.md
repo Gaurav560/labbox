@@ -18,8 +18,8 @@ Rope-access technicians checking a turbine blade.
 :::
 
 :::mission
-Build an escalation chain with `Box`, then let two turbines share one crew with `Rc<RefCell<Crew>>` and add jobs
-to it.
+Build an escalation chain with `Box`, let two turbines share one crew with `Rc<RefCell<Crew>>`, and then write two types of
+your own: a board, and safety tags that nobody can forget to take off it.
 :::
 :::
 
@@ -425,6 +425,91 @@ takes one off its counter, and the guard of a `RefCell` ends the loan. Even `Str
 pass `&line` where a `&str` is wanted, when `line` is a `String` (chapter 8).
 :::
 
+:::step{type=task task=safety_tags title="Your turn: a tag that nobody can forget" file="24-smart-pointers/src/tags.rs" line="1-4"}
+When somebody climbs a turbine, nobody may start it. For that a board hangs in the control room. Before Asha goes out to T12, she
+hangs up a tag with her name, and T12 may start again only when no tag hangs there for it. Last week Ravi went home and forgot his
+tag. T12 stood still for a whole night of good wind.
+
+In Windwatch, a tag goes off the board by itself, whichever way the work ends. This time you choose the way, and you write
+everything: the two types, their fields, and the first lines of their methods.
+
+| The line | What it does |
+|---|---|
+| `let board = Board::new();` | makes an empty board |
+| `let tag = board.hang("T12", "Asha");` | hangs up a tag and hands it to you, as a `Tag` |
+| `board.people("T12")` | gives a `Vec<String>` with one name for each tag that hangs there for T12, first the one that was hung up first |
+| `board.may_start("T12")` | gives `true` when no tag hangs there for T12, and `false` otherwise |
+| `tag` goes: by `drop(tag)`, or at the end of its block, or because the function returns early | this tag is off the board, and no other one |
+
+All these lines have to compile exactly as they stand here. So `board` is not `mut`, and it can be used while many tags hang on it.
+Your types belong into `src/tags.rs`, and other programs bring them in with `use ch24_smart_pointers::tags::Board;`.
+
+Check hangs up tags, lets them go, and looks at the board after every step:
+
+- Asha and Ravi are both on T12. It waits for both, whoever leaves first.
+- Asha has a tag on T12 and one on T19. When the one goes, the other stays.
+- Asha has two tags on T12. When the one goes, T12 still waits for the other.
+- Five people are on T12, and two of them leave. The other three stay on the board, in their order.
+- With two boards, each one knows only its own tags.
+
+The program `examples/repair_day.rs` uses your types as the control room will. It does not compile yet:
+
+```bash run
+cd /workspace/24-smart-pointers && cargo run -q --example repair_day
+```
+
+When your board works, it prints:
+
+```text
+may T12 start? true
+  on T12 now: ["Ravi", "Asha"]
+Err("2 cracks, the rope crew has to come")
+on T12 now: ["Ravi"], may it start? false
+on T12 now: [], may it start? true
+```
+
+Press **Check**.
+:::
+
+:::step{type=try title="Whichever way the work ends" file="24-smart-pointers/examples/repair_day.rs" line="5-13"}
+Read `inspect` in `examples/repair_day.rs`. Asha looks at a blade of T12, and when it has a crack, she stops early:
+
+```rust
+fn inspect(board: &Board, cracks: u32) -> Result<String, String> {
+    let _tag = board.hang("T12", "Asha");
+    println!("  on T12 now: {:?}", board.people("T12"));
+    if cracks > 0 {
+        return Err(format!("{cracks} cracks, the rope crew has to come"));
+    }
+    Ok("the blade is fine".to_string())
+}
+```
+
+The function has two ways out, and at neither of them does it say that the tag comes off. It comes off at both. The same is true
+for a `?` in the middle, and even for a panic. Ravi's paper tag needed somebody who thinks of it. Yours does not.
+
+The name `_tag` begins with an underscore because nothing uses it again, and without the underscore the compiler would warn. But a
+name it needs. This command makes a copy of the program in which only `_` stands there, and runs it:
+
+```bash run
+cd /workspace/24-smart-pointers && sed 's/let _tag/let _/' examples/repair_day.rs > examples/no_name.rs && cargo run -q --example no_name
+```
+
+```text
+may T12 start? true
+  on T12 now: ["Ravi"]
+Err("2 cracks, the rope crew has to come")
+on T12 now: ["Ravi"], may it start? false
+on T12 now: [], may it start? true
+```
+
+Look at the second line. Asha is up on T12, and her tag is not on the board. An underscore alone keeps nothing, so the tag was gone
+at the end of its own line.
+
+A value that does something when it comes, and undoes it when it goes, is called a **guard**. The guards of a `RefCell` are made in
+this way, and in the next chapter you meet one that opens a lock again.
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 `let t20 = Turbine { id: "T20".to_string(), crew: Rc::clone(&north) };` How many North crews exist now?
@@ -519,6 +604,7 @@ You can now:
 - change shared data with `RefCell` and `borrow_mut`, and end each loan in time: a guard with a name lives until the end of
   its block;
 - write a `Drop` and a `Deref` of your own, and say what happens when the last owner goes;
+- build a guard, a value that cleans up after itself whichever way a function ends;
 - choose the simplest owner that works.
 
 Next, chapter 25: threads, and many turbines at once.

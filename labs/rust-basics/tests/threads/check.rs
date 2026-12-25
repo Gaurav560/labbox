@@ -133,13 +133,24 @@ fn labbox_checks() {
     task("channel_alerts", || {
         let logs = vec![("T07".to_string(), vec![2100.0, 200.0]), ("T12".to_string(), vec![140.0, 165.0, 90.0]),
                         ("T19".to_string(), vec![305.0, 150.0])];
+        trying("collect_alerts for three turbines and a limit of 200 kW");
+        if_it_never_ends("A receiver waits for as long as anybody could still send. Which sender is still there when every turbine has been counted?");
+        let sorted = |lines: &[String]| -> Vec<String> {
+            let mut lines = lines.to_vec();
+            lines.sort();
+            lines
+        };
+        let not_sorted = "Every line is right, and only their order is not. They come back sorted, in whatever order the turbines stand in `logs`, and \
+                          whichever thread was ready first.";
         let (got, started) = threads_started(|| collect_alerts(&logs, 200.0));
         let want = ["T12: 3 low readings", "T19: 1 low readings"];
         if got != want {
             let lines = |id: &str| got.iter().filter(|line| line.starts_with(id)).count();
             let numbers = |lines: &[String]| -> Vec<String> { lines.iter().map(|l| l.chars().filter(char::is_ascii_digit).collect()).collect() };
-            let why = if got.is_empty() {
-                "No line came through the channel. Each thread counts, and then sends its line with `tx`."
+            let why = if sorted(&got) == want {
+                not_sorted
+            } else if got.is_empty() {
+                "Not one line came back. Each turbine's thread counts, and then it sends its line."
             } else if lines("T07") > 0 {
                 "T07 has 2100 and exactly 200 kW. 200 is not below the limit of 200, so T07 has no low reading and sends nothing."
             } else if lines("T12") > 1 {
@@ -151,9 +162,25 @@ fn labbox_checks() {
             };
             return Err(differs(why, want, got));
         }
+        trying("collect_alerts for three turbines and a limit of 150 kW");
         let got = collect_alerts(&logs, 150.0);
         if got != ["T12: 2 low readings"] {
             return Err(differs("The same logs with a limit of 150 kW: only two readings of T12 are below it.", ["T12: 2 low readings"], got));
+        }
+        // Twelve turbines, the last one first, each with another number of low readings. Neither in the order of the list nor in the order in which
+        // the threads are ready are these lines sorted.
+        let many: Vec<(String, Vec<f64>)> = (1..=12).rev().map(|n| (format!("T{n:02}"), vec![100.0; n])).collect();
+        let want: Vec<String> = (1..=12).map(|n| format!("T{n:02}: {n} low readings")).collect();
+        trying("collect_alerts for twelve turbines, from T12 down to T01");
+        let got = collect_alerts(&many, 200.0);
+        if got != want {
+            let why = if sorted(&got) == want { not_sorted } else { "Twelve turbines, from T12 down to T01, and each has as many low readings as its number says." };
+            return Err(differs(why, want, got));
+        }
+        trying("collect_alerts without any turbine");
+        let got = collect_alerts(&[], 200.0);
+        if !got.is_empty() {
+            return Err(differs("Without any turbine there is no alert.", Vec::<String>::new(), got));
         }
         if started < 3 {
             return Err(differs("The alerts are right, but each turbine's readings should be counted on a thread of its own.", "3 threads", format!("{started} threads")));

@@ -84,7 +84,7 @@ Forty threads start at once on the logs they borrow, run on every CPU, and are j
 :::
 :::
 
-:::step{type=task task=scoped_threads title="Your turn: a thread per log" file="25-threads/src/lib.rs" line="5-10"}
+:::step{type=task task=scoped_threads title="Your turn: a thread per log" file="25-threads/src/lib.rs" line="3-8"}
 Finish `parallel_totals(logs)`. It adds up each log and returns the sums in the order of the logs.
 
 | `logs` | Return |
@@ -93,7 +93,8 @@ Finish `parallel_totals(logs)`. It adds up each log and returns the sums in the 
 | no logs at all | an empty list |
 
 Every log is added up on a thread of its own, and all threads run at the same time. Nothing is copied: the threads borrow
-the logs. For the sum itself you can write a loop, or `log.iter().sum::<f64>()` (chapter 21).
+the logs. For the sum itself you can write a loop, or `log.iter().sum::<f64>()` (chapter 21). The file does not know
+`thread` yet: it needs the same `use` line at its top as `examples/inspect.rs`.
 
 ```bash run
 cd /workspace/25-threads && cargo run -q
@@ -142,32 +143,37 @@ Rob Pike at OSCON, 2010.
 :::
 :::
 
-:::step{type=concept title="Channels: threads send, one place receives" file="25-threads/examples/reports.rs" line="2-21"}
+:::step{type=concept title="Channels: threads send, one place receives" file="25-threads/examples/reports.rs" line="2-28"}
 A thread can give back one answer through `join`. Often you want something else: many threads that report whenever they have
-something to say, and one place that listens. That is a **channel**. It has two ends, a sender and a receiver. Here three
-crews report that they are ready:
+something to say, and one place that listens. That is a **channel**. It has two ends, a sender and a receiver.
+
+Asha and Ravi each walk along a blade. A meter takes 100 ms, and when one of them finds a crack (`x`), the office wants to hear it in
+that moment, and not at the end of the walk:
 
 ```rust
-use std::sync::mpsc;
-use std::thread;
-
-fn main() {
-    let (tx, rx) = mpsc::channel();
-    thread::scope(|s| {
-        for crew in ["North", "South", "East"] {
-            let tx = tx.clone(); // this thread's own sender
-            s.spawn(move || {
-                let report = format!("{crew} crew is ready");
-                tx.send(report).unwrap();
-            });
+fn walk(name: &str, blade: &str, tx: Sender<String>) {
+    for (meter, sign) in blade.chars().enumerate() {
+        thread::sleep(Duration::from_millis(100));
+        if sign == 'x' {
+            tx.send(format!("{name} found a crack at meter {meter}")).unwrap();
         }
-    });
-    drop(tx); // the first sender is not needed any more
-    for report in rx {
-        println!("{report}");
     }
-    println!("nobody can send any more");
 }
+```
+
+`main` makes the channel, sends the two on their way, and listens:
+
+```rust
+let (tx, rx) = mpsc::channel();
+let ravis_tx = tx.clone();
+thread::scope(|s| {
+    s.spawn(move || walk("Asha", "-x---x-", tx));
+    s.spawn(move || walk("Ravi", "---x---", ravis_tx));
+    for report in rx {
+        println!("after {} ms: {report}", start.elapsed().as_millis());
+    }
+    println!("after {} ms: nobody can send any more", start.elapsed().as_millis());
+});
 ```
 
 ```bash run
@@ -175,67 +181,52 @@ cd /workspace/25-threads && cargo run -q --example reports
 ```
 
 ```text
-North crew is ready
-East crew is ready
-South crew is ready
-nobody can send any more
+after 200 ms: Asha found a crack at meter 1
+after 400 ms: Ravi found a crack at meter 3
+after 600 ms: Asha found a crack at meter 5
+after 700 ms: nobody can send any more
 ```
-
-Run it a few times: the order can change, because nobody decides which thread is first.
 
 - `mpsc::channel()` gives a tuple: `tx`, the sender, and `rx`, the receiver. The name means **m**ulti-**p**roducer,
   **s**ingle-**c**onsumer: many may send, one receives.
-- `tx.clone()` makes another sender for the same channel. Every thread gets its own.
-- `move` is needed here. The new sender belongs to one turn of the loop and is gone at the end of it, but the thread may still
-  be running. So the thread has to own it.
-- `tx.send(report)` hands the text over. It moves into the channel, so afterwards no two threads share it. `send` gives an
-  `Err` only when the receiver is gone.
-- `for report in rx` takes the messages out, one after the other. The loop ends when **every** sender is gone. The thread's
-  senders go with their threads, and `drop(tx)` removes the first one. Without that line the loop would wait for ever.
+- `tx.clone()` makes another sender for the same channel, because everybody who sends needs one. `move` hands it to the thread for
+  good, and it goes when the thread ends.
+- `tx.send(...)` hands a text over. The text moves into the channel, so afterwards no two threads share it. `send` gives an `Err` only
+  when the receiver is gone.
+- `for report in rx` takes the messages out, one after the other, and waits when there is none. The loop ends when **every** sender is
+  gone. Here that is after 700 ms, when both have reached the end of their blades.
+
+That last rule is worth a second look. We made one more clone, gave it to nobody, and kept it in `main`. The three reports came, and then
+the program stood still for ever: somebody could still have sent something.
 
 Threads that only send messages share nothing, so there is nothing to protect.
-
-**Counting in a list of numbers.** The next task counts readings, so here is one detail of `filter` (chapter 21) with plain
-numbers:
-
-```rust
-let hours = [7, 10, 8, 12];
-let long = hours.iter().filter(|&&h| h > 8).count();
-println!("{long} shifts of more than 8 hours");
-```
-
-`iter()` hands out references to the numbers, `&i32`. `filter` only lends each item to the closure, so the closure gets a
-reference to a reference, `&&i32`. The pattern `|&&h|` takes both signs off, and `h` is a plain number. (`|h| **h > 8` does
-the same with stars.) The answer here is 2.
 :::
 
-:::step{type=task task=channel_alerts title="Your turn: alerts over a channel" file="25-threads/src/lib.rs" line="12-29"}
-Finish `collect_alerts(logs, low_kw)`. Each turbine's thread counts the readings **below** `low_kw`. If there are any, it
-sends one line with the turbine and the number. A turbine without a low reading sends nothing.
+:::step{type=task task=channel_alerts title="Your turn: alerts over a channel" file="25-threads/src/lib.rs" line="10-15"}
+`collect_alerts(logs, low_kw)` looks through the night of every turbine and gives back one line for each one that had readings **below**
+`low_kw`: the turbine, and how many there were. With a limit of 200 kW:
 
-With a limit of 200 kW:
-
-| Turbine | Its readings | It sends |
+| Turbine | Its readings | Its line |
 |---|---|---|
-| T07 | 2100, 2180 | nothing |
+| T07 | 2100, 2180 | none |
 | T12 | 140, 165, 90 | `T12: 3 low readings` |
 | T19 | 305, 150 | `T19: 1 low readings` |
-| any turbine | exactly 200 | nothing: 200 is not below 200 |
+| any turbine | exactly 200 | none: 200 is not below 200 |
 
-The channel, the scope and the loop are written, and so is the end: it drops the first sender, collects the messages and
-sorts them. In the loop, `id`, `log` and this turbine's own `tx` are ready for you. Start the thread there, and remove the
-line `let _ = ...`. That line only tells the compiler that these names are not used yet.
+- Every turbine is counted on a thread of its own, and the threads report over a channel.
+- The lines come back **sorted**, whichever thread was ready first, and however the turbines stand in `logs`.
+- When there is nothing to report, or no turbine at all, the list is empty. The function comes back then, too.
+
+This time you write all of it.
 
 ```bash run
 cd /workspace/25-threads && cargo run -q
 ```
 
-The second line should be `alerts: ["T12: 3 low readings", "T19: 1 low readings"]`.
+The second line should be `alerts: ["T12: 3 low readings", "T19: 1 low readings"]`. Does the program stand still after its first line
+instead? Then it waits for a message, and somebody could still send one. (**Ctrl + C** ends it.)
 
-The usual slip, tried on this lab's machine: a closure without `move`. The compiler says "closure may outlive the current
-function, but it borrows `tx`", and its help line shows where the word belongs.
-
-Press **Check**.
+Press **Check**. It uses more turbines, in another order.
 :::
 
 :::step{type=example title="Only what is safe may cross" file="25-threads/examples/rc_thread.rs" line="2-9"}
@@ -462,6 +453,18 @@ The receiver waits as long as anyone could still send. Only when the last sender
 :::
 
 :::step{type=deep-dive title="Go deeper: threads in practice"}
+**Two signs in a closure.** Counting in a list of plain numbers looks odd with `filter` (chapter 21):
+
+```rust
+let hours = [7, 10, 8, 12];
+let long = hours.iter().filter(|&&h| h > 8).count();
+println!("{long} shifts of more than 8 hours");
+```
+
+`iter()` hands out references to the numbers, `&i32`. `filter` only lends each item to the closure, so the closure gets a
+reference to a reference, `&&i32`. The pattern `|&&h|` takes both signs off, and `h` is a plain number. (`|h| **h > 8` does
+the same with stars.) The answer here is 2.
+
 **Two locks, one trap.** If one thread holds lock A and waits for B, while another holds B and waits for A, both wait for
 ever. That is a **deadlock**, and Rust does not prevent it. The usual cure: hold one lock at a time, and only for a moment.
 

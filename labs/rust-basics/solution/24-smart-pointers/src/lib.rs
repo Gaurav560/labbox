@@ -3,6 +3,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+pub mod tags;
+
 /// Who to call about a fault, in order, until someone answers. Each step owns the rest of the chain.
 #[derive(Debug, PartialEq)]
 pub enum Escalation {

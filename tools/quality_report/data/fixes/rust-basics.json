@@ -958,6 +958,55 @@
    "was": "Two splits without a question about the comma passed: the line `2100` gave a turbine 2100 with 2100 kW.",
    "now": "That line is tried. Totals that stay 0, MWh, a line left out and a map made in the loop are recognised.",
    "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 24, new task safety_tags (chapters/24-smart-pointers.md, lab.yaml, starter and solution src/tags.rs, examples/repair_day.rs, tests/smart-pointers/check_safety_tags.rs)",
+   "was": "No task of the second half let the learner write a type and its signatures: each one filled a body inside a finished skeleton.",
+   "now": "The learner writes the types Board and Tag, their fields, the signatures and the trait from a table of lines that have to compile. A tag takes itself off the board, whichever way the work ends. A step after it shows why `_` alone keeps nothing. 60 minutes in place of 50.",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, test_mode and out_of_reach (shared)",
+   "was": "A chapter had either one hidden test for all its tasks or one for each task.",
+   "now": "Both together: a task whose test does not compile before it is done has its own file (check_<task>.rs) beside check.rs. Five messages for lines of the new task that do not compile.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/check.rs (shared)",
+   "was": "`RefCell already borrowed` spoke only of a loan with a name; `removal index` came without a word.",
+   "now": "The loan in the head of an `if let`, a `match` or a `for` is named too, and what happens to the places behind something that is taken out of a list. if_it_never_ends() lets a check say what a task may be waiting for (not used yet).",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 25, channel_alerts, and examples/reports.rs",
+   "was": "The channel, the scope, the loop and the end were written; the learner filled in one line of the loop, and the example before it was the same program with other names.",
+   "now": "The learner writes the whole function from a table and three conditions. The example is another problem (two inspectors report cracks while they walk, with the time of each message), and the lesson says what happens when one sender too many is kept.",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "chapter 25, checks",
+   "was": "Three turbines whose lines came out sorted by luck; an endless wait got a general sentence.",
+   "now": "Twelve turbines from the last to the first, no turbine at all, and a sentence that asks which sender is still there. Three compiler errors (a sender given away, a closure without move, a missing use line) have words of their own.",
+   "kind": "check"
+  },
+  {
+   "round": 4,
+   "where": "chapter 19, zero_copy, and the new examples/blades.rs",
+   "was": "The example took a message apart in the same shape with other names, and the starter had the first line.",
+   "now": "The example is a struct that borrows from a list (the best and the worst blade). The task only says what comes back; taking pieces one by one with next() comes after it, as one of two ways.",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "chapter 16, load_with_context",
+   "was": "The text named every method and both use lines.",
+   "now": "A table of files, results and the two layers of the error; the way stands in the hints.",
+   "kind": "task"
   }
  ],
  "not_fixed": [
@@ -1067,5 +1116,12 @@
   "test_lab": "All 28 chapters, because run_checks.py and common/check.rs are shared: '✓ rust-basics: starter fails every task, solution passes every task'. Starter 0/2, solution 2/2 in each chapter.",
   "cmds": "functions, iterators, testing (the lessons that I changed): 'rust-basics: 6 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 20/20 = 100%'.",
   "answers_tried_by_hand": "530 answers for 38 tasks against the final checks: 170 right ones accepted, 360 wrong ones refused, none judged wrongly. They ran the lab's own check command in a container of its image, read by checker.parse_results. The 507 answers of my first list ran once more against the changed shared files: none judged wrongly, and their messages were compared with the ones before. My own answer for each of the 38 tasks also passed Check in a learner's machine. After these runs four advice texts changed in run_checks.py: the seven chapters that show them were run again, and test-lab for all 28."
+ },
+ "tests_round_4-7": {
+  "validate": "rust-basics: 1 of 1 labs valid",
+  "test_lab": "starter fails every task, solution passes every task (chapters 12, 16, 18, 19, 24, 25)",
+  "cmds": "every command of the changed lessons",
+  "answers": "all answers of round 4 for these chapters again, none judged wrongly",
+  "by hand": "safety_tags before and after, on a learner's machine"
  }
 }

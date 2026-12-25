@@ -1,0 +1,49 @@
+{
+ "lab": "rust-basics",
+ "tasks": [
+  {
+   "chapter": "smart-pointers",
+   "task": "safety_tags",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 35,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "threads",
+   "task": "channel_alerts",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "opened: the learner writes all of it"
+  },
+  {
+   "chapter": "lifetimes",
+   "task": "zero_copy",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "opened"
+  },
+  {
+   "chapter": "error-types",
+   "task": "load_with_context",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}

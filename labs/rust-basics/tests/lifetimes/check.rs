@@ -45,8 +45,8 @@ fn labbox_checks() {
         let line = String::from("T07,2026-11-24 10:10,12.4,2100");
         let want = LogLine { turbine: "T07", time: "2026-11-24 10:10", wind: "12.4", power: "2100" };
         let Some(got) = LogLine::parse(&line) else {
-            return Err(differs("This line has four fields, and your function gives None. Take four pieces out of it, no more. After them the \
-                                iterator has nothing left, and says None.", Some(&want), None::<LogLine>));
+            return Err(differs("This line has four fields, and your function gives None. Which of your conditions says no to it? (With next(): \
+                                after the fourth piece nothing is left, so a fifth next() says None, and there `?` would end the function.)", Some(&want), None::<LogLine>));
         };
         if got != want {
             return Err(differs("The four fields should come in the order of the line: turbine, time, wind, power.", &want, &got));
