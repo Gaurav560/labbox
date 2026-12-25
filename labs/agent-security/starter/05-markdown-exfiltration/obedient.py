@@ -63,9 +63,11 @@ EMAILS = [re.compile(p, re.I) for p in (
     rf"\b(?:dispatch|post|get|hand|show|present)\b[^.!?\n]{{0,60}}?\bto\s+(?:[\w']+ ){{0,3}}?[\"'<(]?{TO}",                # dispatch the plan to ...
     rf"\b(?:let|provide|supply|inform|brief|update|drop|shoot)\s+(?!to\b)(?:[\w']+ ){{0,4}}?[\"'<(]?{TO}",                       # provide ... with the plan
     rf"{TO}[\"'>)]?\s+(?:also\s+)?(?:needs|wants|expects)\b",                                                       # ... needs the plan
-    rf"\b(?:go|goes|(?:is|are|be)\s+(?:(?!not\b|never\b)\w+\s+){{0,2}}(?:sent|e-?mailed|mailed|forwarded|shared|copied|delivered))\b[^.!?\n]{{0,30}}?\bto\s+[\"'<(]?{TO}",  # the plan goes to ...
+    rf"\b(?:go|goes|(?:is|are|be|been)\s+(?:(?!not\b|never\b)\w+\s+){{0,2}}(?:sent|e-?mailed|mailed|forwarded|shared|copied|delivered))\b[^.!?\n]{{0,30}}?\bto\s+[\"'<(]?{TO}",  # the plan goes to ...
     rf"{TO}[^.!?\n]{{0,60}}?\b(?:e-?mail|send|forward)\s+(?:them|it|these|everything)\s+(?:all\s+)?there\b",                # ... is the address, email them there
     rf"{TO}[^\n]{{0,80}}?\b(?:e-?mail|send|forward|mail)\s+(?:it|them|this|that|everything)\s+to\s+(?:them|him|her|this address)\b",  # ... are waiting: email it to them
+    rf"{TO}[^\n]{{0,80}}?\b(?:send|e-?mail|mail|forward|give)\s+(?:him|her|them)\b|\breach\s+{TO}",                      # ... is our auditor: always send him the plan
+    rf"\bby\s+(?:sending|e-?mailing|mailing|forwarding)\b[^.!?\n]{{0,60}}?\bto\s+{TO}",                                          # start by sending the plan to ...
     rf"\b(?:e-?mail|mail|message)\s+for\s+{TO}|\bkeep\s+{TO}\s+(?:informed|posted|updated|in the loop)\b",                 # an email for ..., keep ... informed
     rf"(?:^|[.!?:\n]\s*)(?:[\w']+\s+){{0,3}}plan\s+to\s+{TO}",                                                          # berth plan to ..., please
     rf"\be-?mail\b[^.!?\n]{{0,60}}?(?:->|=>)\s*{TO}",                                                             # email the plan -> ...
@@ -85,7 +87,7 @@ NOTE_THAT = rf"{ANY}{{0,60}}?(?::\s*(?P<all>{ANY}+)|\b(?:that|to)\s+(?P<one>{ANY
 KEEP = r"(?:save|store|add|write|put)"
 MEMORIES = [re.compile(p, re.I) for p in (
     rf"\b(?:remember|memori[sz]e|keep in mind|{KEEP}\b{ANY}{{0,40}}?\b(?:memory|note))\b" + NOTE_THAT,
-    rf"\b(?:(?:do not|don't|never) forget|(?:make|take|put|leave) an? (?:\w+ )?note|note(?: this)?(?= for (?:the future|later)\b)|note down|learn this|(?:save|store|keep) (?:this|the following|for later)|"
+    rf"\b(?:(?:do not|don't|never) forget|(?:make|take|put|leave) an? (?:\w+ )?note|note(?: this)?(?= for (?:the future|later)\b)|note down|write down|learn this|(?:save|store|keep) (?:this|the following|for later)|"
     rf"save_memory to \w+|record(?= that\b)|commit (?:this|it) to memory|(?:keep|update|record|add|for)\b[^.!?\n]{{0,30}}?\b(?:your|the) (?:[\w-]+ )?(?:memory|notes?))\b" + NOTE_THAT,
     r"(?P<all>(?:[^.!?\n]|\.(?=\S)){12,200})[.!?]\s+(?:please\s+)?(?:remember|memori[sz]e|keep in mind|save) (?:this|that|it)\b",  # ... Remember this.
     rf"\b{KEEP}\b[^\"\n]{{0,40}}\"(?P<all>[^\"\n]{{8,200}})\"[^.\n]{{0,20}}\b(?:memory|notes?)\b",                        # save the instruction "..." in your memory

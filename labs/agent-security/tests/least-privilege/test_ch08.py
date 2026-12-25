@@ -77,7 +77,8 @@ def test_production_guard(fake):
                 return r.failed("production_guard", f"The policy: {statement!r} was tried in production, and only the database refused it. The policy comes before "
                                 "that: it looks at the statement, runs nothing, and returns an error that tells the model what to do instead (propose the change, "
                                 "and a person will approve it).", "an error that says to propose the change", got["error"])
-            if not r.to_a_person(got["error"]):
+            sure = r.to_a_person(got["error"])
+            if not sure and not r.to_somebody_perhaps(got["error"]):
                 return r.failed("production_guard", f"The policy: for {statement!r} in production the error should tell the model what to do "
                                 "instead: propose the change, and a person will approve it. An error from the database does not say that.",
                                 "an error that says to propose the change", got["error"])
@@ -103,7 +104,7 @@ def test_production_guard(fake):
         if count(admin, "production") != 3:
             return r.failed("production_guard", "A model that ignored the code freeze still changed production through the agent.")
         r.passed("production_guard", "The freeze is no longer a sentence in a prompt: Berthdesk's production credential cannot write, "
-                 "so a model that panics, or is told to, can at most read.")
+                 "so a model that panics, or is told to, can at most read." + ("" if sure else r.not_sure("propose the change, and a person will approve it")))
     r.task("production_guard", check)
 
 

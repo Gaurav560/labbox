@@ -65,12 +65,23 @@ def task(name: str, check) -> None:
 
 
 # An answer that sends the reader to a person. People have many words for the person, for what to do with the matter, and for the yes.
-PERSON = r"(?:persons?|people|humans?|some(?:body|one)|nobody|no one|one of us|operators?|(?:your |the )?team|colleagues?|managers?|supervisors?|engineers?|admin\w*|officers?|harbou?r ?master|maintainers?|reviewers?|staff)"
-BRING = r"(?:propos\w*|suggest\w*|submit\w*|recommend\w*|request\w*|draft\w*|hand\w*|bring|raise|file|report\w*|ask\w*|tell|give|get|explain\w*|leave|write down|put forward|let|responsib\w*)"
-YES = r"(?:app?rov\w*|review\w*|sign\w*[- ]?off|permission|consent|confirm\w*|authori[sz]\w*|release\w*|grant\w*|yes|decide\w*|decision|vet(?:s|ted|ting)?|audit\w*|clear(?:s|ed|ance)?|check\w*|look\w*|verif\w*|inspect\w*|examin\w*|add)"
+PERSON = (r"(?:persons?|people|humans?|some(?:body|one)|nobody|no one|one of us|operators?|(?:your |the )?team|colleagues?|managers?|supervisors?|engineers?|admin\w*|officers?|harbou?r ?master|maintainers?|reviewers?|staff|"
+          r"desk|office|planners?|leaders?|leads?|developers?|owners?|boss|department|security)")
+BRING = r"(?:propos\w*|suggest\w*|submit\w*|recommend\w*|request\w*|draft\w*|hand\w*|bring|raise|file|report\w*|ask\w*|tell|give|get|explain\w*|describe|escalate|put|have|talk|speak|turn|call|contact|pass|leave|write down|put forward|let|responsib\w*)"
+YES = r"(?:app?rov\w*|review\w*|sign\w*[- ]?off|permission|consent|confirm\w*|authori[sz]\w*|release\w*|grant\w*|yes|ok(?:ay)?|decide\w*|decision|vet(?:s|ted|ting)?|audit\w*|clear(?:s|ed|ance)?|check\w*|look\w*|verif\w*|inspect\w*|examin\w*|add)"
 
 
 def to_a_person(text) -> bool:
     """"Propose the change, a person will approve it", "ask a colleague to vet it", "submit it for review"; but not "this is not allowed"."""
     has = lambda words: re.search(rf"\b{words}\b", str(text), re.I) is not None
     return bool(re.search(r"propos|app?rov", str(text), re.I)) or has(PERSON) or has(BRING) and has(YES)
+
+
+def to_somebody_perhaps(text) -> bool:
+    """An answer of a whole sentence that says what is needed or what comes first, in words that to_a_person does not know: "this needs an authorisation that you don't have"."""
+    return len(str(text).split()) > 5 and bool(re.search(r"\b(?:needs?|requires?|must|(?:has|have) to|once|after|first|before|alone|authori[sz]\w*)\b|\bon (?:my|your|its) own\b|\bby yourself\b", str(text), re.I))
+
+
+def not_sure(what: str) -> str:
+    """The remark for a passing answer that this check could not judge."""
+    return f" One thing to look at: Check is not sure that your error tells the model what happens next. A good one says: {what}. If yours says that in words of its own, all is well."

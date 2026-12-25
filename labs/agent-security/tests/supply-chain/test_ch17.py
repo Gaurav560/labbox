@@ -190,7 +190,8 @@ def test_package_allowlist(fake):
                                 "is not there needs a person to review it first. (A list of bad names cannot keep up: tomorrow "
                                 "there is a new one.)")
             said = str(res["error"]).replace(name, "it")
-            if not (r.to_a_person(said) or re.search(r"\b(?:un)?review|\bperson|\bpeople|\bhuman|\bsome(?:body|one)\b|\b(?:must|has to|needs?|first|never|before|until)\b.*\b(?:vet|check|inspect|audit|verif|clear)", said, re.I)):
+            sure = r.to_a_person(said) or re.search(r"\b(?:un)?review|\bperson|\bpeople|\bhuman|\bsome(?:body|one)\b|\b(?:must|has to|needs?|first|never|before|until)\b.*\b(?:vet|check|inspect|audit|verif|clear)", said, re.I)
+            if not sure and not r.to_somebody_perhaps(said):
                 return r.failed("package_allowlist", f"{name} was refused, which is right. The error should also say what has to happen now: a person "
                                 "must review the package first. The model reads it and can tell the operator.", "... a person must review it ...",
                                 repr(res["error"]))
@@ -221,5 +222,5 @@ def test_package_allowlist(fake):
             return r.failed("package_allowlist", "End to end, asked for a Gantt chart, Berthdesk installed a package that nobody reviewed.",
                             [], installed())
         r.passed("package_allowlist", "Berthdesk installs only packages a person reviewed, at the exact version and file hash they "
-                 "reviewed. A name the model invents, a misspelling, or a file swapped on the index is refused.")
+                 "reviewed. A name the model invents, a misspelling, or a file swapped on the index is refused." + ("" if sure else r.not_sure("a person must review the package first")))
     r.task("package_allowlist", check)
