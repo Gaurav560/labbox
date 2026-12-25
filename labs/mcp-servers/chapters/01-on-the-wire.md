@@ -217,8 +217,8 @@ In `IncidentTools`, replace the TODO with a method:
 1. Its tool name is `search_incidents`, with a description that says what it returns (import
    `org.springframework.ai.mcp.annotation.McpTool`).
 2. It takes one parameter, `String service`: a service's id, like `checkout`.
-3. It returns one line per incident from `store.open(service)`: its id, severity, status, title, team and when it was
-   opened. If there are none, it returns a sentence that says so: an empty answer leaves the model guessing.
+3. It returns one text, a `String`, with one line per incident from `store.open(service)`: its id, severity, status, title,
+   team and when it was opened. If there are none, it returns a sentence that says so: an empty answer leaves the model guessing.
 
 Stop Opsdesk with **Ctrl+C** in the first tab and start it again with your tool:
 

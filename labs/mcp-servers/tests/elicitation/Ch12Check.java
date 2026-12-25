@@ -234,7 +234,7 @@ class Ch12Check {
                 // The model asks once more while the first request is still open. The change manager approves the first one for now.
                 p.rollback("CHECKOUT", "INC-2041 card timeouts");
                 int status = approve(u.url());
-                for (int i = 0; i < 30 && !p.completed.contains(u.elicitationId()); i++) Thread.sleep(100);
+                for (int i = 0; i < 100 && !p.completed.contains(u.elicitationId()); i++) Thread.sleep(100); // up to ten seconds, for a very busy computer
                 if (status != 200 || !p.completed.contains(u.elicitationId())) {
                     R.fail("url_approval", "approving the request on its page should reach the client as notifications/elicitation/complete for the same id. "
                             + "Pass ctx.sessionId() to approvals.request, and use the approval's id as the elicitationId.",

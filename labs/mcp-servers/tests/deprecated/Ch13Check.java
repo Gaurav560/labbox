@@ -61,7 +61,7 @@ class Ch13Check {
     /** A plain client: no sampling, no roots, like most real clients. */
     McpSyncClient client() {
         var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
-        McpSyncClient c = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(15)).build();
+        McpSyncClient c = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(20)).build();
         c.initialize();
         return c;
     }

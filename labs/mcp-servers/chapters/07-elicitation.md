@@ -353,7 +353,7 @@ During the freeze, `rollback_deploy` needs the change manager's approval before 
 
 1. A frozen service without an approval for exactly this change: open an approval request. Then send the engineer to its page
    with a URL elicitation; the request's id is the `elicitationId`. Nothing is rolled back in this call, whatever the engineer
-   does with the page. The answer says that the request is open, and that nothing was changed yet.
+   does with the page. The answer names the request by its id, and says that it is open and that nothing was changed yet.
 2. A client that did not declare URL mode must not get a URL elicitation. It gets an error that holds the page's address.
 3. A frozen service **with** an approval for exactly this change goes on to the confirmation, as before. After the rollback,
    the approval is used up, and the answer names it. When the engineer says no to the confirmation, the approval stays: nothing

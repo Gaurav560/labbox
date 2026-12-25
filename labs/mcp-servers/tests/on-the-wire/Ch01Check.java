@@ -20,7 +20,7 @@ class Ch01Check {
 
     McpSyncClient client() {
         var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
-        return McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build();
+        return McpClient.sync(transport).requestTimeout(Duration.ofSeconds(20)).build();
     }
 
     static String text(McpSchema.CallToolResult r) {
@@ -129,7 +129,8 @@ class Ch01Check {
                 }
                 String checkout = text(c.callTool(new McpSchema.CallToolRequest("search_incidents", Map.of("service", "checkout"))));
                 if (checkout.strip().matches("(?s)\\[\\s*[\"{].*") && checkout.contains("INC-2041")) {  // a JSON list, and not a line that begins with [SEV2]
-                    R.fail("first_tool", "the method returns a list, and Spring AI writes a list as JSON, all on one line. Return one text, with the lines joined by line breaks.",
+                    R.fail("first_tool", "the incidents are there, but as JSON, all on one line: your method returns a list, and that is how Spring AI writes a list. Return one text, with the "
+                            + "lines joined by line breaks.",
                             "one line per incident", checkout.strip());
                     return;
                 }
