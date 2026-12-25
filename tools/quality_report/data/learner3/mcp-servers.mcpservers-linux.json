@@ -1,0 +1,452 @@
+{
+ "lab": "mcp-servers",
+ "chapters": [
+  {
+   "id": "structured-results",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The Spring AI 2.1 reference (MCP Annotations) and the MCP specification's page on tools: both say that outputSchema exists; neither shows what happens to a null, which is the heart of this chapter",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "check message of optional_fields",
+     "quote": "for a healthy service the result breaks its own output schema, so the client gets an error. Make worstSeverity able to be empty (Optional<Severity>), so the schema allows null.",
+     "what_happens": "I had already changed the type to Optional<Severity>, but wrapped the value with Optional.of(worst) while worst was null: a slip that is very near, because the lesson says such a field holds Optional.of(\"Meera\") or Optional.empty(). The tool throws a NullPointerException. Check tells me to do what I have already done, and shows 'actual: null null'.",
+     "fix": "When the advertised schema already allows null, say that the tool itself failed, and name Optional.of(null) as the likely cause (min already gives an Optional; or Optional.ofNullable). One sentence about it in the lesson."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/02-structured-results.md:178-179",
+     "quote": "It takes one argument, a `Service`, and returns a `ServiceStatus`",
+     "what_happens": "The text does not give the argument's name. I called it service by luck. With another name every command of the lesson and the check fail with 'required property not found'.",
+     "fix": "Name it in the task: one argument named service."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "output_schema",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "optional_fields",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "output_schema",
+     "what": "a for loop that builds the summaries with new IncidentSummary(...) and keeps the worst severity in a variable",
+     "accepted": true,
+     "message": "service_status advertises its output schema and returns checkout's health as structured content, with the same JSON as text for older clients. ..."
+    },
+    {
+     "task": "optional_fields",
+     "what": "Optional.ofNullable(worst) from the same loop; also Optional<String> with map(Enum::name)",
+     "accepted": true,
+     "message": "Healthy services now return a valid status too: the schema says worstSeverity may be null, and it is. Unhealthy ones still report their worst severity."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "output_schema",
+     "what": "generateOutputSchema = true forgotten; also max instead of min, service.name() instead of the id, healthy the wrong way round, no name, no title",
+     "refused": true,
+     "message": "Not yet: service_status advertises no output schema. Set generateOutputSchema = true on its @McpTool.",
+     "helps": true
+    },
+    {
+     "task": "optional_fields",
+     "what": "@Nullable Severity worstSeverity; also Optional.empty() always, the text \"none\", the resolved incidents counted, Optional.of(null)",
+     "refused": true,
+     "message": "Not yet: for a healthy service the result breaks its own output schema, so the client gets an error. Make worstSeverity able to be empty (Optional<Severity>), so the schema allows null.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "pagination",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The MCP specification's Pagination page and Anthropic's 'Writing effective tools for agents': the lesson turns both into two tools with real numbers (17,410 characters, 46 of 210 entries), which neither does",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of token_budget, against chapters/06-pagination.md:208-209",
+     "quote": "as long as the answer with its note stays within `TimelineStore.BUDGET` characters",
+     "what_happens": "I forgot to count the note, the very trap of this task. The answer had 4,046 characters, the budget is 4,000, and Check passed with 'detailed gives 48 in 4046 characters'.",
+     "fix": "Refuse more than BUDGET characters, and say that the note counts too."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of cursor_pages, against chapters/06-pagination.md:94 and 115",
+     "quote": "A cursor that Opsdesk never made ... is an error that says how to start again. / a string that is not base64 throws IllegalArgumentException",
+     "what_happens": "I left out the try/catch. A cursor like \"page 2\" then answers with Java's own words ('Illegal base64 character'), and Check passes: its made-up cursor \"not-a-cursor\" happens to be valid base64, so the one exception the lesson warns about is never tried.",
+     "fix": "Also send a cursor with a blank in it, which no base64 decoder takes."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of cursor_pages when the last page still offers a cursor",
+     "quote": "page 8 of checkout's history came back as an error.",
+     "what_happens": "There is no page 8. The mistake is on page 7, which still ends with 'More'; I had to work that out.",
+     "fix": "Say that the page before already held the last incident and must not offer another one."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of token_budget for INC-2044",
+     "quote": "expected: 4 entries / actual: 4 entries",
+     "what_happens": "With a note '0 more entries not shown' Check refuses, rightly, but expected and actual read the same.",
+     "fix": "Show the note as the actual value."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cursor_pages",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "token_budget",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cursor_pages",
+     "what": "a cursor that holds the last incident's id (CHECKOUT/INC-2002) in plain Base64 with padding, a title line, and other words on the last page",
+     "accepted": true,
+     "message": "A client walked checkout's 64 past incidents in 7 pages by passing back your cursors, and a made-up cursor or another service's was refused."
+    },
+    {
+     "task": "token_budget",
+     "what": "a StringBuilder that keeps 160 characters free for the note, and a note in square brackets",
+     "accepted": true,
+     "message": "INC-2041's timeline has 210 entries (17411 characters). Concise gives the 5 that matter; detailed gives 46 in 3849 characters, says 164 were left out, and points to the full timeline."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cursor_pages",
+     "what": "a bad cursor starts again at page 1; also a plain-text cursor, cursor not optional, off by one, no word about the cursor in the descriptions, no read-only label, a cursor on the last page, search's cursor not noticed",
+     "refused": true,
+     "message": "Not yet: a cursor Opsdesk never made (\"not-a-cursor\") should be refused with Results.error, saying how to start again.",
+     "helps": true
+    },
+    {
+     "task": "token_budget",
+     "what": "the note not counted in the budget; also (all refused) substring at 4,000, a silent cut, a missing detail treated as DETAILED, the newest entries, an unknown incident as an empty answer, detail not optional",
+     "refused": false,
+     "message": "INC-2041's timeline has 210 entries (17411 characters). Concise gives the 5 that matter; detailed gives 48 in 4046 characters, says 162 were left out, and points to the full timeline.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "deprecated",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The MCP specification's page on deprecated features and OWASP's page on path traversal: the lesson does the move, and shows with one Java program what resolve, normalize, startsWith and toRealPath each say",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/08-deprecated.md:326-328 and 370",
+     "quote": "these are the files there are, in alphabetical order / No runbook file handy.md. Give a file name from this list: checkout-gateway-timeouts.md, payments-api-settlement.md.",
+     "what_happens": "I listed the files of the folder, as the text says. With the link in the folder my answer was: 'There is no runbook file handy.md. The files are: checkout-gateway-timeouts.md, handy.md, payments-api-settlement.md.' It contradicts itself, differs from the lesson's capture, and Check says nothing about it. The text never says that a link that leads outside does not belong in the list.",
+     "fix": "Say it in the task: the list holds only names that would get an answer."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/08-deprecated.md:146-147",
+     "quote": "The tool's only parameter is `id`; the request context and the sampling code are gone.",
+     "what_happens": "Check does not mind when the request context stays as a parameter that nothing uses. No harm: a client never sees it.",
+     "fix": "None needed."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "summarise_logs",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "no_roots",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "summarise_logs",
+     "what": "a Prompt with a SystemMessage and a UserMessage, chatResponse(), catch Exception with the whole exception in the log, a StringBuilder with '- ' before every key event, other words in both notes",
+     "accepted": true,
+     "message": "summarise_incident works from a client with no sampling: Opsdesk sent its own system prompt and INC-2041's timeline to its model. When the model was down, it answered with the key events, and the reason went to the log."
+    },
+    {
+     "task": "no_roots",
+     "what": "no joining at all: list the folder, keep the files whose real path lies in it, and look the name up among them",
+     "accepted": true,
+     "message": "runbook_file reads from the configured folder for any client, and refuses \"..\", an absolute path and a symbolic link that leads outside it; a miss lists the real files."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "summarise_logs",
+     "what": "no try/catch round the model call; also the fallback as an error, no log line, no note, the rules inside the user message, only the id sent to the model",
+     "refused": true,
+     "message": "Not yet: the model was switched off, and the engineer got nothing useful. Catch the failure of the model call, write it to the log, and answer with the incident's key events (the entries whose key() is true).",
+     "helps": true
+    },
+    {
+     "task": "no_roots",
+     "what": "normalize() and startsWith but no real path; also startsWith on two strings, only names with '..' refused, the folder written into the code, another answer for a name outside, no list of files",
+     "refused": true,
+     "message": "Not yet: the name ../runbooks-private/salaries.md read a file outside the runbook folder: the folder next door, runbooks-private, begins with the same letters as runbooks. Compare the two as Path objects (Path.startsWith compares whole folder names), not as text. Refuse it with Results.error.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Spring's reference on testing and the MCP Java SDK's client page: neither has the idea of this chapter, a planted bug that your own test must notice (mutation testing in small)",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of own_tests, against chapters/11-testing.md:141",
+     "quote": "the result is an error, and its text contains nothing of that file (every pom has the text `<project`)",
+     "what_happens": "My test asked only isError() and said nothing about the text. Check praised it: 'they noticed both planted faults'. The broken Opsdesk hands the file over as a normal answer, so the second half of the promise is never needed.",
+     "fix": "Let the broken Opsdesk say 'error' and still send the file's text, like the rollback that says 'Nothing was changed' and rolls back."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check message for code that does not compile (all chapters of the lab)",
+     "quote": "the project does not compile: com/opsdesk/OpsdeskMcpTest.java:[65,33] cannot find symbol.",
+     "what_happens": "I forgot the import of Autowired. Check does not name the symbol, although the compiler does in its next line (symbol: class Autowired). 'cannot find symbol' alone says nothing to a beginner.",
+     "fix": "Add the compiler's symbol line to the message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of own_tests for assertThat(...) with nothing behind it",
+     "quote": "Your rollback test did not notice, because it only believes the answer. Ask DeployStore too: search must still run v151.",
+     "what_happens": "I did ask DeployStore, but wrote assertThat(deploys.current(\"search\")); the slip the lesson warns about. The message does not mention it.",
+     "fix": "Say that an assertThat with nothing behind it checks nothing."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/11-testing.md:212",
+     "quote": "Look for the first line with `<<< FAILURE!`: the name of your test stands in it, and your sentence below it.",
+     "what_happens": "The first such line is '[ERROR] Tests run: 4, Failures: 1, ... <<< FAILURE! -- in com.opsdesk.OpsdeskMcpTest', without the test's name. The name stands in the next one.",
+     "fix": "Say 'the second line' or show both."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "own_tests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "bug_caught",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "own_tests",
+     "what": "five tests with a private helper for the labels, JUnit's own assertTrue and assertEquals instead of AssertJ, DeployStore as a field, the version read before and after, a loop over two forbidden names",
+     "accepted": true,
+     "message": "5 tests. They pass on the correct Opsdesk, over MCP like any client, and they noticed both planted faults: ..."
+    },
+    {
+     "task": "bug_caught",
+     "what": "assertEquals(Boolean.TRUE, labels(\"rollback_deploy\").destructiveHint(), ...) and assertNotEquals(Boolean.TRUE, ...readOnlyHint())",
+     "accepted": true,
+     "message": "Your tests failed on the broken Opsdesk, where rollback_deploy was labelled read-only. ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "own_tests",
+     "what": "the rollback test only believes the answer (isError) and does not look into DeployStore; also assertThat(...) with nothing behind it, a missing import, a test that expects v150; the fence test without the text check was NOT refused",
+     "refused": true,
+     "message": "Not yet: your tests pass on the correct Opsdesk, but the check also ran them on a broken one: it answers \"Nothing was changed\" and rolls search back all the same. Your rollback test did not notice, because it only believes the answer. Ask DeployStore too: search must still run v151.",
+     "helps": true
+    },
+    {
+     "task": "bug_caught",
+     "what": "a label test that reads only search_incidents",
+     "refused": true,
+     "message": "Not yet: Your tests still pass on a broken Opsdesk where rollback_deploy is labelled read-only and not destructive. Add a test that reads rollback_deploy from client.listTools() and expects destructiveHint true and readOnlyHint false.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "lock-the-door",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The MCP specification's security warning, the 'Security Best Practices' page and Spring Security's getting-started guide: the lesson explains every header, shows the refusal with door.sh and gives a reason for each of the five rules",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of origin_check, against chapters/13-lock-the-door.md:102-103",
+     "quote": "It knows the two lists that the class has read; write no address into the code.",
+     "what_happens": "I wrote .allowedOrigin(\"https://ops.kaveri.cloud\") into the code and passed. Only the list of hosts is tried with another value.",
+     "fix": "Give the setting a second origin in the check and knock with that one too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of origin_check when @Bean is missing",
+     "quote": "Add a ServerHttpHeaderValidator bean built with DefaultServerTransportSecurityValidator.builder().allowedOrigins(allowedOrigins).",
+     "what_happens": "The method was there, only the annotation @Bean was missing. The message sounds as if nothing had been written.",
+     "fix": "Say: if the method is there, look whether @Bean stands above it."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "chapters/13-lock-the-door.md:199",
+     "quote": "file=\".../ApiKeyFilter.java\" line=\"32-42\"",
+     "what_happens": "The marked lines begin inside shouldNotFilter and end before the method to change does; doFilterInternal stands in lines 35 to 43.",
+     "fix": "line=\"35-43\""
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of api_key, against chapters/13-lock-the-door.md:209-210",
+     "quote": "401, with `WWW-Authenticate: Bearer realm=\"opsdesk\"` and a short JSON text that says what to send / the same 401",
+     "what_happens": "Seen when I read my own answer again: nothing in the check's words speaks of the JSON text, and a refusal without it, or without the header for a wrong key, is not mentioned either.",
+     "fix": "Look at the body of the refusal, and at the header for the wrong keys too."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "origin_check",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "api_key",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "origin_check",
+     "what": "a ServerHttpHeaderValidator of my own, written as a lambda that throws ServerTransportSecurityException with 403 and 421; also allowedOrigin and allowedHost in two loops",
+     "accepted": true,
+     "message": "The dashboard's origin gets in, http://evil.example gets 403, and a request for the host evil.example gets 421."
+    },
+    {
+     "task": "api_key",
+     "what": "the whole header compared with 'Bearer ' + key, the refusal first and chain.doFilter in the else branch, another JSON text, a charset in the content type",
+     "accepted": true,
+     "message": "No key or a wrong key gets 401 with WWW-Authenticate, on /mcp and on every other path except the approval pages; the right key gets in. The key comes from the environment and is compared in constant time."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "origin_check",
+     "what": "only allowedOrigins, no hosts; also no @Bean, the host written into the code",
+     "refused": true,
+     "message": "Not yet: a request addressed to evil.example (the DNS rebinding trick) must be refused (421): pass allowedHosts too.",
+     "helps": true
+    },
+    {
+     "task": "api_key",
+     "what": "no return after the refusal; also substring without looking at the beginning, String.equals, ${OPSDESK_API_KEY:secret}, the key in the file, 403, no WWW-Authenticate",
+     "refused": true,
+     "message": "Not yet: a request with a wrong key and one with no key both end with HTTP 500. After writing the refusal, leave the method with return: without it, chain.doFilter runs too and tries to answer a second time.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every output in the five chapters is what I got, to the character (5,119 bytes, 7,976 characters of base64, the three ways to write an empty field). And the checks behave like a strict client: they tried a neighbour folder, a link, a made-up cursor, a wrong host, a model that is down.",
+ "weakest_thing": "Several checks do not try the very trap the lesson names: the note that belongs to the budget, a cursor that is not base64, the leaked text in the fence test. A learner who fell into it is told that all is well.",
+ "world_class": "yes",
+ "why": "I solved all ten tasks at the first try from the lesson alone, and learnt something real in each: what a null does to an output schema, why a page needs a cursor of the server's own, how a symbolic link leaves a folder. The official documentation says that these things exist; here I saw them happen. The gaps I found are in the checks and in a few messages, not in the teaching."
+}

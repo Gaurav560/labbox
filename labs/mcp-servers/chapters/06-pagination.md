@@ -167,7 +167,7 @@ That cursor does not belong to checkout's history. Pass back the cursor from the
 ```
 
 Press **Check**. It reads what your description says about the cursor, and walks every page of checkout's history like a
-client. Then it tries a made-up cursor and search's.
+client. Then it tries two made-up cursors, one of them no base64 at all, and search's.
 :::
 
 :::step{type=concept title="Answers sized to the question" file="06-pagination/src/main/java/com/opsdesk/TimelineStore.java" line="15-25"}
@@ -259,8 +259,9 @@ cd /workspace/06-pagination && bash wire.sh incident_timeline '{"id":"INC-2041",
 Tool (incident_timeline) input validation failed: Validation failed: JSON schema validation errors: [/detail: does not have a value in the enumeration ["CONCISE", "DETAILED"]]
 ```
 
-Press **Check**. It asks for INC-2041 concise and detailed, and compares the entries with the timeline. Then it asks for
-INC-2044 detailed, whose whole timeline fits, and for an incident that does not exist.
+Press **Check**. It asks for INC-2041 concise and detailed, compares the entries with the timeline, and counts the
+characters of the detailed answer, note and all. Then it asks for INC-2044 detailed, whose whole timeline fits, and for an
+incident that does not exist.
 :::
 
 :::step{type=history title="Sometimes a picture is the short answer"}

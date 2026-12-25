@@ -9,12 +9,16 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** Chapter 13: who may knock, and who may come in. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
+@ExtendWith(OutputCaptureExtension.class)
 class Ch22Check {
 
     static final int PORT = Ports.free();
@@ -24,6 +28,7 @@ class Ch22Check {
     static void props(DynamicPropertyRegistry r) {
         r.add("server.port", () -> PORT);
         r.add("opsdesk.allowed-hosts", () -> "127.0.0.1:" + PORT + ",localhost:" + PORT);
+        r.add("opsdesk.allowed-origins", () -> "https://ops.kaveri.cloud,https://status.kaveri.cloud");
     }
 
     static final String DISCOVER = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{\"_meta\":{"
@@ -38,7 +43,12 @@ class Ch22Check {
                 .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream")
                 .header("MCP-Protocol-Version", "2026-07-28").header("Mcp-Method", "server/discover");
         headers.forEach(b::header);
-        return HTTP.send(b.POST(HttpRequest.BodyPublishers.ofString(DISCOVER)).build(), HttpResponse.BodyHandlers.ofString());
+        var request = b.POST(HttpRequest.BodyPublishers.ofString(DISCOVER)).build();
+        try {
+            return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (java.io.IOException e) { // the server closed the connection we wanted to use again (a filter that goes on behind chain.doFilter)
+            return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        }
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -69,7 +79,14 @@ class Ch22Check {
             }
             if (dashboard.statusCode() != 200) {
                 R.fail("origin_check", "the operations dashboard (Origin https://ops.kaveri.cloud) is refused. Add a ServerHttpHeaderValidator bean "
-                        + "built with DefaultServerTransportSecurityValidator.builder().allowedOrigins(allowedOrigins).", "200", dashboard.statusCode() + " " + dashboard.body());
+                        + "built with DefaultServerTransportSecurityValidator.builder().allowedOrigins(allowedOrigins). (Is the method there already? Then look whether "
+                        + "@Bean stands above it.)", "200", dashboard.statusCode() + " " + dashboard.body());
+                return;
+            }
+            int second = discover(Map.of("Authorization", "Bearer " + KEY, "Origin", "https://status.kaveri.cloud")).statusCode();
+            if (second != 200) {
+                R.fail("origin_check", "the dashboard gets in, but a second page does not. The check put https://status.kaveri.cloud into opsdesk.allowed-origins as well: "
+                        + "give your validator the list from the configuration (the field allowedOrigins), not an address written in the code.", "200", second + "");
                 return;
             }
             if (evil.statusCode() != 403) {
@@ -100,7 +117,7 @@ class Ch22Check {
     }
 
     @Test
-    void apiKey() {
+    void apiKey(CapturedOutput log) {
         R.task("api_key", () -> {
             String props = Files.readString(Path.of("src/main/resources/application.properties"));
             var line = props.lines().filter(l -> l.startsWith("opsdesk.api-key")).findFirst().orElse("");
@@ -131,6 +148,11 @@ class Ch22Check {
                         "401, WWW-Authenticate: Bearer ...", none.statusCode() + ", " + (challenge.isEmpty() ? "no WWW-Authenticate header" : "WWW-Authenticate: " + challenge));
                 return;
             }
+            if (!none.body().strip().matches("(?s)[{\\[\"].+")) {
+                R.fail("api_key", "the refusal has its status and its header, but no JSON text that says what to send. Write a short one into the answer, like the filter in "
+                        + "the lesson does.", "a JSON text, like {\"error\": ...}", none.body().isBlank() ? "(an empty body)" : none.body());
+                return;
+            }
             // The refused request must stop at the door: neither the answer nor a change may come through.
             String write = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"acknowledge_incident\",\"arguments\":"
                     + "{\"id\":\"INC-2044\",\"engineer\":\"stranger\"}," + DISCOVER.substring(DISCOVER.indexOf("\"_meta\""), DISCOVER.length() - 1) + "}";
@@ -150,13 +172,20 @@ class Ch22Check {
             wrongs.put("another kind of sign-in (Basic ...)", "Basic b3BzOm9wcw==");
             wrongs.put("a header of three letters", "abc");
             for (var w : wrongs.entrySet()) {
-                int got = discover(Map.of("Authorization", w.getValue())).statusCode();
+                var answer = discover(Map.of("Authorization", w.getValue()));
+                int got = answer.statusCode();
                 if (got != 401) {
                     R.fail("api_key", (got == 500 ? "this Authorization header made your filter fail: " : "this Authorization header must be refused: ") + w.getKey()
                             + (got == 500 ? ". Look whether the header begins with \"Bearer \" before you cut it." : "."), "401", got + "");
                     return;
                 }
+                if (answer.headers().firstValue("WWW-Authenticate").isEmpty()) {
+                    R.fail("api_key", "a request with no key gets the whole refusal, but this one gets a 401 without WWW-Authenticate: " + w.getKey()
+                            + ". Give every refused request the same answer.", "401, WWW-Authenticate: Bearer ...", "401, no WWW-Authenticate header");
+                    return;
+                }
             }
+            int before = log.getAll().length();
             var right = discover(Map.of("Authorization", "Bearer " + KEY));
             if (right.statusCode() == 421) {
                 R.fail("api_key", "the right key opens the filter, but the host check of the first task then refused the request (HTTP 421). Finish the first "
@@ -165,6 +194,14 @@ class Ch22Check {
             }
             if (right.statusCode() != 200) {
                 R.fail("api_key", "a request with the right key must get in: Authorization: Bearer, one space, the key.", "200", right.statusCode() + " " + right.body());
+                return;
+            }
+            // A method that goes on behind chain.doFilter tries to answer twice. The server writes that to its log after the good answer has gone out.
+            for (int i = 0; i < 10 && !log.getAll().substring(before).contains("IllegalStateException"); i++) Thread.sleep(50);
+            if (log.getAll().substring(before).contains("IllegalStateException")) {
+                R.fail("api_key", "the right key gets in, but then your filter tries to write the refusal as well: the log gets an exception with every good request, and the "
+                        + "server closes the connection. After chain.doFilter the method goes on: leave it with return there, or put the refusal into an else.", "a quiet log",
+                        log.getAll().substring(before).lines().filter(l -> l.contains("IllegalStateException")).findFirst().orElse(""));
                 return;
             }
             int other = get("/status", null).statusCode();

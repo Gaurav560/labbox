@@ -221,7 +221,7 @@ chapters:
     xp: 20
     hints:
     - There is no incident_timeline tool yet; the only way to see INC-2041's history is all 210 entries at once.
-    - CONCISE (also when detail is null) keeps the key entries; DETAILED adds lines while they fit in BUDGET.
+    - CONCISE (also when detail is null) keeps the key entries; DETAILED adds lines while they and the note at the end fit in BUDGET.
     - After a cut, say how many entries were left out and name opsdesk://incidents/<id>/timeline.
     examples:
     - call: incident_timeline INC-2041

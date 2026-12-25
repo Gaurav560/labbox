@@ -36,6 +36,13 @@ class Ch04Check {
         return c.callTool(new McpSchema.CallToolRequest("service_status", Map.of("service", service)));
     }
 
+    /** Does the advertised output schema say that worstSeverity may be null? */
+    static boolean nullAllowed(McpSyncClient c) {
+        return c.listTools().tools().stream().filter(t -> t.name().equals("service_status")).map(McpSchema.Tool::outputSchema)
+                .anyMatch(s -> s instanceof Map<?, ?> m && m.get("properties") instanceof Map<?, ?> p
+                        && String.valueOf(p.get("worstSeverity")).contains("null"));
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void outputSchema() {
@@ -66,6 +73,11 @@ class Ch04Check {
                                 "service, healthy, openIncidents, worstSeverity, incidents", props == null ? "(no properties)" : props.keySet().toString());
                         return;
                     }
+                }
+                if (!(tool.inputSchema().get("properties") instanceof Map<?, ?> in) || !in.containsKey("service")) {
+                    R.fail("output_schema", "the argument of service_status should be named service. The name of the Java parameter is the name that every client writes.",
+                            "{\"service\": \"CHECKOUT\"}", String.valueOf(tool.inputSchema().get("properties")));
+                    return;
                 }
                 var r = status(c, "CHECKOUT");
                 if (Boolean.TRUE.equals(r.isError()) || !(r.structuredContent() instanceof Map<?, ?> s)) {
@@ -105,6 +117,12 @@ class Ch04Check {
                     return;
                 }
                 var r = status(c, "NOTIFICATIONS");
+                if (Boolean.TRUE.equals(r.isError()) && nullAllowed(c)) {
+                    R.fail("optional_fields", "the schema allows null now, but your tool stopped with an exception for a healthy service. A usual reason: "
+                            + "Optional.of(null) throws one. What min gives you is an Optional already, and it is empty when nothing is open.",
+                            "a valid status", text(r).replace("null", "").isBlank() ? "an exception without a message" : text(r));
+                    return;
+                }
                 if (Boolean.TRUE.equals(r.isError())) {
                     R.fail("optional_fields", "for a healthy service the result breaks its own output schema, so the client gets an error. "
                             + "Make worstSeverity able to be empty (Optional<Severity>), so the schema allows null.", "a valid status", text(r));

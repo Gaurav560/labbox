@@ -161,8 +161,9 @@ Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.500 s -- in co
 ```
 
 Four tests in 5.5 seconds, and most of that is Opsdesk starting. Press **Check**. It runs your tests on the correct Opsdesk,
-where all must pass. Then it runs them on a broken one, which rolls search back while it says "Nothing was changed", and
-which reads files outside the runbook folder: a test of yours must notice each. This takes about a minute.
+where all must pass. Then it runs them on a broken one. That Opsdesk says "Nothing was changed" and rolls search back all the
+same. And it answers `../pom.xml` with an error, and puts the text of the file into it. A test of yours must notice each. This
+takes about a minute.
 :::
 
 :::step{type=concept title="A test is only as good as the bug it catches"}
@@ -209,8 +210,9 @@ mvn -q -o test
 cp /tmp/IncidentTools.java src/main/java/com/opsdesk/IncidentTools.java
 ```
 
-Look for the first line with `<<< FAILURE!`: the name of your test stands in it, and your sentence below it. If all tests
-pass, your label test asks the wrong question. After the last line your `IncidentTools.java` is the correct one again.
+Look for `<<< FAILURE!`. It stands in two lines: the first counts the tests, the second has the name of your test, with your
+sentence right below. If all tests pass, your label test asks the wrong question. After the last line your
+`IncidentTools.java` is the correct one again.
 
 Press **Check**. It does the same with its own copy: your tests on the correct code (they must pass), then with the change
 planted (at least one must fail).

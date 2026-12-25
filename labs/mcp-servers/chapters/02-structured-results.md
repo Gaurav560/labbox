@@ -176,7 +176,7 @@ one value, or nothing. `.orElse(null)` opens the box, and gives you `null` when 
 In `IncidentTools`, replace the TODO with a tool for the status page:
 
 1. Its name is `service_status`, its title `Service status`, and its description says what it returns. It takes one
-   argument, a `Service`, and returns a `ServiceStatus`, with the output schema advertised.
+   argument named `service`, a `Service`, and returns a `ServiceStatus`, with the output schema advertised.
 2. It reports the service's **open** incidents: `service` is the service's id (`checkout`), `healthy` is true when nothing
    is open, `openIncidents` is how many are open, and `incidents` holds an `IncidentSummary` for each, worst first (the
    order in which `store.open` gives them).
@@ -240,7 +240,8 @@ one does not answer. Tonight there is none, so the tool returned an empty `deput
 (`@Nullable` is a label for people and tools: "this may be null". Spring AI reads it as "not required", which is not the
 same as "null is allowed".) `Optional` says "this may be empty" in the type itself, and Spring AI turns that into
 `"type": ["string", "null"]`. The client then knows that `null` can come, and the result keeps its promise. In Java, such
-a field holds `Optional.of("Meera")` or `Optional.empty()`.
+a field holds `Optional.of("Meera")` or `Optional.empty()`. (`Optional.of(null)` is no way to say "empty": it throws an
+exception.)
 
 Check yourself: why is "refuse to send an invalid result" better than "send it anyway"? (A program that reads the
 result relies on the schema. Sending `null` where the schema promised a severity breaks it later, somewhere far from the

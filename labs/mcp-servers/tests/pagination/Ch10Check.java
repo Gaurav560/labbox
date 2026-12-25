@@ -143,6 +143,11 @@ class Ch10Check {
                     seen.addAll(page);
                     String next = cursor(last);
                     if (next == null) break;
+                    if (seen.equals(expected)) {
+                        R.fail("cursor_pages", "page " + pages + " holds the last of checkout's " + expected.size() + " incidents, and it still ends with a cursor. "
+                                + "Only a page that has more behind it ends with More.", "no cursor on page " + pages, last.lines().reduce((a, b) -> b).orElse(""));
+                        return;
+                    }
                     if (next.toLowerCase().contains("checkout")) {
                         R.fail("cursor_pages", "the cursor " + next + " can be read, so somebody will build one by hand. Make it opaque: "
                                 + "encode it with base64, as in the worked example.", "a cursor like Y2hlY2tvdXQ6MTA", next);
@@ -163,16 +168,19 @@ class Ch10Check {
                             "for example: That is all " + expected.size() + ".", last.substring(Math.max(0, last.length() - 200)));
                     return;
                 }
-                var bad = call(c, "incident_history", Map.of("service", "CHECKOUT", "cursor", "not-a-cursor"));
-                if (!Boolean.TRUE.equals(bad.isError())) {
-                    R.fail("cursor_pages", "a cursor Opsdesk never made (\"not-a-cursor\") should be refused with Results.error, saying how to start again.",
-                            "isError true", text(bad));
-                    return;
-                }
-                if (!text(bad).toLowerCase().contains("cursor") || !text(bad).matches("(?is).*\\b(start\\w*|first|again|leave|leaving|without|omit|begin\\w*|previous|unchanged|drop|empty)\\b.*")) {
-                    R.fail("cursor_pages", "the cursor \"not-a-cursor\" is refused, but the words do not help the model to go on (when your code throws, they are Java's words). "
-                            + "Say that this cursor is not one of Opsdesk's, and how to start again.", "an error about the cursor that says how to start again", text(bad));
-                    return;
+                // The first one can be decoded, into nonsense; the second one, with its blank, makes a base64 decoder throw.
+                for (String made : List.of("not-a-cursor", "page 2")) {
+                    var bad = call(c, "incident_history", Map.of("service", "CHECKOUT", "cursor", made));
+                    if (!Boolean.TRUE.equals(bad.isError())) {
+                        R.fail("cursor_pages", "a cursor Opsdesk never made (\"" + made + "\") should be refused with Results.error, saying how to start again.",
+                                "isError true", text(bad));
+                        return;
+                    }
+                    if (!text(bad).toLowerCase().contains("cursor") || !text(bad).matches("(?is).*\\b(start\\w*|first|again|leave|leaving|without|omit|begin\\w*|previous|unchanged|drop|empty)\\b.*")) {
+                        R.fail("cursor_pages", "the cursor \"" + made + "\" is refused, but the words do not help the model to go on (when your code throws, they are Java's words). "
+                                + "Say that this cursor is not one of Opsdesk's, and how to start again.", "an error about the cursor that says how to start again", text(bad));
+                        return;
+                    }
                 }
                 String searchCursor = cursor(text(call(c, "incident_history", Map.of("service", "SEARCH"))));
                 if (searchCursor != null) {
@@ -234,6 +242,11 @@ class Ch10Check {
                             "at most about " + TimelineStore.BUDGET + " characters", detailed.length() + " characters, " + shown + " entries");
                     return;
                 }
+                if (detailed.length() > TimelineStore.BUDGET) {
+                    R.fail("token_budget", "the detailed answer has " + detailed.length() + " characters, and TimelineStore.BUDGET allows " + TimelineStore.BUDGET
+                            + ". The note at the end counts too: keep room for it.", "at most " + TimelineStore.BUDGET + " characters", detailed.length() + " characters");
+                    return;
+                }
                 if (!times(detailed).equals(all.stream().limit(shown).map(TimelineStore.Entry::time).toList())) {
                     R.fail("token_budget", "DETAILED should begin with the oldest entry (09:12) and go on without a gap until the budget is used up. Yours shows other entries.",
                             "09:12 first", times(detailed).getFirst() + " first, " + times(detailed).getLast() + " last");
@@ -251,7 +264,8 @@ class Ch10Check {
                 int smallAll = timelines.timeline("INC-2044").size();
                 if (count(ENTRY, small) != smallAll || MORE.matcher(small).find()) {
                     R.fail("token_budget", "INC-2044's whole timeline fits in the budget: DETAILED should show all " + smallAll
-                            + " entries with no note about entries left out.", smallAll + " entries", count(ENTRY, small) + " entries");
+                            + " entries with no note about entries left out.", smallAll + " entries, no such note",
+                            count(ENTRY, small) + " entries" + (MORE.matcher(small).find() ? ", and: " + small.lines().reduce((a, b) -> b).orElse("") : ""));
                     return;
                 }
                 var unknown = call(c, "incident_timeline", Map.of("id", "INC-9999"));

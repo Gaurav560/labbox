@@ -112,6 +112,13 @@ class Ch13Check {
                             "the summary, then a note like: written by a language model, details with incident_timeline", text(r));
                     return;
                 }
+                int asked = AI.chatRequests.size();
+                var unknown = call(c, "summarise_incident", Map.of("id", "INC-9999"));
+                if (!Boolean.TRUE.equals(unknown.isError()) || !text(unknown).contains("INC-9999") || AI.chatRequests.size() > asked) {
+                    R.fail("summarise_logs", "INC-9999 does not exist. Keep the answer that the method had for that: an error with the id in it, before the model is asked.",
+                            "isError true, no request to the model", "isError " + unknown.isError() + (AI.chatRequests.size() > asked ? ", the model was asked" : "") + ": " + text(unknown));
+                    return;
+                }
                 AI.failStatus = 503;
                 int before = log.getAll().length();
                 var down = call(c, "summarise_incident", Map.of("id", "INC-2041"));
@@ -141,6 +148,12 @@ class Ch13Check {
                 if (logged.lines().noneMatch(l -> l.matches(".*\\b(WARN|ERROR)\\b.*") && l.contains("INC-2041"))) {
                     R.fail("summarise_logs", "with the model switched off, the engineer gets the key events. But the people who run Opsdesk hear nothing of it: write one "
                             + "warning to the log (log.warn), with the incident's id and the reason.", "a WARN line with INC-2041", "no such line in the log");
+                    return;
+                }
+                if (!logged.contains("503") && !logged.contains("the fake model is down") && !logged.contains("Exception")) {
+                    R.fail("summarise_logs", "the warning in the log names INC-2041, but not why the model failed. Add the exception's message (e.getMessage()), or hand the "
+                            + "exception itself to log.warn as its last argument.", "INC-2041 and 503: the fake model is down",
+                            logged.lines().filter(l -> l.contains("INC-2041")).findFirst().orElse("").strip());
                     return;
                 }
                 R.pass("summarise_logs", "summarise_incident works from a client with no sampling: Opsdesk sent its own system prompt and INC-2041's "

@@ -135,7 +135,8 @@ HTTP 421
 Invalid Host header
 ```
 
-Press **Check**. It starts Opsdesk on another port, puts that port into the list of hosts, and sends all four, and one more:
+Press **Check**. It starts Opsdesk on another port and changes both lists: the new port into the hosts, and a second page,
+`https://status.kaveri.cloud`, into the origins. Then it sends all four and two more: that second page, and
 `https://ops.kaveri.cloud.evil.example`, a stranger with a familiar beginning.
 :::
 
@@ -182,7 +183,11 @@ protected void doFilterInternal(HttpServletRequest request, HttpServletResponse 
 ```
 
 `request.getHeader(name)` reads a header, and gives `null` when the request has none. The `return` matters as much as the
-status: without it, the method goes on to `chain.doFilter`, and the refused request reaches Opsdesk after all.
+status: without it, the method goes on to `chain.doFilter`, and the refused request reaches Opsdesk after all. If you write
+it the other way round, the good case with `chain.doFilter` first, then the `return` belongs behind that line. Otherwise the
+method goes on and tries to write a second answer. We tried it: with every good request the log got an exception,
+`getOutputStream() has already been called for this response`, and the server closed the connection. `curl` quietly opened a
+new one; a Java client that used the old one again got an error.
 
 **The key does not guard the caches.** In chapter 12 you marked the on-call policy and the runbooks `public`, for an hour. From
 now on Opsdesk gives them to nobody without a key. But a shared cache on the way may hand its copy to anyone who asks, and it
@@ -196,7 +201,7 @@ cannot tell who rolled back checkout, or take the key away from one engineer who
 caller, fixes that.)
 :::
 
-:::step{type=task task=api_key title="Your turn: the key" file="13-lock-the-door/src/main/java/com/opsdesk/ApiKeyFilter.java" line="32-42"}
+:::step{type=task task=api_key title="Your turn: the key" file="13-lock-the-door/src/main/java/com/opsdesk/ApiKeyFilter.java" line="35-43"}
 Two files:
 
 - `application.properties`: `opsdesk.api-key` takes its value from the variable `OPSDESK_API_KEY`, with no default. (The

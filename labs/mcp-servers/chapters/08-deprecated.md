@@ -253,9 +253,10 @@ the timeline does not support.
 :::
 
 :::step{type=concept title="Roots, and what replaces them" file="08-deprecated/src/main/java/com/opsdesk/RunbookFiles.java" line="25-44"}
-**Roots** let a client tell a server which folders it is working in, as `file://` URIs: `roots/list` from the server,
-`notifications/roots/list_changed` from the client when they change. The specification is clear that roots are
-**information, not access control**: nothing stops a server from reading elsewhere.
+**Roots** let a client tell a server which folders it is working in, as `file://` URIs: `roots/list` from the server, and
+`notifications/roots/list_changed` from the client when they change (the 2026-07-28 revision has already dropped this second
+message). The specification is clear that roots are **information, not access control**: nothing stops a server from reading
+elsewhere.
 
 They made sense for local stdio servers (chapter 9), which run on the same machine as the client: "work in this
 project folder". For a server reached over HTTP, the client's folders are on another computer. That is what you saw in
@@ -369,6 +370,9 @@ No runbook file /etc/passwd. Give a file name from this list: checkout-gateway-t
 No runbook file storefront.md. Give a file name from this list: checkout-gateway-timeouts.md, payments-api-settlement.md.
 No runbook file handy.md. Give a file name from this list: checkout-gateway-timeouts.md, payments-api-settlement.md.
 ```
+
+Does your last answer offer `handy.md` in its list? Then you list every file of the folder. Ours leaves out a link that leads
+outside, because a list should hold only names that get an answer. Check accepts both.
 
 Every refusal reads the same: it does not tell an attacker which defence stopped them. Press **Check**. It points Opsdesk
 at a folder of its own, with a secret file next to it, a neighbour folder with a similar name, and a link to the secret

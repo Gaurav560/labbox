@@ -645,6 +645,118 @@
    "was": "Check replaces one source file by a broken one, to see whether the learner's tests notice. In a project that was begun before a release, that file did not compile with the others, and Check said that the tests had not noticed the fault.",
    "now": "If the broken file does not fit the project, Check puts the same fault into the learner's own file. Tried with a finished project of the live version.",
    "kind": "check"
+  },
+  {
+   "round": 3,
+   "where": "structured-results, tests/structured-results/Ch04Check.java (optional_fields), chapters/02-structured-results.md:242",
+   "was": "After the right change of the type, Optional.of(worst) with a null in it throws an exception. The check said 'the result breaks its own output schema ... Make worstSeverity able to be empty (Optional<Severity>)', which the learner had already done, and showed 'null null'.",
+   "now": "When the advertised schema allows null, the message says that the tool stopped with an exception, names Optional.of(null) and what min gives. One sentence about Optional.of(null) in the lesson.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "structured-results, chapters/02-structured-results.md:178, Ch04Check.java (output_schema)",
+   "was": "The task did not name the argument ('one argument, a Service'); with another name than service the lesson's commands and the check failed with a validation error.",
+   "now": "The task says 'one argument named service'. The check has a message for another name.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "pagination, tests/pagination/Ch10Check.java (token_budget), chapters/06-pagination.md:262",
+   "was": "The answer 'with its note' must stay within 4,000 characters, but the check allowed 300 more: an answer of 4,046 characters, its note not counted, passed.",
+   "now": "More than BUDGET is refused: 'the detailed answer has 4046 characters, and TimelineStore.BUDGET allows 4000. The note at the end counts too'. The lesson says that the characters are counted, and the hint no longer forgets the note.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "pagination, Ch10Check.java (cursor_pages), chapters/06-pagination.md:169",
+   "was": "The only made-up cursor, not-a-cursor, happens to be valid base64. Without the try/catch that the worked example warns about, a cursor like 'page 2' answers with Java's words, and the check passed.",
+   "now": "A second made-up cursor, 'page 2', which no decoder takes. The lesson says so.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "pagination, Ch10Check.java",
+   "was": "A last page that still offers a cursor was reported as 'page 8 ... came back as an error'. For INC-2044 with a note '0 more entries not shown', expected and actual read the same.",
+   "now": "'page 7 holds the last of checkout's 64 incidents, and it still ends with a cursor'. The actual value shows the note.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "deprecated, chapters/08-deprecated.md after the capture of runbook_file",
+   "was": "The finished code leaves a link that leads outside out of its list of files; the text did not say so. A learner who lists the folder gets handy.md in the list and a capture that differs, with no word about it.",
+   "now": "The lesson explains the difference, why the link is left out, and that Check accepts both.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "deprecated, tests/deprecated/Ch13Check.java (summarise_logs)",
+   "was": "The task asks for one warning with the incident's id and the reason; a warning without the reason passed.",
+   "now": "Refused, with the learner's own log line as the actual value.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "deprecated, Ch13Check.java (summarise_logs)",
+   "was": "The table of the task has a row for INC-9999 (the model is not called, the error stays), and the check never asked for it: a method that puts everything into the try answered 'the summary model did not answer' for an incident that does not exist.",
+   "now": "INC-9999 is asked for: an error with the id in it, and no request to the model.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "deprecated, chapters/08-deprecated.md:256",
+   "was": "notifications/roots/list_changed was given as a message of roots, with no word that the 2026-07-28 revision has removed it (changelog, SEP-2575).",
+   "now": "Said in half a sentence.",
+   "kind": "version"
+  },
+  {
+   "round": 3,
+   "where": "testing, tests/testing/bug2/RunbookFiles.java and own.env, chapters/11-testing.md:163",
+   "was": "The planted runbook_file handed the forbidden file over as a normal answer, so a fence test that only asks isError passed, although the task also asks that nothing of the file is in the text.",
+   "now": "The planted one answers with an error and puts the text of the file into it. Both messages now also name the assertThat(...) with nothing behind it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "testing, chapters/11-testing.md:212",
+   "was": "'Look for the first line with <<< FAILURE!: the name of your test stands in it'. The first such line only counts the tests.",
+   "now": "The lesson describes both lines.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "all chapters of the lab, tests/run_checks.sh",
+   "was": "Code that does not compile: 'OpsdeskMcpTest.java:[65,33] cannot find symbol', without the name that the compiler gives in its next line.",
+   "now": "'... cannot find symbol: class Autowired' (the same helper as in MCP in production and Spring AI).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "lock-the-door, tests/lock-the-door/Ch22Check.java (origin_check), chapters/13-lock-the-door.md:138",
+   "was": "'Write no address into the code' was checked for the hosts only; .allowedOrigin(\"https://ops.kaveri.cloud\") passed. A method without @Bean got a message as if nothing had been written.",
+   "now": "The check puts a second page into the list of origins and knocks with it; the lesson says so. The message asks for @Bean.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "lock-the-door, Ch22Check.java (api_key)",
+   "was": "A refusal without the JSON text, or without WWW-Authenticate for a wrong key, passed, although the table asks for both.",
+   "now": "Both are looked at, each with a message of its own.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "lock-the-door, Ch22Check.java (api_key), chapters/13-lock-the-door.md:184",
+   "was": "Without a return behind chain.doFilter in the good case, the filter tries to answer twice: with every good request the log gets 'getOutputStream() has already been called for this response' and the server closes the connection. The check looked at the status only and passed it; now and then origin_check stopped with 'HTTP/1.1 header parser received no bytes' instead.",
+   "now": "The check reads the log behind the good answer and says what happens and where the return belongs; a closed connection no longer stops the other task. The lesson tells it, with what we saw (curl over one connection, and a Java client).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "lock-the-door, chapters/13-lock-the-door.md:199",
+   "was": "The marked lines 32-42 began inside another method.",
+   "now": "35-43, the whole of doFilterInternal.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -675,6 +787,16 @@
    "where": "chapters/12-stateless.md",
    "what": "rollback_deploy is not offered by the finished server of this course.",
    "why": "A decision: writing it for the new protocol takes a chapter, and the course MCP in production has it as its chapter 3. The lesson says so where the tool disappears."
+  },
+  {
+   "where": "deprecated, no_roots",
+   "what": "'Every other name gets one and the same answer': the check looks at every refusal for the list of files, but does not compare the sentences.",
+   "why": "A right answer may name the path in another form for each name; comparing the texts would refuse good code."
+  },
+  {
+   "where": "deprecated, summarise_logs",
+   "what": "A request context that stays as an unused parameter passes.",
+   "why": "No client can see it, and it does no harm."
   }
  ],
  "report_was_wrong": [
@@ -760,5 +882,13 @@
   "The runbooks and the on-call policy stay public in chapter 13, with the reason written down.",
   "MCP Apps is one paragraph: its screens cannot be seen in this lab.",
   "Checks ask for everything that their task text asks for, and accept it in many wordings."
- ]
+ ],
+ "tests_round_3": {
+  "mcpservers-linux": {
+   "validate": "✓ mcp-servers, 1 of 1 labs valid (strict)",
+   "test_lab": "structured-results starter 0/2 solution 2/2; pagination starter 0/2 solution 2/2; deprecated starter 0/2 solution 2/2; testing starter 0/2 solution 2/2; lock-the-door starter 0/2 solution 2/2. ✓ mcp-servers: starter fails every task, solution passes every task",
+   "cmds": "mcp-servers: 45 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 74/75 = 99%. What differs: the model's own words (two summaries) and the time that a test run took.",
+   "answers_tried_by_hand": "Against the repaired checks, in a real machine: for each of the ten tasks my answer of part 1 and at least one other right one passed beside the given solution (a loop with Optional.ofNullable; a cursor with the last id in plain Base64 and a StringBuilder; the whole exception in the log, another guard; JUnit's own assertions and another text of the pom; a header validator of my own, the whole header compared, the refusal first). 20 wrong answers were refused with the message meant for them: Optional.of(null), @Nullable, another name for the argument, a missing import, no try/catch round the cursor, a cursor on the last page, the note not counted, '0 more entries', a warning without its reason, no look at the incident, isError alone, assertThat with nothing behind it, the origin in the code, no @Bean, no hosts, no JSON text, the header for some refusals only, no return behind chain.doFilter and none behind the refusal."
+  }
+ }
 }

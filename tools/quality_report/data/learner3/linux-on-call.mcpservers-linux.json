@@ -1,0 +1,520 @@
+{
+ "lab": "linux-on-call",
+ "chapters": [
+  {
+   "id": "reading-files",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Linux Command Line (William Shotts), chapters 3 and 5, and Ubuntu's own command line tutorial",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/03-reading-files.md:137-146",
+     "quote": "`wc -l observations.csv` says 1249. How many **observations** are in the file? [x] 1248",
+     "what_happens": "The quiz right before the task gives the task's answer away. All that is left of 'count the observations' is to type echo 1248.",
+     "fix": "Ask about the header with another, small file (a header and three dishes), so the learner transfers the idea and finds 1248 in the task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests message for a destroyed app.log + /lab/setup/03.sh",
+     "quote": "To build this chapter's practice files again, run: bash /lab/setup/03.sh",
+     "what_happens": "I ran it after 'tail -n 20 app.log > app.log'. The practice files came back, but answer-observations.txt, a task I had already passed, was gone and Check was red for it. Nothing had told me.",
+     "fix": "Say in the message that the command also clears the answers of this chapter, or do not remove them in the setup."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message for an empty answer-observations.txt",
+     "quote": "That is not the number of observations. wc -l counts lines.",
+     "what_happens": "An empty file gets the message for a wrong number; the learner does not see that nothing was written.",
+     "fix": "Say that the file is empty."
+    }
+   ],
+   "commands": {
+    "ran": 27,
+    "worked": 27,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_observations",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "last_lines",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_observations",
+     "what": "tail -n +2 observations.csv | wc -l > answer-observations.txt; also $(( $(wc -l < observations.csv) - 1 )), printf without a newline",
+     "accepted": true,
+     "message": "1,248 observations: wc -l counts 1,249 lines, minus the header. You did not miss it."
+    },
+    {
+     "task": "last_lines",
+     "what": "sed -n \"581,600p\" app.log > recent.log; also tail -n +581, tail -20 | cat",
+     "accepted": true,
+     "message": "The last 20 lines, exactly. tail picked them, and > saved them in a file."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_observations",
+     "what": "wc -l < observations.csv > answer-observations.txt (header counted); also 'wc -l observations.csv >', '1,248', '1248 observations', the wrong folder",
+     "refused": true,
+     "message": "So close: wc -l counts every line, and the first line of observations.csv is the header, not an observation.",
+     "helps": true
+    },
+    {
+     "task": "last_lines",
+     "what": "the same command again with >> (40 lines); also tail without -n, head -n 20, tail -n 20 app.log > app.log",
+     "refused": true,
+     "message": "recent.log has 40 lines; it should have the last 20 of app.log.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "01-reading-logs",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Linux Command Line, chapters 19 and 20 (regular expressions, text processing), and DigitalOcean's awk and log tutorials",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "check of count_5xx, top_ips and slowest",
+     "quote": "count_5xx.sh printed nothing. The error was: 05-logs/count_5xx.sh: line 2: failed.txt: Read-only file system",
+     "what_happens": "I wrote the pipeline in two steps with a small file in between (awk ... > failed.txt, then wc -l < failed.txt), as a beginner likes to do. In my terminal it prints 60, the right answer. Check runs the script in a folder where nothing can be written, so it refuses a right solution with an error that never comes in my own machine.",
+     "fix": "Run the script in a copy of the folder that can be written, as the checks of the other chapters do."
+    }
+   ],
+   "commands": {
+    "ran": 27,
+    "worked": 27,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_5xx",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "top_ips",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "slowest",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_5xx",
+     "what": "grep -cE ' 5[0-9]{2} ' \"$1\"; also cut -f5 | grep -c '^5', an awk counter with END",
+     "accepted": true,
+     "message": "Right on two logs it had never seen."
+    },
+    {
+     "task": "top_ips",
+     "what": "awk alone counts in an array, then sort -rn | head -3 | cut; also cut, sort -k1,1nr and sed; also tail -3 | tac",
+     "accepted": true,
+     "message": "Right on two logs it had never seen."
+    },
+    {
+     "task": "slowest",
+     "what": "sort -k6 -n \"$1\" | tail -3 | tac; also awk '{print $6 + 0, $0}' | sort -rn | head -3 | cut",
+     "accepted": true,
+     "message": "Right on two logs it had never seen."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_5xx",
+     "what": "grep -c \" 50\" \"$1\"; also access.log by name, double quotes round the awk program, grep -c 5",
+     "refused": true,
+     "message": "On a log you have not seen, count_5xx.sh printed something else. (expected 70, yours 58) / awk did not understand its program. In double quotes, the shell replaces $5 ...",
+     "helps": true
+    },
+    {
+     "task": "top_ips",
+     "what": "stop after head -3 (counts still there); also uniq without the first sort, access.log by name, sort -n",
+     "refused": true,
+     "message": "The right three addresses in the right order, but each line holds more than the address: the count is still in front of it.",
+     "helps": true
+    },
+    {
+     "task": "slowest",
+     "what": "sort -k6 -r without -n; also tail -3 (wrong order), head -3 of the ascending order",
+     "refused": true,
+     "message": "The durations were compared as text, so 999ms counts as more than 4992ms. Make sort compare them as numbers.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "finding",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Linux Command Line, chapter 17 (Searching for Files): the traps with quotes, with sizes that round up and with spaces for xargs are explained here with a run each, which the book only mentions",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "check message of find_secret",
+     "quote": "That file does not contain a line with DB_PASSWORD=. grep -r searches every file in a folder.",
+     "what_happens": "I went into server/ first and ran grep -rl there. The answer was app/legacy/settings.old.conf, the right file with a path from another folder (the same with the bare name settings.old.conf). Check says that this file does not contain the line, which is untrue, and I would have started to search again.",
+     "fix": "Say that it is the right file and that the path should be written from 06-finding, starting with server/ (or accept it)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of find_secret for an empty file",
+     "quote": "That file does not contain a line with DB_PASSWORD=.",
+     "what_happens": "An empty answer-secret.txt gets the same message; 'actual' is blank. The learner does not see that the file is empty.",
+     "fix": "Say that answer-secret.txt is empty."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of find_big when find was run inside server/",
+     "quote": "big-files.txt should list every file bigger than 1 MB under server/, one path per line.",
+     "what_happens": "The three right files are there, but without server/ in front. Only a comparison of the two lists shows it.",
+     "fix": "Say it: the right files, but the paths should start with server/."
+    }
+   ],
+   "commands": {
+    "ran": 24,
+    "worked": 24,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "find_big",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "find_secret",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "find_big",
+     "what": "find ./server -type f -size +1024k | sort > big-files.txt; also with the full path, with -size +1000000c, and with du -a -t 1M",
+     "accepted": true,
+     "message": "Three big files, 6.5 MB between them, found without opening a single folder by hand."
+    },
+    {
+     "task": "find_secret",
+     "what": "find server -type f -exec grep -l \"^DB_PASSWORD=\" {} + > answer-secret.txt; also ./server/... and the full path",
+     "accepted": true,
+     "message": "Found it: an old settings file with a real password in plain text. ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "find_big",
+     "what": "find server -type f -size 1M > big-files.txt (no plus sign); also -size +500k, ls -lh lines instead of paths, du -sh",
+     "refused": true,
+     "message": "cache.bin is 900 KB: under 1 MB. find -size +1M means bigger than 1 MB.",
+     "helps": true
+    },
+    {
+     "task": "find_secret",
+     "what": "grep -rl DB_PASSWORD server > answer-secret.txt (without the =); also the whole grep line, the password itself, database.env",
+     "refused": true,
+     "message": "Your answer names 2 files, and only one of them holds a real password. Search for the exact text DB_PASSWORD=, with the equals sign.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "permissions",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Linux Command Line, chapter 9 (Permissions), and the permissions chapters of UNIX and Linux System Administration Handbook: accounts, groups, setgid folders, sudoers, setuid, sticky bit and ACLs are all here",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of make_executable",
+     "quote": "Everyone else may run it too, but only you may change it.",
+     "what_happens": "chmod 555 hello.sh passes, although then not even I may change the script.",
+     "fix": "Ask for w for the owner as well, and say so in the message."
+    },
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/07-permissions.md:294-420",
+     "quote": "**The rest is for a server of your own.** We ran it on a practice server",
+     "what_happens": "The longest step of the chapter can only be read, not done: four boxes in a row from another machine. It is honest and well explained, but I had to stop typing for a long time.",
+     "fix": "Nothing quick: the lab machine has no root. Leave it."
+    }
+   ],
+   "commands": {
+    "ran": 34,
+    "worked": 34,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "make_executable",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "private_key",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "make_executable",
+     "what": "chmod +x hello.sh; also chmod a+x and chmod u=rwx,go=rx",
+     "accepted": true,
+     "message": "./hello.sh runs now. One letter, x, made a text file a program."
+    },
+    {
+     "task": "private_key",
+     "what": "chmod go-rwx keys/deploy-key.pem keys; also chmod -R go= keys, u=rw,go= and chmod 600 keys/*",
+     "accepted": true,
+     "message": "600 on the key, 700 on the folder: ssh itself refuses keys that others can read."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "make_executable",
+     "what": "chmod 777 hello.sh; also chmod u+x, 775, 711, 700",
+     "refused": true,
+     "message": "hello.sh can now be changed by everyone (the last w). Only you should be able to change it; the others may only run it.",
+     "helps": true
+    },
+    {
+     "task": "private_key",
+     "what": "chmod 600 keys (the key's number on the folder); also only the key, only the folder, chmod -R 700 keys, 640 on the key",
+     "refused": true,
+     "message": "The keys folder has no x for you, so even you cannot reach the files inside it (try cat keys/deploy-key.pem). A folder you use needs r and x: 700 for a private one.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "loops",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Linux Command Line, chapters 27, 29, 31 and 33 (functions, while, case, for): the same tools, and here with a dry run, the quoting trap of the star and nullglob each shown by a run",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of daily_report",
+     "quote": "Other files in the folder do not count.",
+     "what_happens": "for f in \"$1\"/*.csv passes. The task says that other files do not count, but the check's folder has no other .csv file, so a script that would print a line for notes.csv or dishes.csv goes through.",
+     "fix": "Put one more .csv file with another name into the hidden folder, and say in the message which file does not belong there."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of rename_photos after cp instead of mv",
+     "quote": "The photos still have their camera names. One loop over the names that begin with IMG_ can change them all.",
+     "what_happens": "With cp the twelve new names are there too, next to the old ones. The message reads as if nothing had happened.",
+     "fix": "Say that both sets are there: cp makes a copy, mv renames."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "lab/setup/11.sh and the check message of rename_photos",
+     "quote": "bash /lab/setup/11.sh puts the twelve photos back as they were",
+     "what_happens": "Photos that a first attempt had moved out (sky-*.jpg in 11-loops) stay there after the reset. When I then made another mistake, Check still talked about the twelve photos in 11-loops and told me to bring them back.",
+     "fix": "The check should speak of photos that left only while photos/ really misses some."
+    }
+   ],
+   "commands": {
+    "ran": 25,
+    "worked": 25,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "rename_photos",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "daily_report",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "rename_photos",
+     "what": "cd photos, then basename and one mv in the loop; also seq -w 1 12, find | while read, sed on the name",
+     "accepted": true,
+     "message": "Twelve photos renamed by one loop. A hundred would take the same three lines."
+    },
+    {
+     "task": "daily_report",
+     "what": "find | sort | while read with grep -c and printf; also cd \"$1\" with basename and tail -n +2 | wc -l; also a function with awk",
+     "accepted": true,
+     "message": "Right for a folder it had never seen: one line per day, headers not counted."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "rename_photos",
+     "what": "only the front cut (sky-0001.JPG); also the folder forgotten in the new name, the $ forgotten (sky-n.jpg), ${f#IMG_}, cp",
+     "refused": true,
+     "message": "The number is right, but the ending is still the camera's: .JPG should become .jpg.",
+     "helps": true
+    },
+    {
+     "task": "daily_report",
+     "what": "the header counted; also \"$1/captures-*.csv\" in one pair of quotes, captures/ by name, wc without <",
+     "refused": true,
+     "message": "Each count is one too high: the header line is not a capture.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "services",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "UNIX and Linux System Administration Handbook, chapters 2 and 4 (booting and systemd, cron), and DigitalOcean's 'Understanding systemd units'. A start script beside its unit, line by line, is clearer than either",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of cron_lines, against chapters/14-services.md:388-389",
+     "quote": "And end the last line with Enter: cron does not accept an unfinished last line.",
+     "what_happens": "A crontab whose last line has no Enter passes with 'Three schedules cron will understand'. The lesson has just said that cron does not accept it, and it is true: crontab refuses to install such a file.",
+     "fix": "Notice the missing Enter and say so."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of unit_file for ExecStart=... 8080 >> /var/log/tara.log 2>&1",
+     "quote": "Give both the program and the script with their full paths, as in the task's table.",
+     "what_happens": "Both full paths are there. What is wrong is the >>, which I took over from the old start script. The message sends me to the wrong place.",
+     "fix": "Name the >>: no shell reads ExecStart, and the output goes into the journal anyway."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "unit_file",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cron_lines",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "unit_file",
+     "what": "the sections in another order, Restart=always, Environment=\"APP_ENV=production\", comments with ; and #; also spaces round the =, Type, Group, RestartSec, ExecStart over two lines with a backslash",
+     "accepted": true,
+     "message": "A unit systemd would accept: who, where, how, restart on failure, and start at boot."
+    },
+    {
+     "task": "cron_lines",
+     "what": "tabs, 02 for the hour, mon, 0-59/5, a log behind the command, a PATH= line, /usr/bin/bash in front, twelve minutes as a list",
+     "accepted": true,
+     "message": "Three schedules cron will understand: daily, weekly and every five minutes."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "unit_file",
+     "what": "ExecStart=python3 server.py 8080; also User= under [Unit], a comment behind a value, Execstart, APP_ENV= as a key, no Restart, no After, User=root, the port forgotten",
+     "refused": true,
+     "message": "ExecStart= is there, but not with the value the task asks for: the command, with full paths and the port. Give both the program and the script with their full paths, as in the task's table.",
+     "helps": true
+    },
+    {
+     "task": "cron_lines",
+     "what": "9 0 * * 1 (minute and hour swapped); also 5 * * * *, two lines for one job, no path, a user name as in /etc/crontab, 02:30 as one word, Tuesday",
+     "refused": true,
+     "message": "/srv/tara/report.sh would run at the wrong times. The task: every Monday at 09:00, and at no other time. Minute comes first, then hour.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every task names the usual slips, and the check knows them: the message says what went wrong and why, in one sentence, almost every time. The lessons print what really happens, also the ugly parts (a broken pipe of names with spaces, a service that does not start).",
+ "weakest_thing": "One check refused right scripts: in the logs chapter a script may not write a small file for itself. A few messages are wrong for a neighbouring mistake (the right file with a path from another folder, cp instead of mv), and two checks let through what the lesson has just forbidden (other .csv files, a crontab without the last Enter).",
+ "world_class": "almost",
+ "why": "I solved all 13 tasks of the six chapters at the first try with nothing but the lesson. The examples are real, small and connected, and they go further than the usual beginner's course: setgid folders, a unit beside the script it replaces, a restore test for the backup. What keeps it from a plain yes is one check that refuses right scripts, and some messages that say the wrong thing; the teaching itself has no hole."
+}
