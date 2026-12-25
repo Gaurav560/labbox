@@ -242,7 +242,8 @@ cat /workspace/15-capstone/watchdog.log
 ```
 
 You are done when the app answers `ok` again and the log got **one** new line, not three. Then try it with a frozen app: the
-same block, with `pkill -STOP -f` in its first line. Press **Check**, which tries all of this, and also an app that cannot start.
+same block, with `pkill -STOP -f` in its first line. Press **Check**, which tries all of this, and also an app that answers with
+status 500 and one that cannot start.
 
 The usual slips, each one tried against the check:
 
@@ -251,6 +252,7 @@ The usual slips, each one tried against the check:
 - Only starting the app, without clearing the old copy away. For a stopped app that is enough. For a frozen one the new copy
   finds the port taken and stops, while the log says "restarted".
 - curl without a time limit. A frozen app then freezes the watchdog too.
+- curl without `-f`, and no look at the status code. An app that answers 500 to everybody then counts as healthy (chapter 13).
 - `>` instead of `>>`. Every restart wipes out the lines of the nights before.
 - The log line outside the "it is down" branch. Then the log grows every minute, on a healthy app too.
 :::

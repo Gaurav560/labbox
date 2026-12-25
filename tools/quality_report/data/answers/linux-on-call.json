@@ -1,0 +1,203 @@
+{
+ "lab": "linux-on-call",
+ "tasks": [
+  {
+   "chapter": "why-linux",
+   "task": "hidden_file",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "an answer saved in another folder, or under nearly the right name, was only told 'There is no answer-hidden.txt yet'; the message now names the place or the name. An empty file, the word twice (>>), the placeholder WORD and the file's name have their own sentence"
+  },
+  {
+   "chapter": "why-linux",
+   "task": "deep_file",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 12,
+   "repaired": true,
+   "note": "the likeliest slip (echo > answer-target.txt while standing in the deep folder) is now named with its place; half a name or another target of the plan is no longer sent back to search for the plan"
+  },
+  {
+   "chapter": "files",
+   "task": "tidy_folder",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 14,
+   "repaired": true,
+   "note": "all right ways pass. New reasons: folders called Invoices or invoice, beside downloads, one folder 'invoices photos', a file in place of a folder (one photo renamed by mv), files deleted for good, .tmp files moved into another folder"
+  },
+  {
+   "chapter": "files",
+   "task": "backup_copy",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 13,
+   "repaired": true,
+   "note": "accepted before: ln -s targets targets-backup, and hard links (cp -al): both lose the backup with the original. Refused now, with the reason. A moved folder is told how to come back without building the whole chapter again"
+  },
+  {
+   "chapter": "pipes",
+   "task": "errors_only",
+   "right_tried": 10,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: the right three lines without a last line end (saved in an editor), with an empty line behind, or in another order (sort). New reasons: build.sh without ./, a space between 2 and >"
+  },
+  {
+   "chapter": "pipes",
+   "task": "target_list",
+   "right_tried": 11,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "refused before: the right list with a space in front of each name (uniq -c, then awk). >> twice was told 'uniq only merges neighbours'; now it is told about >>"
+  },
+  {
+   "chapter": "processes",
+   "task": "stop_hog",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "all ten right scripts pass (killall -w, kill -0, SECONDS, ps with awk, TERM again in every try). KILL right behind TERM was told 'nobody asked them'; a syntax error, single quotes round $1 and an empty script had no reason"
+  },
+  {
+   "chapter": "processes",
+   "task": "run_background",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "all ten pass (setsid, trap '' HUP, exec, nice). ./ forgotten was told 'is it the id of slow-report.sh?', now it reads why the report did not start; & in front of the redirection and an empty report.pid have a reason"
+  },
+  {
+   "chapter": "02-disk-and-permissions",
+   "task": "free_disk",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "accepted before: debug.log renamed (or copied) beside an empty new one: the disk is as full as before. echo '' (1 byte) and truncate in the wrong folder (makes a new file) were told 'the biggest log is still full'"
+  },
+  {
+   "chapter": "02-disk-and-permissions",
+   "task": "fix_perms",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: chmod a=x and 311 (an x and no r: bash cannot run it). chmod 600 on the config folder and a removed secrets.env ended in 'The check could not finish: PermissionError'"
+  },
+  {
+   "chapter": "scripts",
+   "task": "check_file",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: [ -z \"$(cat FILE)\" ] calls a file with one blank line empty (new case). New reasons: -z on the name, >2 for >&2, single quotes, -e alone"
+  },
+  {
+   "chapter": "scripts",
+   "task": "safe_deploy",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: rm in front of the build (a failed build leaves no site at all), and a script that watches only the build and still says Deployed when cp fails, the very story of the chapter. The task text now says 'when a step fails'"
+  },
+  {
+   "chapter": "environment",
+   "task": "env_defaults",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "all right ways pass (:=, if -z, ${PORT-8080}, heredoc). New reasons: no braces, the names as text, a second line, $1 in place of the environment"
+  },
+  {
+   "chapter": "environment",
+   "task": "path_tool",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 12,
+   "repaired": true,
+   "note": "all right ways pass (without export, found by BASH_SOURCE, written out by echo, $PWD/bin). PATH=workspace/... (no / in front) was told that it 'works, but is not the first'; a self-loading env.sh ended in 'could not finish: TimeoutExpired'; alias, function, ; and a space for the colon, path= and misspelt folders have a reason"
+  },
+  {
+   "chapter": "networking",
+   "task": "health_check",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "accepted before: --max-time 1 and 0.5, although the task gives an answer 3 seconds (new case: a service that answers after 1.5 seconds). New reasons: no $1, small letters, the body printed too"
+  },
+  {
+   "chapter": "networking",
+   "task": "fetch_tonight",
+   "right_tried": 9,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "refused before: a right file after a first try over tonight.json, with the untrue 'This is a copy of tonight.json'. New reasons: >> twice, something behind the JSON, curl -v, only a part of the plan"
+  },
+  {
+   "chapter": "capstone",
+   "task": "capstone_fix",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "verdicts were right. A port changed in app.env was told 'the app stops right after its start', which is untrue: it listens on another port"
+  },
+  {
+   "chapter": "capstone",
+   "task": "capstone_watch",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: curl without -f (an app that answers 500 is left alone; new test with a sick app) and python3 server.py in place of app/start.sh. Two lines in the lesson say what is tried"
+  }
+ ]
+}

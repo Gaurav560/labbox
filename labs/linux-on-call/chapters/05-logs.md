@@ -237,8 +237,8 @@ cd /workspace/05-logs
 bash count_5xx.sh access.log
 ```
 
-The check runs it on two logs it has never seen, so use `"$1"`, not `access.log`. Press **Check**. On this
-afternoon's log the answer is 60 (21 + 20 + 19, from the worked example below).
+The check runs it on three logs it has never seen, so use `"$1"`, not `access.log`. In one of them nothing failed, and there the
+answer is 0. Press **Check**. On this afternoon's log the answer is 60 (21 + 20 + 19, from the worked example below).
 
 One line under the comments is enough, and you have both pieces for it: a condition on a field, from the step about `awk` (it also
 says how to join two conditions), and the tool that counts lines, from chapter 3.

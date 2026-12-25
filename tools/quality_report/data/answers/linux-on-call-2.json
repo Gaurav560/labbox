@@ -1,0 +1,148 @@
+{
+ "lab": "linux-on-call",
+ "tasks": [
+  {
+   "chapter": "reading-files",
+   "task": "count_observations",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "verdicts were right. The number twice (>>), a sum written as text and a misspelt file name have their own sentence now"
+  },
+  {
+   "chapter": "reading-files",
+   "task": "last_lines",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "verdicts were right. The right 20 lines in reverse order (tac) or with cat -n numbers were told 'not the last 20 of app.log', which was untrue; tail -n +20 has a reason"
+  },
+  {
+   "chapter": "01-reading-logs",
+   "task": "count_5xx",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 10,
+   "repaired": true,
+   "note": "accepted before: an awk counter without + 0, which prints nothing for a log without failures (new case, announced in the lesson). Off by one (> 500, < 599), only 500, 4xx too and grep on the whole line are named; the wrong field was told 'it reads access.log by name', which was untrue"
+  },
+  {
+   "chapter": "01-reading-logs",
+   "task": "top_ips",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: the addresses with the most FAILED requests, because in the check's logs the busiest also failed most (one of them hardly fails now). One line, no head, only two and another field have a reason"
+  },
+  {
+   "chapter": "01-reading-logs",
+   "task": "slowest",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "verdicts were right. No key, cut lines and a wrong number of lines have a reason"
+  },
+  {
+   "chapter": "finding",
+   "task": "find_big",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "verdicts were right. The message now says what is missing, or that only names, sizes or one line are there"
+  },
+  {
+   "chapter": "finding",
+   "task": "find_secret",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "verdicts were right. A folder, or a path with a slip in it, was told 'that file does not contain the line'; both are named now"
+  },
+  {
+   "chapter": "permissions",
+   "task": "make_executable",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "verdicts were right. chmod 111 was told 'You can run hello.sh now', which is untrue: without r bash cannot read it"
+  },
+  {
+   "chapter": "permissions",
+   "task": "private_key",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "verdicts were right. 400, 700 and 500 were answered with 'Close.'; the missing w and the x too many are named, and a key that was moved out is found"
+  },
+  {
+   "chapter": "loops",
+   "task": "rename_photos",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "verdicts were right. SKY-0001.jpg was told that its ending is wrong, which was untrue; a missing hyphen and numbers without zeros are named"
+  },
+  {
+   "chapter": "loops",
+   "task": "daily_report",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: a day without captures left out (awk counts per file), and a folder name without quotes (new second folder with a space in its name; both announced in the lesson). A total line, the days written into the script and number before date have a reason"
+  },
+  {
+   "chapter": "services",
+   "task": "unit_file",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: a second User= line below the right one (systemd takes the last). Port 80 was told 'the port is missing', a command in quotes 'give the full paths'; both have the true reason now"
+  },
+  {
+   "chapter": "services",
+   "task": "cron_lines",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "verdicts were right. The field that cron cannot read is named with its range; six fields, 02:30 as one word, Monday in full, three jobs on one line and another folder have their own reason"
+  }
+ ]
+}

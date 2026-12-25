@@ -1,0 +1,115 @@
+{
+ "lab": "mcp-servers",
+ "tasks": [
+  {
+   "chapter": "structured-results",
+   "task": "output_schema",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: resolved incidents counted as open (only checkout was asked, which has none)"
+  },
+  {
+   "chapter": "structured-results",
+   "task": "optional_fields",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the best severity in place of the worst (only services with one incident were asked)"
+  },
+  {
+   "chapter": "pagination",
+   "task": "cursor_pages",
+   "right_tried": 4,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "refused before: two right answers whose last page says 'Every resolved incident of checkout has been shown.' or 'No older incidents.'; 'call it with just the service' after a wrong cursor would have been refused next. Accepted before: pages of five, and a cursor with a place beyond the end (checkout:500). The check now also changes the learner's own cursor (announced in the lesson)"
+  },
+  {
+   "chapter": "pagination",
+   "task": "token_budget",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a fixed number of 40 entries although more fit, and INC-2041's address in the note of every incident (new case INC-2038)"
+  },
+  {
+   "chapter": "deprecated",
+   "task": "summarise_logs",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: key events without a word about the missing summary, content() called twice (two paid requests for one summary), and the unused request context as a parameter"
+  },
+  {
+   "chapter": "deprecated",
+   "task": "no_roots",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the list of files unsorted, another wording for a name outside the folder (it tells a stranger which defence stopped them), and the unused request context as a parameter"
+  },
+  {
+   "chapter": "testing",
+   "task": "own_tests",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: tests that forget the label of search_incidents, that read isError and assert nothing, or that never look at the error (a fourth Maven run with these halves broken, announced in the lesson). A test that asked for checkout's version or asked before the call got a message about something else. The tests may stand in a class of their own, be nested or parameterized"
+  },
+  {
+   "chapter": "testing",
+   "task": "bug_caught",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "verdicts and messages were right: labels only printed, only asked whether there are labels, the wrong hint, a name that finds no tool, assertThat with nothing behind it"
+  },
+  {
+   "chapter": "lock-the-door",
+   "task": "origin_check",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "verdicts and messages were right"
+  },
+  {
+   "chapter": "lock-the-door",
+   "task": "api_key",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a refusal that contains the real key, and a challenge without its realm. Two more wrong headers are sent: a letter in front of the key, and the right key behind the word Basic"
+  }
+ ]
+}

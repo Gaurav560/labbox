@@ -1,0 +1,203 @@
+{
+ "lab": "mcp-servers",
+ "tasks": [
+  {
+   "chapter": "on-the-wire",
+   "task": "server_on",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the transport STATELESS (no session, which the chapter then takes apart) and instructions of one word"
+  },
+  {
+   "chapter": "on-the-wire",
+   "task": "first_tool",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: the incidents worst last, null and an exception when nothing is open, and checkout's incidents for every service. A List<String> (JSON on one line), another name for the parameter and a second required parameter have their own reason"
+  },
+  {
+   "chapter": "tool-errors",
+   "task": "helpful_errors",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: one text for a bad from and a bad to ('from and to must be ...'), and one single day refused as if it were reversed (new case, announced in the lesson)"
+  },
+  {
+   "chapter": "tool-errors",
+   "task": "close_matches",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the same three ids for everybody (the first three of the store), all ids, and a real id answered with its title only (new case INC-2031)"
+  },
+  {
+   "chapter": "honest-writes",
+   "task": "idempotent_ack",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: read tools that keep the cautious default destructive=true. Kabir, Ravi, INC-2043 and the resolved incident were tested well already. Another name for a parameter was told 'acknowledging should mark it'"
+  },
+  {
+   "chapter": "honest-writes",
+   "task": "destructive_rollback",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a reason that never reaches the deploy log. A blank reason answered with a normal result was told 'the rollback went through', which was untrue; a rollback in front of the question for the reason is named now"
+  },
+  {
+   "chapter": "prompts",
+   "task": "postmortem_prompt",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "all wrong answers were refused. AUDIENCES.contains(null) throws in Java and ended in 'the check stopped with McpError ... Cause: null'; it has a true reason now"
+  },
+  {
+   "chapter": "prompts",
+   "task": "completions",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: ids in the store's order, and only open incidents, because INC-204 alone was typed (new case INC-20 without a service)"
+  },
+  {
+   "chapter": "elicitation",
+   "task": "confirm_rollback",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a no answered as an error, silence answered as a normal result, Java's words behind one's own, and a form with one more field. Acting without a yes was refused in every variant already"
+  },
+  {
+   "chapter": "elicitation",
+   "task": "url_approval",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: an answer that names the open request and does not say that nothing was changed yet. The opened page taken for an approval, an approval used twice, used early or for another change were all refused already"
+  },
+  {
+   "chapter": "stdio",
+   "task": "clean_stdout",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the settings written into application.properties, where they switch off the HTTP server too. An unknown value (web-application-type=off) had no reason in the message; now the log file is quoted. logging.pattern.console= (Spring AI's own documentation) passes, rightly"
+  },
+  {
+   "chapter": "stdio",
+   "task": "host_config",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "verdicts were right (four ways with -D, another order, the folder in the profile). A comma too many was called a missing one"
+  },
+  {
+   "chapter": "client",
+   "task": "client_filter",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "verdicts were right. A filter the wrong way round was told 'the assistant could not start Opsdesk', which was untrue"
+  },
+  {
+   "chapter": "client",
+   "task": "assistant_answer",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the engineer's question never sent, and the whole ChatResponse as text in place of the final words"
+  },
+  {
+   "chapter": "stateless",
+   "task": "modern_on",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "verdicts were right, a rollback_deploy brought back without its question included"
+  },
+  {
+   "chapter": "stateless",
+   "task": "discovery_cache",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: one hour for the lists, where the table says 5 minutes. The hints are compared exactly now"
+  },
+  {
+   "chapter": "whole-team",
+   "task": "secure_client",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "verdicts and messages were right (key in a file, key as a default, old filter type, acceptAll, no Bearer)"
+  },
+  {
+   "chapter": "whole-team",
+   "task": "cite_sources",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the name noted and the tool never run, the name noted after the tool (an error of Opsdesk leaves no source; new case INC-1234, announced in the lesson), and no blank line"
+  }
+ ]
+}

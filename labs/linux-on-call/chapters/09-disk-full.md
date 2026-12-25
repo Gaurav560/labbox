@@ -217,8 +217,11 @@ is up and holds the log open. Do it the way that is right there.)
 
 `ls -l /workspace/09-disk-full/server/var/log/app` should show `debug.log` at 0 bytes. Press **Check**.
 
-The usual slip, tried against the check: `rm` on the log. Check answers that it is gone, that the real app would still have
-it open (so the space would not come back until a restart), and tells you how to put an empty one back with `touch`.
+The usual slips, each one tried against the check:
+
+- `rm` on the log. Check answers that it is gone, that the real app would still have it open (so the space would not come back
+  until a restart), and tells you how to put an empty one back with `touch`.
+- A copy beside it first, `debug.log.old`, to be safe. The copy takes the same space on the same disk, so nothing was won.
 :::
 
 :::step{type=example title="Worked example: from symptom to root cause"}

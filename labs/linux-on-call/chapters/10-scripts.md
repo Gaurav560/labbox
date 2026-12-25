@@ -433,7 +433,8 @@ the script's exit code tells whoever ran it that something went wrong.
 :::step{type=task task=safe_deploy title="Your turn: a deploy that stops" file="10-scripts/deploy.sh" line="4"}
 Fix `deploy.sh` in `/workspace/10-scripts`:
 
-1. When the build fails, it must **stop** before copying anything, and end with a failure code.
+1. When a step fails, it must **stop** right there, and end with a failure code. Above all the build: when that fails, nothing
+   may be deleted or copied, so that visitors still find the old site.
 2. When `TARGET` is not set, **or is set but empty**, it must **refuse to run**: end with a failure code, and never reach
    the `rm`.
 3. A normal deploy, `TARGET=live bash deploy.sh`, must still work: the old site removed, the new one copied.

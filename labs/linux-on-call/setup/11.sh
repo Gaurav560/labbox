@@ -3,6 +3,7 @@
 . /lab/setup/common.sh
 fresh 11-loops
 rm -rf photos captures
+rm -f sky-* IMG_*  # what a first try has left beside the folder photos
 mkdir -p photos captures
 for n in 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012; do printf 'photo %s\n' "$n" > "photos/IMG_$n.JPG"; done
 python3 - <<'PY'

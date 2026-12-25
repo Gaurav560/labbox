@@ -305,7 +305,8 @@ bash report.sh captures
 ```
 
 For your own folder that should print six lines, the first `2026-11-17 212` and the last `2026-11-22 187`. The check runs it on
-a folder it makes itself. Press **Check**.
+two folders that it makes itself. One of them has a space in its name, and in one night nothing was recorded, so the number is
+0. Press **Check**.
 
 You have met every piece already: a pattern in a folder whose name comes from a variable (chapter 9: quotes around the
 variable, none around the `*`), cutting a name from both ends, `$(wc -l < file)`, and `$(( ))` for the header. The dates are

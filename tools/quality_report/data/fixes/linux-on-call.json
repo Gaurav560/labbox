@@ -921,6 +921,188 @@
    "was": "An empty answer file was called a wrong number. The way back after 'tail app.log > app.log' did not say that it also clears the answers of the chapter. Twenty right lines without the last Enter were called 'not the last 20'.",
    "now": "Each of the three has its own true sentence.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, backup_copy",
+   "was": "ln -s targets targets-backup passed as 'An exact copy', and so did hard links (cp -al): both lose the backup together with the original",
+   "now": "refused, with the reason and the way out; a moved folder (mv in place of cp) is told how to come back without building the chapter again",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, free_disk",
+   "was": "debug.log renamed or copied beside an empty new one passed: the disk is as full as before",
+   "now": "any copy of the big log under 09-disk-full is found and named. The lesson lists this slip. 'The biggest log is still full' for 1 byte (echo) and for truncate in the wrong folder has its own true sentence",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, fix_perms",
+   "was": "chmod a=x and 311 passed: an x and no r, so bash still cannot run the script. chmod 600 on the folder config and a removed secrets.env ended in 'The check could not finish: PermissionError'",
+   "now": "an r for the owner is asked for; a closed or missing folder and a missing file have a message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, check_file",
+   "was": "[ -z \"$(cat FILE)\" ] passed, although it calls a file with one blank line empty",
+   "now": "a file with one blank line is tried; reasons for -z on the name, >2, single quotes, -e alone",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, safe_deploy, chapters/10-scripts.md",
+   "was": "rm moved in front of the build passed (a failed build leaves no site), and a script that watches only the build passed although it says Deployed when cp fails, the story of the chapter",
+   "now": "the old site must survive a failed build, and a TARGET that cannot be written to must not end in Deployed. The first rule of the task now says 'when a step fails'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, health_check",
+   "was": "--max-time 1 and 0.5 passed, although the task gives an answer 3 seconds",
+   "now": "a service that answers 200 after 1.5 seconds must be UP; reasons for a missing $1, small letters and a printed body",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, capstone_watch, chapters/15-capstone.md",
+   "was": "curl without -f passed: an app that answers 500 to everybody was left alone. python3 server.py in place of app/start.sh passed",
+   "now": "a sick app (500) is tried, and app.pid must hold the id of the running app. The lesson says what Check tries and lists the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, errors_only",
+   "was": "the right three lines were refused when the last one had no line end (saved in an editor), with an empty line behind, or sorted, and the message was 'Not in it: .'",
+   "now": "accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, target_list",
+   "was": "the right list was refused when each name had a space in front (uniq -c, then awk)",
+   "now": "accepted; >> twice is no longer told that uniq only merges neighbours",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, fetch_tonight",
+   "was": "a right file was refused after a first try over tonight.json: 'This is a copy of tonight.json', which was untrue",
+   "now": "accepted; a first try over tonight.json gets its own sentence",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, capstone_fix",
+   "was": "a changed port in app.env was told 'the app stops right after its start', which is untrue",
+   "now": "the message says that the app runs on another port",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, path_tool",
+   "was": "PATH=workspace/12-environment/bin:... was told that it works and is not the first; an env.sh that loads itself ended in 'could not finish: TimeoutExpired'",
+   "now": "both have the true reason; so have an alias, a function, a wrong sign between folders, path= and a misspelt folder",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, hidden_file, deep_file, tidy_folder, backup_copy, errors_only, target_list, fetch_tonight (new helper missing())",
+   "was": "an answer saved in another folder, or under nearly the right name, was told 'There is no ... yet'",
+   "now": "the message names the folder or the name that it found; otherwise it says where such a file goes (pwd)",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, stop_hog, run_background",
+   "was": "KILL right behind TERM was told 'nobody asked them'; ./ forgotten was asked 'is it the id of slow-report.sh?'",
+   "now": "true reasons, with bash's or nohup's own words",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, rebuild()",
+   "was": "the way back (bash /lab/setup/NN.sh) did not say that it also clears what was done in the chapter",
+   "now": "it says so, for every chapter",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, count_5xx, chapters/05-logs.md",
+   "was": "an awk counter without + 0 passed: for a log in which nothing failed it prints nothing",
+   "now": "a third log without failures is tried, and the lesson announces it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, top_ips (make_log)",
+   "was": "the addresses with the most FAILED requests passed, because in the check's logs the busiest also failed most",
+   "now": "one of the three busiest hardly ever fails now",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, daily_report, chapters/11-loops.md",
+   "was": "a script that leaves out a day without captures passed, and so did a folder name without quotes",
+   "now": "one file holds only its header, and a second folder has a space in its name. Both are announced in the lesson",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, unit_file",
+   "was": "a second User= line below the right one passed, and systemd takes the last",
+   "now": "the last value counts for keys with one value",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, find_secret",
+   "was": "a folder, and a path with a slip in it, were told 'That file does not contain a line with DB_PASSWORD='",
+   "now": "'That is a folder', 'There is no file with this path'",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, make_executable",
+   "was": "chmod 111 was told 'You can run hello.sh now'",
+   "now": "it says that bash cannot read the script",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, rename_photos",
+   "was": "SKY-0001.jpg was told that its ending is wrong",
+   "now": "capital letters, a missing hyphen and lost zeros have their own sentence",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, last_lines",
+   "was": "tac app.log | head -20 and cat -n were told 'not the last 20 of app.log'",
+   "now": "'the right 20 lines, but the other way round', 'a number in front'",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, log_tool",
+   "was": "awk '$4 >= 500' was told 'it reads access.log by name'",
+   "now": "only a script without $1 is told that; > 500, < 599, 4xx, grep on the whole line, pieces of lines and wrong counts of lines are named",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, unit_file, cron_lines",
+   "was": "port 80: 'the port is missing'; a command in quotes: 'give the full paths'; any field out of range: 'one of the five fields'; /srv/backup.sh: 'cron does not start in that folder'",
+   "now": "each has its true reason; the field is named with its range",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, private_key",
+   "was": "400, 700 and 500 were answered 'Close.'",
+   "now": "the missing w or the x too many is named; a key that was moved out is found",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -948,6 +1130,11 @@
    "where": "setup/03.sh",
    "what": "The setup that rebuilds the practice files also removes answer-observations.txt and recent.log.",
    "why": "Files of the image are not mine to change. The check's message now says it."
+  },
+  {
+   "where": "free_disk",
+   "what": "rm debug.log and touch debug.log, or sed -i, leave the same picture as truncate",
+   "why": "the check sees only the files; the lesson says why it matters on a real server"
   }
  ],
  "report_was_wrong": [
@@ -1013,5 +1200,17 @@
    "cmds": "112 commands of the six chapters; 8 differ from the lesson and none misleads: man and nano draw themselves to the width of the terminal, nano's file is typed by hand (I typed it in a real terminal, with less, tail -f, vi and the coloured ls), two random wind speeds, one archive size, 'bash: line 2:' in front of an error.",
    "answers_tried_by_hand": "Against the repaired checks, in a real machine: for every task whose check changed, at least one right answer of my own passed beside the given solution, for most of them two (among them scripts that keep a step in a file of their own, find with a list in a file and grep -oE, cd or timeout in front of a cron command). 35 wrong answers were refused with the message meant for them: empty answer files, app.log emptied by its own redirection, paths without server/, chmod 555 and 777, cp instead of mv, a lost $, *.csv, the header counted, a missing Enter, >> and & in ExecStart, a user's name in a crontab line and others."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ linux-on-call, 1 of 1 labs valid (strict)",
+  "test_lab": "all 15 chapters: starter fails every task, solution passes every task (✓ linux-on-call)",
+  "cmds": "scripts, 02-disk-and-permissions, capstone (and list B's 01-reading-logs, loops): 100 commands, 94% of the shown lines the same; the others are times, process ids and disk sizes",
+  "answers_tried_by_hand": "list A: 167 right answers (5 refused before, all pass now), 353 wrong ones (13 accepted before, all refused now), 121 messages that did not name the cause repaired. My own answers of every chapter went through check once."
+ },
+ "tests_round_4-2": {
+  "validate": "✓ linux-on-call, 1 of 1 labs valid (strict)",
+  "test_lab": "all 15 chapters: starter fails every task, solution passes every task (✓ linux-on-call)",
+  "cmds": "01-reading-logs and loops: see linux-on-call.json",
+  "answers_tried_by_hand": "list B, only what round 3 had not tried: 66 right answers (0 refused), 150 wrong ones (6 accepted before, all refused now), 60 messages repaired"
  }
 }
