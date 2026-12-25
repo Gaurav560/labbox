@@ -37,6 +37,9 @@ class Ch25Check {
         AUTH.stop();
     }
 
+    /** Words for the coupon question. */
+    static final java.util.regex.Pattern COUPONS = java.util.regex.Pattern.compile("(?i)coupon|voucher|promo|discount");
+
     @Autowired
     InMemorySyncToolRepository tools;
 
@@ -62,7 +65,14 @@ class Ch25Check {
                         + "below, two spaces to the right.");
                 return;
             } catch (Exception e) {
-                R.fail("golden_set", "evals/golden.yaml is not valid YAML (a question with a colon in it needs quotes around it): " + e.getMessage());
+                String said = String.valueOf(e.getMessage()), text;
+                try (var in = ToolEval.class.getResourceAsStream("/evals/golden.yaml")) {
+                    text = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                }
+                String why = said.contains("TAB") ? "in front of a line YAML takes spaces only, never a tab"
+                        : text.lines().noneMatch(l -> l.strip().startsWith("- ")) ? "each case starts with a minus sign and a space: - question: ..."
+                        : "a question with a colon in it needs quotes around it";
+                R.fail("golden_set", "evals/golden.yaml is not valid YAML (" + why + "): " + said);
                 return;
             }
             var all = byName();
@@ -85,12 +95,33 @@ class Ch25Check {
                         cases.size() + " cases, " + used.size() + " tools");
                 return;
             }
-            String forgotten = cases.stream().noneMatch(c -> c.tools().contains("incident_history"))
-                    ? "the question about November (or another one about incidents before December), which expects incident_history"
-                    : cases.stream().noneMatch(c -> c.question().toLowerCase().contains("coupon") && "CHECKOUT".equalsIgnoreCase(String.valueOf(c.args().get("service"))))
-                    ? "the question about the coupons, which expects service: CHECKOUT"
-                    : cases.stream().noneMatch(c -> FILES.get(1).equals(c.args().get("name")))
-                    ? "the question about card gateway timeouts, which expects name: " + FILES.get(1) : null;
+            var both = cases.stream().filter(c -> c.tools().contains("incidents_between") && c.question().toLowerCase().matches("(?s).*\\b(nov|november|october|september)\\b.*")).findFirst();
+            if (both.isPresent()) {
+                R.fail("golden_set", "the case \"" + both.get().question() + "\" accepts incidents_between, and that tool has nothing before 1 December. This is the wrong pick that "
+                        + "the chapter is about: with it on the list, the case passes before and after, and you cannot see whether the better description helps.",
+                        "tool: incident_history", "tool: " + both.get().tools());
+                return;
+            }
+            var coupons = cases.stream().filter(c -> COUPONS.matcher(c.question()).find()).toList();
+            var gateway = cases.stream().filter(c -> c.tools().contains("runbook_file") && c.question().toLowerCase().matches("(?s).*(gateway|card|time.?out).*")).toList();
+            String forgotten = null;
+            if (cases.stream().noneMatch(c -> c.tools().contains("incident_history"))) {
+                forgotten = "the question about November (or another one about incidents before December), which expects incident_history";
+            } else if (coupons.stream().noneMatch(c -> "CHECKOUT".equalsIgnoreCase(String.valueOf(c.args().get("service"))))) {
+                if (!coupons.isEmpty()) {
+                    R.fail("golden_set", "the case \"" + coupons.get(0).question() + "\" cannot show what it is for. The model looked in the wrong service here, and coupons are checkout's (INC-2043): "
+                            + "only an expected service: CHECKOUT finds that out.", "args: {service: CHECKOUT}", coupons.get(0).args().isEmpty() ? "no args" : "args: " + coupons.get(0).args());
+                    return;
+                }
+                forgotten = "the question about the coupons, which expects service: CHECKOUT";
+            } else if (cases.stream().noneMatch(c -> FILES.get(1).equals(c.args().get("name")))) {
+                if (!gateway.isEmpty()) {
+                    R.fail("golden_set", "the case \"" + gateway.get(0).question() + "\" cannot show whether the model finds the right file. The folder runbooks has one about card gateway timeouts: "
+                            + "expect its name.", "args: {name: " + FILES.get(1) + "}", gateway.get(0).args().isEmpty() ? "no args" : "args: " + gateway.get(0).args());
+                    return;
+                }
+                forgotten = "the question about card gateway timeouts, which expects name: " + FILES.get(1);
+            }
             if (forgotten != null) {
                 R.fail("golden_set", "your cases are sound, and one that the second half of the chapter works on is still missing: " + forgotten + ". Without it, your "
                         + "second run cannot show whether the better description helps.");
@@ -126,14 +157,38 @@ class Ch25Check {
         return null;
     }
 
+    /** The services whose entries in the text hold this word: the one in the same sentence, or else the nearest name before the word. */
+    static List<String> services(String text, String word) {
+        var found = new java.util.ArrayList<String>();
+        for (String part : text.split("[;.\\n()]")) {
+            var here = SERVICES.stream().filter(part::contains).toList();
+            if (part.contains(word) && here.size() == 1) found.add(here.get(0));
+        }
+        for (int at = text.indexOf(word); found.isEmpty() && at >= 0; at = text.indexOf(word, at + 1)) {
+            int end = at;
+            SERVICES.stream().filter(s -> text.lastIndexOf(s, end) >= 0).max(java.util.Comparator.comparingInt(s -> text.lastIndexOf(s, end))).ifPresent(found::add);
+        }
+        return found;
+    }
+
     @Test
     void betterTools() {
         R.task("better_tools", () -> {
             var all = byName();
+            for (String name : List.of("incidents_between", "search_incidents", "runbook_file")) {
+                if (!all.containsKey(name)) {
+                    R.fail("better_tools", "there is no tool " + name + " any more. Change only the descriptions: clients and your golden set know the tools by their names.", name,
+                            String.join(", ", all.keySet().stream().sorted().toList()));
+                    return;
+                }
+            }
             String between = all.get("incidents_between").description();
             if (!between.contains("incident_history") || !DECEMBER.matcher(between).find()) {
-                R.fail("better_tools", "incidents_between should say from which day on it has incidents (1 December), and name the tool that has the older ones "
-                        + "(incident_history): the model sent \"incidents in November\" to it, and found none.", "... since 1 December ... incident_history ...", between);
+                boolean tool = between.contains("incident_history"), day = DECEMBER.matcher(between).find();
+                R.fail("better_tools", (tool ? "incidents_between names the tool for older incidents. The day from which on it has incidents itself is missing, or it is another one: it is 1 December."
+                        : day ? "incidents_between says from which day on it has incidents, and does not name the tool that has the older ones: that is incident_history."
+                        : "incidents_between should say from which day on it has incidents (1 December), and name the tool that has the older ones (incident_history).")
+                        + " The model sent \"incidents in November\" to it, and found none.", "... since 1 December ... incident_history ...", between);
                 return;
             }
             String covers = String.valueOf(parameters(all.get("search_incidents")).get("service").get("description"));
@@ -146,11 +201,31 @@ class Ch25Check {
                         + ".", "every service, with what it covers", covers);
                 return;
             }
+            for (var w : Map.of("COUPON", "CHECKOUT", "SETTLEMENT", "PAYMENTS_API").entrySet()) {
+                var given = services(flat, w.getKey());
+                if (!given.isEmpty() && !given.contains(w.getValue())) {
+                    String at = given.get(0);
+                    R.fail("better_tools", "the text of the parameter service gives the " + w.getKey().toLowerCase() + "s to " + at.toLowerCase().replace('_', '-') + ". They belong to "
+                            + w.getValue().toLowerCase().replace('_', '-') + ": the lesson's table says what each service does. The model believes every word of this text.",
+                            w.getValue().toLowerCase().replace('_', '-') + ": ... " + w.getKey().toLowerCase() + "s ...", covers);
+                    return;
+                }
+            }
             String files = all.get("runbook_file").description();
             var unnamed = FILES.stream().filter(f -> !files.contains(f)).toList();
             if (!unnamed.isEmpty()) {
                 R.fail("better_tools", "the description of runbook_file should name every file in the folder runbooks and say what it is about: the model cannot "
                         + "guess names. Not in it yet: " + String.join(", ", unnamed) + ".", "every file name, with its subject", files);
+                return;
+            }
+            String around = files.toLowerCase();
+            for (String f : FILES) around = around.replace(f, " ");
+            var silent = new java.util.ArrayList<String>();
+            if (!around.matches("(?s).*(card|gateway|time.?out|checkout|does not answer).*")) silent.add(FILES.get(1));
+            if (!around.matches("(?s).*(settle|batch|payout|stuck|hang|payments).*")) silent.add(FILES.get(0));
+            if (!silent.isEmpty()) {
+                R.fail("better_tools", "runbook_file names both files, and not yet what is in " + String.join(" and ", silent) + ". A few words are enough: the first line of the file says it.",
+                        "every file name, with its subject", files);
                 return;
             }
             R.pass("better_tools", "The three descriptions now carry what the model was missing: the days incidents_between covers, what each "

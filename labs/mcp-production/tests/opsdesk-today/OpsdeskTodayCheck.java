@@ -14,7 +14,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import com.opsdesk.ApiKeyFilter;
+import com.opsdesk.Incident;
 import com.opsdesk.IncidentStore;
+import com.opsdesk.OverviewResource;
 import tools.jackson.databind.JsonNode;
 
 /** Chapter 1: the desk overview resource, and a clean start on the 2026 protocol. */
@@ -23,6 +25,8 @@ class OpsdeskTodayCheck {
 
     static final int PORT = Ports.free();
     static final String URI = "opsdesk://overview";
+    static final java.util.List<String> TOOLS = java.util.List.of("acknowledge_incident", "error_rate_chart", "export_logs", "get_incident", "incident_history", "incident_timeline",
+            "incidents_between", "runbook_file", "search_incidents", "service_status", "summarise_incident");
 
     @DynamicPropertySource
     static void door(DynamicPropertyRegistry r) {
@@ -33,11 +37,19 @@ class OpsdeskTodayCheck {
     @Autowired
     IncidentStore incidents;
 
+    @Autowired
+    OverviewResource overview;
+
     @Test
     void deskOverview() {
         R.task("desk_overview", () -> {
             var m = new Modern(PORT);
             var read = m.call("resources/read", Map.of("uri", URI), URI);
+            if (read.error().has("code") && read.error().path("code").asInt() != -32602) {
+                R.fail("desk_overview", "the resource is there, but reading it ended with an error, because your method threw an exception" + thrown() + ". Think of a service "
+                        + "with no open incidents: its list is empty, and an empty list has no first element.", "the overview table", read.error().path("message").asString("an error"));
+                return;
+            }
             if (read.error().has("code")) {
                 R.fail("desk_overview", "there is no resource at " + URI + " yet. Add an @McpResource with that uri to OverviewResource.",
                         "the overview table", read.error().toString());
@@ -68,7 +80,7 @@ class OpsdeskTodayCheck {
                 }
             }
             if (r.path("ttlMs").asLong() != 60_000 || !"public".equals(r.path("cacheScope").asString())) {
-                R.fail("desk_overview", "the overview is the same for everyone and may be a minute old: ttlMs = 60000, cacheScope PUBLIC.",
+                R.fail("desk_overview", "the overview is the same for everyone and may be a minute old: ttlMs = 60000 (the hint counts in milliseconds), cacheScope PUBLIC.",
                         "ttlMs 60000, public", "ttlMs " + r.path("ttlMs") + ", " + r.path("cacheScope"));
                 return;
             }
@@ -86,9 +98,58 @@ class OpsdeskTodayCheck {
                         "one sentence about the overview", description.isEmpty() ? "(nothing)" : description);
                 return;
             }
+            // The data changes while Opsdesk runs, and so must the table: one more incident, and a second look.
+            var more = new Incident("INC-2051", "storefront", "SEV1", "OPEN", "Shop pages answer with an error", "platform", "2026-12-03T11:30");
+            var list = data();
+            if (list != null) {
+                list.add(more);
+                try {
+                    String now = m.call("resources/read", Map.of("uri", URI), URI).result().path("contents").path(0).path("text").asString("");
+                    String row = "| storefront | 1 | SEV1 INC-2051 |";
+                    if (now.lines().map(OpsdeskTodayCheck::cells).noneMatch(cells(row)::equals)) {
+                        R.fail("desk_overview", "the table is right for the incidents of this morning. Then Check opened one more, INC-2051 for storefront, and read the resource again: your table "
+                                + "did not change. Build it from incidents at every call. Rows that are written down, or kept from the first call, show yesterday's desk.", row,
+                                now.lines().filter(l -> cells(l).startsWith("storefront |")).findFirst().orElse("(no row for storefront)").strip());
+                        return;
+                    }
+                } finally {
+                    list.remove(more);
+                }
+            }
             R.pass("desk_overview", "opsdesk://overview gives one row per service (" + IncidentStore.SERVICES.size()
                     + "), with the right counts and worst incidents, public for a minute.");
         });
+    }
+
+    /** The list of incidents inside the store, so that the check can open one more; null when the store looks different. */
+    @SuppressWarnings("unchecked")
+    java.util.List<Incident> data() {
+        try {
+            var f = IncidentStore.class.getDeclaredField("incidents");
+            f.setAccessible(true);
+            return (java.util.List<Incident>) f.get(incidents);
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            return null;
+        }
+    }
+
+    /** What the learner's method throws and where, like " (IndexOutOfBoundsException: Index 0 out of bounds for length 0, OverviewResource.java line 25)". */
+    String thrown() {
+        for (var method : overview.getClass().getDeclaredMethods()) {
+            if (method.isAnnotationPresent(org.springframework.ai.mcp.annotation.McpResource.class) && method.getParameterCount() == 0) {
+                try {
+                    method.setAccessible(true);
+                    method.invoke(overview);
+                } catch (java.lang.reflect.InvocationTargetException e) {
+                    var cause = e.getCause();
+                    var line = java.util.Arrays.stream(cause.getStackTrace()).filter(x -> x.getClassName().startsWith(OverviewResource.class.getName())).findFirst();
+                    return " (" + cause.getClass().getSimpleName() + ": " + cause.getMessage() + line.map(x -> ", " + x.getFileName() + " line " + x.getLineNumber()).orElse("") + ")";
+                } catch (ReflectiveOperationException e) {
+                    return "";
+                }
+            }
+        }
+        return "";
     }
 
     /** The overview's entry in resources/list, which may come in pages. */
@@ -116,7 +177,7 @@ class OpsdeskTodayCheck {
         R.task("clean_start", () -> {
             String src = Files.readString(Path.of("src/main/java/com/opsdesk/IncidentTools.java"));
             String code = src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
-            String left = code.contains("rollbackDeploy(") || code.contains("rollback_deploy") ? "the method of rollback_deploy"
+            String left = code.contains("rollbackDeploy(") || code.contains("name = \"rollback_deploy\"") ? "the method of rollback_deploy"
                     : code.contains("askForApproval(") ? "the helper askForApproval"
                     : code.contains("McpSyncRequestContext") ? "the import of McpSyncRequestContext" : null;
             if (left != null) {
@@ -126,7 +187,7 @@ class OpsdeskTodayCheck {
             }
             var lines = src.lines().toList();
             for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).contains("McpSyncRequestContext") || lines.get(i).contains("rollback_deploy") || lines.get(i).contains("rollbackDeploy(")) {
+                if (lines.get(i).contains("McpSyncRequestContext") || lines.get(i).contains("task clean_start") || lines.get(i).contains("rollbackDeploy(") || lines.get(i).contains("askForApproval(")) {
                     R.fail("clean_start", "the old rollback can no longer run, but a comment still talks about it (IncidentTools.java, line " + (i + 1) + "): the TODO, or "
                             + "code that you commented out. Delete the comment too. The history keeps the old code.");
                     return;
@@ -136,10 +197,19 @@ class OpsdeskTodayCheck {
                 R.fail("clean_start", "RollbackConfirmation.java was only used by the old rollback_deploy: delete it too.");
                 return;
             }
+            for (String store : new String[] {"DeployStore.java", "ApprovalStore.java"}) {
+                if (!Files.exists(Path.of("src/main/java/com/opsdesk/" + store))) {
+                    R.fail("clean_start", store + " is gone. IncidentTools does not need it any more, but the new rollback of chapters 2 and 3 does: bring the file back. "
+                            + "Only RollbackConfirmation.java goes.");
+                    return;
+                }
+            }
             var names = new ArrayList<String>();
             for (JsonNode t : new Modern(PORT).call("tools/list").result().path("tools")) names.add(t.path("name").asString());
-            if (!names.contains("search_incidents") || !names.contains("acknowledge_incident")) {
-                R.fail("clean_start", "delete only the old rollback: the other tools must stay.", "search_incidents, acknowledge_incident, ...", names.toString());
+            var gone = TOOLS.stream().filter(t -> !names.contains(t)).toList();
+            if (!gone.isEmpty()) {
+                R.fail("clean_start", "delete only the old rollback. The list of tools had eleven names before, and now " + String.join(" and ", gone) + (gone.size() == 1 ? " is" : " are") + " missing.",
+                        String.join(", ", TOOLS), String.join(", ", names));
                 return;
             }
             if (emptyKeyLetsIn()) {

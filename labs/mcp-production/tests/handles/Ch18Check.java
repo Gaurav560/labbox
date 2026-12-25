@@ -120,6 +120,10 @@ class Ch18Check {
                 }
                 handles.add(handle(text));
             }
+            if (!deploys.current("storefront").equals("v302")) {
+                R.fail("draft_handle", "a draft must change nothing, but storefront was rolled back.", "v302", deploys.current("storefront"));
+                return;
+            }
             if (signs != null || ordinaryBase64()) {
                 R.fail("draft_handle", "this is ordinary base64, which also uses the signs + and /. In a web address or a script they mean something else, "
                         + "so the handle breaks there. Base64url uses - and _ instead: Base64.getUrlEncoder().", "only letters, digits, - and _",
@@ -135,10 +139,6 @@ class Ch18Check {
                         + "script they get lost, and then nobody finds the draft.", "rb_ and 22 characters, without =", handles.get(0) + "==");
                 return;
             }
-            if (!deploys.current("storefront").equals("v302")) {
-                R.fail("draft_handle", "a draft must change nothing, but storefront was rolled back.", "v302", deploys.current("storefront"));
-                return;
-            }
             if (new HashSet<>(handles).size() != 3) {
                 R.fail("draft_handle", "three drafts must get three different handles. Take new random bytes for each draft.",
                         "three different handles", handles.toString());
@@ -147,6 +147,15 @@ class Ch18Check {
             if (handles.stream().anyMatch(h -> !h.matches("rb_[A-Za-z0-9_-]{22,}"))) {
                 R.fail("draft_handle", "handles must be unguessable: \"rb_\" and 16 random bytes from a SecureRandom, base64url without padding "
                         + "(22 characters). A counter (rb-1, rb-2) lets anyone use someone else's draft.", "rb_ and 22 random characters", handles.toString());
+                return;
+            }
+            if (handles.stream().anyMatch(h -> h.length() != 25)) {
+                String h = handles.stream().filter(x -> x.length() != 25).findFirst().orElseThrow(), code = h.substring(3);
+                String what = code.matches("[0-9a-f]{32}") ? "these are the 16 bytes in hexadecimal, 32 characters. "
+                        : code.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}") ? "a UUID is safe, too, and it has 36 characters. "
+                        : "this handle has " + code.length() + " characters after rb_. ";
+                R.fail("draft_handle", what + "Opsdesk's handles are 16 random bytes in base64url without padding, 22 characters: shorter for people and models that repeat them.",
+                        "rb_ and 22 characters", h);
                 return;
             }
             if (alike(handles.get(0), handles.get(1)) || alike(handles.get(1), handles.get(2))) {
@@ -174,53 +183,117 @@ class Ch18Check {
                         "valid until about " + asked.plusSeconds(5).truncatedTo(java.time.temporal.ChronoUnit.SECONDS), first);
                 return;
             }
-            String remark = Pattern.compile("T\\d\\d:\\d\\d:\\d\\d\\.\\d").matcher(first).find()
-                    ? " One small thing: the time still has parts of a second. truncatedTo(ChronoUnit.SECONDS) makes it easier to read." : "";
-            R.pass("draft_handle", "Three drafts, three unguessable handles (like " + handles.get(0) + "), each with an expiry; storefront still runs v302."
-                    + remark);
+            var kept = drafts.find(handles.get(0)).orElse(null);
+            if (kept == null) {
+                R.fail("draft_handle", "the answer names the draft " + handles.get(0) + ", and nobody can find it: the draft was not saved under this handle (drafts.save).",
+                        "a draft in the store", "nothing under " + handles.get(0));
+                return;
+            }
+            if (kept.expiresAt().isBefore(from) || kept.expiresAt().isAfter(to)) {
+                R.fail("draft_handle", "the answer says when the draft ends, but the draft itself does not know it: its expiresAt in the store is another time. Give the Draft the same time "
+                        + "that the answer names.", times.get(0).toString(), kept.expiresAt().equals(Instant.MAX) ? "Instant.MAX, so never" : kept.expiresAt().toString());
+                return;
+            }
+            if (kept.used()) {
+                R.fail("draft_handle", "this draft is marked as used from the start, so nobody could ever carry it out. The last value of a new Draft is false.", "used: false", "used: true");
+                return;
+            }
+            if (kept.expiresAt().getNano() != 0 || Pattern.compile("T\\d\\d:\\d\\d:\\d\\d\\.\\d").matcher(first).find()) {
+                R.fail("draft_handle", "the time still has parts of a second. People and models read it more easily without them: truncatedTo(ChronoUnit.SECONDS) cuts them off.",
+                        kept.expiresAt().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString(), kept.expiresAt().toString());
+                return;
+            }
+            R.pass("draft_handle", "Three drafts, three unguessable handles (like " + handles.get(0) + "), each with an expiry; storefront still runs v302.");
         });
+    }
+
+    /** Is this moment named in the text (to the second)? */
+    static boolean names(String text, Instant moment) {
+        return moment != null && times(text).stream().anyMatch(t -> !t.equals(Instant.MAX) && Duration.between(t, moment).abs().compareTo(Duration.ofSeconds(1)) < 0);
+    }
+
+    /** A refusal is an error that points to draft_rollback. Says what is missing, and returns false, when it is not. */
+    static boolean refusal(tools.jackson.databind.JsonNode result, String what) {
+        String text = Modern.text(result);
+        if (!result.path("isError").asBoolean(false)) {
+            R.fail("handle_checks", what + " is refused in words only: isError is false, so a client takes the answer for a success. Use Results.error.", "isError true", "isError false: " + text);
+            return false;
+        }
+        if (!text.contains("draft_rollback")) {
+            R.fail("handle_checks", what + " is refused, and the answer does not say what to do next. Name the tool that makes a new draft: draft_rollback.", "... draft_rollback", text);
+            return false;
+        }
+        return true;
     }
 
     @Test
     void handleChecks() {
         R.task("handle_checks", () -> {
             var m = new Modern(port);
+            String someone = whole(Modern.text(m.tool("draft_rollback", Map.of("service", "CHECKOUT", "reason", "somebody else's")).result()));
             var unknown = m.tool("draft_status", Map.of("handle", "rb_doesnotexist")).result();
             String none = Modern.text(unknown);
-            if (!unknown.path("isError").asBoolean(false) || !none.contains("draft_rollback")) {
-                R.fail("handle_checks", "an unknown handle should get Results.error that says how to make a new draft (draft_rollback), not a crash.",
-                        "isError, ... draft_rollback", none);
+            if (none.contains("No value present") || none.isEmpty()) {
+                R.fail("handle_checks", "an unknown handle still crashes the tool (orElseThrow), and a model reads Java's own words. Look whether there is a draft, and answer with a "
+                        + "Results.error that says how to make a new one (draft_rollback).", "isError, ... draft_rollback", none.isEmpty() ? unknown.toString() : none);
                 return;
             }
-            if (Pattern.compile("\\b(10|0) min", Pattern.CASE_INSENSITIVE).matcher(none).find()) {
-                R.fail("handle_checks", "in this check drafts last 5 seconds (opsdesk.draft-ttl=5s), and the answer says something else. "
-                        + "Take the lifetime from ttl, and give it in seconds when it is shorter than a minute.", "Drafts last 5 seconds", none);
+            if (!refusal(unknown, "an unknown handle")) return;
+            if (someone != null && none.contains(someone)) {
+                R.fail("handle_checks", "the answer to an unknown handle names somebody else's draft. A handle works like a key: whoever reads it can use the draft. Say only that this one does not exist.",
+                        "no other handle in the answer", none);
+                return;
+            }
+            if (!Pattern.compile("\\b(5|five)[ -]?(s|secs?|seconds?)\\b|PT5S", Pattern.CASE_INSENSITIVE).matcher(none).find()) {
+                boolean other = Pattern.compile("\\b\\d+[ -]?(s|sec|min|hour)", Pattern.CASE_INSENSITIVE).matcher(none).find();
+                R.fail("handle_checks", other ? "in this check drafts last 5 seconds (opsdesk.draft-ttl=5s), and the answer says something else. "
+                        + "Take the lifetime from ttl, and give it in seconds when it is shorter than a minute."
+                        : "the answer to an unknown handle should also say how long drafts last, so that a model understands where an old draft went. ttl knows it: 5 seconds in this check.",
+                        "Drafts last 5 seconds", none);
                 return;
             }
             String h = whole(Modern.text(m.tool("draft_rollback", Map.of("service", "SEARCH", "reason", "check expiry")).result()));
             var fresh = m.tool("draft_status", Map.of("handle", String.valueOf(h))).result();
             String good = Modern.text(fresh);
-            if (h == null || fresh.path("isError").asBoolean(false) || !good.contains("v151") || !good.contains("v150")) {
+            if (h != null && fresh.path("isError").asBoolean(false)) {
+                R.fail("handle_checks", "this draft was made a moment ago, and draft_status refuses it already. Are the two times compared the wrong way round? It is over when Instant.now() is after expiresAt.",
+                        "v151 ... v150, valid until ...", good);
+                return;
+            }
+            if (h == null || !good.contains("v151") || !good.contains("v150")) {
                 R.fail("handle_checks", "a fresh draft's status should say what it would do (search from v151 to v150).", "v151 ... v150", good);
                 return;
             }
-            if (times(good).isEmpty()) {
-                R.fail("handle_checks", "a good draft's status should also say until when the draft is valid.", "... Valid until 2026-...", good);
+            Instant end = drafts.find(h).map(DraftStore.Draft::expiresAt).orElse(null);
+            if (!names(good, end)) {
+                R.fail("handle_checks", "a good draft's status should also say until when the draft is valid: its expiresAt.", "... Valid until " + end, good);
+                return;
+            }
+            if (drafts.find(h).map(DraftStore.Draft::used).orElse(false)) {
+                R.fail("handle_checks", "somebody only asked for the status, and now the draft is marked as used. draft_status reads and changes nothing: drafts.use belongs to the rollback of chapter 3.",
+                        "used: false", "used: true");
                 return;
             }
             String h2 = whole(Modern.text(m.tool("draft_rollback", Map.of("service", "SEARCH", "reason", "check used")).result()));
             drafts.use(h2);
             var used = m.tool("draft_status", Map.of("handle", String.valueOf(h2))).result();
-            if (!used.path("isError").asBoolean(false) || !Modern.text(used).contains("draft_rollback")) {
-                R.fail("handle_checks", "this draft was already carried out (used is true), so it cannot be carried out again. Refuse it with "
+            if (!used.path("isError").asBoolean(false) && Modern.text(used).contains("v151")) {
+                R.fail("handle_checks", "this draft was already carried out (used is true), and its status reads as if it were fine. Refuse it with "
                         + "Results.error that says so, and that draft_rollback makes a new one.", "isError, already carried out ...", Modern.text(used));
                 return;
             }
+            if (!refusal(used, "a draft that was already carried out (used is true)")) return;
             Thread.sleep(Duration.ofMillis(5300));
             var old = m.tool("draft_status", Map.of("handle", h)).result();
-            if (!old.path("isError").asBoolean(false) || !Modern.text(old).contains("draft_rollback")) {
-                R.fail("handle_checks", "drafts last opsdesk.draft-ttl (5 seconds in this check). After that, refuse the handle with Results.error, "
-                        + "saying it expired and that draft_rollback makes a new one.", "isError, expired ...", Modern.text(old));
+            if (!old.path("isError").asBoolean(false) && Modern.text(old).contains("v151")) {
+                R.fail("handle_checks", "drafts last opsdesk.draft-ttl (5 seconds in this check), and after that the status still reads as if the draft were fine. Compare Instant.now() with its "
+                        + "expiresAt, and refuse it with Results.error.", "isError, expired ...", Modern.text(old));
+                return;
+            }
+            if (!refusal(old, "a draft whose time is over")) return;
+            if (!names(Modern.text(old), end)) {
+                R.fail("handle_checks", "the refusal of an expired draft should say when it expired, its expiresAt. Then the model knows that the handle was right and only came too late.",
+                        "expired at " + end, Modern.text(old));
                 return;
             }
             R.pass("handle_checks", "Unknown, used and expired handles are refused with what to do next; a fresh draft says exactly what it would change.");

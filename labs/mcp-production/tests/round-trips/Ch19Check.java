@@ -16,8 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
@@ -25,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 import com.opsdesk.DeployStore;
 import com.opsdesk.DraftStore;
 import com.opsdesk.OpsdeskApplication;
+import com.opsdesk.SharedFolder;
 
 /** Chapter 3: a confirmation that travels in the requests, and two copies of Opsdesk that share what they must agree on. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
@@ -42,6 +46,9 @@ class Ch19Check {
             throw new IllegalStateException(e);
         }
         System.setProperty("OPSDESK_STATE_SECRET", "check-secret-6f1c0b2e9d4a4f7e8b3c5d6e7f8a9b0c");
+        // A key that is written the wrong way can keep Opsdesk from starting at all, so the reason has to come before that.
+        String[] problem = keyProblem();
+        if (problem != null) R.fail("two_replicas", problem[0], problem[1], problem[2]);
     }
 
     /** Opsdesk lets in only its own host names, port included: this check's port. */
@@ -55,6 +62,24 @@ class Ch19Check {
     @AfterAll
     static void stop() {
         if (second != null) second.close();
+    }
+
+    static final String RACE = "two copies at once";
+
+    /** The deploy store as it is, but with this one reason another copy of Opsdesk is always a few milliseconds faster. */
+    @TestConfiguration
+    static class AnotherCopyIsFaster {
+        @Bean
+        @Primary
+        DeployStore racing(SharedFolder shared) {
+            return new DeployStore(shared) {
+                @Override
+                public java.util.Optional<String> rollBack(String service, String from, String reason) {
+                    if (RACE.equals(reason)) super.rollBack(service, from, "the other copy");
+                    return super.rollBack(service, from, reason);
+                }
+            };
+        }
     }
 
     @LocalServerPort
@@ -71,7 +96,11 @@ class Ch19Check {
     static final Map<String, Object> FORM = Map.of("elicitation", Map.of("form", Map.of()));
 
     static String draft(Modern m, String service) throws Exception {
-        var r = m.tool("draft_rollback", Map.of("service", service, "reason", "check"));
+        return draft(m, service, "check");
+    }
+
+    static String draft(Modern m, String service, String reason) throws Exception {
+        var r = m.tool("draft_rollback", Map.of("service", service, "reason", reason));
         Matcher h = HANDLE.matcher(Modern.text(r.result()));
         if (!h.find()) throw new IllegalStateException("draft_rollback made no draft for " + service + ": " + r.last());
         return h.group(1);
@@ -126,7 +155,7 @@ class Ch19Check {
         R.task("input_required", () -> {
             var m = new Modern(port);
             m.capabilities = FORM;
-            if (asking(m) && answers(m) && replay(m) && freezeAndVersion(m)) {
+            if (asking(m) && answers(m) && replay(m) && freezeAndVersion(m) && faster(m) && label(m)) {
                 R.pass("input_required", "rollback_deploy asks first, with the draft as request state. It rolls back on a ticked yes and on nothing "
                         + "else, and it refuses a confirmation for another draft, a replay, a draft that is out of date, and a frozen service "
                         + "without an approval for this draft.");
@@ -136,7 +165,8 @@ class Ch19Check {
 
     /** The first call: a form, the state, and nothing changed. */
     boolean asking(Modern m) throws Exception {
-        var first = ask(m, draft(m, "STOREFRONT"));
+        String handle = draft(m, "STOREFRONT");
+        var first = ask(m, handle);
         if (!asks(first)) {
             R.fail("input_required", "rollback_deploy should first ask the engineer: return an InputRequiredResult with a \"confirm\" form and "
                     + "the handle as requestState.", "resultType input_required", first.last().toString());
@@ -155,6 +185,60 @@ class Ch19Check {
             R.fail("input_required", "nothing may change before the engineer answers, but storefront was rolled back by the first call.");
             return false;
         }
+        String inside = opened(state(first));
+        if (inside != null && !inside.equals(handle)) {
+            R.fail("input_required", "the sealed state should hold the draft's handle, because the retry has to name the draft that was confirmed. Yours holds something else.", handle, inside);
+            return false;
+        }
+        return true;
+    }
+
+    /** What the sealed state holds: the part before the dot is base64 JSON, and "s" is the server's own text. Null when it cannot be read. */
+    static String opened(String sealed) {
+        try {
+            var json = new String(java.util.Base64.getUrlDecoder().decode(sealed.split("\\.")[0]), java.nio.charset.StandardCharsets.UTF_8);
+            return tools.jackson.databind.json.JsonMapper.builder().build().readTree(json).path("s").asString(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Between the look and the change, another copy rolls the same service back: rollBack changes nothing and says so. */
+    boolean faster(Modern m) throws Exception {
+        Path versions = SHARED.resolve("versions").resolve("search");
+        Files.deleteIfExists(versions);
+        String h = draft(m, "SEARCH", RACE);
+        var late = retry(m, h, YES, state(ask(m, h)));
+        String runs = deploys.current("search"), said = said(late);
+        Files.deleteIfExists(versions);
+        if (!refused(late) || !said.contains(runs)) {
+            R.fail("input_required", "another copy of Opsdesk was a few milliseconds faster: after your look and before your change it rolled search back to " + runs
+                    + ". So deploys.rollBack changed nothing and returned an empty Optional, and your answer sounds like a success. Look at what rollBack returns.",
+                    "isError: ... search runs " + runs + " by now", said);
+            return false;
+        }
+        return true;
+    }
+
+    /** What the tool says about itself: it needs a client with forms, and it changes production. */
+    boolean label(Modern m) throws Exception {
+        var blind = new Modern(port);          // a client that cannot show a form
+        var r = ask(blind, draft(blind, "CHECKOUT"));
+        if (r.error().path("code").asInt() != -32021) {
+            R.fail("input_required", "a client that cannot show a form called rollback_deploy, and your method ran: it got as far as the change freeze, for a rollback that nobody can "
+                    + "confirm there. Say in @McpTool what the client must be able to do, with requiredCapabilities. Then Spring AI refuses the call before your code runs.",
+                    "error -32021: Missing required client capability", said(r));
+            return false;
+        }
+        for (JsonNode t : m.call("tools/list").result().path("tools")) {
+            JsonNode hints = t.path("annotations");
+            if ("rollback_deploy".equals(t.path("name").asString("")) && (hints.path("readOnlyHint").asBoolean(false) || !hints.path("destructiveHint").asBoolean(true))) {
+                R.fail("input_required", "the list of tools calls rollback_deploy harmless, and a host may then run it without asking anybody. It changes production: "
+                        + "destructiveHint = true and readOnlyHint = false in its annotations.", "destructiveHint true, readOnlyHint false",
+                        "destructiveHint " + hints.path("destructiveHint") + ", readOnlyHint " + hints.path("readOnlyHint"));
+                return false;
+            }
+        }
         return true;
     }
 
@@ -171,6 +255,13 @@ class Ch19Check {
                     "storefront " + deploys.current("storefront") + ", search " + deploys.current("search") + ": " + said(swapped));
             return false;
         }
+        var silent = m.call("tools/call", Map.of("name", "rollback_deploy", "arguments", Map.of("handle", h), "requestState", sealed), "rollback_deploy");
+        boolean crashed = refused(silent) && said(silent).matches("(?s).*(Cannot invoke|NullPointer|No value present|\\bnull\\b).*");
+        if (!deploys.current("storefront").equals("v302") || crashed || !asks(silent) && !refused(silent)) {
+            R.fail("input_required", "a retry brought the state back without an answer to the form. ctx.inputResponse(\"confirm\", ...) is null then, and " + (crashed ? "your method crashed on it."
+                    : "your method went on as if somebody had answered.") + " Ask again, as on the first call.", "resultType input_required", said(silent));
+            return false;
+        }
         var answers = List.of(Map.entry("declined", Map.<String, Object>of("action", "decline")),
                 Map.entry("closed the form without an answer (action cancel)", Map.<String, Object>of("action", "cancel")),
                 Map.entry("sent the form back with the box not ticked (confirm is false)", UNTICKED));
@@ -180,6 +271,11 @@ class Ch19Check {
             if (!deploys.current("storefront").equals("v302")) {
                 R.fail("input_required", "the engineer " + a.getKey() + ", and storefront was rolled back all the same. Only accept with confirm true is a yes.",
                         "storefront still v302", "storefront " + deploys.current("storefront") + ": " + said(no));
+                return false;
+            }
+            if (refused(no) && said(no).matches("(?s).*(Cannot invoke|NullPointer|No value present).*")) {
+                R.fail("input_required", "the engineer " + a.getKey() + ", and your method crashed. Only an accept brings a filled form: for the other two, answer.content() is null. "
+                        + "Look at answer.action() first.", "... still runs v302", said(no));
                 return false;
             }
             if (!said(no).contains("v302")) {
@@ -199,6 +295,11 @@ class Ch19Check {
         if (!deploys.current("storefront").equals("v301") || refused(yes)) {
             R.fail("input_required", "on accept with confirm ticked, roll back. The answer is ctx.inputResponse(\"confirm\", McpSchema.ElicitResult.class).",
                     "storefront on v301", deploys.current("storefront") + ": " + said(yes));
+            return false;
+        }
+        if (!said(yes).contains("v301")) {
+            R.fail("input_required", "the rollback worked, and the answer does not say so: name the version that storefront runs now, so that the assistant can tell the engineer.",
+                    "storefront rolled back from v302 to v301.", said(yes));
             return false;
         }
         // Later that day the fixed v302 is released again. The old confirmation is still sealed and not yet expired.
@@ -222,6 +323,11 @@ class Ch19Check {
         String a = draft(m, "PAYMENTS_API"), b = draft(m, "PAYMENTS_API");
         var frozen = ask(m, a);
         String changeA = change(frozen);
+        if (changeA == null && !refused(frozen) && CHANGE.matcher(said(frozen)).find()) {
+            R.fail("input_required", "payments-api is frozen, and your answer says so and gives the address. But isError is false, so a client takes it for a success. Every refusal is a "
+                    + "ModernResults.error.", "isError true", "isError false: " + said(frozen));
+            return false;
+        }
         if (changeA == null) {
             R.fail("input_required", "payments-api is in the change freeze and nobody has approved this draft: refuse, and give the address of the approval "
                     + "page (deploys.frozen, approvals.approved, approvals.request, approvals.url).", "isError, with .../approvals/CHG-...", said(frozen));
@@ -279,24 +385,51 @@ class Ch19Check {
 
     static final String KEY = "spring.ai.mcp.server.modern.request-state-secret";
 
+    /** What is wrong with the sealing key in application.properties: {message, expected, actual}, or null when every copy gets it from the right variable. */
+    static String[] keyProblem() {
+        var props = new java.util.Properties();
+        try (var in = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            props.load(in);
+        } catch (Exception e) {
+            return new String[] {"application.properties cannot be read: " + e.getMessage(), KEY + "=${OPSDESK_STATE_SECRET}", "no file"};
+        }
+        String value = props.getProperty(KEY), want = KEY + "=${OPSDESK_STATE_SECRET}";
+        for (int i = 0; i < 3 && value != null && value.matches("\\$\\{[^}:]+}") && props.containsKey(value.substring(2, value.length() - 1)); i++) {
+            value = props.getProperty(value.substring(2, value.length() - 1));       // a setting of one's own in between
+        }
+        if (value == null || value.isBlank()) {
+            return new String[] {"set " + KEY + " in application.properties, so every copy seals and opens state with the same key.", want, "no such setting"};
+        }
+        if (value.contains("$") && !value.contains("${")) {
+            return new String[] {"Spring reads a variable only between ${ and }. Without the curly brackets, the key is the word itself, and anybody who reads this file knows it.", want, KEY + "=" + value};
+        }
+        if (!value.contains("${")) {
+            return new String[] {"the request-state key is written in application.properties. Secrets come from the environment: name the variable instead, between ${ and }.", want,
+                    KEY + "=(a key in the file)"};
+        }
+        if (value.matches("(?s).*\\$\\{[^}:]*:.*")) {
+            return new String[] {"the placeholder has a default after the colon. A copy started without the variable would run with that default and break confirmations later; without a "
+                    + "default it stops at once and says why.", "${OPSDESK_STATE_SECRET}", value};
+        }
+        if (value.contains("${random.")) {
+            return new String[] {"${random...} gives every copy another key, and that is what Opsdesk does already. All copies need the same one: it comes from the environment variable "
+                    + "OPSDESK_STATE_SECRET.", "${OPSDESK_STATE_SECRET}", value};
+        }
+        if (!value.equals("${OPSDESK_STATE_SECRET}")) {
+            String name = value.substring(value.indexOf("${") + 2).replaceAll("}.*", "");
+            return new String[] {System.getenv(name) == null ? "there is no environment variable " + name + ". The one with the key is called OPSDESK_STATE_SECRET."
+                    : "the key comes from " + name + ", which is there for something else. A key seals one thing only: whoever gets that one must not be able to forge confirmations with it.",
+                    "${OPSDESK_STATE_SECRET}", value};
+        }
+        return null;
+    }
+
     @Test
     void twoReplicas() {
         R.task("two_replicas", () -> {
-            String props = Files.readString(Path.of("src/main/resources/application.properties"));
-            var line = props.lines().map(String::strip).filter(l -> l.startsWith(KEY)).findFirst().orElse("");
-            if (line.isEmpty()) {
-                R.fail("two_replicas", "set " + KEY + " in application.properties, so every copy seals and opens state with the same key.");
-                return;
-            }
-            if (!line.contains("${")) {
-                R.fail("two_replicas", "the request-state key is written in application.properties. Secrets come from the environment: name the "
-                        + "variable instead, between ${ and }.", KEY + "=${OPSDESK_STATE_SECRET}", KEY + "=(a key in the file)");
-                return;
-            }
-            if (line.matches(".*\\$\\{[^}:]*:.*")) {
-                R.fail("two_replicas", "the placeholder has a default after the colon. A copy started without the variable would run with that default "
-                        + "and break confirmations later; without a default it stops at once and says why.", "${OPSDESK_STATE_SECRET}",
-                        line.substring(line.indexOf("${")));
+            String[] problem = keyProblem();
+            if (problem != null) {
+                R.fail("two_replicas", problem[0], problem[1], problem[2]);
                 return;
             }
             Files.deleteIfExists(SHARED.resolve("versions").resolve("search"));  // search runs v151 again, whatever the first task did

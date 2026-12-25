@@ -686,6 +686,153 @@
    "was": "The shown output has a space on both sides of &#10;, the table of the task has none, and nothing explained it.",
    "now": "One sentence.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/opsdesk-today/OpsdeskTodayCheck.java, desk_overview",
+   "was": "passed: the lesson's table copied as a text, and a table built once at the start",
+   "now": "one more incident is opened during the check, and the table is read again",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/opsdesk-today/OpsdeskTodayCheck.java, clean_start",
+   "was": "refused: a comment of one's own that names rollback_deploy",
+   "now": "only code counts",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/opsdesk-today/OpsdeskTodayCheck.java, clean_start",
+   "was": "passed: another tool deleted as well, DeployStore or ApprovalStore deleted",
+   "now": "all eleven names and both classes are asked for",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/handles/Ch18Check.java, draft_handle",
+   "was": "passed: 22 bytes, hexadecimal or a UUID as handle, a time with parts of a second, drafts stored without an end, marked as used, or not stored",
+   "now": "length, alphabet, time and the stored draft are compared with the table",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/handles/Ch18Check.java, handle_checks",
+   "was": "passed: 'expired' without the time, expired told as unknown, a question that uses the draft up, the latest draft of somebody else named for an unknown handle, no lifetime, a wrong end",
+   "now": "each answer is compared with what the task's table says, and asked twice",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/round-trips/Ch19Check.java, input_required",
+   "was": "passed: the answer of rollBack not read, so the tool says 'rolled back' when another copy was faster; no required capability; the tool labelled harmless or read-only; a retry without an answer that crashes; a success that names no version",
+   "now": "a DeployStore that is overtaken once, the tool's hints and capabilities, and a retry without an answer",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/round-trips/Ch19Check.java, two_replicas",
+   "was": "passed: the API key, which every client has, as the sealing key. A name without ${} and a slip in the name were told that the key needs 32 bytes",
+   "now": "the setting itself is read, and the sentence says what is in it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/03-round-trips.md, table of rollback_deploy",
+   "was": "it did not say what happens at a retry without an answer, nor when rollBack returns nothing",
+   "now": "both are rows of the table",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/long-jobs/Ch21Check.java, job_handle",
+   "was": "passed: 0 hours, 24 hours refused, failed without the reason, a thread for every export in place of the pool, an answer without the time or job_status, progress without service and hours, a job kept for ever",
+   "now": "hours 30, 25, 0, -1 and 24, four exports at once, the end of the job in the store",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/long-jobs/Ch21Check.java, job_cancel",
+   "was": "passed: an expired job with an answer of its own, the pool shut down by cancel_job (no export ever ran again), cancelled without the hour, an end promised that had not come",
+   "now": "the next export has to work, and an expired id gets the answer of an unknown one",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/oauth/Ch23Check.java, resource_metadata",
+   "was": "passed: /admin/change-stop open to strangers (only /mcp was tried); issuer-uri or jwk-set-uri missing or wrong in application.properties (the check covered them with its own); opsdesk.api-key left there",
+   "now": "the switch is tried without a token, and the project's own settings are read",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/oauth/Ch23Check.java, resource_metadata",
+   "was": "a rule for a part of /approvals/** was told that CSRF protection is on, CSRF protection that sessions are on, permitAll that metadata is missing",
+   "now": "each has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/scopes-and-tenants/Ch24Check.java, tool_scopes",
+   "was": "passed: incidents:write asked for start_log_export too, all scopes put into the metadata. A 401 in place of the 403 was told that the token got through",
+   "now": "read tools, the metadata, the link and the body of the 403, and a caller without a token at each write tool",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/scopes-and-tenants/Ch24Check.java, team_isolation",
+   "was": "passed: the owner of the service in place of the incident's team, a caller without a team let through or crashing the tool, a refusal that names no team, an incident acknowledged before the team is asked, a stolen confirmation (only the first call of rollback_deploy looked at the owner)",
+   "now": "INC-2043, a token without a team, the incident after each refusal, and the second call with somebody else's confirmation",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/07-scopes-and-tenants.md, task team_isolation",
+   "was": "'It acts as two payments engineers and a growth engineer.'",
+   "now": "the caller whose token names no team, which the check tries now, is named too",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/tool-evals/Ch25Check.java, golden_set",
+   "was": "passed: the November case that also accepts incidents_between, the wrong pick of the chapter. A coupon case with another expectation was told to be missing",
+   "now": "refused, with the reason; the case is quoted",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tool-evals/Ch25Check.java, better_tools",
+   "was": "passed: coupons given to storefront, settlements to checkout, both runbook files without their subject. A renamed tool ended as NullPointerException",
+   "now": "who has the coupons and the settlements is read from the text, and each file needs a word about it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/observability/Ch27Check.java, otel_spans",
+   "was": "half of the traces kept could pass by luck; only two tools wrapped, tools wrapped too early and tools not put back were told about something else",
+   "now": "the setting is read, and each slip has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/ship-it/Ch28Check.java, server_json",
+   "was": "passed: the lab's own secret written into the variable's description",
+   "now": "the key's text is refused anywhere in the entry",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ship-it/Ch28Check.java, deprecated_alias",
+   "was": "passed: a new description on incident_details, and 1.1.0 in one place only",
+   "now": "the old description is compared word for word (line breaks do not count), and all four versions have to agree",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ship-it/Ch28Check.java, deprecated_alias",
+   "was": "a renamed argument was told that get_incident gives another answer",
+   "now": "the sentence says that only the name changes, not the argument",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -829,5 +976,11 @@
    "cmds": "19 commands, 0 to look at, shown output lines matched 28/30 = 93%; the rest is the model's wording and token counts.",
    "answers_tried_by_hand": "For every task: the starter fails, the given solution passes, my own answer from part 1 passes, two to six more right answers pass, and 41 wrong ones are refused (15 of them tried on the repaired checks, among them every one that had passed before)."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ mcp-production / 1 of 1 labs valid",
+  "test_lab": "9 chapters: starter 0/2 passed, solution 2/2 passed (long-jobs and oauth once more after the last two sentences); ✓ mcp-production: starter fails every task, solution passes every task",
+  "cmds": "round-trips and scopes-and-tenants: 25 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 75/86 = 87% (the rest are handles, times and sealed states)",
+  "answers_tried_by_hand": "77 right and 374 wrong; after the repair every right one passes, every wrong one is refused; my own answers for all 18 tasks also went through learner check (starter refused, answer accepted)"
  }
 }

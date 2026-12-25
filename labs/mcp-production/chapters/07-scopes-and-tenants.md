@@ -269,7 +269,8 @@ Teach the tools the three rules. Every refusal is a `Results.error`, and changes
 "Everywhere" is the word to watch in the third line. Reading somebody's draft is a leak; carrying it out is a rollback in production.
 Find every place where this class looks up a draft by its handle.
 
-Press **Check**. It acts as two payments engineers and a growth engineer. One of them will try to carry out a draft that is not theirs.
+Press **Check**. It acts as two payments engineers, a growth engineer, and a caller whose token names no team. One of them will try to
+carry out a draft that is not theirs.
 :::
 
 :::step{type=try title="Try it: two teams, one Opsdesk"}

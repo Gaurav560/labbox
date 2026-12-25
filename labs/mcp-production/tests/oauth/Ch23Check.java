@@ -11,7 +11,11 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.PropertySourcesPropertyResolver;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
@@ -58,6 +62,36 @@ class Ch23Check {
     }
 
     static final List<String> READ = List.of("incidents:read");
+    static final String SIGNIN = "http://localhost:9090";
+
+    @Autowired
+    ConfigurableEnvironment env;
+
+    /** What the project's own settings say about the sign-in service (this check puts the address of a stand-in over them): {message, expected, actual}, or null when they are right. */
+    String[] settings() {
+        var files = new MutablePropertySources();
+        env.getPropertySources().stream().filter(s -> s.getName().startsWith("Config resource")).forEach(files::addLast);
+        var own = new PropertySourcesPropertyResolver(files);
+        own.setIgnoreUnresolvableNestedPlaceholders(true);
+        for (String[] w : new String[][] {
+                {"issuer-uri", SIGNIN, "whose tokens Opsdesk trusts yet. Without that setting, Opsdesk does not start.",
+                        "Every token repeats the issuer letter by letter, and Opsdesk compares the two."},
+                {"jwk-set-uri", SIGNIN + "/oauth2/jwks", "where the sign-in service has its public keys yet. Without that setting, Opsdesk asks the sign-in service for the address, and needs it to be up.",
+                        "Opsdesk looks for the public keys at this address, and without them it can trust no token."}}) {
+            String name = "spring.security.oauth2.resourceserver.jwt." + w[0], value = own.getProperty(name);
+            if (value == null || value.isBlank()) {
+                return new String[] {"application.properties does not say " + w[2], name + "=" + w[1], "no " + name};
+            }
+            if (!value.equals(w[1])) {
+                return new String[] {"the setting " + name + " is not what the sign-in service says about itself. " + w[3], w[1], value};
+            }
+        }
+        if (own.containsProperty("opsdesk.api-key")) {
+            return new String[] {"nothing reads the shared key any more, and application.properties still sets opsdesk.api-key. Delete that line and its comment: whoever reads the file "
+                    + "would think that the key still opens Opsdesk.", "no opsdesk.api-key", "opsdesk.api-key=" + own.getProperty("opsdesk.api-key")};
+        }
+        return null;
+    }
 
     @Test
     void resourceMetadata() {
@@ -72,12 +106,35 @@ class Ch23Check {
                 R.fail("resource_metadata", why, "200", (good.statusCode() + " " + said + " " + good.body()).strip());
                 return;
             }
+            String[] settings = settings();
+            if (settings != null) {
+                R.fail("resource_metadata", settings[0], settings[1], settings[2]);
+                return;
+            }
             var none = discover(null);
             String www = none.headers().firstValue("WWW-Authenticate").orElse("");
+            if (none.statusCode() != 401 && none.statusCode() != 403) {
+                R.fail("resource_metadata", "a stranger without a token got in. Your rules let every request through: only the approval pages are open, and the last rule, for any request, "
+                        + "wants a valid token.", "401", String.valueOf(none.statusCode()));
+                return;
+            }
             if (none.statusCode() != 401 || !www.contains("resource_metadata=") || !www.contains("/.well-known/oauth-protected-resource")) {
                 R.fail("resource_metadata", "a request with no token must get 401, and its WWW-Authenticate must point to the protected resource "
                         + "metadata (Spring Security does it once protectedResourceMetadata is configured).",
                         "401, WWW-Authenticate: Bearer resource_metadata=\".../.well-known/oauth-protected-resource\"", none.statusCode() + " " + www);
+                return;
+            }
+            int door = get("http://127.0.0.1:" + PORT + "/admin/change-stop").statusCode();
+            if (door != 401) {
+                R.fail("resource_metadata", "/mcp is locked, and the change-stop switch is not: a stranger without a token got through to /admin/change-stop. Everything except the approval "
+                        + "pages needs a valid token, so the last rule is for any request.", "401", String.valueOf(door));
+                return;
+            }
+            int button = HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/approvals/CHG-1/approve")).timeout(Duration.ofSeconds(20))
+                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()).statusCode();
+            if (button == 403) {
+                R.fail("resource_metadata", "the button on the approval page is refused: Spring's CSRF protection is still on. It is there for callers with a cookie, and here a token comes with every "
+                        + "request. Switch it off (csrf(c -> c.disable())).", "no 403", String.valueOf(button));
                 return;
             }
             // Spring opens a session only for a caller that would take a web page, as curl does (Accept: */*). So knock like that.
@@ -105,9 +162,12 @@ class Ch23Check {
                         + MCP + ", and RFC 9728 tells them not to use a document about another address. Name the resource in the metadata.", MCP, resource);
                 return;
             }
-            if (!m.path("authorization_servers").toString().contains(AUTH.issuer())) {
-                R.fail("resource_metadata", "the metadata must name the sign-in service in authorization_servers: use the issuer-uri setting "
-                        + "(@Value), not a written address.", AUTH.issuer(), meta.statusCode() + " " + meta.body());
+            JsonNode servers = m.path("authorization_servers");
+            if (!servers.toString().contains(AUTH.issuer())) {
+                R.fail("resource_metadata", servers.toString().contains(SIGNIN) ? "the metadata names " + SIGNIN + " whatever the settings say (in this check, issuer-uri is the address of another "
+                        + "sign-in service). Take the issuer from the setting, with @Value: then it is written down in one place only."
+                        : "the metadata does not name the sign-in service, so a client does not know where to get a token. That is authorizationServer(...), with the issuer from the settings.",
+                        "authorization_servers: [the issuer from the settings]", servers.isMissingNode() ? "no authorization_servers" : servers.toString());
                 return;
             }
             JsonNode scopes = m.path("scopes_supported");
@@ -137,16 +197,20 @@ class Ch23Check {
                         String.valueOf(page.statusCode()));
                 return;
             }
-            int button = HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + PORT + "/approvals/CHG-1/approve")).timeout(Duration.ofSeconds(20))
-                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()).statusCode();
-            if (button == 401 || button == 403) {
-                R.fail("resource_metadata", "the approval page opens, but its button is refused: Spring's CSRF protection is still on. Switch it off "
-                        + "(csrf(c -> c.disable())).", "no 401 or 403", String.valueOf(button));
+            if (button == 401) {
+                R.fail("resource_metadata", "the approval page opens, but its button wants a token: your rule opens only a part of these pages. /approvals/** with two stars, and for every method, "
+                        + "covers the page and what its button sends.", "no 401", "401");
                 return;
             }
             R.pass("resource_metadata", "No token: 401 with a link; the document there is about " + resource + " and names the sign-in service and the "
                     + "scope to begin with; a token from the sign-in service gets in.");
         });
+    }
+
+    /** The setting as Spring reads it, for the message. */
+    String audiences() {
+        String name = "spring.security.oauth2.resourceserver.jwt.audiences", value = env.getProperty(name, env.getProperty(name + "[0]", ""));
+        return value.isBlank() ? "no setting " + name : "audiences=" + value;
     }
 
     @Test
@@ -161,13 +225,18 @@ class Ch23Check {
                 var r = discover(c.getValue());
                 if (r.statusCode() != 401) {
                     R.fail("audience_check", c.getKey() + " got in. Only tokens signed by the sign-in service, still valid, and made for Opsdesk may. "
-                            + "The audience is checked when spring.security.oauth2.resourceserver.jwt.audiences names it.", "401", String.valueOf(r.statusCode()));
+                            + "The audience is checked when spring.security.oauth2.resourceserver.jwt.audiences names it, and nobody else's.", "401", r.statusCode() + ", with " + audiences());
                     return;
                 }
             }
-            if (discover(AUTH.token(MCP, READ, "check-engineer", 300)).statusCode() != 200) {
+            var good = discover(AUTH.token(MCP, READ, "check-engineer", 300));
+            if (good.body().contains("API key")) {
+                R.fail("audience_check", "finish resource_metadata first: ApiKeyFilter still wants the shared key, so no token gets in, whomever it was made for.", "200", "401 " + good.body());
+                return;
+            }
+            if (good.statusCode() != 200) {
                 R.fail("audience_check", "a good token, made for " + MCP + ", was refused. Compare it with the value of "
-                        + "spring.security.oauth2.resourceserver.jwt.audiences.", "200", "401");
+                        + "spring.security.oauth2.resourceserver.jwt.audiences.", "200", "401, with " + audiences());
                 return;
             }
             R.pass("audience_check", "Tokens for another service, with no audience, expired, or signed with an unknown key all get 401; a token "

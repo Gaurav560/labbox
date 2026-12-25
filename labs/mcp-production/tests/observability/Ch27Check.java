@@ -95,6 +95,9 @@ class Ch27Check {
     SdkTracerProvider tracing;
 
     @Autowired
+    org.springframework.core.env.Environment env;
+
+    @Autowired
     InMemorySyncToolRepository tools;
 
     /** Notes whether an exception comes out of the tool as the learner wrapped it. */
@@ -152,7 +155,13 @@ class Ch27Check {
     void otelSpans() {
         R.task("otel_spans", () -> {
             var m = client();
-            for (int i = 0; i < 3; i++) m.tool("search_incidents", Map.of("service", "CHECKOUT"));
+            var first = m.tool("search_incidents", Map.of("service", "CHECKOUT"));
+            if (first.last().toString().contains("Unknown tool")) {
+                R.fail("otel_spans", "Opsdesk has no tool search_incidents any more. Your method took the tools out of the repository; after each remove(name), the wrapped one has to go in: tools.add(...).",
+                        "the same tools as before", "Unknown tool: search_incidents");
+                return;
+            }
+            for (int i = 0; i < 2; i++) m.tool("search_incidents", Map.of("service", "CHECKOUT"));
             m.tool("get_incident", Map.of("id", "INC-9999"));
             m.tool("export_logs", Map.of("service", "CHECKOUT", "hours", 12)); // at least 480 ms of work
             var spans = toolSpans("search_incidents");
@@ -176,6 +185,12 @@ class Ch27Check {
                 R.fail("otel_spans", "three calls, but " + spans.size() + " spans: every tool is wrapped more than once.", "3 spans", spans.size() + " spans");
                 return;
             }
+            double share = env.getProperty("management.tracing.sampling.probability", Double.class, 0.1);
+            if (share < 1) {
+                R.fail("otel_spans", "all three spans arrived by luck: Opsdesk keeps only a share of " + share + " of its traces. In this lab, keep them all.",
+                        "management.tracing.sampling.probability=1.0", String.valueOf(share));
+                return;
+            }
             var s = spans.get(0);
             if (!"tools/call".equals(attr(s, "mcp.method.name")) || !"search_incidents".equals(attr(s, "gen_ai.tool.name"))
                     || !"execute_tool".equals(attr(s, "gen_ai.operation.name"))) {
@@ -189,9 +204,14 @@ class Ch27Check {
                 return;
             }
             var bad = toolSpans("get_incident");
-            if (bad.isEmpty() || !"tool_error".equals(attr(bad.get(0), "error.type"))) {
+            if (bad.isEmpty()) {
+                R.fail("otel_spans", "search_incidents has its spans. get_incident was called too, and has none: wrap every tool, not only some. tools.list(null, null).tools() gives you all of them.",
+                        "a span tools/call get_incident", seen());
+                return;
+            }
+            if (!"tool_error".equals(attr(bad.get(0), "error.type"))) {
                 R.fail("otel_spans", "get_incident for an unknown id answers isError: its span should say error.type tool_error (finish(...)).",
-                        "error.type=tool_error", bad.isEmpty() ? "(no span)" : bad.get(0).getAttributes().toString());
+                        "error.type=tool_error", bad.get(0).getAttributes().toString());
                 return;
             }
             var export = toolSpans("export_logs");
@@ -211,6 +231,11 @@ class Ch27Check {
                 m.tool(name, Map.of());
                 var own = toolSpans(name);
                 var inner = spans("the work of " + name);
+                if (own.isEmpty() && !inner.isEmpty()) {
+                    R.fail("otel_spans", "Opsdesk's own tools have their spans, and a tool that came in a moment later has none (this check brings four). Wrap the tools when Opsdesk is ready, and all of them are "
+                            + "there: that is ApplicationReadyEvent.", "a span tools/call " + name, seen());
+                    return;
+                }
                 if (own.isEmpty() || inner.isEmpty()) {
                     R.fail("otel_spans", "a tool of this check that " + (later ? "answers with a Streaming" : "answers at once") + " has no span, or its work was never done.",
                             "a span tools/call " + name + ", and its work under it", seen());

@@ -34,6 +34,9 @@ class Ch28Check {
     static final String NAME = "cloud.kaveri/opsdesk";
     static final String IMAGE = "ghcr.io/kaveri-cloud/opsdesk";
     static final String SECRET = "OPSDESK_STATE_SECRET";
+    /** How the value of that variable begins in the learner's machine. */
+    static final String KEY = "lab-only-request-state-key";
+    static final String ABOUT = "Service, severity, status, title and team of one open or resolved incident, by its id (like INC-2041).";
     static final String REMOTE = "https://opsdesk.kaveri.cloud/mcp";
     static final String LABEL = "io.modelcontextprotocol.server.name";
 
@@ -195,6 +198,10 @@ class Ch28Check {
             return new Miss("the entry holds a value for " + SECRET + ", and everybody who can read the registry could read it. An entry only names a secret; the host "
                     + "asks its user for the value.", "no value and no default", "a " + (v.has("value") ? "value" : "default"));
         }
+        if (s.toString().contains(KEY)) {
+            return new Miss("server.json holds the key itself, and everybody who can read the registry could read it. An entry only names a secret; the host asks its user for the value.",
+                    "the name " + SECRET + ", and no value anywhere", KEY + "...");
+        }
         for (String flag : List.of("isRequired", "isSecret")) {
             JsonNode f = v.path(flag);
             if (f.isBoolean() && f.booleanValue()) continue;
@@ -305,9 +312,9 @@ class Ch28Check {
                 return;
             }
             String d = old.path("description").asString("").strip(), dNew = now.path("description").asString("").strip();
-            if (dNew.toLowerCase().startsWith("deprecated") || dNew.length() < 20) {
-                R.fail("deprecated_alias", "the new tool's description does not tell a model what incident_details is good for. It takes over the text that get_incident had.",
-                        "service, severity, status, title and team of one incident", dNew.isEmpty() ? "(nothing)" : dNew);
+            if (!dNew.replaceAll("\\s+", " ").equals(ABOUT)) {
+                R.fail("deprecated_alias", "incident_details does not have the description that get_incident had. By this text a model decides when to call the tool, and that did not change: "
+                        + "only the name did.", ABOUT, dNew.isEmpty() ? "(nothing)" : dNew);
                 return;
             }
             // The first sentence is the one that a person and a model read first. Any word for "old" will do there.
@@ -324,7 +331,7 @@ class Ch28Check {
             for (String id : List.of("INC-2041", "INC-2036", "INC-9999")) {
                 var a = m.tool("get_incident", Map.of("id", id));
                 var b = m.tool("incident_details", Map.of("id", id));
-                if (!b.error().isMissingNode() || b.result().path("content").isEmpty()) {
+                if (!b.error().isMissingNode() || b.result().path("content").isEmpty() || Modern.text(b.result()).startsWith("Invalid arguments")) {
                     R.fail("deprecated_alias", "incident_details does not answer when it gets an id, as get_incident did. Only the name changes, not the argument.",
                             "an answer about " + id, b.last().toString());
                     return;
@@ -350,6 +357,16 @@ class Ch28Check {
             if (!"1.1.0".equals(version)) {
                 R.fail("deprecated_alias", "both names work. Now release it: something was added and nothing removed, so this is 1.1.0, and Opsdesk still announces another "
                         + "version (spring.ai.mcp.server.version).", "1.1.0", version);
+                return;
+            }
+            Miss places;
+            try {
+                places = versions(JsonMapper.builder().build().readTree(Files.readString(Path.of("server.json"))));
+            } catch (JacksonException e) {
+                places = new Miss("", "the same version in all four", "server.json is not valid JSON yet");
+            }
+            if (places != null) {
+                R.fail("deprecated_alias", "both names work, and Opsdesk announces 1.1.0. A release has one version, in all four places, and they do not agree yet.", "1.1.0 in all four", places.actual());
                 return;
             }
             R.pass("deprecated_alias", "incident_details is the new name. get_incident still gives the same answers, and says what to use instead and until when. Opsdesk "

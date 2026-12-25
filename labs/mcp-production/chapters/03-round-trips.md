@@ -192,13 +192,14 @@ Add the tool `rollback_deploy` to `RollbackDrafts`, at the TODO. It takes a draf
 
 | When | What happens | What the answer says |
 |---|---|---|
-| the first call, and nothing stands in the way | nothing changes | the form `confirm` (use `CONFIRM_SCHEMA`), naming the service, both versions and the reason, with the handle as request state |
+| the first call, or a retry that brings no answer, and nothing stands in the way | nothing changes | the form `confirm` (use `CONFIRM_SCHEMA`), naming the service, both versions and the reason, with the handle as request state |
 | the retry names another draft than its state | nothing changes | an error: this confirmation was not given for this draft |
 | on both calls: the draft has a `problem(...)` | nothing changes | that problem |
 | on both calls: the service no longer runs the draft's `from()` | nothing changes | an error that names the version it runs now |
 | on both calls: the service is frozen and this draft is not approved | an approval request is opened | an error with the address of the approval page |
 | the engineer declines, closes the form, or leaves the box empty | nothing changes | which version still runs |
 | the engineer accepts, with `confirm` ticked | the service goes back, and the draft is used up (`drafts.use`) | the version it runs now |
+| the engineer accepts, but another copy was faster: `rollBack` returns an empty `Optional` | nothing changes | an error that names the version it runs now |
 
 Every error is a `ModernResults.error(...)`, a sentence the assistant can act on. The three "on both calls" rows are one
 method if you want: it returns the refusal, or `null` when the way is free.
