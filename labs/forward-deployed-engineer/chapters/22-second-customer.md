@@ -424,6 +424,50 @@ this report carries what they learned back to the product team. For Claimdesk it
 Then you go to the next customer, and it starts again from discovery, a little faster each time.
 :::
 
+:::step{type=try title="On your own: ask the customer first" file="22-second-customer/product.py" line="10-11"}
+The board has said yes: ask first. And Meera goes one step further. "When a claim only lacks something that the customer can send,
+my adjusters write the same letter, several times a day. Claimdesk should write it." Konkan wants these letters too, and one thing
+more: without photos they pay nothing. Claimdesk reads that column already, and no rule looks at it. Take the photos away from two of
+their claims, and see:
+
+```bash run
+cd /workspace/22-second-customer && python - <<'E'
+import csv, json
+from product import *
+policies = json.load(open("data/konkan_policies.json"))
+for row in list(csv.DictReader(open("data/konkan_claims.csv")))[:2]:
+    fields = from_konkan({**row, "Photos": "N"})
+    print(row["Claim No"], rules(fields, policies[fields["policy_no"]], KONKAN))
+E
+```
+
+```text
+KC-1001 []
+KC-1002 ['theft: always referred']
+```
+
+No reason means `pay`: Rs 12,500, and nobody has seen the damage. So Claimdesk needs a third draft, `ask`. This time there is no Check
+for it and no TODO, and it may take as long as you like, tomorrow too.
+
+| The claim | The draft |
+|---|---|
+| KC-1003 (no amount, no photos) and KC-1007 (no policy number, no photos) | `ask`, each with **one** letter that asks for both things |
+| KC-1008 (`KM/26/04577`, a digit is missing) | `ask`: only the customer can look at the policy |
+| KC-1001 without photos | `ask`. With its photos it stays `pay` |
+| KC-1002 without photos | `refer`, and no letter: a person talks to this customer anyway |
+| Deccan Shield's 30 golden claims | `pay` 17, `ask` 3, `refer` 10. Photos are Konkan's wish, not theirs |
+| the same export once more, the next night | the same drafts, and **no** letter a second time |
+
+A letter names the claim and what is missing, in the customer's words. It says nothing about our rules and promises nothing. And it must
+be right for somebody, too, whose garage has already sent the estimate as a PDF file (chapter 20).
+
+`python product.py` shows the drafts of both customers, before and after. If you like, write two tests as in chapter 21. One warning:
+when you are done, go back to the last task and press **Check** once more. It is your regression gate now (chapter 15). Its configs have
+never heard of your new setting, and for them nothing may change.
+
+Chapters 13 and 18 help, too. One way to do it is further down, in "Go deeper: from engagements to a product".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A third insurer wants Claimdesk, with a limit of Rs 40,000 and floods always referred. What changes?
@@ -451,6 +495,77 @@ time. Knowing when not to use AI is part of the job.
 :::
 
 :::step{type=deep-dive title="Go deeper: from engagements to a product"}
+**One way to ask the customer first.** Look here after your own try. Yours may look different and be just as good. In `product.py`,
+Konkan's config gets `"photos_required": True`, and `rules` one more question, right after the amount:
+
+```python
+    if config.get("photos_required") and not fields["photos_attached"]:
+        reasons.append("no photos")
+```
+
+The new `draft`, and the letter:
+
+```python
+ASK = {  # the reasons that the customer can repair, in the customer's words
+    "no policy number": "your policy number",
+    "policy number not in the expected format": "your policy number once more, as it stands on your policy",
+    "no amount": "the amount on the garage's estimate, written into your reply",
+    "no photos": "photos of the damage",
+}
+
+
+def draft(reasons):
+    """pay without a reason, ask when the customer can send everything that is missing, or else refer."""
+    if not reasons:
+        return "pay"
+    return "ask" if all(reason in ASK for reason in reasons) else "refer"
+
+
+def letter(claim_no, reasons):
+    missing = "; ".join(ASK[reason] for reason in reasons)
+    return f"Dear customer, for your claim {claim_no} we still need: {missing}. Please reply to this letter."
+```
+
+At the bottom, `counts` starts with an `"ask": 0` as well, and the loop over Konkan's rows remembers whom it has asked, and for what.
+(`ASKED = Path("data/asked.json")` stands at the top of the file, after `from pathlib import Path`.)
+
+```python
+    asked = json.loads(ASKED.read_text()) if ASKED.exists() else {}
+    for row in rows:
+        fields = from_konkan(row)
+        reasons = rules(fields, policies.get(fields["policy_no"]), KONKAN)
+        print(f"   {row['Claim No']} {draft(reasons):<6} {reasons}")
+        if draft(reasons) == "ask" and asked.get(row["Claim No"]) != reasons:
+            print(f"           {letter(row['Claim No'], reasons)}")
+            asked[row["Claim No"]] = reasons
+            ASKED.write_text(json.dumps(asked))
+```
+
+And `test_product.py`:
+
+```python
+from product import DECCAN, KONKAN, draft, rules
+
+POLICY = {"vehicle_reg": "MH04AB1234", "start_date": "2026-04-01", "end_date": "2027-03-31"}
+CLAIM = {"policy_no": "KM/26/004512", "vehicle_reg": "MH04AB1234", "incident_date": "2026-11-03",
+         "incident_type": "accident", "amount_rs": 12500, "photos_attached": False}
+
+
+def test_photos_are_konkans_wish():
+    assert draft(rules(CLAIM, POLICY, KONKAN)) == "ask"
+    assert draft(rules({**CLAIM, "policy_no": "DS-POL-40000"}, POLICY, DECCAN)) == "pay"
+
+
+def test_a_theft_without_photos_goes_to_a_person():
+    assert draft(rules({**CLAIM, "incident_type": "theft"}, POLICY, KONKAN)) == "refer"
+```
+
+`rules` still only says what is wrong, and `draft` decides who acts on it: a letter goes out only when the customer can repair every reason.
+The photos are a setting, read with `get`, so a config that does not know it works as before. The words for the amount are chosen with
+care, because "send us the estimate" would annoy exactly those who have sent it. And `asked` is written after each letter: a crash in
+between costs a second letter, never a missing one. A model wrote the letters well, too, nine out of nine, but nearly the same each
+time: there is nothing here to understand, so a table is enough. One question is left for Meera: what happens when no answer comes?
+
 **Config needs checks too.** A config is data from a customer: check it at start-up like chapter 21's settings (is the
 limit a positive number, is the pattern a valid regular expression, are the kinds known).
 

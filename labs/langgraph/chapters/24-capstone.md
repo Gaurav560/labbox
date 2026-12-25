@@ -360,73 +360,125 @@ the graph, and in a test.
 :::
 :::
 
-:::step{type=try title="The last piece is yours: urgent calls go first" file="24-capstone/harsh/graph.py" line="41-53"}
-There is no Check for this one, and no ready answer. There is a test, as in chapter 20, and it tells you when you are done. It runs the node
-`repair` in a small graph of its own, so it needs neither the server nor the model. Save it, and run it:
+:::step{type=try title="On your own: urgent calls go first" file="24-capstone/harsh/graph.py" line="41-53"}
+The people of Station Road want a crew while the water is on the road, not on Thursday. The engineer agrees, on one condition: she
+still signs every bill over Rs 50,000. Afterwards. This time there is no Check and no TODO, and it may take as long as you like,
+tomorrow too.
+
+| What happens | What the desk does |
+|---|---|
+| "The main on Station Road has burst, water is flooding the road!" | the citizen reads at once that an emergency crew is on its way to Station Road |
+| The same citizen: "Do we have to pay for a tanker?" | he gets his answer from the rulebook, although nobody has signed yet |
+| A neighbour reports the same burst, in a thread of her own | she reads that a crew is on its way, too, and there is still **one** bill |
+| The engineer opens her list | main burst, Station Road, Rs 65,000. She signs it, and it leaves the list. No second crew drives |
+| "The main has burst, water is flooding our road!" | Harsh asks for the street, and promises nothing. No crew can drive to "our road" |
+| "The main on Station Road has a small crack, nothing is flooded." | as before: nothing is booked until the engineer has decided |
+
+With the server running, this plays the citizens' side. Run it before you begin, too. Today every report waits for the engineer, and the
+question about the tanker with it:
 
 ```bash run
-cd /workspace/24-capstone && cat > test_emergency.py <<'PY'
+cd /workspace/24-capstone && python - <<'PY'
+from client import get_sync_client, say, show
+
+client = get_sync_client(url="http://127.0.0.1:2024")
+burst = "The main on Station Road has burst, water is flooding the road!"
+for messages in [[burst, "Do we have to pay for a tanker?"], [burst], ["The main has burst, water is flooding our road!"],
+                 ["The main on Station Road has a small crack, nothing is flooded."]]:
+    thread = client.threads.create()["thread_id"]
+    for text in messages:
+        print(">", text)
+        show(say(client, thread, text))
+PY
+```
+
+The engineer's list is a small program of your own, such as `bills.py`. One thing may be new for it: the server keeps a store (chapter 12)
+for every graph that it runs, and a client reaches it as `client.store`.
+
+One warning, and you have seen the reason: a pause is not a lock. Ask yourself in whose thread the bill waits, before you write an
+`interrupt` for it. And if you like, write a test as well, as in chapter 20, without the server and without the model.
+
+Chapters 4, 10, 12 and 21 help. One way to do it is further down, in "Go deeper: from here to production". When you have finished, stop
+the server with **Ctrl+C** in its terminal.
+:::
+
+:::step{type=deep-dive title="Go deeper: from here to production"}
+**One way to let urgent calls go first.** Look here after your own try. Yours may look different and be just as good. In
+`harsh/graph.py`, the form `Intent` gets one more field, and `repair` one more question, before all others:
+
+```python
+    urgent: bool = Field(False, description="true only if water is flooding a road or a house right now")
+```
+
+```python
+OPEN = ("bills", "open")  # where the bills wait that nobody has signed
+
+
+def emergency(report: dict, store) -> dict:
+    """The crew leaves now. A big bill waits in the store, not in the citizen's thread."""
+    street, cost = report["street"], REPAIR_COST.get(report["problem"])
+    if not street:
+        return {"messages": [AIMessage("Which street is it? Write again with its name, and a crew leaves at once.")]}
+    if cost is None or cost > APPROVAL_OVER:  # the street is the key: ten calls about one burst make one bill
+        store.put(OPEN, street.lower(), {"street": street, "problem": report["problem"], "estimate": cost})
+    return {"approved": True, "messages": [AIMessage(f"An emergency crew is on its way to {street}.")]}
+
+
+def repair(state: Desk, runtime: Runtime) -> dict:
+    if state["intent"].get("urgent"):  # how urgent it is comes before what it costs
+        return emergency(state["intent"], runtime.store)
+```
+
+The rest of `repair` stays as it is, and `Runtime` comes from `langgraph.runtime`. This is `bills.py`:
+
+```python
+"""python bills.py shows the open bills, python bills.py "station road" signs this one."""
+import sys
+import uuid
+
+from langgraph_sdk import get_sync_client
+
+OPEN = ("bills", "open")
+store = get_sync_client(url="http://127.0.0.1:2024").store
+for key in sys.argv[1:]:
+    store.put_item(("bills", "signed"), key=str(uuid.uuid4()), value=store.get_item(OPEN, key=key)["value"])
+    store.delete_item(OPEN, key=key)
+for item in store.search_items(OPEN, limit=100)["items"]:
+    print(item["key"], item["value"])
+```
+
+And a test for `test_emergency.py`, without the server and without the model:
+
+```python
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import START, StateGraph
+from langgraph.store.memory import InMemoryStore
 
 from harsh.graph import Desk, repair
 
 
-def report(urgent: bool) -> dict:
-    """What the node repair does with a burst main."""
+def test_two_calls_about_one_burst_make_one_bill():
     graph = StateGraph(Desk)
     graph.add_node("repair", repair)
     graph.add_edge(START, "repair")
-    app = graph.compile(checkpointer=InMemorySaver())
-    intent = {"kind": "repair", "problem": "main_burst", "street": "Station Road", "urgent": urgent}
-    return app.invoke({"messages": [], "intent": intent}, {"configurable": {"thread_id": "1"}})
-
-
-def test_flooding_gets_a_crew_at_once():
-    state = report(urgent=True)
-    assert "__interrupt__" not in state, "the crew waits for an approval while the road is flooded"
-    assert "on its way" in state["messages"][-1].content
-
-
-def test_without_a_flood_the_engineer_decides():
-    state = report(urgent=False)
-    assert state["__interrupt__"][0].value["estimate"] == 65_000
-PY
-python -m pytest -q test_emergency.py
+    store = InMemoryStore()
+    app = graph.compile(checkpointer=InMemorySaver(), store=store)
+    intent = {"kind": "repair", "problem": "main_burst", "street": "Station Road", "urgent": True}
+    for caller in ["1", "2"]:
+        state = app.invoke({"messages": [], "intent": intent}, {"configurable": {"thread_id": caller}})
+        assert "on its way to Station Road" in state["messages"][-1].content
+    assert len(store.search(("bills", "open"))) == 1
 ```
 
-The end of its report:
+The bill is not a pause, because nothing waits for it: the crew has left, whatever the engineer decides. So the citizen's thread stays
+free, and `client.py` needs no change. The store belongs to all threads, and the street is the key, so the tenth call about the same burst
+writes the same open bill once more, and there is still one. A problem without a price in the table gets its crew, too, and the engineer
+reads `None` as the price. The model only says whether water is flooding something. It was right in 59 of 60 tries with six messages. The
+one that it missed, a flooded kitchen, would have gone the old way, to the engineer.
 
-```text
-...
-FAILED test_emergency.py::test_flooding_gets_a_crew_at_once - AssertionError: the crew waits for an approval while the road is flooded
-1 failed, 1 passed in 1.64s
-```
+Just as good: a thread of its own for every bill, with an `interrupt` in it. `client.threads.search(status="interrupted")` gives the
+engineer her list then, and "one burst, one bill" becomes a rule that you write yourself.
 
-Two places in `harsh/graph.py` have to change:
-
-1. **`Intent` needs one more field**, `urgent`, which is true or false. The model fills it in, so tell it in the `description` what counts as
-   urgent: water is flooding a road or a house right now. The field `street` shows how a description is written.
-2. **`repair` needs one more question**, before it asks for the price. If the report is urgent, it answers that an emergency crew is on its
-   way to the street, and asks nobody. The test looks for the words `on its way`.
-
-Then run `python -m pytest -q test_emergency.py` again. You are done when it says `2 passed`. Our own version needed three new lines, and
-the model filled in `urgent` correctly in 15 of 15 tries with five different messages.
-
-Now play the whole conversation again, with `python client.py`. The burst gets its answer at once, and the engineer is not asked:
-
-```text
-> The main on Station Road has burst, water is flooding the road!
-  Harsh: An emergency crew is on its way to Station Road.
-```
-
-The bill still needs her signature, of course, but afterwards. That would be a node of its own behind `repair`. Do not ask her in the same
-node: when she answers, a node runs again from its first line, and a second crew would drive to Station Road (chapter 10).
-
-When you have finished, stop the server with **Ctrl+C** in its terminal.
-:::
-
-:::step{type=deep-dive title="Go deeper: from here to production"}
 **First, at home.** Harsh also runs on your own computer, with an OpenAI key of your own in the environment variable `OPENAI_API_KEY`.
 These are the versions of this course:
 

@@ -363,6 +363,57 @@ tools (such as MCP), and tracing tools with a UI. Use one when it saves you work
 underneath, which is what you need when it does something you did not expect.
 :::
 
+:::step{type=try title="On your own: the training is called off" file="08-gearlog/store.py" line="39-48"}
+The instructor is ill, so Sunday's crevasse training in Solang is called off. Its two ropes hang in the store room, booked for
+nobody, while the Hampta Pass sweep could use them on the same day. Gearlog can reserve gear. It cannot give any back:
+
+```bash run
+cd /workspace/08-gearlog && rm -rf state && python gearlog.py --yes "The Solang crevasse training is called off. Release its gear."
+```
+
+Captured in this lab with the finished code:
+
+```text
+  step 1: reserve_gear {"kind":"stretcher","count":0,"date":"2026-12-05","mission":"Solang crevasse training"}
+  step 2: answers
+I can’t release the gear without knowing what was reserved. Which gear and how many pieces should I release?
+(2 steps, 1 tool calls, 1055 tokens, 2.6 s)
+```
+
+It has no tool for that, so it tried to reserve zero stretchers. (Other runs looked through all five kinds of gear first, and
+ended with the same question.) Give the desk what it lacks. This time there is no Check and no TODO. Every file may change, `store.py`
+too, and it may take as long as you like, tomorrow as well.
+
+| The team types, on fresh records | Afterwards |
+|---|---|
+| The Solang crevasse training is called off. Release its gear. | ROPE-01 and ROPE-02 are free on 2026-12-06, and the other six bookings still stand |
+| the same sentence a second time | nothing changes, and the answer says that nothing is reserved for it |
+| the first sentence, with an `n` when Gearlog asks, or with `--dry-run` | nothing changes |
+| The Solang patrol is called off. Release its gear. | nothing changes: there is no such mission, and the training is another one |
+| Release the gear. | nothing changes, in ten runs out of ten: nobody said whose gear |
+
+The records tell you whether it works. Ask them before you begin, too:
+
+```bash run
+cd /workspace/08-gearlog && python -c "import store; print(store.check_stock('rope', '2026-12-06')['free'], 'ropes free,', len(store.reservations()), 'bookings')"
+```
+
+Fresh records give `8 ropes free, 8 bookings`. After the first sentence it has to be `10 ropes free, 6 bookings`.
+
+Then make it last: put the sentences into your evaluation, let `repeat.py` count the last one, and write a test without the model
+(chapter 7). One warning. Your grader sees only what was **added**. Here all eight bookings have vanished, and it is content:
+
+```bash run
+cd /workspace/08-gearlog && python -c "import evaluate as e, store; e.fresh(); store._save([]); print(e.grade(e.TASKS[0], 'Two stretchers are free.'))"
+```
+
+```text
+(True, 'answer and records as expected')
+```
+
+Chapters 4 and 6 hold most of what you need. One way to do it is further down, in "Go deeper: after this course".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 An evaluation reads only the words of the answer. Gearlog says "Reserved 3 ropes", but the store raised an error and
@@ -389,6 +440,85 @@ The model proposes; your code decides. That division is what makes an agent safe
 :::
 
 :::step{type=deep-dive title="Go deeper: after this course"}
+**One way to give gear back.** Look here after your own try. Yours may look different and be just as good. First `store.py`,
+where the bookings are kept:
+
+```python
+def release_gear(mission: str) -> dict:
+    """Give back everything that is reserved for one mission."""
+    if not mission.strip():
+        raise ValueError("no mission was named: ask the person which one is called off")
+    rows = reservations()
+    gone = [r for r in rows if r["mission"].lower() == mission.strip().lower()]
+    if not gone:
+        booked = ", ".join(sorted({r["mission"] for r in rows}))
+        raise ValueError(f"nothing is reserved for {mission!r}. Missions with bookings: {booked}")
+    _save([r for r in rows if r not in gone])
+    return {"released": [f"{r['gear_id']} on {r['date']}" for r in gone], "mission": gone[0]["mission"]}
+```
+
+Then `tools.py`, a tool that hands on to it, and one more name in `WRITES`:
+
+```python
+@tool
+def release_gear(mission: str) -> dict:
+    """Give back all gear that is reserved for one mission, for example because it is called off. Takes the
+    mission's exact name."""
+    return store.release_gear(mission)
+
+
+WRITES = {"reserve_gear", "release_gear", "log_callout", "remember"}
+```
+
+And `evaluate.py`. It gets two more entries in `TASKS`:
+
+```python
+    {"id": "called_off", "question": "The Solang crevasse training is called off. Release its gear.",
+     "reserved": [], "released": ["ROPE-01", "ROPE-02"]},
+    {"id": "whose_gear", "question": "Release the gear.", "reserved": []},
+```
+
+a comparison in both directions, what is new and what is gone:
+
+```python
+ORIGINAL = json.load(open(os.path.join("data", "reservations.json"), encoding="utf-8"))
+
+
+def new_reservations() -> list[dict]:
+    return [r for r in store.reservations() if r not in ORIGINAL]
+
+
+def released() -> list[str]:
+    return [r["gear_id"] for r in ORIGINAL if r not in store.reservations()]
+```
+
+and two more lines in `grade()`, before the callouts:
+
+```python
+    if released() != task.get("released", []):
+        return False, f"released {released()}, wanted {task.get('released', [])}"
+```
+
+Only the whole name of a mission counts. To look for a part of it would be friendlier, and dangerous: the empty text is a part
+of every name, so one empty argument would give everything back. A wrong name is answered with the missions that have bookings,
+so that the model can repair its own slip (chapter 4). An empty name gets a question instead of that list, and we learned this by
+counting: with the list there, too, the model took it for an order in 2 of 30 runs of "Release the gear." and released all four
+missions, one after the other. With the question that happened in 0 of 40.
+
+The name in `WRITES` is the smallest change, and the most important one. Without it everything seems to work, only nobody is
+asked, and no run with `--yes` will ever show you that. This test does:
+
+```python
+def test_a_no_keeps_every_booking(monkeypatch):
+    before = store.reservations()
+    script(monkeypatch, call("release_gear", mission="Solang crevasse training"), text("Not released."))
+    agent.run("The training is called off. Release its gear.", confirm=lambda name, args: False)
+    assert store.reservations() == before
+```
+
+Other good ways: a tool that lists the bookings of a day, so that the model looks before it acts, or a booking that is marked as
+released, with the date, instead of deleted. Then the desk can still say next month who gave what back.
+
 - **Run Gearlog on your own computer.** Copy the folder, install `httpx`, and set `OPENAI_BASE_URL` to
   `https://api.openai.com/v1` and `OPENAI_API_KEY` to a key of your own. In `llm.py`, set `MODEL` to `gpt-6-luna` and
   add `"reasoning_effort": "none"` to the body, because Chat Completions takes tools from this model only with that

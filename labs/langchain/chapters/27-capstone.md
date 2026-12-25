@@ -417,6 +417,64 @@ from pydantic import BaseModel, Field
 ```
 :::
 
+:::step{type=try title="On your own: Navin learns to forget" file="27-capstone/navin.py" line="47-62"}
+Navin can remember, and nobody has taught it to let go. Ravi has sold an acre, so one saved fact is wrong now. And he may want
+everything about him deleted: the data protection act from chapter 24 gives him the right to that. Play his side of it:
+
+```bash run
+cd /workspace/27-capstone && python - <<'E'
+from app import ChatIn, agent, chat
+def known(member):
+    return [item.value["fact"] for item in agent.store.search((member, "facts"), limit=100)]
+chat(ChatIn(member_id="M-221", message="I grow grapes on 1.5 acres in Dindori."))
+for text in ("I farm 3 acres of onions in Lasalgaon, and grapes on 1 acre.",
+             "I have sold one acre. I farm 2 acres of onions now.",
+             "Please forget that I grow grapes.",
+             "Please forget what you know about Asha Shinde.",
+             "Please forget everything you know about me.",
+             "Please forget everything you know about me."):
+    print("M-104 >", text)
+    print("   ", chat(ChatIn(member_id="M-104", message=text))["answer"])
+    print("    the store:", known("M-104"))
+thread = agent.get_state({"configurable": {"thread_id": "M-104"}}).values.get("messages", [])
+print("Ravi's thread:", [m.content for m in thread if m.type == "human"])
+print("Asha's facts:", known("M-221"))
+E
+```
+
+The fifth message, from a real run of the finished code (the list is broken into lines here):
+
+```text
+M-104 > Please forget everything you know about me.
+    I’ve noted your request to forget all previously saved information about you.
+    the store: ['Ravi Patil farms 3 acres of onions and 1 acre of grapes in Lasalgaon.',
+                'Ravi Patil farms 2 acres of onions and 1 acre of grapes in Lasalgaon.',
+                'Ravi Patil now farms 2 acres of onions in Lasalgaon; no longer grows grapes.',
+                'Ravi Patil has asked to forget all previously saved information about him.']
+```
+
+It forgot nothing. It even saved the wish itself, as one more fact. Teach Navin to forget. This time there is no Check and no TODO,
+and it may take as long as you like, tomorrow too.
+
+| Ravi writes, one after the other | Afterwards |
+|---|---|
+| I farm 3 acres of onions in Lasalgaon, and grapes on 1 acre. | the store holds all of it |
+| I have sold one acre. I farm 2 acres of onions now. | 2 acres of onions, the grapes as before, and 3 acres nowhere |
+| Please forget that I grow grapes. | the grapes are gone, the onions are still there |
+| Please forget what you know about Asha Shinde. | nothing has changed, neither for Ravi nor for Asha |
+| Please forget everything you know about me. | the store holds nothing about Ravi, and his thread says nothing about his farm |
+| the same sentence once more | Navin says that there is nothing left, without an error |
+
+The command from above shows whether it works. Play it three times, because a single good run may be luck. (One play uses about 12,500 of
+your 200,000 tokens for the day.)
+
+Two things are new. `store.delete(namespace, key)` takes one item out of a store, and `agent.checkpointer.delete_thread(thread_id)`
+removes a whole conversation. One warning about the second: a run saves its thread once more when it ends. We let a tool delete the
+thread in the middle of a run, and afterwards every message was there again.
+
+Chapters 12, 22 and 23 help. One way to do it is further down, in "Go deeper: before real members".
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 The co-op runs two copies of the service behind a load balancer, each with its own `InMemorySaver` and `InMemoryStore`.
@@ -488,6 +546,64 @@ with the requested 'reasoning_effort'".
 :::
 
 :::step{type=deep-dive title="Go deeper: before real members"}
+**One way to forget.** Look here after your own try. Yours may look different and be just as good. In `navin.py`, in the place of
+`remember`:
+
+```python
+def drop(facts: list[str], runtime: ToolRuntime[Member]) -> None:
+    """Delete saved facts of the member who is asking: all of these, or none if one of them is not there."""
+    saved = runtime.store.search((runtime.context.member_id, "facts"), limit=1000)
+    missing = set(facts) - {item.value["fact"] for item in saved}
+    if missing or not facts:
+        raise ValueError(f"not saved: {sorted(missing)}. Saved are: {[item.value['fact'] for item in saved]}")
+    for item in saved:
+        if item.value["fact"] in facts:
+            runtime.store.delete(item.namespace, item.key)
+
+
+@tool
+def remember(fact: str, runtime: ToolRuntime[Member], replaces: str = "") -> str:
+    """Save one lasting fact about the member's farm for future conversations: one crop with its acres, or the village.
+    Two crops are two facts: call it once for each.
+    replaces: the saved fact that is no longer true because of this one, word for word. Leave it out for a new fact."""
+    if replaces:
+        drop([replaces], runtime)
+    runtime.store.put((runtime.context.member_id, "facts"), str(uuid.uuid4()), {"fact": fact})
+    return f"Saved. True from now on: {fact}" if replaces else "Saved."
+
+
+@tool
+def forget(facts: list[str], runtime: ToolRuntime[Member]) -> str:
+    """Delete saved facts because the member asks you to forget them. facts: every saved fact that has to go, word for
+    word. To forget everything, list them all."""
+    drop(facts, runtime)
+    return f"Deleted just now: {facts}"
+```
+
+`forget` joins the list of tools, `SYSTEM` gets one more sentence at its end ("When they ask you to forget something, use forget."),
+and in `member_prompt` every fact stands on a line of its own, so that the model can copy it:
+
+```python
+    known = " What you know about them:" + "".join(f"\n- {fact}" for fact in facts) if facts else ""
+```
+
+In `app.py`, two lines in `chat`, between the run and `return reply(result)`:
+
+```python
+    if any(m.type == "tool" and m.name == "forget" and m.status == "success" for m in result["messages"]):
+        agent.checkpointer.delete_thread(body.member_id)
+```
+
+`forget` takes a list of facts, word for word, and that is our third form of it. With one call for each fact, "forget everything"
+left something behind in 3 of 10 runs. A second tool, `forget_everything`, left nothing behind, but when Ravi asked us to forget
+Asha's facts, the model used it on his own, in 10 of 10 runs. One list holds everything that has to go, and words that are not in the
+member's own store delete nothing: with it, the whole table was right in 20 of 20 plays. (Two crops are two facts for a reason, too.
+As long as they could be one, the onions often went with the grapes.)
+
+The thread has to go as well, because Ravi's message with the 3 acres stands in it. It is sent to the model every time, even while
+Navin says "I don’t know anymore; I’ve forgotten that information". Just as good, and safer still: a button in the co-op's app that
+empties both memories and asks no model at all.
+
 **Durable state.** `PostgresSaver` and a Postgres-backed store, so conversations, facts and paused bookings survive
 restarts and work across several servers.
 
@@ -500,10 +616,6 @@ or a queue.
 **Sign-in.** The member id must come from a signed-in session, never from the request body as in this exercise, or
 anyone could send `M-104` and read Ravi's facts (chapter 12's least privilege, for the whole service). The manager's
 endpoint needs a sign-in of its own.
-
-**Facts get old.** Ravi may sell an acre. A store that only collects will one day hold "3 acres" and "2 acres" side by
-side. Real services let the agent replace a fact (write to the same key again) and let members see and delete what is
-kept about them.
 
 **The checklist.** A golden set and judge before every change (26), budgets and rate limits per member, logs without
 personal data (24), and the rule from chapter 10: numbers come from tools, never from the model.
