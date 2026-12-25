@@ -224,3 +224,21 @@ test("a Check that never reached LabBox does not sound like a verdict on the cod
   await page.locator(".btn-check").click();
   await expect(page.locator(".drawer-title")).toHaveText(/\d+ of \d+ passed|coming up/, { timeout: 60_000 });
 });
+
+test("Check, a reload, Check again: the page waits for the one that still runs, and then shows a result", async ({ page }) => {
+  await learner(page);
+  await openLab(page);
+  let busy = 2;
+  await page.route("**/check", (r) => (busy-- > 0 ? r.fulfill({ status: 429, json: { detail: "A check is already running" } }) : r.continue()));
+  await page.locator(".btn-check").click();
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".btn-check")).toHaveText(/Checking/);
+  await expect(page.locator(".drawer-title")).toHaveText(/\d+ of \d+ passed|coming up/, { timeout: 60_000 });
+  await expect(page.getByText("already running")).toHaveCount(0);
+
+  // Another limit has its own words, and they are the server's.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.route("**/check", (r) => r.fulfill({ status: 429, json: { detail: "Too many checks from your network. Wait a minute and try again." } }));
+  await page.locator(".btn-check").click();
+  await expect(page.getByText("Too many checks from your network. Wait a minute and try again.")).toBeVisible({ timeout: 15_000 });
+});

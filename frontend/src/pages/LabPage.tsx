@@ -1065,6 +1065,19 @@ function LabWorkspace() {
     return top === folder || !path.includes("/") || !lab?.chapters.some((c) => (c.folder ?? c.id) === top);
   };
 
+  // A Check from before a reload, or from another window, still runs on the server, and there is one at a time: wait for it, then run
+  // this one. Before, the learner read "A check is already running" and did not know what to do.
+  async function checkWhenFree(): Promise<CheckResponse> {
+    for (let n = 0; ; n++) {
+      try {
+        return await api.check(labId, chapterId);
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 429 && /already running/.test(e.message)) || n >= 60) throw e;
+        await new Promise((r) => window.setTimeout(r, 2000));
+      }
+    }
+  }
+
   const checkRun = useRef(0);
   async function runCheck() {
     const wasDone = !!chapter && chapter.tasks.every((t) => t.passed);
@@ -1084,7 +1097,7 @@ function LabWorkspace() {
       }
       // VS Code saves half a second after the last key (files.autoSave, backend/app/ide.py): a quick click on Check waits for it.
       if (useIde) await new Promise((r) => window.setTimeout(r, 700));
-      const res = await api.check(labId, chapterId);
+      const res = await checkWhenFree();
       // They may have opened another chapter meanwhile: its page is left alone, and a short message brings the result.
       const here = () => chapterNow.current === chapterId;
       if (here()) setResult(res);
@@ -1119,7 +1132,7 @@ function LabWorkspace() {
     } catch (e) {
       setDrawerOpen(false);
       // "Check failed" sounded like a verdict on their code.
-      toast(e instanceof ApiError && e.status === 429 ? "A check is already running"
+      toast(e instanceof ApiError && e.status === 429 ? errMsg(e)
         : `Check did not run: ${e instanceof ApiError && !e.status ? "LabBox could not be reached. Look at your internet connection, then press Check again." : errMsg(e)}`);
     } finally {
       if (latest()) setChecking(false);
