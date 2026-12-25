@@ -1,0 +1,38 @@
+{
+ "lab": "forward-deployed-engineer",
+ "tasks": [
+  {
+   "chapter": "human-review",
+   "task": "replay_week",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "privacy",
+   "task": "instruction_guard",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 3,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  },
+  {
+   "chapter": "reliability",
+   "task": "cache",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 3,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}

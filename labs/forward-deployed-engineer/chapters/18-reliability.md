@@ -199,8 +199,6 @@ It returns three things: the fields as a dict, the problem, and whether a model 
 | a new email, and it was read | one | `(its fields as a dict, None, True)` | the same dict, under the key |
 | a new email, and the read failed | one | `(None, the problem, True)` | nothing |
 
-`fields.model_dump()` turns the pydantic object into a plain dict, which `save_cache` can write to a file.
-
 Read the first email twice with the real model. Only the first time may be a call:
 
 ```bash run

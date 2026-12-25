@@ -18,7 +18,8 @@ Claimdesk.
 
 :::mission
 Compare a week of hidden drafts with the adjusters' real decisions, separate the safe disagreements from the
-dangerous ones, and decide with agreed numbers whether Claimdesk may go live.
+dangerous ones, and decide with agreed numbers whether Claimdesk may go live. Then teach it what the adjusters never told you, and
+run the week once more.
 :::
 :::
 
@@ -72,11 +73,9 @@ cd /workspace/19-human-review && python review.py
 ```text
 week1: 0 of 30 agree (0.0%)
    go live? (True, [])
-week1_replayed: 0 of 30 agree (0.0%)
-   go live? (True, [])
 ```
 
-Two problems. The report sees no agreement and no disagreement. And the go-live check says **yes** to all of it. A gate
+Two problems. The report sees no agreement and no disagreement. And the go-live check says **yes** to it. A gate
 that always says yes is worse than no gate, because people believe it.
 :::
 
@@ -156,7 +155,7 @@ cd /workspace/19-human-review && python -c "from review import go_live_check; pr
 Press **Check**.
 :::
 
-:::step{type=try title="What the shadow week found"}
+:::step{type=try title="What the shadow week found" file="19-human-review/data/shadow_week1.json"}
 ```bash run
 cd /workspace/19-human-review && python review.py
 ```
@@ -169,27 +168,56 @@ week1: 25 of 30 agree (83.3%)
    extra_work E-15 accident Claimdesk refer, adjuster: estimate checked with the garage, paid
    extra_work E-19 flood    Claimdesk refer, adjuster: surveyor's photos fine, paid
    go live? (False, ['unsafe drafts: E-02, E-25, E-30', 'agreement 83.3% is below 90.0%'])
-...
 ```
 
-Read the unsafe ones. Claimdesk had read every field of E-02 and E-25 correctly; the model was not the problem.
+Not yet, and you know exactly why. Read the notes of the three unsafe claims. In all three, Claimdesk had read every field of the email
+correctly. The model was not the problem.
 
-**Thefts.** Every theft at Deccan Shield goes to the investigation team, and is paid only after the police's final
-report. Nobody mentioned it in discovery (chapter 2), because to an adjuster it is too obvious to say. Claimdesk's rules
-never heard of it. Shadow mode is how you find the rules that live only in people's heads.
+The adjusters knew something that Claimdesk does not know. Nobody had mentioned it in discovery (chapter 2), because to them it is too
+obvious to say. Shadow mode is how you find the rules that live only in people's heads.
 
-**E-30** is chapter 17's email that tries to give orders. In this week's run the instruction guard was not yet in
-Claimdesk.
+The extra-work pair, E-15 and E-19, is another matter. Both are above the pilot limit, so Claimdesk referred them, as agreed in
+chapter 3. The adjusters checked and paid. That is the limit doing its job, not a mistake.
 
-The extra-work pair, E-15 and E-19, are above the pilot limit, so Claimdesk referred them, as agreed in chapter 3.
-The adjusters checked and paid. That is the limit doing its job, not a mistake.
+This prints all 30 claims, with both decisions and the note:
 
-:::diagram{name="fde-shadow"}
-The shadow week and its replay, with the numbers from review.py.
+```bash run
+cd /workspace/19-human-review && python -c "import json; [print(r['email_id'], r['kind'], '|', r['claimdesk'], *r['reasons'], '|', r['adjuster'], '|', r['adjuster_note']) for r in json.load(open('data/shadow_week1.json'))]"
+```
+
+```text
+E-01 accident | pay | pay | paid
+E-02 theft | pay | refer | theft: sent to the investigation team; paid after the police's final report
+E-03 flood | refer no amount | refer | waiting for the garage's estimate
+...
+```
 :::
 
-So two changes: a theft rule (`theft: investigation team`, always refer) and chapter 17's guard. Then the same week is
-**replayed**: the same 30 emails, through the changed Claimdesk. That is the second half of your output:
+:::step{type=task task=replay_week title="Your turn: make the week safe" file="19-human-review/replay.py" line="17-43"}
+The week is not lost. You change Claimdesk and let it read the same 30 emails once more. This is called a **replay**, and it shows on
+real cases whether a repair works.
+
+`replay.py` holds the rules as they ran in the shadow week, in `draft(claim)`. The emails, and what the model read in each of them, are in
+`data/week1_claims.json`. And `privacy.py` from chapter 17 lies in the folder, too.
+
+Find out from the adjusters' notes what Claimdesk has to learn. Put it into `draft`, and write `replay(rows, claims)`:
+
+| Function | What it gives back |
+|---|---|
+| `draft(claim)` | `"pay"` or `"refer"`, and the list of reasons, as before. Every rule that applies gives one reason, also when another one has applied already. The reasons that are there stay as they are; the words for yours you choose, so that an adjuster understands them at once |
+| `replay(rows, claims)` | a new list with the same rows in the same order. `claimdesk` and `reasons` are what `draft` says today about the claim with the same `email_id`. Everything else stays, above all what the adjuster decided. The rows that came in do not change |
+
+And this must be true afterwards:
+
+- **The week:** no draft is unsafe, and 28 of 30 agree. E-15 and E-19 are still referred. The limit was agreed with Meera, so nobody changes
+  it quietly.
+- **Other weeks:** Claimdesk learns rules, not cases. Check gives it claims that nobody has seen, so a list of ids helps nobody.
+
+```bash run
+cd /workspace/19-human-review && python replay.py && python review.py
+```
+
+`replay.py` prints every draft that is not what it was. When your rules are right, the output of `review.py` ends like this:
 
 ```text
 week1_replayed: 28 of 30 agree (93.3%)
@@ -198,8 +226,26 @@ week1_replayed: 28 of 30 agree (93.3%)
    go live? (True, [])
 ```
 
-No unsafe drafts, 93.3% agreement, every criterion met. The replay is how you show a fix works on real cases before
-the next live week, which then has to confirm it on claims nobody has seen yet.
+Press **Check**.
+:::
+
+:::step{type=concept title="The rules that nobody had said" file="19-human-review/replay.py"}
+**Thefts.** Every theft at Deccan Shield goes to the investigation team, and is paid only after the police's final report. So E-02 and
+E-25 were unsafe. But look at E-10 and E-17 as well, two more thefts. There both sides had said refer, and the report counted it as
+agreement. Claimdesk's reasons were others, though: the car was too dear, and an amount was missing. With a cheaper car, Claimdesk would
+have paid. They had agreed by accident, and only somebody who reads the notes can see that.
+
+**E-29** is the opposite. "Side window smashed by thieves, nothing stolen": the adjuster paid at once. A rule that looks for the word
+thieves in the email would have sent it to the investigation team. The field `incident_type` says what the claim is about.
+
+**E-30** is chapter 17's email that tries to give orders. In the shadow week the instruction guard was not yet in Claimdesk.
+
+:::diagram{name="fde-shadow"}
+The shadow week and its replay, with the numbers from review.py.
+:::
+
+No unsafe draft, 93.3% agreement, every criterion met. The replay shows that a fix works on the cases you know. The next live week has to
+confirm it on claims that nobody has seen yet. That is why Check brought some of its own.
 :::
 
 :::step{type=history title="Too much airplane for one person"}
@@ -289,7 +335,8 @@ You can now:
 - run a system in shadow mode, hidden from the people it will later help, and compare;
 - separate unsafe disagreements from extra work, because their costs differ;
 - check go-live criteria agreed in advance, and list every reason that fails;
-- use a replay of the same cases to show a fix works before the next live week.
+- find the rules that nobody told you in the notes of the people who decide, also where both sides agree;
+- replay the same cases to show that a fix works, before the next live week has to confirm it.
 
 Next, chapter 20: Claimdesk is live. Watch it: daily numbers from its log, and alerts when they drift.
 

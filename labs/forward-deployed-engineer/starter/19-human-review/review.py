@@ -1,6 +1,7 @@
 """Shadow mode: Claimdesk drafts silently while the adjusters work as usual; compare before anyone relies on it.
 Run it with: python review.py"""
 import json
+import os
 
 
 def load_shadow(path):
@@ -28,7 +29,10 @@ def go_live_check(report, min_agreement=90.0, min_cases=30):
 
 if __name__ == "__main__":
     for name in ("week1", "week1_replayed"):
-        rows = load_shadow(f"data/shadow_{name}.json")
+        path = f"data/shadow_{name}.json"
+        if not os.path.exists(path):
+            continue  # replay.py writes this one
+        rows = load_shadow(path)
         report = shadow_report(rows)
         print(f"{name}: {report['agree']} of {report['cases']} agree ({report['agreement']}%)")
         by_id = {r["email_id"]: r for r in rows}

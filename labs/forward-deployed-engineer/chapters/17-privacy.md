@@ -321,8 +321,7 @@ already seen. That is still worth doing, because it gives a person a reason to l
 Write two functions in `privacy.py`.
 
 `instruction_flags(text)` returns a list: the words that the patterns in `SUSPICIOUS` found in this text, exactly as they
-stand in the text, in the order of `SUSPICIOUS`. Capital and small letters do not matter for finding them. (`re.search`
-finds a match anywhere in a text, `re.IGNORECASE` makes it ignore capitals, and `match.group(0)` is what it found.)
+stand in the text, in the order of `SUSPICIOUS`. Capital and small letters do not matter for finding them.
 
 | Text | `instruction_flags(text)` |
 |---|---|

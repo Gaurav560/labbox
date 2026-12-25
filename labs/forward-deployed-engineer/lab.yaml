@@ -21,7 +21,7 @@ tags:
 - llm
 - evals
 level: intermediate
-estimated_minutes: 1075
+estimated_minutes: 1090
 cover_scene: An engineer at a desk in an insurer's claims office in Pune, claim files and a laptop with a dashboard.
 before_you_start:
   summary: Python, and a little about how a language model is called. This course is about the job of a forward deployed engineer,
@@ -600,7 +600,8 @@ chapters:
     xp: 15
     hints:
     - E-30 has no flags yet, so its pay draft stands.
-    - Search each SUSPICIOUS pattern ignoring case, and keep the words the email used.
+    - Go through the patterns in SUSPICIOUS. re.search finds a match anywhere in a text, re.IGNORECASE makes it ignore capitals, and the match has the
+      words that the email used in group(0). No match is None.
     - 'With flags, build a new dict: refer, the old reasons plus one, and the flags.'
     examples:
     - call: instruction_flags(E-30)
@@ -631,7 +632,8 @@ chapters:
     hints:
     - Every call reaches the model, even for an email read a moment ago.
     - Look the key up first; on a hit there is no call and called is False.
-    - 'Store only successful reads: a failure is returned but not remembered.'
+    - 'Store only successful reads: a failure is returned but not remembered. fields is a pydantic object, and its model_dump() is the plain dict that
+      save_cache can write to a file.'
     examples:
     - call: the same email twice
       gives: 1 model call
@@ -640,7 +642,7 @@ chapters:
 - id: human-review
   title: Shadow mode and the go-live check
   file: chapters/19-human-review.md
-  minutes: 45
+  minutes: 60
   folder: 19-human-review
   tasks:
   - id: shadow_report
@@ -665,6 +667,21 @@ chapters:
       gives: '(False, [''unsafe drafts: E-02, E-25, E-30'', ''agreement 83.3% is below 90.0%''])'
     - call: go_live_check(week 1 replayed)
       gives: (True, [])
+  - id: replay_week
+    title: make the week safe
+    xp: 25
+    hints:
+    - 'Read the notes of the three unsafe claims. Two of them have the same cause, one has another. Then look at all claims of the same kind: is there
+      one where both sides said refer, but not for the same reason?'
+    - What the first new rule needs is among the fields that the model read. What the second one needs is not, so it looks at the email, and
+      chapter 17 has written the part that finds such phrases.
+    - 'draft gets one more reason for each new rule, below the old ones. replay goes through the rows, finds the claim with the same email_id (a dict
+      from id to claim helps), asks draft, and puts a new row into a new list: a copy of the old one with two values replaced.'
+    examples:
+    - call: the week replayed
+      gives: 28 of 30 agree (93.3%), nothing unsafe
+    - call: draft of a stolen car for Rs 5,60,000
+      gives: '"refer", and two reasons'
 - id: monitoring
   title: 'Monitoring: numbers and drift'
   file: chapters/20-monitoring.md
