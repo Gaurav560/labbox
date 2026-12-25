@@ -231,8 +231,10 @@ In `a || b`, if `a` is `true`, Go skips `b`. That is handy: `count > 0 && total/
 
 The remainder operator `%` tests "divisible by": `2024%4 == 0` is `true`, because 2024 divides by 4 with nothing left
 over.
+:::
 
-**Two conditions that look right, and do not compile.** We tried both on a whole number `n`:
+:::step{type=concept title="Two conditions that look right, and do not compile"}
+Two slips happen to nearly everybody at the start. We tried both on a whole number `n`:
 
 - `1 <= n <= 5`, as in maths, gave `invalid operation: 1 <= n <= 5 (mismatched types untyped bool and untyped int)`. Go
   compares two values at a time. `1 <= n` comes out as a `bool`, and a `bool` cannot be compared with 5. So a range is two
@@ -240,10 +242,12 @@ over.
 - `!n%3 == 0` gave `invalid operation: operator ! not defined on n (variable of type int)`. The `!` belongs to the `n`
   right behind it, and a number is neither true nor false. Put the whole comparison in brackets, `!(n%3 == 0)`, or ask the
   opposite question, `n%3 != 0`.
+:::
 
-**An exception, and an exception to the exception.** Many rules in real life are built like this one: *the post office
-opens on weekdays, but not on holidays, except the main office, which opens on holidays too.* It looks like a knot.
-Take it one part at a time. Here `weekday`, `holiday` and `mainOffice` are three `bool` variables:
+:::step{type=concept title="An exception, and an exception to the exception"}
+Many rules in real life are built like this one: *the post office opens on weekdays, but not on holidays, except the main
+office, which opens on holidays too.* It looks like a knot. Take it one part at a time. Here `weekday`, `holiday` and
+`mainOffice` are three `bool` variables:
 
 ```go
 weekday                               // the rule

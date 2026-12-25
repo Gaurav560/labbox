@@ -1,0 +1,484 @@
+{
+ "tasks": [
+  {
+   "lab": "java-basics",
+   "chapter": "first-program",
+   "task": "hello_shelf",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "full stop missing",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "04-loops",
+   "task": "sum_to",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "i < n",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "05-strings",
+   "task": "clean_name",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "split on single space, tab kept",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "06-arrays",
+   "task": "reversed",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "swaps inside the given array",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "08-interfaces",
+   "task": "total_area",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "rounds each area",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "10-exceptions",
+   "task": "parse_age",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "cause not passed",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "10-exceptions",
+   "task": "safe_sum",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "Integer.parseInt",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "generics-records-enums",
+   "task": "loan_record",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "title.strip() not stored",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "12-files-and-cli",
+   "task": "read_totals",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "split without -1",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "java-basics",
+   "chapter": "13-capstone",
+   "task": "monthly_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "line number i instead of i+1",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "03-decisions",
+   "task": "leap_year",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "stops after the 100 exception",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "04-loops",
+   "task": "count_vowels",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "capitals not lowered",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "finding-bugs",
+   "task": "fix_total_weight",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "<= len in the loop",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "01-slices-and-errors",
+   "task": "total",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "one name in range",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "07-more-slices",
+   "task": "unique",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "nil slice for no items",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "02-maps-and-structs",
+   "task": "count_by_item",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "counts lines, not Qty",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "11-pointers",
+   "task": "swap",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "swaps the pointers",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "packages-and-json",
+   "task": "save_manifest",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "Count never set",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "12-files-and-cli",
+   "task": "read_totals",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "strings.Split on quoted CSV",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "go-basics",
+   "chapter": "capstone",
+   "task": "depot_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "line counted after blank test",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "java-basics",
+   "lesson_mark": 4.5,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "praise": "Every step runs real code, names the slip you are about to make with Java's exact message, and Check's refusals point straight at the cause (against University of Helsinki's MOOC.fi Java Programming, the best I know: friendlier explanations, fewer exercises to practise on).",
+   "complaint": "Chapter 19, task monthly_report: the field table and the plan say a bad line has an empty category or a bad amount, but not what a row with too few pieces is, although chapter 16 spelled that out for read_totals.",
+   "answer": "The complaint was that the last task did not say what a row with too few pieces counts as: it says so now."
+  },
+  {
+   "lab": "go-basics",
+   "lesson_mark": 4.5,
+   "task_mark": 4.7,
+   "world_class": "almost",
+   "praise": "Tasks state their edge cases exactly and Check explains a wrong answer with the input, what came out and why (against A Tour of Go and Donovan and Kernighan's The Go Programming Language: far gentler for a beginner, less deep than the book).",
+   "complaint": "Chapter 4, step 'Combining conditions': &&, ||, short circuit, %, two compile errors and the post office rule arrive in one long step right before leap_year, more than a beginner takes in at once.",
+   "answer": "The complaint was one long scene with three ideas in chapter 4: three scenes now."
+  }
+ ]
+}
