@@ -86,7 +86,8 @@ labs/<lab>/
 
 ## 3. The chapter projects
 
-- One folder per chapter, named like the chapter (`07-tools/`), so a learner can open any chapter at any
+- One folder per chapter, named like the chapter and with its number (`07-tools/`; a new chapter in the middle: rename the
+  later folders and note their old names with `folder_was`), so a learner can open any chapter at any
   time. Each folder is a complete project that builds and runs on its own.
 - The starter is the solution of the chapter before, plus this chapter's new files, with a TODO for each
   task: `// TODO (task opening_hours_tool): ...`. A TODO says the goal, never the code. Reaching a task step

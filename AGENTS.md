@@ -153,6 +153,9 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   `labs/go-basics/tests/run_checks.sh`). Task ids must be unique across the whole lab.
 - Growing a lab: keep every existing chapter id and task id (learner progress hangs on them); new
   starter files reach existing learners through `containers.top_up` (never overwrites).
+- A chapter's folder has its chapter's number. When a new chapter moves the numbers behind it, rename the folders too and note the
+  old name in lab.yaml (`folder: 13-errors`, `folder_was: [12-errors]`): a learner's own folder gets the new name with everything
+  in it (`containers.follow_renames`, 25 December). Never leave a "the folder says 12, but this is chapter 13" in a lesson.
 - Changing a lab that learners have started (24 December): a starter file they never touched is replaced by the new version
   (`containers.refresh_untouched`, from `labs/.starter-history.json`, which `scripts/labbox starter-history` writes during
   every release from the Git history), and in a build file they did change (`pom.xml`) the new versions are merged in; a new

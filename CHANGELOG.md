@@ -165,6 +165,17 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - **A second independent reader went through all page changes of the day** and found 15 more (5 medium, none serious), each repaired with a test
   (`e2e/lab-page-review.spec.ts`): a free learner's main button led past the end of the free part into a second paywall; Check in VS Code
   was refused because of a question that only the Lite editor shows; Jarvis opened a course for the first time at the chapter of the course before.
+- **A chapter's folder has its chapter's number** (25 December). In Python, JavaScript and Java from zero a chapter had joined the middle of the
+  course later, and from there on chapter 13 lived in folder `12-...`, with an excuse in the lesson. The folders are renamed. A learner's own folder
+  is renamed too, with everything in it, before anything new is copied in (`folder_was` in lab.yaml, `containers.follow_renames`), and the history
+  of starter files follows the new name. Tried with the finished chapters of the live version: all still pass today's Check.
+- A Check that never reached LabBox says so ("LabBox could not be reached. Look at your internet connection, then press Check again."); it sounded like
+  a verdict on the code. A Check pressed after a reload, while the one from before still runs, waits for it and then shows a result.
+- `curl http://<a pod's or container's address>` in the terminal of a Docker or Kubernetes lab got "403 Filtered", the words of the package proxy.
+  Private addresses are asked directly now (`services.proxy_env`).
+- Hints: `validate` refuses a solution line in a hint also when only its last sign is missing (`for _, p := range prices`); ten hints reworded.
+- GitHub can test any branch by hand, without putting it live (`gh workflow run labs.yml --ref <branch>`): every lab that differs from the live site
+  on a runner of its own.
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
 - Listing machines no longer fails when another learner's machine is removed at that moment.
 - A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".
