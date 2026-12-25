@@ -208,7 +208,7 @@ category. Each expense looks like `{"category": "food", "amount": 120}`.
 For the three expenses above, it gives `{"food": 200, "travel": 40}`, and an empty list gives `{}`.
 
 It is the counting pattern again, with one change: instead of adding 1, add the expense's amount. The check
-also tries decimal amounts (`120.5` and `0.5` make `121.0`).
+also tries decimal amounts (`99.5` and `45.25` make `144.75`), and other categories than these two.
 
 ```bash run
 cd /workspace/09-dictionaries && python3 -c "from dict_tools import total_by_category; print(total_by_category([{'category': 'food', 'amount': 120}, {'category': 'travel', 'amount': 40}, {'category': 'food', 'amount': 80}]))"

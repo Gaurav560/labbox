@@ -1160,6 +1160,125 @@
    "was": "Return, For and Def were told only 'invalid syntax'; an if before the for of a comprehension sent the learner to an else; .sort() and .append() on a set, .add() on {} and a list given back as text had no reason",
    "now": "a reason for each",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, average and format_price",
+   "was": "round(result, 2) on a line of its own was told 'the division comes after it'; quotes inside the text 'needs the rupee sign'; :,.2 without f 'thousands separators'; one decimal, a fixed 3, lakh commas, a tuple had no reason",
+   "now": "each slip has its own reason",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, grade, and chapters/04-decisions.md",
+   "was": "ranges up to 79 and 59, and <= -1 or >= 101, passed, which are wrong for 79.5 and 100.5",
+   "now": "marks with decimals are tried, and the task text says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, leap_year, and chapters/04-decisions.md",
+   "was": "a list of known years passed",
+   "now": "1996, 1800 and 2400 are tried, and the lesson says that other years come too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, count_above",
+   "was": "a count that starts from limit + 1 passed",
+   "now": "400.5 against 400 is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, count_words, and chapters/07-strings.md",
+   "was": "len(set(text.split())) passed",
+   "now": "a text with the same word twice is tried, and the lesson says that it counts twice",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, clean_name",
+   "was": "double spaces replaced only twice passed",
+   "now": "a gap of nine spaces is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, top_n, and chapters/08-lists.md",
+   "was": "'if n >= len(numbers): return numbers' passed, although nothing is sorted then",
+   "now": "[1, 4, 2] with n = 9 is tried, every case also looks whether the caller's list has changed, and the task says 'still the biggest first'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, total_by_category, and chapters/09-dictionaries.md",
+   "was": "totals rounded or cut to whole rupees at the end passed; KeyError for 'Category', 'price' or 0 was told 'the first time a category shows up'",
+   "now": "99.5 + 45.25 is tried and named in the lesson; the message names the two keys of an expense",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, top_categories",
+   "was": "pairs the wrong way round, counted names, single letters, a set and fixed answers were all told 'the numbers are not counts'",
+   "now": "a reason for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, total, and chapters/12-functions-in-depth.md",
+   "was": "def total(a=0, b=0, discount=0) passed, because never more than two prices were tried; so did one decimal, paise cut off, and every price rounded on its own",
+   "now": "three prices are tried, and three times 0.99 with 33 percent off; the lesson explains with 1.99 and 1.98 why the rounding comes last",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, add_item",
+   "was": "the item twice, an empty basket, the item itself and a text were told 'the calls share one basket', an append or a return inside the if 'the jelly went into another list'; a shared basket was shown with items of later calls in it",
+   "now": "the real cause, and the basket as it was right after the call",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, save_lines, and chapters/14-files.md",
+   "was": "lines stripped of their spaces, and empty lines left out, passed",
+   "now": "both are tried, and the task says that every string goes in just as it is",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, read_totals, and chapters/14-files.md",
+   "was": "code that knows only the word abc passed, and code that leaves out a category whose only amount is 0; a loop behind the with block and the mode w were told 'skip a row whose amount is missing'",
+   "now": "another word and a 0 are tried, 0 stands in the task; the real cause is named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, money_module",
+   "was": "from money import to_paise as paise was refused with 'tracker.py still works the paise out by itself'",
+   "now": "another name given with as is recognised",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, money_module, and chapters/16-modules.md",
+   "was": "a fixed answer for 0.29 passed",
+   "now": "4.35 is tried as well, and the lesson names it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, first_tests and edge_tests",
+   "was": "'Add a test that fails on it' for every weak test",
+   "now": "the cause: an own copy of the function, a try that swallows the error, an answer compared with itself, or, !=, a note behind a comma, a test inside a test, a name without test_; and where the planted bug shows",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/tips.py, for every chapter",
+   "was": "a crash without a tip ended with 'Run it in the terminal to see the line'; =+, a sum or a sorted(...) that nobody keeps, items used as positions, a method called like a function, a forgotten import, True in small letters, else if, => and { had no reason",
+   "now": "the line itself with its number, and a reason for each of these slips",
+   "kind": "other"
   }
  ],
  "round2": [
@@ -1553,5 +1672,11 @@
   "test_lab": "✓ python-basics: starter fails every task, solution passes every task (all 20 chapters once, my 9 chapters again at the end)",
   "cmds": "10-errors, 13-capstone, 12-running-a-program: 27 commands; shown output lines matched 45/45 = 100%",
   "answers_tried_by_hand": "176 right and 495 wrong answers for 19 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
+ },
+ "tests_round_4-2": {
+  "validate": "✓ python-basics, 1 of 1 labs valid",
+  "test_lab": "✓ python-basics: starter fails every task, solution passes every task (all 20 chapters, at the end)",
+  "cmds": "03-decisions, 05-strings, 06-lists, 07-dictionaries, 09-functions-in-depth, 11-files, modules-and-packages: 45 commands; shown output lines matched 78/78 = 100%; two differences are meant so (help() in bold letters, a receipt picked by chance)",
+  "answers_tried_by_hand": "147 right and 683 wrong answers for 22 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
  }
 }

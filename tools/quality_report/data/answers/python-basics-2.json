@@ -1,0 +1,247 @@
+{
+ "lab": "python-basics",
+ "tasks": [
+  {
+   "chapter": "02-numbers-and-text",
+   "task": "average",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "misleading before: round(result, 2) on a line of its own was told 'the division comes after it'. New reasons: one decimal only, always divided by 3, fixed positions on a shorter list, a tuple from 'round(...), 2', upside down, int() cut-off, return in the loop, len - 1, statistics.mean, .len()"
+  },
+  {
+   "chapter": "02-numbers-and-text",
+   "task": "format_price",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "misleading before: quotes inside the text were told 'needs the rupee sign', and :,.2 without the f 'thousands separators'. New reasons: lakh commas, a tuple, the d format, a missing f"
+  },
+  {
+   "chapter": "03-decisions",
+   "task": "grade",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: ranges up to 79 and 59, and <= -1 or >= 101 (marks with decimals: 79.5, 100.5 and -0.5 are tried now, and the lesson says so). Misleading: print(\"Invalid\") was told 'ask about the invalid marks first', ifs that overwrite each other 'test the highest grade first', else if had only 'invalid syntax'"
+  },
+  {
+   "chapter": "03-decisions",
+   "task": "leap_year",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a list of known years (1996, 1800 and 2400 are tried now). New reasons: a number that stands alone beside and/or, all rules joined with and, the opposite question"
+  },
+  {
+   "chapter": "04-loops",
+   "task": "count_above",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a count that starts from limit + 1 (new case 400.5 against 400). Misleading: else: count = 0 was told 'goes back to 0 on every lap'. New reasons: =+, count + 1 on a line of its own, == as a statement, a line outside the if"
+  },
+  {
+   "chapter": "04-loops",
+   "task": "first_negative",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "misleading before: amount <= -1, a lost minus sign and an if behind the loop were told 'it is not the first'. New reasons for min(), positions, text, an empty list"
+  },
+  {
+   "chapter": "05-strings",
+   "task": "count_words",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 35,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: len(set(text.split())), different words only (a text with the same word twice is tried, and the lesson says so). Misleading: text.split() on a line of its own was told 'cut the text into words first'. Nine slips had no reason, now they do"
+  },
+  {
+   "chapter": "05-strings",
+   "task": "clean_name",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 42,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: double spaces replaced only twice (nine spaces are tried). Misleading: join on a text was told 'double spaces inside'. New reasons: a space left at one end, quotes added, a list made into text, first word only, title around the text, w = w.title() in a loop"
+  },
+  {
+   "chapter": "06-lists",
+   "task": "remove_duplicates",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 41,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: for i in items: items[i] was told 'in a different order', items given back 'append only when it is not there yet', text '[3, 1, 2]' 'build a new list with a loop'. Each known slip has its own reason now"
+  },
+  {
+   "chapter": "06-lists",
+   "task": "top_n",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 41,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: 'if n >= len(numbers): return numbers', which is unsorted (new case, and the lesson says 'still the biggest first'). Misleading: sorted(...) on a line of its own was told 'that sorts only the first 2'. Every case now also looks whether the caller's list changed"
+  },
+  {
+   "chapter": "07-dictionaries",
+   "task": "count_letters",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 36,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: a count that is not stored, and ch == ch.isalpha(), were told 'isalpha says no to the whole text'; two ways of counting A and a apart were told 'looked up under one letter and stored under another'"
+  },
+  {
+   "chapter": "07-dictionaries",
+   "task": "total_by_category",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: totals rounded or cut to whole rupees at the end (99.5 + 45.25 is tried, and the lesson says so). Misleading: KeyError for 'Category', 'price' and 0 was told 'the first time a category shows up'"
+  },
+  {
+   "chapter": "counting-and-grouping",
+   "task": "top_categories",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 41,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 10,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: pairs the wrong way round, counted names, single letters, a set and fixed answers were all told 'the numbers are not counts'; an unsorted list 'smallest first'; texts 'only the names'; a minus on the name 'sorted(counts) goes through the names only'"
+  },
+  {
+   "chapter": "counting-and-grouping",
+   "task": "names_by_category",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 40,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: groups[c] = {} was told 'append belongs to a list'. Eleven slips had no reason, now they do"
+  },
+  {
+   "chapter": "09-functions-in-depth",
+   "task": "total",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: def total(a=0, b=0, discount=0), because never more than two prices were tried; one decimal; paise cut off; every price rounded on its own. Three prices are tried now, and 0.99 three times with 33 percent off (in the lesson too)"
+  },
+  {
+   "chapter": "09-functions-in-depth",
+   "task": "add_item",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: the item twice, an empty basket, the item itself and a text were told 'the calls share one basket'; an append or a return inside the if 'the jelly went into another list'"
+  },
+  {
+   "chapter": "11-files",
+   "task": "save_lines",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 32,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: lines stripped of their spaces, empty lines left out (both tried now, and the lesson says so). Misleading: no file opened for an empty list was told 'not even a new line'. Ten slips had no reason, now they do"
+  },
+  {
+   "chapter": "11-files",
+   "task": "read_totals",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 37,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: code that knows only the word abc, and a category whose only amount is 0 left out (both tried now, 0 stands in the lesson). Misleading: a loop behind the with block and the mode w were told 'skip a row whose amount is missing', DictReader(path) 'the columns are in small letters', one decimal 'a comma inside quotes'"
+  },
+  {
+   "chapter": "modules-and-packages",
+   "task": "money_module",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "refused before: from money import to_paise as paise ('tracker.py still works the paise out by itself'). Accepted before: a fixed answer for 0.29 (4.35 is tried too now). Misleading: an emptied tracker.py, and an import circle that had no reason"
+  },
+  {
+   "chapter": "modules-and-packages",
+   "task": "median_spend",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly. New reasons: median_low, mode, rounding, median without statistics, a star, a file of the learner's called statistics.py"
+  },
+  {
+   "chapter": "testing",
+   "task": "first_tests",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly. 'Add a test that fails on it' names the real cause now: an own copy of the function, a try that swallows the error, an answer compared with itself, != , a test inside a test, a name without test_"
+  },
+  {
+   "chapter": "testing",
+   "task": "edge_tests",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly. New reasons: the function without a call, or between two questions, a second question behind a comma, the two numbers the wrong way round, small true and false"
+  }
+ ]
+}

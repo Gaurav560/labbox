@@ -1,0 +1,225 @@
+{
+ "lab": "javascript-basics",
+ "tasks": [
+  {
+   "chapter": "03-decisions",
+   "task": "grade",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 34,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: 'ask from the top down' for if (marks = 80), marks === 80, a ; behind the if, a switch on marks, a switch without break, 'Grade A'; 'spelled the same everywhere?' for letters without quotes; 'ask about impossible marks first' for a small i and for a thrown error"
+  },
+  {
+   "chapter": "03-decisions",
+   "task": "leap_year",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a list of known years, and year === 2000 (1996, 1800 and 2400 are tried now, and the lesson says so). Misleading: '2024 is divisible by 4' for year / 4, for all rules joined with &&, for a ! in front"
+  },
+  {
+   "chapter": "04-loops",
+   "task": "sum_to",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 30,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: an answer that knows only the examples (7 is tried now). Misleading: total =+ i and total++ were told 'is the total set back to 0 on every lap?'"
+  },
+  {
+   "chapter": "04-loops",
+   "task": "count_vowels",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: a forgotten u, and a loop that leaves out the first or the last letter, were told 'make the text lower case first'; match without g and =+ 'is the return inside the loop?'"
+  },
+  {
+   "chapter": "finding-bugs",
+   "task": "fix_total_length",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: a loop from -1, a fixed 3 and seconds[i] in for...of were told 'one position past the end'. Eleven slips had no reason, now they do"
+  },
+  {
+   "chapter": "finding-bugs",
+   "task": "fix_can_add",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: a number, a text and a function given back were told 'there is still room'; return (room = 0) 'make the name with let'"
+  },
+  {
+   "chapter": "06-arrays",
+   "task": "top_n",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 34,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a Set, which loses one of two equal numbers, and the array as it is when n is big (both tried now, equal numbers stand in the lesson). Eleven slips had no reason, now they do"
+  },
+  {
+   "chapter": "06-arrays",
+   "task": "unique",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: object keys were told 'keep the order', items given back and !== with the whole array 'add an item only when it is not there yet'. 'Every item must be there, once' was the answer to eleven different slips"
+  },
+  {
+   "chapter": "07-objects",
+   "task": "cart_total",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing wrong was accepted. Misleading: let total; without a value was told 'the properties are called price and qty'. Nine slips had no reason, now they do"
+  },
+  {
+   "chapter": "07-objects",
+   "task": "with_discount",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: Math.floor, which cuts the paise off (9.95 with 15 percent off is tried). Misleading: 'the last one wins' for Price with a capital letter, a new property newPrice, the old item given back; 'start with ...item' for an array"
+  },
+  {
+   "chapter": "09-array-methods",
+   "task": "passing",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: > 39 (39.5), each mark once, splice inside the loop (all tried now, and the lesson says so). Misleading: for...in and a question about the position were told 'an arrow function with { } needs a return'"
+  },
+  {
+   "chapter": "09-array-methods",
+   "task": "sort_by_length",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: each word once, and all words in small letters (both tried now, and the lesson says so). Misleading: a sorted copy that is lost or not given back and a - b on words were told 'shortest first', a misspelled length 'that is alphabetical order'"
+  },
+  {
+   "chapter": "closures",
+   "task": "same_tracks",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: only the first and the last track compared, and texts joined with '' or '|' (a third track is tried, and two playlists that look alike when joined with the learner's own sign). Misleading: 'without sorting' for an answer that only compares lengths, 'is there a return inside the loop?' where there is no loop"
+  },
+  {
+   "chapter": "closures",
+   "task": "id_maker",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a count that starts again after the third id (twelve calls now). Misleading: n + 1 that is never stored and =+ were told 'its variable is made inside the inner function', a fixed prefix 'the two makers share one count'"
+  },
+  {
+   "chapter": "modules-and-json",
+   "task": "save_playlist",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 30,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: JSON written by hand, which breaks for a name with quotes in it (tried now, and the lesson says so). Misleading: a printed answer was told 'JSON.stringify turns an object into JSON text'; four crashes had no reason"
+  },
+  {
+   "chapter": "modules-and-json",
+   "task": "load_playlist",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: sorted titles, and a pattern that searches the text by hand (JSON over several lines is tried now, and the lesson says so). Misleading: map(title) was told 'spelled the same everywhere?'"
+  },
+  {
+   "chapter": "11-classes",
+   "task": "bank_account",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a deposit that replaces the balance (only one deposit was ever made), whole rupees only, nothing below 1, an upper limit, a public balance, one balance for all accounts (a variable of the file, or static). All tried now, and the rules stand in the lesson"
+  },
+  {
+   "chapter": "11-classes",
+   "task": "total_area",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: a totalArea that asks for the class of each shape (a shape of the check's own is tried, and the lesson says so). Misleading: 3.14 was told 'not rounded yet', Math.floor 'each area was rounded on its own', Math.pi and a parameter 'the shapes have no property with the area'"
+  },
+  {
+   "chapter": "testing",
+   "task": "fix_skip",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "every answer was judged rightly. Misleading: % 3 and index === 2 were told 'positions start at 0' (now: your code knows only playlists of three songs). New reasons: index % count, a text"
+  },
+  {
+   "chapter": "testing",
+   "task": "test_duration",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly. 'Test exactly one hour' names the real cause as well now: assert.ok with a note, an own copy of the function, test.skip, notEqual, a try that swallows the error, an answer compared with itself, no test left"
+  }
+ ]
+}

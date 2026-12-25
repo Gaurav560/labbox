@@ -210,7 +210,8 @@ Open `decisions.py` and make `grade(marks)` give back a grade:
 
 1. Deal with the invalid marks first. One question with `or` does it, and two separate `if`s are just as right.
 2. Then test from the highest grade down, with `if`, `elif` and `else`.
-3. Watch the edges: 80 is an `"A"`, 79 is a `"B"`, 100 is an `"A"` and 0 is an `"F"` (both are real marks).
+3. Watch the edges: 80 is an `"A"`, 79 is a `"B"`, 100 is an `"A"` and 0 is an `"F"` (both are real marks). Marks can have
+   decimals too: 79.5 is still below 80, so it is a `"B"`, and 100.5 is above 100, so it is `"Invalid"`.
 
 Save, and try your function right on the edges:
 
@@ -275,8 +276,8 @@ that sentence in Python. One line is enough, but a few `if`s that give the same 
 cd /workspace/04-decisions && python3 -c "from decisions import is_leap_year; print(is_leap_year(2024), is_leap_year(2023), is_leap_year(2100), is_leap_year(2000))"
 ```
 
-It should print `True False False True`, the four rows of the table. Then press **Check**. It also tries 1600 (a leap
-year) and 2019 (not one).
+It should print `True False False True`, the four rows of the table. Then press **Check**. It also tries years that are
+not in the table, such as 1600 and 1996 (leap years), 1800 and 2019 (not).
 
 The usual slips (we tried them): testing only the 4, which says 1900 and 2100 are leap years; or testing only the 100
 and the 400 and forgetting the 4, which says 2023 is a leap year.

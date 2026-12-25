@@ -113,6 +113,17 @@ def syntax_tip(e: SyntaxError) -> str:
     first = (re.findall(r"^\s*([A-Za-z]+)", e.text or "") or [""])[0]
     if first != first.lower() and first.lower() in keyword.kwlist:
         return f" Python's own words have small letters: {first.lower()}, and not {first}."
+    line = e.text or ""
+    if re.search(r"\belse +if\b", line) and not re.search(r"\belse +if\b.*\belse\b", line):
+        return " In Python, else if is one word: elif."
+    if re.search(r"=>|=<", line):
+        return " The = stands behind the other sign: >= and <=."
+    if re.search(r"\b(and|or) +(<|>|==|!=)", line):
+        return " Behind and, and behind or, a whole question begins again, with the name in it."
+    if re.match(r"\s*(def|if|elif|else|for|while|class)\b.*\{\s*$", line):
+        return " Python has no curly braces around a block. The line ends with a colon, and the lines below it are indented."
+    if re.search(r"\.get\([^)]*\)\s*[+-]?=[^=]", line):
+        return " get only reads. To store the new value, the left side is the dictionary with the key in square brackets."
     if (e.msg or "").startswith("expected 'else' after 'if' expression"):
         return " In a list comprehension, the if that leaves things out stands at the very end, after the for part, and has no else."
     return ""
@@ -138,6 +149,14 @@ def stopped(path: str, e: BaseException) -> str:
     if frame.line.startswith(("def ", "class ", "@")):
         return f"{start} Repair that line first. Then save and press Check again."
     return f"{start} Did you add that line to try something out? Delete it, or put a # in front of it. Then save and press Check again."
+
+
+def stopped_at(e: BaseException) -> str:
+    """The line of the learner's that an error came from, for the errors that speak for themselves."""
+    frame = ([None] + [f for f in traceback.extract_tb(e.__traceback__) if f.filename.startswith(W)])[-1]
+    if frame is None:
+        return "Run it in the terminal to see the line."
+    return f"That happened in line {frame.lineno} of {os.path.basename(frame.filename)}: {frame.line}"
 
 
 def get_func(module, err, name: str):
@@ -234,8 +253,35 @@ def starts_again(fn) -> str:
     for a in in_loop(fn, ast.Assign):
         what = "list" if isinstance(a.value, ast.List) and not a.value.elts else (
             "dictionary" if isinstance(a.value, ast.Dict) and not a.value.keys else "")
+        maker = getattr(a.value.func, "id", "") if isinstance(a.value, ast.Call) else ""
+        if maker == "defaultdict" or maker in ("list", "dict", "Counter", "set") and not a.value.args:
+            what = maker if maker in ("list", "set") else "dictionary"
         if what and isinstance(a.targets[0], ast.Name):
             return f"Your {what} starts empty again on every lap: make it once, before the loop."
+    return ""
+
+
+def item_as_position(fn) -> str:
+    """The tip for `for i in items: ... items[i]`, or an empty text."""
+    for loop in nodes(fn, ast.For):
+        lap, many = getattr(loop.target, "id", ""), getattr(loop.iter, "id", "")
+        if lap and many and any(isinstance(n, ast.Subscript) and getattr(n.value, "id", "") == many and getattr(n.slice, "id", "") == lap
+                                for part in loop.body for n in ast.walk(part)):
+            return (f"for {lap} in {many} gives you the things themselves, one on each lap, and not their positions. So {lap} is one of them "
+                    f"already: it needs no {many}[...] around it.")
+    return ""
+
+
+def only_the_name(fn) -> str:
+    """The tip for `for w in words: w = w.title()`, where the list stays as it was, or an empty text."""
+    for loop in nodes(fn, ast.For):
+        name = getattr(loop.target, "id", "")
+        inside = [n for part in loop.body for n in ast.walk(part)]
+        for a in inside:
+            if (isinstance(a, ast.Assign) and getattr(a.targets[0], "id", None) == name and not any(
+                    isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load) and n.lineno > a.end_lineno for n in inside)):
+                return (f"{name} = ... gives the name {name} a new value, and the list stays as it was. Put each new value into a new list, "
+                        "with append.")
     return ""
 
 
@@ -246,10 +292,46 @@ def without_brackets(fn, name: str) -> str:
             if used and not called(fn, name) else "")
 
 
+def half_question(fn) -> str:
+    """The tip for `marks < 0 or 100` and for `year % 4 == 0 and 100 != 0`, or an empty text. For functions that only ask yes-or-no questions."""
+    for n in nodes(fn, ast.BoolOp):
+        word = "or" if isinstance(n.op, ast.Or) else "and"
+        for side in n.values:
+            if isinstance(side, ast.Constant) and not isinstance(side.value, bool):
+                return (f"{side.value!r} stands alone beside {word}, and that is no question: it always counts as {'true' if side.value else 'false'}. "
+                        "Write the whole comparison on that side too, with the name in it.")
+            if isinstance(side, ast.Compare) and all(isinstance(x, ast.Constant) for x in [side.left, *side.comparators]):
+                return f"{ast.unparse(side)} compares two fixed values, so its answer is always the same. The name belongs into that question too."
+    return ""
+
+
+def equals_plus(fn) -> str:
+    """The tip for `count =+ 1`, or an empty text."""
+    for a in nodes(fn, ast.Assign):
+        if isinstance(a.value, ast.UnaryOp) and isinstance(a.value.op, ast.UAdd):
+            return f"=+ {ast.unparse(a.value.operand)} stores this number again on every lap. To add it to what is there, the plus stands in front: +=."
+    return ""
+
+
 def thrown_away(fn) -> str:
-    """The tip for a line such as `text.lower()`, whose new text nobody keeps, or an empty text."""
+    """The tip for a line such as `text.lower()`, `round(result, 2)` or `count + 1`, whose new value nobody keeps, or an empty text."""
     for n in nodes(fn, ast.Expr):
+        if isinstance(n.value, ast.BinOp):
+            return (f"The line {ast.unparse(n.value)} works out a new value, and nobody keeps it. Store it "
+                    + ("in the dictionary, under its key." if ".get(" in ast.unparse(n.value) else "under a name."))
+        if isinstance(n.value, ast.Compare):
+            return f"The line {ast.unparse(n.value)} only asks a question, and nobody hears the answer. == compares, and one = stores a value."
         name = getattr(n.value.func, "attr", "") if isinstance(n.value, ast.Call) else ""
+        tool = getattr(n.value.func, "id", "") if isinstance(n.value, ast.Call) else ""
+        if tool in ("round", "sorted", "int", "float", "str"):
+            return (f"The line with {tool}(...) alone changes nothing. {tool} gives back something new, and you have to keep it, or use it right "
+                    "there.")
+        if name == "split":
+            return ("The line with .split() alone changes nothing. split gives back a list of the pieces, and you have to keep it, or use it right "
+                    "there.")
+        if name == "sort" and isinstance(n.value.func.value, (ast.Call, ast.Subscript)):
+            return (f"The line {ast.unparse(n.value)} sorts a copy without a name, and then nobody can find it. Give the copy a name first, or use "
+                    "sorted(...).")
         if name in OF_A_TEXT:
             return (f"The line with .{name}() alone changes nothing. A text never changes: the method gives back a new one, and you have to "
                     "keep it, or use it right there.")
@@ -267,14 +349,58 @@ def plain_words(e: BaseException, fn=None) -> str:
     said = str(e)
     kind, name = (re.findall(r"'(\w+)' object has no attribute '(\w+)'", said) or [("", "")])[0]
     two_names = any(isinstance(loop.target, ast.Tuple) and getattr(loop.iter, "id", "") == "expenses" for loop in nodes(fn, ast.For))
-    if "NoneType" in said and in_place_slip(fn):
+    if ("NoneType" in said or "can only join an iterable" in said) and in_place_slip(fn):
         return in_place_slip(fn)
-    if "builtin_function_or_method" in said or "'method'" in said:
+    if type(e) is NameError and getattr(e, "name", "") == "join":
+        return "join belongs to the glue, and the glue is a text: it stands in front of the dot, and the list goes between the brackets."
+    if type(e) is NameError and getattr(e, "name", "") in OF_A_TEXT + IN_PLACE:
+        return (f"{e.name} is a method, a tool that belongs to a value. The {'text' if e.name in OF_A_TEXT else 'list'} comes first, then a dot, "
+                f"and then {e.name} with its brackets.")
+    if kind in ("int", "float") and name in OF_A_TEXT:
+        return (f"What you have there is a number, and .{name}() works on a text."
+                + (" len gave you that number: cut the text first, inside the brackets of len." if name == "split" and called(fn, "len") else ""))
+    if kind in ("int", "float") and name in ("get", "items", "setdefault", "append"):
+        return ("That was a list once, and a line of yours put a number in its place. A new thing goes into a list with append, on a line of its own."
+                if name == "append" else
+                "That was a dictionary once, and a line of yours put a number in its place. A new value goes into a dictionary under its key, in "
+                "square brackets.")
+    if kind == "dict" and name == "append":
+        return ("append belongs to a list. A dictionary gets a new pair with square brackets: the key stands in them, and the value behind the = "
+                "sign.")
+    if kind == "list" and name in ("get", "setdefault"):
+        return f"[] makes a list, and {name} belongs to a dictionary. {{}} makes an empty dictionary."
+    if "list indices must be integers or slices, not str" in said:
+        whole = [getattr(loop.iter, "id", "") for loop in nodes(fn, ast.For)]
+        many = next((n.value.id for n in nodes(fn, ast.Subscript) if getattr(n.value, "id", "") in whole), "")
+        lap = next((loop.target.id for loop in nodes(fn, ast.For) if getattr(loop.iter, "id", "") == many and isinstance(loop.target, ast.Name)), "")
+        return (f"{many} is the whole list. The keys belong to one thing out of it, and on every lap that is {lap}." if many and lap else
+                "Only numbers find something in a list: its positions. To find things by a word you need a dictionary, and {} makes an empty one.")
+    if 'can only concatenate str (not "list")' in said:
+        return "+ joins a text to a text, and this is a whole list. join makes one text out of a list of words."
+    if "builtin_function_or_method" in said or "'method'" in said or "can only join an iterable" in said:
         bare = [n.attr for n in nodes(fn, ast.Attribute) if not called(fn, n.attr)]
         return (f".{bare[0]} stands there without its brackets. The name alone does nothing: .{bare[0]}() does the work." if bare else
                 "The name of a function stands there without its brackets. The name alone does nothing.")
     if "empty separator" in said:
         return "Between those quotes there is nothing to cut at. Leave the brackets of split empty: then it cuts at every gap."
+    if "list indices must be integers or slices, not tuple" in said:
+        return "A slice has a colon between its two ends, and not a comma."
+    if "slice indices must be integers" in said:
+        return "The two ends of a slice are whole numbers. In quotes, or with a decimal point, they are something else."
+    if type(e) is NameError and getattr(e, "name", "") in ("true", "false", "none", "null"):
+        return "Python's own words True, False and None begin with a capital letter."
+    if type(e) is NameError and getattr(e, "name", "") in ("Counter", "defaultdict", "deque"):
+        return f"{e.name} is not one of Python's everyday tools. It has to be brought in at the top of the file: from collections import {e.name}."
+    if type(e) is NameError and getattr(e, "name", "") in ("csv", "json", "math", "re", "random", "os", "sys", "statistics", "datetime", "time"):
+        return f"{e.name} is a module. It has to be brought in at the top of the file: import {e.name}."
+    if "sorted expected 1 argument" in said:
+        return "sorted takes the list alone. What comes after it needs its name in front: key= for the function, and reverse= for the direction."
+    if kind in ("dict_items", "dict_keys", "dict_values") or re.match(r"'dict_(items|keys|values)' object is not subscriptable", said):
+        return "That gives you the things of a dictionary one after the other, and it is no list. sorted(...) or list(...) makes a list of them."
+    if "object is not iterable" in said and ".extend(" in stopped_at(e):
+        return "extend adds all the things of another list, and this is a single thing. append adds one thing."
+    if "object is not iterable" in said and "+=" in stopped_at(e):
+        return "+= joins a whole list to your list, and this is a single thing. append adds one thing."
     if "'list' object cannot be interpreted as an integer" in said and called(fn, "range"):
         return "range counts up to a number, and this is a whole list. Go through the list itself, without range."
     if kind == "list" and name == "join":
@@ -292,6 +418,8 @@ def plain_words(e: BaseException, fn=None) -> str:
         return "A set has no order, so nothing in it can be sorted. sorted(...) takes a set and gives back a list in order."
     if kind == "dict" and name == "add":
         return "Empty curly braces make a dictionary, and not a set. An empty set is written set()."
+    if name in ("len", "sum", "max", "min", "sorted", "round"):
+        return f"{name} does not stand behind a dot. It comes first, and the value goes into its brackets."
     if kind == "list" and name == "items":
         return ("What you have there is a list, and .items() belongs to a dictionary. Go through the list itself: every lap gives you one "
                 "thing out of it.")

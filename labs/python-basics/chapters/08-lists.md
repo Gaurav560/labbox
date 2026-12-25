@@ -223,8 +223,8 @@ call, two completely different programs. (You can leave the copy in: no check re
 In `lists.py`, make `top_n(numbers, n)` give back the `n` biggest numbers, biggest first, **without changing**
 the list it was given.
 
-`top_n([72, 45, 90, 66], 2)` gives `[90, 72]`. Asking for more than there are gives them all:
-`top_n([5, 1], 5)` gives `[5, 1]`. And `n = 0` gives `[]`.
+`top_n([72, 45, 90, 66], 2)` gives `[90, 72]`. Asking for more than there are gives them all, still the biggest
+first: `top_n([5, 1], 5)` gives `[5, 1]`. And `n = 0` gives `[]`.
 
 You need two tools from this chapter: a sort that makes a **new** list, biggest first, and a slice that keeps
 the first `n` items.

@@ -14,8 +14,9 @@ import tempfile
 import traceback
 from collections import Counter
 
-from tips import (CRASH, W, an, called, early_return, get_func, in_loop, in_place_slip, last_line, load, nodes, none_tip,
-                  not_called, plain_words, python_says, sentence, starts_again, stop_endless_loops, text_tip, waiting)
+from tips import (CRASH, W, an, called, early_return, ended_with, equals_plus, get_func, half_question, in_loop, in_place_slip,
+                  last_line, load, nodes, none_tip, not_called, plain_words, python_says, sentence, starts_again, stop_endless_loops,
+                  stopped_at, text_tip, thrown_away, waiting)
 
 sys.dont_write_bytecode = True
 
@@ -104,6 +105,14 @@ def calls(tree, name: str) -> bool:
                for n in ast.walk(tree))
 
 
+def uses(tree, module: str, name: str) -> bool:
+    """Does the code use this function of the module: name, module.name, or the other name that an import with `as` gave it?"""
+    if tree is None:
+        return True
+    names = {name} | {a.asname for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == module for a in n.names if a.name == name}
+    return any((isinstance(n, ast.Name) and n.id in names) or (isinstance(n, ast.Attribute) and n.attr == name) for n in ast.walk(tree))
+
+
 def function_node(tree, name: str):
     return next((n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name), None) if tree else None
 
@@ -160,12 +169,38 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return "round(...) with one value goes to a whole number. With a second one, round(..., 2), it keeps two decimals."
     if task == "average" and got == sum(args[0]):
         return "That is the total of the amounts. The average is the total divided by how many there are."
+    if task == "average" and isinstance(got, tuple):
+        return "The bracket of round closes too early. The 2 belongs inside it, behind a comma."
+    if task == "average" and type(got) is int and called(fn, "mean"):
+        return "statistics.mean keeps whole amounts whole. The task wants a float, always: fmean gives one, and so does a division with /."
+    if task == "average" and in_loop(fn, ast.Return):
+        return early_return(fn)
+    if task == "average" and isinstance(got, float) and got == round(expected, 1) != expected:
+        return "That is one decimal. The second value of round says how many you want."
+    if task == "average" and any(isinstance(n.op, ast.Div) and isinstance(n.right, ast.Constant) and n.right.value == 3 for n in nodes(fn, ast.BinOp)):
+        return f"There are {len(args[0])} amounts in this list, and your code always divides by 3. len counts them, however many there are."
+    if task == "average" and called(fn, "int") and isinstance(got, float) and 0 < expected - got < 0.011:
+        return "int cuts the rest off. round goes to the nearest one, and that is what the task asks for."
+    if task == "average" and isinstance(got, float) and got == round(len(args[0]) / sum(args[0]), 2):
+        return "That is the number of amounts divided by the total. Turn it round: the total stands in front."
+    if task == "average" and len(args[0]) > 1 and isinstance(got, float) and got == round(sum(args[0]) / (len(args[0]) - 1), 2):
+        return "That divides by one too few. The number of amounts is what len gives you, without a - 1."
     if task == "average" and isinstance(got, float) and round(got, 2) == expected:
         return ("The value is right but not rounded. You do round, but the division comes after it: round last, around the whole sum."
                 if called(fn, "round") else "The value is right but not rounded: round(..., 2) keeps two decimals.")
     if task == "format_price" and "{" in str(got):
         return ("The curly braces are still there: with an f in front of the first quote, Python puts the amount in their place, in the "
                 "form you ask for.")
+    if task == "format_price" and isinstance(got, tuple):
+        return "A comma after return makes two separate things. The sign and the amount belong into one text: an f-string can hold both."
+    if task == "format_price" and isinstance(got, str) and got.strip("\"'") == expected:
+        return "Your text has quotes inside it as well. The ones in the task only show where the text starts and stops."
+    if task == "format_price" and isinstance(got, str) and "e+" in got:
+        return "The f at the end of the format is missing. .2 alone means two digits in all, and .2f two behind the point."
+    if task == "format_price" and isinstance(got, str) and "," in got and got.replace(",", "") == expected.replace(",", ""):
+        return "Those are the commas of lakh and crore. Here a comma stands after every three digits, the way the format writes them."
+    if task == "format_price" and called(fn, "int") and isinstance(got, str) and got.startswith("₹") and len(got.partition(".")[2]) == 2:
+        return "int cuts off everything behind the point. The format rounds to two decimals by itself, so nothing has to be cut before."
     if task == "format_price" and isinstance(got, str) and "," not in got and abs(args[0]) >= 1000:
         return "Big amounts need thousands separators: look again at what a comma does inside an f-string format."
     if task == "format_price" and isinstance(got, str) and not got.startswith("₹"):
@@ -176,12 +211,32 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return "A price shows exactly two decimals, also when the last one is a 0. That is the job of .2f in the format."
     if task == "grade" and isinstance(got, str) and got.lower() == expected.lower():
         return "The right one, but not written as the task writes it: for Python, a capital letter and a small one are different."
+    if task in ("grade", "leap_year") and half_question(fn):
+        return half_question(fn)
+    if task == "grade" and any(isinstance(op, ast.Eq) for n in nodes(fn, ast.Compare) for op in n.ops):
+        return "== asks for one mark alone. Everything from 80 up is an A, so ask with >=."
+    if task == "grade" and got == "Invalid" and args[0] in (0, 100):
+        return f"{args[0]} is a real mark: only below 0 and above 100 is invalid."
+    if task == "grade" and expected != "Invalid" and _overwritten(fn):
+        return ("Every if is a question of its own here, and a later one puts its grade over the one before. elif makes one chain of them: then "
+                "Python stops at the first question that is true.")
     if task == "grade" and args[0] in (80, 60, 40):
         return "Check the boundary: 80 is an A, 60 a B, 40 a C. Use >=, not >."
+    if task == "grade" and args[0] == 79.5:
+        return "79.5 lies between 79 and 80. After the question for 80, asking for 60 and up is enough: it needs no upper end."
+    if task == "grade" and args[0] in (100.5, -0.5):
+        return f"{args[0]} is {'above 100' if args[0] > 0 else 'below 0'} too. Ask with {'> 100' if args[0] > 0 else '< 0'}, and not for the next whole number."
     if task == "grade" and got in ("C", "B") and args[0] >= 80:
         return "Python stops at the first true condition: test the highest grade first."
     if task == "grade" and args[0] in (101, -1):
         return invalid_tip(args[0], fn)
+    if task == "leap_year" and isinstance(got, str):
+        return "The task asks for True or False, and not for words of your own."
+    if task == "leap_year" and got is False and fn(2023) is True:
+        return "That answers the opposite question: which years are not leap years?"
+    if task == "leap_year" and got is False and args[0] == 2024 and not nodes(fn, ast.Or) and any(len(n.values) > 2 for n in nodes(fn, ast.BoolOp)):
+        return ("All the questions are joined with and, so a leap year would have to pass every one of them. The rule about the 400 is another way to "
+                "be a leap year: it is joined with or.")
     if task == "leap_year" and type(got) in (int, float):
         return "That is a number, and the question is a yes-or-no one. Compare the remainder with 0: == answers with True or False."
     if task == "leap_year" and nodes(fn, ast.Div) and not nodes(fn, ast.Mod):
@@ -190,18 +245,40 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return "Years divisible by 100 are not leap years, unless they are also divisible by 400."
     if task == "leap_year" and args[0] == 2000 and got is False:
         return "2000 is divisible by 100, but by 400 as well, so it is a leap year after all."
+    if task == "leap_year" and args[0] in (1996, 2400) and got is False:
+        return f"{args[0]} is not in the table of the task. The rule has to answer for every year, not only for the ones you know."
     if task == "leap_year" and args[0] % 4 and got is True:
         return f"{args[0]} is not divisible by 4, so it can never be a leap year. The rule about the 4 is missing."
     if task == "count_above" and isinstance(got, list):
         return "Those are the amounts themselves. The task asks how many there are."
     if task == "count_above" and got == sum(a for a in args[0] if a > args[1]):
         return "That is the sum of the amounts above the limit. Count them instead: add 1 for each one, not the amount."
+    if task == "count_above" and got is True or task == "count_above" and got is False:
+        return "That says whether there is one at all. The task asks how many there are."
+    if task == "count_above" and called(fn, "count"):
+        return "count(...) looks for one value and counts how often it is there. Here every amount above the limit counts, whatever it is."
+    if task == "count_above" and expected == 1 and nodes(fn, ast.GtE):
+        return "400.5 is greater than 400, if only by a little. Ask with >, and with limit as it is."
     if task == "count_above" and nodes(fn, ast.GtE):
         return "Only numbers greater than the limit count; the limit itself does not."
     if task == "count_above" and in_loop(fn, ast.Return):
         return early_return(fn)
+    if task == "count_above" and in_loop(fn, ast.Break):
+        return "break ends the whole loop, and the amounts behind that one are never looked at. Leave it out: the loop goes on by itself."
+    if task == "count_above" and _position_compared(fn):
+        return "On every lap you compare the position, 0, 1, 2 and so on, and not the amount that stands there."
+    if task == "count_above" and any(isinstance(b, ast.Assign) and isinstance(b.value, ast.Constant) for i in in_loop(fn, ast.If) for b in i.orelse):
+        return "Every amount that is not above the limit sets the counter back to 0. Leave the else out: nothing has to happen there."
     if task == "count_above" and any(isinstance(a.value, ast.Constant) and a.value.value == 0 for a in in_loop(fn, ast.Assign)):
         return "The counter goes back to 0 on every lap: set it to 0 once, before the loop."
+    if task == "count_above" and args[0] and got == len(args[0]):
+        return "That is how many amounts there are in all. The line that adds 1 belongs into the if, so indent it once more."
+    if task == "count_above" and nodes(fn, ast.For) and not in_loop(fn, ast.If, ast.IfExp, ast.comprehension) and nodes(fn, ast.If):
+        return "The if stands behind the loop, so it asks about the last amount alone. Indent it, and it asks on every lap."
+    if task == "count_above" and nodes(fn, ast.Lt) and not nodes(fn, ast.Gt):
+        return "That counts the amounts below the limit. Turn the comparison round."
+    if task == "count_above" and [c for n in nodes(fn, ast.Compare) for c in n.comparators if isinstance(c, ast.Constant) and c.value not in (0, 1)]:
+        return "The caller decides about the limit: compare with limit, and not with a number of your own."
     if task == "count_above" and got == expected + 1:
         return "One too many. Does your counter start at 0?"
     if task in ("count_above", "first_negative") and any(isinstance(loop.iter, ast.List) for loop in nodes(fn, ast.For)):
@@ -218,6 +295,10 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return "No amount in this list is below zero, so there is nothing to find: give back None."
     if task == "first_negative" and got == args[0].index(expected):
         return "That is the position of the refund. Give back the amount that stands there."
+    if task == "first_negative" and expected == -0.5 and [n for n in nodes(fn, ast.UnaryOp) if ast.unparse(n) == "-1"]:
+        return "-0.5 is below zero too. Compare with 0, and not with the next whole number."
+    if task == "first_negative" and got == -expected:
+        return "The minus sign belongs to it. Give back the amount as it stands in the list."
     if task == "first_negative" and got in args[0]:
         return "That one is below zero too, but it is not the first: return as soon as you find one."
     if task == "fix_daily_total" and isinstance(got, (int, float)) and args[0] and got == sum(args[0][1:]):
@@ -238,6 +319,14 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return "Those are the positions added up, 0, 1 and 2. Add the amount that stands at each position."
     if task == "fix_daily_total" and args[0] and got == sum(args[0]) + args[0][-1]:
         return "The last amount is in there twice, because position -1 is the last item. The first item has position 0."
+    if task == "median_spend" and not args[0]:
+        return "An empty list has no middle, and the value for that is None."
+    if task == "median_spend" and (called(fn, "median_low") or called(fn, "median_high")):
+        return "Four numbers have two in the middle, and the median is their average. median_low and median_high take only one of the two."
+    if task == "median_spend" and called(fn, "mode"):
+        return "mode finds the value that comes most often. The middle value is a job for median."
+    if task == "median_spend" and (called(fn, "round") or called(fn, "int")):
+        return "The median can lie between two numbers, so it can have decimals. Give it back just as it is."
     if task == "median_spend" and args[0] and got == sum(args[0]) / len(args[0]):
         return "That is the average. The median is the middle value of the sorted numbers."
     if task == "large_expenses" and isinstance(got, list) and any(isinstance(x, dict) for x in got):
@@ -289,10 +378,24 @@ def _large_tip(expenses: list, limit, got, expected: list, fn) -> str:
     return ""
 
 
+def _position_compared(fn) -> bool:
+    """for i in range(...): if i > limit"""
+    names = {n.target.id for n in nodes(fn, ast.For) if isinstance(n.target, ast.Name) and isinstance(n.iter, ast.Call) and getattr(n.iter.func, "id", "") == "range"}
+    return any(getattr(n.left, "id", "") in names for n in nodes(fn, ast.Compare))
+
+
+def _overwritten(fn) -> bool:
+    """Does grade keep its letter in a variable, and ask with one if after the other? The last true one wins then."""
+    alone = [n for n in nodes(fn, ast.If) if not n.orelse and any(isinstance(b, ast.Assign) for b in n.body)]
+    return len(alone) > 2
+
+
 def invalid_tip(marks: int, fn) -> str:
     """grade does not say "Invalid" for these marks. Is it not in the code at all, is only one half there, or is it never reached?"""
     if "Invalid" not in [n.value for n in nodes(fn, ast.Constant)]:
         return "Marks outside 0 to 100 are not marks at all: check for them first and return \"Invalid\"."
+    if any(getattr(a, "value", "") == "Invalid" for c in called(fn, "print") for a in c.args):
+        return "print shows the word to a person, and the function goes on to the grades. return ends the function there, with this answer."
     other = -1 if marks == 101 else 101
     if fn(other) == "Invalid":
         return f"{other} is \"Invalid\" already. Marks {'above 100' if marks == 101 else 'below 0'} are not marks either: ask about them too."
@@ -306,11 +409,28 @@ def crash_tip(task: str, args, e: Exception, fn=None) -> str:
     """One line on the errors a task is known for."""
     if task == "median_spend" and type(e).__name__ == "StatisticsError":
         return "There is no middle of nothing: check for an empty list first, and give back None."
+    if task == "median_spend" and "'statistics' has no attribute" in str(e) and os.path.exists("statistics.py"):
+        return ("You have a file of your own called statistics.py in this folder, and Python finds it before its own module. Give your file another "
+                "name.")
+    if task == "median_spend" and type(e) is NameError and e.name == "median":
+        return "median belongs to the module statistics, so statistics and a dot stand in front of it."
+    if task == "median_spend" and "positional argument" in str(e) and nodes(fn, ast.Starred):
+        return "median takes the list in one piece. The star takes it apart, so leave the star out."
     if task == "format_price" and "Invalid format specifier" in str(e):
         return "Python cannot read the format after the colon. The comma comes first, then .2f."
     if task == "first_negative" and called(fn, "min") and not args[0]:
         return ("An empty list has no smallest amount. And the smallest one is not always the first refund: go through the amounts, and stop "
                 "at the first one below zero.")
+    if task == "count_above" and "between instances of" in str(e) and "'list'" in str(e):
+        return "amounts is the whole list, and a list cannot be compared with a number. Go through it with a loop, one amount on each lap."
+    if task == "first_negative" and "is not iterable" in str(e):
+        return "The word in searches a text or a list, and one amount is a number. Whether it is below zero is a comparison with 0."
+    if task == "first_negative" and isinstance(e, IndexError):
+        return "Without a refund that list is empty, and an empty list has no first item. Ask about that before you take one out."
+    if task == "average" and isinstance(e, IndexError):
+        return f"This list has only {len(args[0])} amounts, so there is no position {len(args[0])}. sum and len work for a list of any length."
+    if task == "format_price" and "Unknown format code 'd'" in str(e):
+        return "d is the format for whole numbers, and an amount can have paise. .2f shows two decimals."
     if task == "average" and "for /: 'list'" in str(e):
         return "amounts is the whole list, and a list cannot be divided. Add it up first: sum does that."
     if task == "average" and "takes exactly one argument" in str(e):
@@ -332,15 +452,20 @@ def crash_tip(task: str, args, e: Exception, fn=None) -> str:
         return "That compares a whole expense, a dictionary, with a number. Compare its amount: read it with square brackets and its key."
     if task == "fix_over_budget" and "between instances of" in str(e) and "'list'" in str(e):
         return "amounts is the whole list, and a list cannot be compared with a number. Add it up first: sum does that."
+    if task == "grade" and type(e) is NameError and e.name in ("A", "B", "C", "F", "Invalid"):
+        return f"Without quotes, {e.name} is a variable, and there is none. The grade is a text, so it stands in quotes."
     if "takes 0 positional arguments" in str(e):
         return "The def line needs a parameter between its brackets, a name for the value that comes in."
-    return plain_words(e, fn) or "Run it in the terminal to see the line."
+    return plain_words(e, fn) or stopped_at(e)
 
 
 def advice(task, args, got, expected, fn=None) -> str:
+    if task == "first_negative" and got is None and expected is not None and not nodes(fn, ast.For, ast.While, ast.comprehension) and called(fn, "print") == []:
+        return ("There is no loop in it, so not every amount is looked at. Go through them one after the other, and stop at the first below zero."
+                if nodes(fn, ast.Return) else none_tip(fn))
     if got is None and expected is not None:
         return none_tip(fn)
-    tip = not_called(got) or text_tip(got, expected) or specific(task, args, got, expected, fn)
+    tip = not_called(got) or text_tip(got, expected) or equals_plus(fn) or thrown_away(fn) or specific(task, args, got, expected, fn)
     if tip:
         return tip
     if type(got) is not type(expected) and got == expected:
@@ -471,12 +596,12 @@ def decisions() -> None:
     fn, e = get_func(mod, err, "grade")
     run_cases("grade", fn, e, [
         ((95,), "A"), ((80,), "A"), ((79,), "B"), ((60,), "B"), ((59,), "C"), ((40,), "C"), ((39,), "F"),
-        ((100,), "A"), ((0,), "F"), ((101,), "Invalid"), ((-1,), "Invalid"),
+        ((100,), "A"), ((0,), "F"), ((101,), "Invalid"), ((-1,), "Invalid"), ((79.5,), "B"), ((100.5,), "Invalid"), ((-0.5,), "Invalid"),
     ])
     fn, e = get_func(mod, err, "is_leap_year")
     run_cases("leap_year", fn, e, [
         ((2024,), True), ((2023,), False), ((1900,), False), ((2000,), True), ((2100,), False),
-        ((1600,), True), ((2019,), False),
+        ((1600,), True), ((2019,), False), ((1996,), True), ((1800,), False), ((2400,), True),
     ])
 
 
@@ -487,7 +612,7 @@ def loops() -> None:
     fn, e = get_func(mod, err, "count_above")
     run_cases("count_above", fn, e, [
         (([350, 720, 400, 900], 400), 2), (([], 10), 0), (([-5, -1, 3], -2), 2), (([40, 40], 40), 0),
-        (([1, 2, 3], 0), 3),
+        (([1, 2, 3], 0), 3), (([400.5, 400], 400), 1),
     ])
     fn, e = get_func(mod, err, "first_negative")
     run_cases("first_negative", fn, e, [
@@ -620,7 +745,7 @@ def _key_tip(ex: BaseException, fn) -> str:
         return f"key wants a small function. With lambda {ex.name}: in front, {ex.name} stands for one expense after the other."
     if "expected 1 argument, got 2" in said or "takes no positional arguments" in said:
         return "The function that says what to compare needs its name in front: key=."
-    return plain_words(ex, fn) or "Run it in the terminal to see the line."
+    return plain_words(ex, fn) or stopped_at(ex)
 
 
 # ---------- chapter 12: counting and grouping ----------
@@ -652,19 +777,151 @@ def _crash_tip(ex: Exception, fn=None) -> str:
     if isinstance(ex, TypeError) and "must be callable" in str(ex):
         return (f"{start} defaultdict wants the function itself, list, not list(), which is "
                 "an empty list. It calls list() for you each time a key is missing.")
+    if isinstance(ex, KeyError) and str(ex.args[0]).lower() not in ("travel", "food", "bills", "fun", "home", "rent", "books"):
+        return f"{start} An expense has three keys: name, category and amount, all three in small letters."
+    if isinstance(ex, KeyError) and fn.__name__ == "top_categories":
+        return (f"{start} The first time a category shows up, it is not in the dictionary yet, so there is no count to add 1 to. Counter starts "
+                "every count at 0 by itself.")
     if isinstance(ex, KeyError):
         return (f"{start} The first time a category shows up, it is not in the dict yet, so there "
                 "is no list to append to. defaultdict(list) makes the empty list for you.")
+    if "bad operand type for unary -: 'str'" in str(ex) and called(fn, "items"):
+        return (f"{start} The minus stands in front of a text. It belongs in front of the count only: a name has no opposite, and it goes from A "
+                "to Z without one.")
     if "bad operand type for unary -: 'str'" in str(ex):
         return (f"{start} The minus stands in front of a text. sorted(counts) goes through the names only: counts.items() has the pairs, a name "
                 "and its count.")
-    return f"{start} {plain_words(ex, fn) or 'Run it in the terminal to see the line.'}"
+    if "'dict' object has no attribute 'append'" in str(ex) and any(isinstance(a.value, ast.Dict) for a in in_loop(fn, ast.Assign)):
+        return f"{start} {{}} is an empty dictionary, and every group is a list. An empty list is written []."
+    if "'NoneType' object has no attribute 'append'" in str(ex) and called(fn, "get"):
+        return (f"{start} get gives None for a category that is not there yet, and None has no append. defaultdict(list) gives you an empty list "
+                "for it, and stores it too.")
+    return f"{start} {plain_words(ex, fn) or stopped_at(ex)}"
 
 
 def _uses_month(fn, spends) -> str:
     """The tip for a function that looks at MONTH whatever it is given, or an empty text."""
     return ("Your function looks at MONTH, whatever list it is given. Use its parameter instead."
             if spends is not MONTH and any(n.id == "MONTH" for n in nodes(fn, ast.Name)) else "")
+
+
+def _ranking_tip(fn, spends: list, n: int, got, want: list) -> str:
+    """top_categories gave the wrong answer: which of the known slips is it?"""
+    counts = Counter(e["category"] for e in spends)
+    lucky = counts.most_common(n)
+    if got is None:
+        return none_tip(fn)
+    if _uses_month(fn, spends):
+        return _uses_month(fn, spends)
+    if isinstance(got, dict):
+        return "That is a dictionary. The task wants a list of pairs: counts.items() has the pairs, and sorted(...) makes a list of them."
+    if isinstance(got, tuple) and list(got) == want:
+        return "The right pairs, but round brackets around all of them make a tuple. The task wants a list: a slice of a sorted list is one."
+    if not isinstance(got, list):
+        return not_called(got) or text_tip(got, want) or "The task wants a list of pairs, like ('food', 4)."
+    if got and all(isinstance(x, str) for x in got):
+        return ("It gave back only the names. Give back (category, count) pairs, like ('food', 4)." if set(got) <= set(counts) else
+                "Those are texts. Give back the pairs themselves, like ('food', 4), without an f-string.")
+    if got and all(isinstance(x, list) for x in got):
+        return "The pairs are lists. Give back tuples, like ('food', 4): counts.items() already gives tuples."
+    if not all(isinstance(x, tuple) and len(x) == 2 for x in got):
+        return "The task wants a list of pairs, like ('food', 4)."
+    if got and all(isinstance(x[0], (int, float)) for x in got):
+        return "The pairs are the wrong way round: the category stands first, and then its count."
+    strange = [x[0] for x in got if x[0] not in counts]
+    if strange and all(len(x) == 1 for x in strange):
+        return ("Those are single letters. Counter goes through everything it is given one by one, and through a word letter by letter. Give it "
+                "a list with one category for each expense.")
+    if strange and all(x in [e["name"] for e in spends] for x in strange):
+        return "Those are the names of the expenses. The task ranks their categories."
+    if strange:
+        return f"None of these expenses is in the category {strange[0]!r}. The answer has to come from the list that the function is given."
+    if equals_plus(fn) or thrown_away(fn):
+        return equals_plus(fn) or thrown_away(fn)
+    if any(x not in counts.items() for x in got):
+        return ("Every category counts 1, because a set holds each of them only once. Count over all the expenses." if {x[1] for x in got} == {1}
+                else "The numbers are not counts. Count the expenses: 1 for each of them, whatever it cost.")
+    if got == lucky and fn(_spends(("a", "bills"), ("b", "travel"), ("c", "travel"), ("d", "bills")), 2) == [("travel", 2), ("bills", 2)]:
+        return ("Most first, well done, but categories with the same count come out Z to A. With reverse=True and a key of (count, category), "
+                "the names are reversed too: use a minus on the count only, and no reverse.")
+    if set(got) == set(lucky) != set(want) and any(c.args for c in called(fn, "most_common")) and (called(fn, "sorted") or called(fn, "sort")):
+        return ("most_common(n) keeps only its first n, and a category with the same count can be gone before you sort. Sort all the pairs first, "
+                "and cut with [:n] at the very end.")
+    if got == lucky:
+        return ("The counts are right, but the ties came out in the order the categories were first seen. That is what most_common does, and "
+                "what a sort on the count alone does. The same count should come in alphabetical order: sort the counts' items with a key of "
+                "(minus the count, the category).")
+    if len(got) != len(want):
+        return f"The number of pairs is not right: keep the first n (here {n}), or all of them if there are fewer."
+    if got == list(counts.items())[:n]:
+        return "Nobody has put the pairs in order yet: they stand there as the categories came. Sort them, the most first."
+    if got == sorted(got):
+        return "That order goes by the name. The count comes first in the key, with a minus in front of it."
+    if got[0][1] < got[-1][1]:
+        return "Smallest first. The most should come first: put a minus in front of the count in the key."
+    if set(got) == set(want):
+        return ("Most first, well done, but categories with the same count are not A to Z. If you used reverse=True with (count, category), it "
+                "reversed the names too: use a minus on the count only.")
+    return ""
+
+
+def _groups_tip(fn, spends: list, got, want: dict) -> str:
+    """names_by_category gave the wrong answer: which of the known slips is it?"""
+    if got is None:
+        return none_tip(fn)
+    if _uses_month(fn, spends):
+        return _uses_month(fn, spends)
+    if early_return(fn):
+        return early_return(fn)
+    if not isinstance(got, dict):
+        return not_called(got) or text_tip(got, want) or (
+            "Those are the pairs of the dictionary. Give back the dictionary itself, without .items()." if called(fn, "items") else
+            "The task wants a dictionary: every category with the list of its names.")
+    values = list(got.values())
+    inside = [x for v in values if isinstance(v, (list, set, tuple)) for x in v]
+    if list(got) == ["category"] and list(want) != ["category"]:
+        return "Everything lies under the word category. The key has to be what stands under category in this expense: food, travel and so on."
+    if len(values) > 1 and all(isinstance(v, list) and v is values[0] for v in values):
+        return ("Every category holds every name, because every category holds the same list. dict.fromkeys(keys, []) makes ONE empty list and "
+                "gives it to every key. defaultdict(list) makes a new list for each key.")
+    if values and all(isinstance(v, set) for v in values):
+        return "The groups are sets, so the order is lost and the second lunch disappears. Use lists: defaultdict(list) and append."
+    if values and all(isinstance(v, str) for v in values):
+        return ("Each name takes the place of the one before it, so only the last one is left."
+                if set(values) <= {e["name"] for e in spends} else "The names are glued together into one text."
+                ) + " A group is a list, and every name is appended to it."
+    if values and all(isinstance(v, tuple) for v in values):
+        return "The groups are tuples. The task wants a list for each category."
+    if values and all(isinstance(v, (int, float)) for v in values):
+        return "Those are numbers. Under each category belongs a list, with the names of its expenses."
+    if any(isinstance(x, dict) for x in inside):
+        return "The lists hold whole expenses. Only their names belong there."
+    if inside and all(isinstance(x, (int, float)) for x in inside):
+        return "Those are the amounts. The lists hold the names of the expenses."
+    if inside and any(isinstance(n.op, ast.Add) for n in in_loop(fn, ast.AugAssign)) and all(len(x) == 1 for x in inside):
+        return "+= goes through each name and puts its letters into the list, one by one. append puts in the whole name."
+    if set(got) == {e["name"] for e in spends}:
+        return "It is the wrong way round: the category is the key, and the list under it holds the names."
+    if starts_again(fn):
+        return starts_again(fn)
+    if not got and called(fn, "get"):
+        return ("get(..., []) makes an empty list for this one moment, and nobody puts it into the dictionary. A defaultdict stores the new list "
+                "by itself.")
+    if got == {c: names[-1:] for c, names in want.items()}:
+        return "= puts a new list in the place of the old one every time, so only the last name is left. append adds to the list that is there."
+    if got == {c: names[:1] for c, names in want.items()}:
+        return "Only the first name of each category is there. The later ones have to go into the same list too, with append."
+    if got == {c: names[1:] for c, names in want.items()}:
+        return "The first name of each category is missing: its list is made, and the name itself does not go in."
+    if set(got) == set(want) and set(inside) == {e["name"] for e in spends} and len(inside) < len(spends):
+        return "There were two lunches, and both belong in the list. Append every name, also one that is there already."
+    if set(got) == set(want) and Counter(inside) == Counter(e["name"] for e in spends):
+        return ("The right names, but not in the order the expenses appear. "
+                + ("insert(0, ...) puts each new one in front; append puts it at the end." if called(fn, "insert") else
+                   "Append them as you loop; do not sort."))
+    if [c for c in got if c not in want]:
+        return f"None of these expenses is in the category {[c for c in got if c not in want][0]!r}. Make a group when its category comes for the first time."
+    return ""
 
 
 def counting_and_grouping() -> None:
@@ -690,43 +947,7 @@ def counting_and_grouping() -> None:
                     continue
                 call = (f"top_categories(MONTH, {n})" if spends is MONTH else f"top_categories([], {n})" if not spends else
                         f"for expenses in the categories {', '.join(x['category'] for x in spends)}, and with n = {n}, top_categories")
-                lucky = Counter(x["category"] for x in spends).most_common(n)
-                if got is None:
-                    tip = none_tip(fn)
-                elif _uses_month(fn, spends):
-                    tip = _uses_month(fn, spends)
-                elif isinstance(got, dict):
-                    tip = ("That is a dictionary. The task wants a list of pairs: counts.items() has the pairs, and sorted(...) "
-                           "makes a list of them.")
-                elif isinstance(got, list) and got and all(isinstance(x, str) for x in got):
-                    tip = "It gave back only the names. Give back (category, count) pairs, like ('food', 4)."
-                elif isinstance(got, list) and got and all(isinstance(x, list) for x in got):
-                    tip = "The pairs are lists. Give back tuples, like ('food', 4): counts.items() already gives tuples."
-                elif got == lucky and fn(_spends(("a", "bills"), ("b", "travel"), ("c", "travel"), ("d", "bills")), 2) \
-                        == [("travel", 2), ("bills", 2)]:
-                    tip = ("Most first, well done, but categories with the same count come out Z to A. With "
-                           "reverse=True and a key of (count, category), the names are reversed too: use a minus on the "
-                           "count only, and no reverse.")
-                elif got == lucky:
-                    tip = ("The counts are right, but the ties came out in the order the categories were first seen. "
-                           "That is what most_common does, and what a sort on the count alone does. The same count "
-                           "should come in alphabetical order: sort the counts' items with a key of (minus the count, "
-                           "the category).")
-                elif isinstance(got, list) and [x[1] for x in got if isinstance(x, tuple)] == [x[1] for x in want] \
-                        and got != want and sorted(got) == sorted(want):
-                    tip = ("Most first, well done, but categories with the same count are not A to Z. If you used "
-                           "reverse=True with (count, category), it reversed the names too: use a minus on the "
-                           "count only.")
-                elif isinstance(got, list) and len(got) != len(want):
-                    tip = f"It gave {len(got)} pairs; keep only the first n (here {n}), or all of them if there are fewer."
-                elif isinstance(got, list) and any(x not in Counter(y["category"] for y in spends).items() for x in got):
-                    tip = "The numbers are not counts. Count the expenses: 1 for each of them, whatever it cost."
-                elif isinstance(got, list) and got == sorted(got):
-                    tip = "That order goes by the name. The count comes first in the key, with a minus in front of it."
-                elif isinstance(got, list) and got[0][1] < got[-1][1]:
-                    tip = "Smallest first. The most should come first: put a minus in front of the count in the key."
-                else:
-                    tip = ""
+                tip = _ranking_tip(fn, spends, n, got, want)
                 msg = f"Not yet: {call} gave {got!r}, but it should be {want!r}."
                 report("top_categories", False, f"{msg} {tip}".strip(), repr(want), repr(got))
                 break
@@ -767,37 +988,7 @@ def counting_and_grouping() -> None:
                 return
             call = ("names_by_category(MONTH)" if spends is MONTH else "names_by_category([])" if not spends else
                     f"for the expenses {', '.join(x['name'] + ' (' + x['category'] + ')' for x in spends)}, names_by_category")
-            values = list(got.values()) if isinstance(got, dict) else []
-            inside = [x for v in values if isinstance(v, (list, set, tuple)) for x in v]
-            if got is None:
-                tip = none_tip(fn)
-            elif _uses_month(fn, spends):
-                tip = _uses_month(fn, spends)
-            elif early_return(fn):
-                tip = early_return(fn)
-            elif len(values) > 1 and all(v is values[0] for v in values):
-                tip = ("Every category holds every name, because every category holds the same list. "
-                       "dict.fromkeys(keys, []) makes ONE empty list and gives it to every key. defaultdict(list) "
-                       "makes a new list for each key.")
-            elif values and all(isinstance(v, set) for v in values):
-                tip = ("The groups are sets, so the order is lost and the second lunch disappears. Use lists: "
-                       "defaultdict(list) and append.")
-            elif values and all(isinstance(v, str) for v in values):
-                tip = ("Each name takes the place of the one before it, so only the last one is left."
-                       if set(values) <= {e["name"] for e in spends} else "The names are glued together into one text."
-                       ) + " A group is a list, and every name is appended to it."
-            elif values and all(isinstance(v, tuple) for v in values):
-                tip = "The groups are tuples. The task wants a list for each category."
-            elif any(isinstance(x, dict) for x in inside):
-                tip = "The lists hold whole expenses. Only their names belong there."
-            elif isinstance(got, dict) and set(got) == {e["name"] for e in spends}:
-                tip = "It is the wrong way round: the category is the key, and the list under it holds the names."
-            elif isinstance(got, dict) and set(got) == set(want) and set(inside) == {e["name"] for e in spends} and len(inside) < len(spends):
-                tip = "There were two lunches, and both belong in the list. Append every name, also one that is there already."
-            elif isinstance(got, dict) and set(got) == set(want) and Counter(inside) == Counter(e["name"] for e in spends):
-                tip = "The right names, but not in the order the expenses appear. Append them as you loop; do not sort."
-            else:
-                tip = starts_again(fn)
+            tip = _groups_tip(fn, spends, got, want)
             msg = f"Not yet: {call} gave {got!r}, but it should be {want!r}."
             report("names_by_category", False, f"{msg} {tip}".strip(), repr(want), repr(got))
             return
@@ -1028,14 +1219,16 @@ def _money(folder: str) -> str:
     """What is wrong with money.py, or an empty text."""
     mod, err = load(folder, "money")
     if mod is None:
-        near = [f for f in sorted(os.listdir(os.path.join(W, folder))) if f.startswith("mon") and f != "month_facts.py"]
+        near = [f for f in sorted(os.listdir(os.path.join(W, folder))) if f.lower().startswith("mon") and f != "month_facts.py"]
         why = (" There is a money.py outside of that folder: move it in." if os.path.isfile(os.path.join(W, "money.py")) else
                f" You have a file called {near[0]}: the name has to be exactly money.py." if near else "")
         return err.replace("Could not find", "Create") + why if "Could not find" in err else err
-    if not callable(getattr(mod, "format_price", None)) or not callable(getattr(mod, "to_paise", None)):
-        return "money.py needs two functions: format_price(amount) and to_paise(amount)."
+    missing = [name for name in ("format_price", "to_paise") if not callable(getattr(mod, name, None))]
+    if missing:
+        return ("money.py needs two functions: format_price(amount) and to_paise(amount)."
+                + (f" {missing[0]} is still missing there." if len(missing) == 1 else ""))
     for name, amount, want in [("format_price", 1250, "₹1,250.00"), ("to_paise", 45.5, 4550), ("to_paise", 0.1 + 0.2, 30),
-                               ("to_paise", 0.29, 29)]:
+                               ("to_paise", 0.29, 29), ("to_paise", 4.35, 435)]:
         call = f"{name}({'0.1 + 0.2' if want == 30 else amount})"
         try:
             got = getattr(mod, name)(amount)
@@ -1046,19 +1239,29 @@ def _money(folder: str) -> str:
             continue
         msg = f"In money.py, {call} gave {got!r}, but it should be {want!r}."
         if got is None:
-            return f"{msg} It needs a return with the answer."
+            return f"{msg} {none_tip(getattr(mod, name))}"
+        if name == "format_price":
+            return f"{msg} Move the function over from tracker.py just as it was there."
+        if text_tip(got, want):
+            return f"{msg} {text_tip(got, want)}"
         if name == "to_paise" and got == want:
             return f"{msg} The number is right, but paise are whole: round with no second number gives an int."
-        if want == 29 and got == 28:
-            return f"{msg} int() cuts 28.999... down to 28; round() goes to the nearest whole number."
+        if name == "to_paise" and got == want - 1:
+            return f"{msg} {amount} * 100 is {amount * 100}, and int() cuts that down to {got}; round() goes to the nearest whole number."
         if name == "to_paise":
             return f"{msg} Multiply by 100, then round to a whole number."
         return msg
     return ""
 
 
-def _import_tip(said: str) -> str:
+def _import_tip(said: str, tree) -> str:
     """What to do when tracker.py stops at one of the names that it should get from money.py. said: the last line of the error."""
+    if "partially initialized module" in said:
+        return ("money.py and tracker.py import from each other, so each of them waits for the other one. format_price has to stand in money.py "
+                "itself, and money.py needs nothing from tracker.py.")
+    if re.search(r"name '(to_paise|format_price)' is not defined", said) and tree and any(
+            isinstance(n, ast.Import) and any(a.name == "money" for a in n.names) for n in ast.walk(tree)):
+        return "With import money, the name of the module stands in front of every call: money and a dot."
     if "'money.py'" in said:
         return "An import names a module without its ending: import money."
     if "name 'money' is not defined" in said:
@@ -1074,17 +1277,20 @@ def _tracker(folder: str) -> tuple[str, str, str]:
         return f"Could not find {folder}/tracker.py in your workspace.", "", ""
     run = run_file(folder, "tracker.py")
     if run.returncode != 0:
-        said = sentence(last_line(run.stderr).replace(W, "/workspace"))
-        return f"money.py is right, but python3 tracker.py stopped with an error: {said} {_import_tip(said)}".strip(), "", ""
+        said = sentence(ended_with(run.stderr, "tracker.py").replace(W, "/workspace"))
+        tip = _import_tip(said, parsed(folder, "tracker.py"))
+        return f"money.py is right, but python3 tracker.py stopped with an error: {said} {tip}".strip(), "", ""
     tree = parsed(folder, "tracker.py")
     if function_node(tree, "format_price"):
         return ("tracker.py still defines its own format_price. Delete it and import the one from money instead, so that "
                 "there is only one."), "", ""
     if not imports_from(tree, "money"):
         return "tracker.py does not import from money yet.", "", ""
-    if not calls(tree, "to_paise"):
+    if not run.stdout.strip():
+        return "tracker.py runs, and prints nothing any more. The list of amounts stays in it, and so does the loop with its print.", "", ""
+    if not uses(tree, "money", "to_paise"):
         return ("tracker.py still works the paise out by itself. Import to_paise from money as well, and use it there."), "", ""
-    if not calls(tree, "format_price"):
+    if not uses(tree, "money", "format_price"):
         return "tracker.py does not use format_price from money yet.", "", ""
     want = ["₹120.00 = 12000 paise", "₹45.50 = 4550 paise", "₹1,250.00 = 125000 paise"]
     if lines(run.stdout) != want:
@@ -1133,6 +1339,19 @@ def _pytest(test_file: str, module: str, module_text: str) -> subprocess.Complet
         return subprocess.CompletedProcess([test_file], 124, "", "")
 
 
+def _why_unread(error: str, test_file: str, module: str) -> str:
+    """What to do about an error that keeps pytest from running a single test."""
+    if "fixture" in error:
+        return "pytest calls a test without any values, so the brackets of its def line stay empty. Write the value into the call inside the test."
+    if "invalid character '₹'" in error:
+        return "The expected answer is a text, so it stands in quotes."
+    if "No module named" in error:
+        return f"The module is called {module}, without an ending."
+    if "SyntaxError" in error and re.search(r"assert [^#\n]*[^=!<>]=[^=]", open(os.path.join(W, "17-testing", test_file), encoding="utf-8").read()):
+        return "== compares two things. One = alone stores a value, and an assert cannot do that."
+    return ""
+
+
 def _why_red(out: str, test_file: str, module: str) -> str:
     """The tests are red on the correct code. Why: does a test expect the wrong answer, or is the test file itself broken?"""
     says = [line.strip() for line in re.findall(r"^E\s+(\S.*)$", out, re.M)] or ["see the terminal for the reason"]
@@ -1142,14 +1361,22 @@ def _why_red(out: str, test_file: str, module: str) -> str:
         line = re.search(r"line (\d+)$", says[0])
         where = f" on line {line.group(1)}" if line else ""
         return (f"pytest could not read {test_file}, so not one test ran. The mistake is in the test file itself{where}: "
-                f"{error}")
+                f"{sentence(error)} {_why_unread(error, test_file, module)}").strip()
     if not re.match(r"(AssertionError|assert)\b", says[0]):
-        return (f"{name.group(1)} stopped before it could compare anything: {says[0]}. The mistake is in the test, not in "
-                f"{module}.py.")
+        missing = re.match(r"NameError: name '(\w+)' is not defined", says[0])
+        tip = (f" It has to be brought in at the top of the file: from {module} import {missing.group(1)}." if missing and missing.group(1) in (
+            "format_price", "to_paise", "over_budget") else " Python's own words True and False begin with a capital letter." if missing and
+            missing.group(1) in ("true", "false") else "")
+        return (f"{name.group(1)} stopped before it could compare anything: {sentence(says[0])} The mistake is in the test, not in "
+                f"{module}.py.{tip}")
     if " is '" in says[0] or ' is "' in says[0]:
         return f"{name.group(1)} fails: {says[0]}. Compare text with ==; is asks whether both are the very same object."
-    return (f"{name.group(1)} fails on the correct {module}.py: {says[0]}. The code is right, so this test expects the wrong "
-            "answer.")
+    gave = next((re.match(r"\+\s+where (.+) = (\w+\(.*\))$", s) for s in says[1:] if s.startswith("+")), None)
+    tip = f" {gave.group(2)} gives {gave.group(1)}, and that is right." if gave else " The code is right."
+    more = (" In quotes, it is a text. The answer is the value itself, without quotes." if re.search(r"(False|True) (==|is) '", says[0]) else
+            " A text is never equal to a number: the answer you expect needs its quotes." if re.search(r"assert '.*' == [\d.]+$", says[0]) else
+            " What was spent stands first in the brackets, and the budget second." if module == "budget" else "")
+    return f"{name.group(1)} fails on the correct {module}.py: {says[0]}.{tip} So this test expects the wrong answer.{more}"
 
 
 MONEY_OK = 'def format_price(amount):\n    return f"₹{amount:,.2f}"\n\n\ndef to_paise(amount):\n    return round(amount * 100)\n'
@@ -1165,19 +1392,72 @@ BUDGET_BUGS = {
 }
 
 
-def _weak_test(tests: list) -> str:
-    """Why a planted bug can slip through, or why pytest finds fewer tests than the file seems to have; an empty text for neither.
-    tests: the test functions of the file, as pieces of its syntax tree."""
+WHERE_IT_SHOWS = {
+    "the one that forgets the thousands separator": "It shows only from 1,000 on. So one test needs an amount that big, and the whole text behind ==.",
+    "the one that rounds to one decimal": "It shows at the end of the text, in the second decimal. So compare the whole text, with ==.",
+    "the one that says exactly the budget is over": "It shows only when both numbers are the same. So one test has to spend exactly the budget.",
+    "the one that only notices when you are more than one rupee over": "It shows only when you are over by one rupee. So one test has to spend just "
+                                                                       "that one rupee more.",
+}
+
+
+def _weak_assert(test, assert_, name: str) -> str:
+    """Why this assert never fails, or an empty text. name: the function that the tests are about."""
+    asked = assert_.test
+    if isinstance(asked, ast.Tuple):
+        return f"{test.name} has a pair in brackets behind assert, and a pair always counts as true. Compare the two with == or is."
+    if isinstance(asked, ast.Call) and isinstance(assert_.msg, ast.Constant):
+        return f"a comma behind assert compares nothing, it only adds a note. In {test.name}, write == or is between the two."
+    if assert_.msg is not None and any(isinstance(x, (ast.Compare, ast.Call)) for x in ast.walk(assert_.msg)):
+        return f"what stands behind the comma in {test.name} is only a note, and nobody checks it. Give it an assert of its own."
+    if isinstance(asked, ast.BoolOp) and isinstance(asked.op, ast.Or):
+        return f"or in {test.name} is content when one of the two sides is right. Give each of them an assert of its own."
+    if isinstance(asked, ast.Constant):
+        return f"{test.name} asserts {asked.value!r}, and that never changes. Assert what the function gives back."
+    if getattr(asked, "id", getattr(asked, "attr", "")) == name:
+        return f"{test.name} only asks whether there is a function. Call it, with its values in brackets."
+    if isinstance(asked, ast.Compare) and ast.dump(asked.left) == ast.dump(asked.comparators[0]):
+        return f"{test.name} compares the answer with itself. Behind == belongs the answer that you worked out by hand."
+    if isinstance(asked, ast.Compare) and isinstance(asked.ops[0], ast.NotEq):
+        return f"!= in {test.name} only says what the answer is not. Compare with the right answer, with ==."
+    if isinstance(asked, ast.Call) and getattr(asked.func, "id", "") == "isinstance":
+        return f"{test.name} asks only what type the answer has. Compare the answer itself, with ==."
+    return ""
+
+
+def _weak_test(tests: list, tree=None, name: str = "", few: bool = False) -> str:
+    """Why a planted bug can slip through, or why pytest finds fewer tests than the file seems to have (few); an empty text for neither.
+    tests: the test functions of the file, as pieces of its syntax tree. name: the function that they are about."""
     names = [n.name for n in tests]
-    twice = next((name for name in names if names.count(name) > 1), "")
+    twice = next((x for x in names if names.count(x) > 1), "")
     if twice:
         return f"Two functions are called {twice}, and in Python the second replaces the first. Give each test a name of its own."
+    tree = tree or ast.Module([], [])
+    if few:
+        left_out = [n.name for n in tree.body if isinstance(n, ast.FunctionDef) and not n.name.startswith("test")
+                    and any(isinstance(x, ast.Assert) for x in ast.walk(n))]
+        inner = [(x.name, n.name) for n in tests for x in ast.walk(n) if x is not n and isinstance(x, ast.FunctionDef) and x.name.startswith("test")]
+        if inner:
+            return f"{inner[0][0]} stands inside {inner[0][1]}, so pytest does not see it. Its def belongs at the very start of a line."
+        if left_out:
+            return f"{left_out[0]} does not begin with test_, so pytest leaves it out."
+        return "Give each result a function of its own: when one fails, its name tells you what broke." if tests else ""
+    if function_node(tree, name):
+        return (f"Your file has {an(name)} of its own, so the tests look at that one, and never at the one in the module. Take it out, and import the "
+                "real one.")
+    if not calls(tree, name) and not any(getattr(x, "id", getattr(x, "attr", "")) == name for x in ast.walk(tree)):
+        return f"Not one of your tests calls {name}."
     for test in tests:
         asserts = [x for x in ast.walk(test) if isinstance(x, ast.Assert)]
-        if any(isinstance(x.test, ast.Tuple) for x in asserts):
-            return f"One reason: {test.name} has a pair in brackets behind assert, and a pair always counts as true. Compare the two with == or is."
-        if any(isinstance(x.test, ast.Call) and isinstance(x.msg, ast.Constant) for x in asserts):
-            return f"One reason: a comma behind assert compares nothing, it only adds a note. In {test.name}, write == or is between the two."
+        weak = next((w for x in asserts if (w := _weak_assert(test, x, name))), "")
+        if any(isinstance(x, ast.Try) and x.handlers for x in ast.walk(test)):
+            return f"One reason: the except in {test.name} catches the error of the assert, and then the test passes whatever the code does."
+        if any(isinstance(x, ast.If) and any(isinstance(y, ast.Assert) for y in ast.walk(x)) for x in ast.walk(test)):
+            return f"One reason: the assert in {test.name} stands inside an if, so it is left out just when the answer is wrong. Take the if away."
+        if weak:
+            return f"One reason: {weak}"
+        if not asserts and any(isinstance(x, ast.Return) for x in ast.walk(test)):
+            return f"One reason: return in {test.name} only hands the answer back, and nobody looks at it. assert is the word that checks."
         if not asserts and not any(isinstance(x, ast.With) or "assert" in getattr(x, "attr", "") for x in ast.walk(test)):
             return f"One reason: {test.name} has no assert, so it passes whatever the code does."
     return ""
@@ -1202,16 +1482,18 @@ def _own_tests(task: str, test_file: str, module: str, ok: str, bugs: dict, min_
         print(out.strip()[-1500:], flush=True)
         report(task, False, _why_red(out, test_file, module))
         return
-    tests = [n for n in ast.walk(parsed("17-testing", test_file) or ast.Module([], []))
-             if isinstance(n, ast.FunctionDef) and n.name.startswith("test")]
+    tree = parsed("17-testing", test_file) or ast.Module([], [])
+    tests = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name.startswith("test")]
+    name = {"money": "format_price", "budget": "over_budget"}[module]
     found = int(passed.group(1))
     if found < min_tests:
-        report(task, False, f"Write at least {min_tests} test functions; pytest found {found}. {_weak_test(tests)}".strip())
+        report(task, False, f"Write at least {min_tests} test functions; pytest found {found}. "
+               f"{_weak_test(tests, tree, name, few=True)}".strip())
         return
-    for name, text in bugs.items():
+    for bug, text in bugs.items():
         if _pytest(test_file, module, text).returncode == 0:
             report(task, False, f"Your tests pass on the correct code, good. But they also pass on a broken version, "
-                   f"{name}, so they would not catch that bug. {_weak_test(tests) or 'Add a test that fails on it.'}")
+                   f"{bug}, so they would not catch that bug. {_weak_test(tests, tree, name) or WHERE_IT_SHOWS[bug]}")
             return
     report(task, True, "ok" if found > 1 else "Both planted bugs are caught, and by one test function. With one function for each side of the "
            "boundary, the name of the test that fails would tell you at once which side broke.")

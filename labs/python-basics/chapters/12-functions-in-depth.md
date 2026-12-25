@@ -84,7 +84,9 @@ It should print `150.0 135.0 160.0 0.0`. (Did you notice the folder? It is calle
 chapter 13. Chapter 12 joined the course later, in a folder with the number 11b, and the other folders kept their old
 names. So from here on, a folder's number is one lower than its chapter's.)
 
-Then press **Check**. It also tries `total(10, discount=33)`, which is `6.7` (33% off 10 is 6.70).
+Then press **Check**. It also tries `total(10, discount=33)`, which is `6.7` (33% off 10 is 6.70), and
+`total(0.99, 0.99, 0.99, discount=33)`, which is `1.99`. So round only once, at the very end: with every price rounded
+first, it would be `1.98`.
 
 "Minus 10 percent" means multiply by `(1 - 10 / 100)`, which is 0.9. The usual slip is subtracting the number
 itself: `sum(prices) - discount` gives `140` for the second example, ten rupees off instead of ten percent. And

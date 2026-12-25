@@ -170,7 +170,7 @@ cd /workspace/07-strings && python3 -c "from text_tools import count_words; prin
 ```
 
 Then press **Check**. It also tries tabs and new lines (`"one\ttwo\nthree"` is 3 words; `\t` and `\n` are how
-Python writes a tab and a new line inside a string).
+Python writes a tab and a new line inside a string), and a text in which the same word comes twice. It counts twice.
 
 The usual slip: `split(" ")` instead of `split()`. With the spaces above it counts 11 pieces, empty ones
 included, and the check says it counted too many.

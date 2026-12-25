@@ -147,8 +147,9 @@ press **Check**.
 
 The usual slips: keeping the old `format_price` in `tracker.py` as well (the check asks you to delete it, so
 there is one definition); naming the file `money.py.py` or putting it in another folder (then
-`ModuleNotFoundError: No module named 'money'`); or `int(...)` in `to_paise`. The check tries the case that bites:
-`0.29 * 100` is really `28.999999999999996` (chapter 3's tiny leftovers), and `int` cuts that down to `28`.
+`ModuleNotFoundError: No module named 'money'`); or `int(...)` in `to_paise`. The check tries two amounts that bite:
+`0.29 * 100` is really `28.999999999999996` (chapter 3's tiny leftovers), and `int` cuts that down to `28`. With `4.35`
+it is the same trouble: `434`, and not `435`.
 :::
 
 :::step{type=concept title="The standard library: batteries included"}

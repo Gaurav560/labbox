@@ -119,7 +119,8 @@ Opening with `"w"` empties the file first. To keep the old lines and add one, us
 
 :::step{type=task task=save_lines title="Your turn: save some lines"}
 Open `file_tools.py` and make `save_lines(path, lines)` write each string from `lines` to the file at `path`, one
-per line (each followed by a new line), replacing anything that was there. It gives back how many lines it wrote.
+per line (each followed by a new line), replacing anything that was there. Every string goes in just as it is: its spaces
+belong to it, and an empty one makes an empty line. The function gives back how many lines it wrote.
 
 `save_lines("report.txt", ["food: 200.00", "travel: 40.50"])` gives `2`, and the file then contains exactly
 those two lines. `save_lines("empty.txt", [])` gives `0` and leaves an empty file.
@@ -197,7 +198,7 @@ a dictionary of the total amount per category, each rounded to 2 decimals.
 - Skip any row whose amount is missing or not a number, and go on with the next one. You have the tools for that: put
   the conversion under `try` (chapter 14), and under `except` leave the row with `continue` (chapter 5). A category with
   nothing but such rows is not in the answer at all.
-- A refund, such as `-50`, is a number like any other (chapter 5): it is added up with the rest.
+- A refund, such as `-50`, is a number like any other (chapter 5), and so is `0`: it is added up with the rest.
 - With the month in `expenses.csv`: `read_totals("expenses.csv")["rent"]` is `18000.0`, and `["shopping"]` is
   `4095.0`. A file with only the header line gives `{}`.
 
