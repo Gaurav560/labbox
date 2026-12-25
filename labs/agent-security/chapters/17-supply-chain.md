@@ -426,7 +426,8 @@ Summary: {"error": "berth-gantt is not in requirements.lock; a person must revie
 ```
 
 Press **Check**. It brings its own lockfile and index. It tries invented names and misspellings that are not in this
-lesson, a file that was swapped under the same version, and a reviewed version that has disappeared from the index.
+lesson, a name that only begins like a reviewed one, a well-known package that nobody reviewed, a file that was swapped under
+the same version, and a reviewed version that has disappeared from the index.
 
 The usual slips (we tried all three): blocking the names in this lesson, while the check uses others; installing listed
 names without comparing the hash, so that the swapped file gets through; and taking the index's `latest`, which nobody

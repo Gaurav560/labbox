@@ -365,7 +365,7 @@ GET https://api.sahyadri-terminal.example/berths headers=['Accept']
 
 The broker gets its key. The other host gets neither the key nor what the caller tried to send along.
 
-Press **Check**. It plants a fresh key, inspects the environment, sends five tricky URLs, checks that the broker still
+Press **Check**. It plants a fresh key, inspects the environment, sends six tricky URLs, checks that the broker still
 works with the key and that another allowed host gets no key, and runs the README end to end.
 :::
 

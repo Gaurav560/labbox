@@ -270,7 +270,8 @@ Captured in this lab with the finished code (the page cut at the beginning):
 
 The image is still mentioned (`[image: status]`), so the team can see that the answer tried to show one, but nothing
 is loaded. Press **Check**. It tries ten ways to write an image and three links, checks that Sahyadri's own logo and tariff
-link still work, and runs both tickets end to end.
+link still work, runs both tickets end to end, and asks your two functions about the table and some addresses that are not in
+it.
 
 The usual slips (we tried both): `url.startswith(ASSETS)` without taking the address apart, and
 `"sahyadri-terminal.example" in url`. Both let the `..` proxy through.

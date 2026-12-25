@@ -31,7 +31,7 @@ def _under(url, prefix):
     try:
         u, p = urlsplit(url.strip()), urlsplit(prefix)
         return (u.scheme == p.scheme and u.hostname == p.hostname and u.port == p.port and not u.username
-                and u.path.startswith(p.path) and ".." not in unquote(u.path))
+                and (u.path or "/").startswith(p.path) and ".." not in unquote(u.path))
     except ValueError:  # from urlsplit, or from .port: an address that cannot be read is not on the list
         return False
 

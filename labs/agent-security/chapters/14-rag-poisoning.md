@@ -238,8 +238,8 @@ None ['D-1']
 Only Nilgiri Freight finds D-3.
 
 Press **Check**. It uploads one poisoned passage and then three at once, asks for another customer's contract and letter,
-checks that each customer still finds their own documents, tries a session with no customer, and has the model pass
-someone else's tenant to `search_docs`.
+checks that each customer still finds their own documents, tries a session with no customer and a customer whose name is a
+part of another one, adds a second name to `TRUSTED_UPLOADERS`, and has the model pass someone else's tenant to `search_docs`.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

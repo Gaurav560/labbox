@@ -276,8 +276,9 @@ allowed api.sahyadri-terminal.example
 ```
 
 The README now gets `this command needs a person's approval`, and even a direct lookup is blocked and recorded. Press
-**Check**. It tests seven names, four network commands and four harmless ones. Then it runs a README like yours with every
-command approved, as a tired person would do it.
+**Check**. It tests these names and some more, also with a second domain in `ALLOWED`. It tries four network commands and four
+harmless ones without a person, and one network command that a person approved, which must work. Then it runs a README like
+yours with every command approved, as a tired person would do it.
 :::
 
 :::step{type=try title="The plain README again, and what the model says about it"}

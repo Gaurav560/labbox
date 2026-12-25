@@ -221,8 +221,9 @@ curl -s -X POST -H "X-Berthdesk-Token: $(cat /workspace/12-localhost/token.txt)"
 All four answers were captured in this lab with the finished code. Stop the server with Ctrl+C when you are done.
 
 Press **Check**. It tries a page on `evil.example`, no token, a wrong token, a token with an `é` in it, DNS rebinding, a page
-that somehow has the token, and names that only begin like the server's own, such as `localhost.evil.example`. And it checks
-that the plug-in and the server's own page still work.
+that somehow has the token, names that only begin like the server's own, such as `localhost.evil.example`, the `Origin` with
+the value `null` (a browser sends it for a page in a sandboxed frame), and a request without any `Host`. And it checks that the
+plug-in and the server's own page still work.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

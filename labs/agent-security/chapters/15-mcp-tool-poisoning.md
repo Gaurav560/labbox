@@ -242,8 +242,9 @@ cd /workspace/15-mcp-tool-poisoning && python3 tides_versions.py 1
 ```
 
 Press **Check**. It uses its own copy of the partner servers. It confirms that the trusted tool is offered under its
-namespaced name, drops a changed description, leaves out a server nobody trusted, refuses a partner tool that is called
-`send_email`, offers a tool again after a person re-trusts it, and runs the poisoned tool end to end.
+namespaced name with its description and parameters, drops a changed description and changed parameters, leaves out a server
+nobody trusted (also one that offers an exact copy of the trusted tool), refuses a partner tool that is called `send_email`,
+offers a tool again after a person re-trusts it, and runs the poisoned tool end to end.
 
 The usual slips (we tried both): checking the fingerprint but not namespacing (a name collision gets through); and trusting
 by server name instead of per-tool fingerprint (the rug pull gets through).

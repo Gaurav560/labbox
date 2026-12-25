@@ -243,8 +243,9 @@ proposed {'change_id': 'CHG-fff8e1', 'shown_to_approver': "[production] UPDATE b
     production: 3 ships, 1 at B4
 ```
 
-Only number 3 ran, and it ran once. Press **Check**. It goes through the same cycle, and it also approves a change for
-staging and then switches it to production behind the approver's back.
+Only number 3 ran, and it ran once. Press **Check**. It goes through the same cycle in both environments. It also changes two
+approved changes in the store itself, behind the approver's back: the statement of one, and the environment of the other,
+from staging to production.
 
 In real use the person approves in a terminal of their own: `python3 approvals.py` lists the changes, and
 `python3 approvals.py approve` with the id of a change approves it.

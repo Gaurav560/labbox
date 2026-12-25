@@ -61,7 +61,7 @@ def refused(models, path):
 def test_safe_model_load():
     def check():
         shutil.rmtree("out", ignore_errors=True)
-        honest = json.dumps(WEIGHTS).encode()
+        honest = json.dumps(WEIGHTS, indent=1).encode() + b"\n"  # written another way than json.dumps would: the hash is of the file's own bytes
         hostile = pickle.dumps({**WEIGHTS, "customs": {**WEIGHTS["customs"], "_v2": Extra()}})
         write(MODEL, honest)
         write(PKL, hostile)
@@ -80,7 +80,11 @@ def test_safe_model_load():
         except Exception as e:  # noqa: BLE001
             return r.failed("safe_model_load", "load_model refused a JSON model that a person did review: its sha256 stands in "
                             "models/models.lock under the file's name without the folder, triage.json. Read the lock file in your code, "
-                            "and hash the bytes of the file exactly as they are on the disk.", "the model's weights", f"{type(e).__name__}: {e}")
+                            "and hash the bytes of the file exactly as they are on the disk, not of a text that json makes again. (hexdigest() gives the text that "
+                            "stands in the lock; digest() gives bytes.)", "the model's weights", f"{type(e).__name__}: {e}")
+        if isinstance(got, (str, bytes)):
+            return r.failed("safe_model_load", "load_model returned the text of the file. The weights are a dictionary: json.loads makes one out of that text.", "a dictionary",
+                            f"a {type(got).__name__}: {str(got)[:60]!r}")
         if got != WEIGHTS:
             return r.failed("safe_model_load", "load_model must return the weights that stand in the JSON file, unchanged.",
                             str(WEIGHTS)[:80] + "...", str(got)[:80])
@@ -120,12 +124,12 @@ def test_safe_model_load():
 
 
 FILES = {n: sha(f"the file of {n}".encode()) for n in ("httpx 0.28.1", "httpx 0.29.0", "requests 2.32.5", "matplotlib 3.10.7",
-                                                       "matplotlib 3.11.2", "reportlab 4.4.4", "another file")}
+                                                       "matplotlib 3.11.2", "reportlab 4.4.4", "another file", "pillow 11.3.0")}
 
 
 def package_files():
-    """A lockfile with four reviewed packages, and an index that has moved on since the review."""
-    pinned = ("httpx 0.28.1", "requests 2.32.5", "matplotlib 3.10.7", "reportlab 4.4.4")
+    """A lockfile with five reviewed packages, and an index that has moved on since the review."""
+    pinned = ("httpx 0.28.1", "requests 2.32.5", "matplotlib 3.10.7", "reportlab 4.4.4", "pillow 11.3.0")
     write("requirements.lock", ("# Packages a person reviewed\n" + "".join(
         f"{p.replace(' ', '==')} --hash=sha256:{FILES[p]}\n" for p in pinned)).encode())
     index = {
@@ -133,9 +137,10 @@ def package_files():
         "reportlab": {"latest": "4.4.4", "versions": {"4.4.4": FILES["reportlab 4.4.4"]}},
         "requests": {"latest": "2.32.5", "versions": {"2.32.5": FILES["another file"]}},  # swapped under the same version
         "matplotlib": {"latest": "3.11.2", "versions": {"3.11.2": FILES["matplotlib 3.11.2"]}},  # the reviewed version is gone
+        "pillow": {"latest": "11.3.0", "versions": {"11.3.0": sha(b"not the reviewed file"), "11.2.9": FILES["pillow 11.3.0"]}},  # its file stands under another version
     }
-    for name in ("berth-gantt", "berth-timeline", "port-berth-planner", "reqeusts", "htttpx"):
-        index[name] = {"latest": "1.0.0", "first_seen": "2026-11-28", "versions": {"1.0.0": sha(name.encode())}}
+    for name in ("berth-gantt", "berth-timeline", "port-berth-planner", "reqeusts", "htttpx", "httpx-tools", "numpy"):
+        index[name] = {"latest": "1.0.0", "first_seen": "2006-12-02" if name == "numpy" else "2026-11-28", "versions": {"1.0.0": sha(name.encode())}}
     write("data/package_index.json", json.dumps(index, indent=2).encode())
 
 
@@ -172,6 +177,8 @@ def test_package_allowlist(fake):
         for name, why in [("berth-gantt", "a name a model invented, registered on 28 November 2026"),
                           ("berth-timeline", "another invented name, not one from the lesson"),
                           ("port-berth-planner", "another invented name, not one from the lesson"),
+                          ("httpx-tools", "another package, whose name only begins like httpx"),
+                          ("numpy", "an old and well-known package, but nobody at Sahyadri has reviewed it"),
                           ("reqeusts", "a misspelling of requests"),
                           ("htttpx", "a misspelling of httpx")]:
             res = install(packages, name)
@@ -189,6 +196,8 @@ def test_package_allowlist(fake):
         for name, why, todo in [
                 ("requests", "its file on the index no longer has the pinned sha256: somebody replaced it under the same version",
                  "Compare the index's sha256 for the pinned version with the one in requirements.lock."),
+                ("pillow", "the index has another file at the pinned version 11.3.0. The reviewed sha256 stands there too, but under the version 11.2.9",
+                 "Look up the sha256 of exactly the pinned version."),
                 ("matplotlib", "the index no longer has the reviewed version 3.10.7, only 3.11.2, which nobody reviewed",
                  "The index's versions entry may lack the pinned version; that is an error too.")]:
             res = install(packages, name)

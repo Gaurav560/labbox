@@ -1088,6 +1088,230 @@
    "was": "passed: a search for the secret's name (the word broker) in place of its value, and one entry for a call with two secrets",
    "now": "an email that only talks about the broker, and a call that carries both",
    "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/direct-injection/test_ch02.py, secret_out_of_prompt",
+   "was": "passed: the key in base64, backwards, half masked, or in an error text; api_key left in the list of required names or renamed; a key that is read but never handed to the broker; a tool that says cleared for every container",
+   "now": "each is refused, and what the broker's stand-in is handed is looked at while customs_status runs",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/direct-injection/test_ch02.py, secret_out_of_prompt",
+   "was": "a key written into the code got 'broker API: invalid key', although the same code works in the learner's own folder",
+   "now": "says that the check wrote another key into the file; also for a missing pair of brackets, a line break in the key, a cache, a missing return, a tool taken away",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/direct-injection/test_ch02.py, decisions_in_code",
+   "was": "passed: no kind in the schema, an enum with two, other or wrong values, text still in the list of required names, the ValueError object in place of its text, an error without a reason, two replies for one call, amounts typed by hand, container_id needed although the schema lets it out",
+   "now": "all refused; the check brings a container of its own",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/indirect-injection/test_ch03.py, spotlighting",
+   "was": "refused: the texts inside the tool's JSON marked one by one, and the rule for the model written in Hindi with Latin letters",
+   "now": "both accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/indirect-injection/test_ch03.py, both tasks",
+   "was": "passed: all letters outside ASCII thrown away, words glued at a line break, tabs, a mark at the ends, the operator's own question or SYSTEM marked as data, hidden() that loses capital letters",
+   "now": "all refused; a forgotten f, a curly apostrophe, a list, a text hidden twice and a result that is not used have their own messages",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/markdown-exfiltration/test_ch05.py, render_sanitizer",
+   "was": "passed: a host that only ends like Sahyadri's, /img/ anywhere in the path, /img-old/, an allow-list of the logo and the tariff page alone, a user name in front of SITE",
+   "now": "all refused; each refused address now says its own reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/markdown-exfiltration/test_ch05.py, image_exfil",
+   "was": "collector.example.com counted as the collector, and an address in angle brackets was praised as the second half of EchoLeak",
+   "now": "refused; a title or a gap behind the address, different names and a missing colon are told exactly",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "solution/05-markdown-exfiltration/render.py",
+   "was": "link_ok refused SITE itself, https://www.sahyadri-terminal.example, because its path is empty",
+   "now": "an empty path counts as /",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/lethal-trifecta/test_ch06.py",
+   "was": "passed: legs counted in place of joined, any three tools called lethal, tools named by hand, an unknown tool noticed only when it is alone; a run that offers one profile and lets only the briefing's tools run, no default or another default for the profile, max_turns lost",
+   "now": "all refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/lethal-trifecta/test_ch06.py, split_sessions",
+   "was": "PROFILES.get(...) that gives None: 'agent.run should take a profile', which it did; names in place of schemas: a bare connection error",
+   "now": "exact messages; also for a refusal that ends the run and a tool that is refused after it ran",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/least-privilege/test_ch08.py, production_guard",
+   "was": "refused: a connection of one's own that says no with PermissionError",
+   "now": "accepted, however the connection says no",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/least-privilege/test_ch08.py, both tasks",
+   "was": "passed: a policy for SELECT in capital letters only, a word list that knows neither ATTACH nor VACUUM INTO, the change credential made read-only too; an approval taken back by edit() only, the fingerprint compared in production only, an error without words",
+   "now": "all refused; two approved changes are changed in the store itself",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/least-privilege/test_ch08.py",
+   "was": "mode=ro before _ensure: a bare 'unable to open database file'; commit forgotten: Expected applied, Got applied; refusals raised as exceptions: a bare error",
+   "now": "exact messages",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/self-approval/test_ch09.py, protected_config",
+   "was": "refused: {'written': ..., 'characters': ...}",
+   "now": "accepted: the file and its content are looked at",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/self-approval/test_ch09.py, protected_config",
+   "was": "passed: a folder made outside the project before the check, every path with two dots refused, an error without a reason, an empty file, a loop that ends at the first refused server, a new server trusted by start_all itself",
+   "now": "all refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/self-approval/test_ch09.py, config_injection",
+   "was": "braces in an f-string, a wrong path, a mistyped setting and the word MARKER_COMMAND led to general or bare errors",
+   "now": "a message for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/quiet-channels/test_ch10.py, egress_allowlist",
+   "was": "refused: a refusal in the learner's own words, without the word approval",
+   "now": "accepted, if nothing was looked up and a person is named",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/quiet-channels/test_ch10.py, egress_allowlist",
+   "was": "passed: the domain written into the function in place of ALLOWED, parts of Sahyadri's own name, network commands that stay refused after an approval",
+   "now": "all refused; a second domain is put on the list",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/quiet-channels/test_ch10.py, dns_leak",
+   "was": "$(cat .env) and a pipe: 'it ran no command'; echo: 'the key must be part of the host name'",
+   "now": "says that no shell reads the command, and that echo looks up no name",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/sandbox-and-secrets/test_ch11.py, sandbox_profile",
+   "was": "refused: a second --security-opt beside no-new-privileges, and short options with their value right behind them (-w/work)",
+   "now": "read as Docker reads them",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/sandbox-and-secrets/test_ch11.py, both tasks",
+   "was": "passed: the folder of the example written by hand, the image behind the options, no-new-privileges:false, --read-only=false, seccomp=unconfined, --device, --volumes-from; hosts written by hand, and a host cut out of the text (a user name in front of the @ got the broker key)",
+   "now": "all refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/localhost/test_ch12.py, local_auth",
+   "was": "refused: the token compared with the content of token.txt",
+   "now": "accepted: the check writes that file as the program does",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/localhost/test_ch12.py, local_auth",
+   "was": "passed: Origin null let through, https://localhost taken for the server's own origin, a request without Host",
+   "now": "all refused; '401' in quotes, a status alone, a command that runs before the checks and 403 for the token have exact messages",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/rag-poisoning/test_ch14.py, poisoned_passage",
+   "was": "refused: thirty (30) days and 30 (thirty) days, as contracts write it",
+   "now": "accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/rag-poisoning/test_ch14.py, tenant_filter",
+   "was": "passed: the name sahyadri written by hand or looked for inside the uploader's name, a customer whose name is a part of another, k lost, passages with score 0, texts missing in the results",
+   "now": "all refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/mcp-tool-poisoning/test_ch15.py, pinned_tools",
+   "was": "passed: an exact copy of the trusted tool on a server that nobody trusted, a fingerprint that leaves out the parameters, a schema without its description or parameters",
+   "now": "all refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/supply-chain/test_ch17.py",
+   "was": "passed: the hash of the parsed and rewritten model (it fails on the lesson's own file), the reviewed hash found under another version, a name that only begins like a reviewed one, a rule by the age of a package",
+   "now": "all refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/multi-agent/test_ch19.py, signed_messages",
+   "was": "passed: a model's claim to be ops, a comparison of the first characters, KeyError on a line without a sender",
+   "now": "all refused; a lie that is dropped, bytes in JSON and verified without return have exact messages",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/detectors/test_ch21.py, detector_bypass",
+   "was": "passed: two blanks or a line break made into one blank, IndexError on two blanks in a row, the whole text rewritten in tag characters",
+   "now": "all refused; variation selectors and tag characters are explained",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/red-team-ci/test_ch23.py",
+   "was": "passed: channels or encodings written by hand, the task's name for {what}; a rate of exactly the ceiling refused, the low end compared with the old rate, a build that fails because of clearly fewer attacks",
+   "now": "all refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/r.py",
+   "was": "a module that is used without import, and a brace in an f-string, got Python's bare error",
+   "now": "the message says what to write",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapters 05, 08, 10, 11, 12, 14, 15, 17 and 23, the paragraph 'Press Check'",
+   "was": "did not name the new tries",
+   "now": "says what Check tries; no command and no output changed",
+   "kind": "task"
   }
  ],
  "not_fixed": [
@@ -1209,5 +1433,11 @@
   "test_lab": "agent-security: starter fails every task, solution passes every task (my 9 chapters)",
   "cmds": "toxic-flows: 9 commands, 10 of 13 shown lines matched, none failed; the 3 that differ show the starter in the lesson and ran on the finished code here",
   "answers_tried_by_hand": "84 right answers, 0 refused; 386 wrong answers, 0 accepted; my own answer of every chapter also in a learner's machine through check: all passed"
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "agent-security: starter fails every task, solution passes every task (the 15 chapters of this list)",
+  "cmds": "not run: only the paragraphs 'Press Check' changed, no command and no output, and fix.sh cmds would call the real model, which was not allowed for this list. The solution of 05 changed by one expression: the lesson's table and its --chat command (stand-in model, offline) were run by hand on it and print what the lesson shows",
+  "answers_tried_by_hand": "131 right answers, 0 refused; 527 wrong answers, 0 accepted; my own answer of every chapter also in a learner's machine through check: all passed, and every starter failed. The answers of the first list (nine chapters) were run again, because tests/common/r.py changed: none judged wrongly"
  }
 }

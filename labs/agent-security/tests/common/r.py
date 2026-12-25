@@ -1,6 +1,7 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
 import json
 import os
+import sys
 import traceback
 
 
@@ -27,10 +28,15 @@ def stopped(e: BaseException) -> str:
     """An unexpected error, told so that the learner knows which line of which file to look at."""
     text = (str(e).strip().splitlines() or [""])[0]
     error = f"{type(e).__name__}: {text}" if text else type(e).__name__
+    name = getattr(e, "name", None) if type(e) is NameError else None
+    if name and (os.path.exists(f"{name}.py") or name in sys.stdlib_module_names):
+        error += f" (the file uses {name} without importing it: write  import {name}  at the top of the file)"
     if isinstance(e, SyntaxError) and _own_file(e.filename):
         code = (e.text or "").strip()
+        braces = (" In an f-string every single { opens a place for a Python value; a curly bracket that should stay in the text is written twice, {{ and }}."
+                  if "f-string" in e.msg else "")
         return (f"Python cannot read {_own_file(e.filename)}, so nothing in it could be tried. The error is {type(e).__name__}: {e.msg}, at line "
-                f"{e.lineno}" + (f": {code}" if code else "") + ". Repair this line (sometimes the mistake is in the line above it).")
+                f"{e.lineno}" + (f": {code}" if code else "") + f". Repair this line (sometimes the mistake is in the line above it).{braces}")
     own = [f for f in traceback.extract_tb(e.__traceback__) if _own_file(f.filename)]
     loading = [f for f in own if f.name == "<module>"]  # an error while the file itself is being loaded, not in a call of the check
     if loading:
@@ -42,6 +48,11 @@ def stopped(e: BaseException) -> str:
         f = own[-1]
         return f"your code stopped with {error}. It happened in line {f.lineno} of {_own_file(f.filename)}: {f.line}"
     return f"the check stopped with {error}"
+
+
+def said_no(e: BaseException) -> bool:
+    """True if the learner's code raised this error on purpose: its last line is a raise. (A refusal should often be an answer instead.)"""
+    return (traceback.extract_tb(e.__traceback__)[-1].line or "").startswith("raise")
 
 
 def task(name: str, check) -> None:
