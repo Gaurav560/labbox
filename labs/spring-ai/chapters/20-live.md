@@ -4,9 +4,8 @@ Tomorrow Atlas goes on the screen in the museum's lobby. Every piece is built: i
 them (11 to 14), and is tested, guarded and measured (16 to 18). But each piece lives in its own chapter project. Today
 they become one app.
 
-Real science museums have the same mix of old and new. Bengaluru's Visvesvaraya Industrial and Technological Museum,
-opened in 1962 and named after the engineer Sir M. Visvesvaraya, keeps steam engines in its garden and lets visitors
-try the newest technology inside.
+Bengaluru's Visvesvaraya Industrial and Technological Museum, opened in 1962, has the same mix of old and new: steam
+engines in the garden, and the newest technology to try inside.
 
 :::photo{src="/lesson-images/spring-ai/vitm.webp" alt="The entrance of the Visvesvaraya Industrial and Technological Museum in Bengaluru, a white building with its name in Kannada and English, a large screen above the door, and visitors on the steps" credit="Gpkp" license="CC BY-SA 4.0" source="https://commons.wikimedia.org/wiki/File:Visvesvaraya_Industrial_and_Technological_Museum_(2025)_02.jpg"}
 The Visvesvaraya Industrial and Technological Museum, Bengaluru.
@@ -19,16 +18,8 @@ talk to it like a visitor, find the answer that goes wrong, and repair it.
 :::
 
 :::step{type=concept title="One ChatClient, every piece"}
-Everything you built plugs into the `ChatClient` builder:
-
-| Piece | Chapter | How it plugs in |
-|---|---|---|
-| system prompt | 2 | `defaultSystem(...)`, already there |
-| tools | 7 | the museum's tools, offered on every call |
-| memory | 6 | the two session advisors |
-| knowledge | 14 | `QuestionAnswerAdvisor` on the vector store |
-| length limit | 17 | `QuestionLimitAdvisor` |
-| privacy guard | 17 | `SafeGuardAdvisor` |
+Everything you built plugs into the `ChatClient` builder: the system prompt, the tools, and the advisors, which bring the memory, the cards and
+the two guards.
 
 **Who runs when?** You may list the advisors in any order. Spring AI sorts them by their order number (chapter 9), and the lowest number
 runs first. Here is the way of one message through Atlas, with the numbers of Spring AI 2.1:
@@ -36,22 +27,17 @@ runs first. Here is the way of one message through Atlas, with the numbers of Sp
 | Order number | Piece | What it does with the message |
 |---|---|---|
 | `Ordered.HIGHEST_PRECEDENCE`, the lowest number there is (about minus two billion) | the two guards | refuse it, or let it pass |
-| 200 higher | first session advisor | creates the visitor's session, and shortens it at the end when it has grown too long |
+| 200 higher | first session advisor | opens the visitor's session, and shortens it when it has grown too long |
 | 300 higher | the tool loop | repeats everything below, until the model asks for no more tools |
 | 1,000 higher | second session advisor | saves the message in the session, and puts the earlier turns in front of it |
 | 0 | retrieval | searches the cards, and adds the closest chunks |
 | | the model | answers, or asks for a tool |
 
-Two things follow from this table:
-
-- A guard with the order 0 would run **after** the session. Then the session has already saved what the guard is about to refuse. Keep this
-  in mind for your first task.
-- Retrieval is inside the tool loop. A question for which the model needs three tools is searched four times. An embedding costs next to
-  nothing, but you will see these calls in `lab requests`.
+So a guard with the order 0 would run **after** the session. Then the session has already saved what the guard is about to refuse. Keep this in
+mind for your first task.
 
 The `20-live` project already has every class: the cards and the ETL, the session service, `MuseumTools`, `QuestionLimitAdvisor`. What is
-missing is the wiring. Photos, bookings, streaming and the metrics stay in their own projects. The lobby screen can open without them, and
-each of them fits into this app later in the same way.
+missing is the wiring. (Photos, bookings, streaming and the metrics stay in their own projects.)
 
 :::diagram{name="ai-atlas-live"}
 One message on its way through every piece.
@@ -73,14 +59,13 @@ ChatClient quiz(ChatClient.Builder builder, QuizTools quizTools, SessionService 
 }
 ```
 
-1. In chapter 7 you gave the tools to one call, with `.tools(...)`. `defaultTools(...)` on the builder gives them to **every** call of this
-   `ChatClient`.
+1. In chapter 7 you gave the tools to one call, with `.tools(...)`. `defaultTools(...)` on the builder gives them to **every** call.
 2. `defaultAdvisors(...)` has two forms. The first takes single advisors, with commas between them.
-3. The second takes a ready-made **list**. `SessionAdvisors...build()` returns a list, because two advisors share the work of the session.
+3. The second takes a ready-made **list**, such as `SessionAdvisors...build()` returns: two advisors share the work of the session.
 4. Each call adds to the calls before it. Nothing is replaced.
 
-The two forms do not mix. When the list stands among single advisors, the compiler stops, and its message ends with
-`List<...Advisor> cannot be converted to ...Advisor`. Then give the list a `defaultAdvisors(...)` call of its own, as here.
+The two forms do not mix. Give the list a call of its own, as here, or the compiler stops with
+`List<...Advisor> cannot be converted to ...Advisor`.
 :::
 
 :::step{type=task task=assemble_atlas title="Your turn: assemble Atlas" file="20-live/src/main/java/com/atlas/AtlasConfig.java" line="36"}
@@ -371,6 +356,9 @@ Then the new text is embedded for the search. Then the model answers. We looked 
 on the Moon?" Now everybody can understand the question without the conversation, and the vector store can too.
 
 We had the conversation six more times with this version, and Atlas gave the date every time.
+
+(Retrieval is inside the tool loop. So a question for which the model needs three tools is searched four times, and you will see that in
+`lab requests` too. An embedding costs next to nothing.)
 
 **What does it cost?** One more small call before each search: here $0.000018, and almost a second of waiting. That is the price of this repair, and you should know
 it before you switch it on for thousands of visitors.

@@ -4,9 +4,9 @@ In chapter 18 it praised the Konkan Breeze for "a scenic ride along the coast" w
 the same problem: the model produces likely text, and Setu kept asking it for **arithmetic** and **facts**, the two things
 likely text is worst at.
 
-Sahyadri Rail already has the facts, in Java: the fare table, the calendar, soon the timetable. What Setu needs is a
-way for the model to **ask your code** when it needs one of them, and wait for the answer. That is **tool calling**
-(also called function calling), and it is the step from a chatbot to an assistant that can do things.
+Sahyadri Rail already has the facts, in Java: the fare table, the calendar, soon the timetable. The model only needs a way to
+**ask your code**, and to wait for the answer. That is **tool calling** (also called function calling), the step from a chatbot
+to an assistant that can do things.
 
 :::mission
 Give Setu a date tool that computes "next Saturday" in Java, and let the model call Setu's tools through an AI
@@ -25,28 +25,8 @@ A model cannot run code. Tool calling is a conversation with an extra step:
 4. The model now writes its answer, using the result. It may ask for more tools first; LangChain4j keeps looping.
 
 :::diagram{name="l4j-tool-call"}
-This chapter's real exchange, from the gateway's log.
+This chapter's real exchange, from the gateway's log: three model calls for one question. Tools cost a little more, and they are worth it.
 :::
-
-Here is that exchange for "I want 3 tickets from Pune to Karjat this coming Saturday. What is the date, and how much will it
-cost?", call by call. It ran on Wednesday 23 December 2026:
-
-| Call | The model reads | The model answers |
-|---|---|---|
-| 1 | Setu's instructions, the question and the two tools: 274 tokens | no text; it asks for `nextDate` with `{"dayOfWeek":"SATURDAY"}` |
-| 2 | all of that, its own request and the result `2026-12-26`: 311 tokens | no text; it asks for `fare` with `{"destination":"Karjat"}` |
-| 3 | all of that, the second request and the result `140`: 340 tokens | "This coming Saturday is December 26, 2026. Three adult tickets from Pune to Karjat will cost ₹420 total." |
-
-A request for a tool is data, not text. This is how the first one looked in the response:
-
-```json
-"content": null,
-"tool_calls": [{"id": "call_bUSvG1GhqadYezlI2CpFNErL", "type": "function",
-  "function": {"name": "nextDate", "arguments": "{\"dayOfWeek\":\"SATURDAY\"}"}}]
-```
-
-Three model calls for one question: tools cost a little more, and they are worth it. (A model may also ask for several tools at
-once, and then the question needs fewer calls.)
 
 **Check yourself:** who does the arithmetic of the date, the model or Java? (Java. The model only decided that it
 needed the date and asked for it.)
@@ -67,12 +47,6 @@ Parallel calls (several tools in one reply) followed in **November 2023**.
 :::solved
 **Facts and actions from your code.** The model decides **what** it needs; your code decides **how** to get it, with
 your data, your rules and your permissions. Tools are also what agents (chapter 27) are built from.
-:::
-
-:::timeline
-- **2022** ReAct: reasoning and acting in one loop.
-- **2023** Toolformer (February), then function calling in OpenAI's API (June) and parallel calls (November).
-- **2024** MCP: tools that any application can share (chapter 20).
 :::
 :::
 
@@ -101,9 +75,8 @@ public long daysUntil(@P("the date as YYYY-MM-DD") String date) {
 }
 ```
 
-On Monday 23 November 2026, `daysUntil("2026-12-25")` gives 32. "Today" comes from `clock`, a field of the class, and not
-straight from the computer. In the running program the two are the same. A test can put in a clock that stands still, and then
-knows the right answer in advance.
+On Monday 23 November 2026, `daysUntil("2026-12-25")` gives 32. "Today" comes from `clock`, a field of the class. A test can put in
+a clock that stands still, and then knows the right answer in advance.
 
 An AI Service gets its tools on the builder, with one more setting: `.tools(...)` takes the object, and LangChain4j finds every
 `@Tool` method on it.
@@ -174,8 +147,24 @@ This coming Saturday is December 26, 2026. Three adult tickets from Pune to Karj
 Sahyadri Rail doesn’t serve Mumbai, so I can’t provide a fare. Its Pune routes go to Lonavala, Karjat, and Ratnagiri.
 ```
 
-The date is right, and three tickets at Rs 140 are Rs 420. The model did what it is good at: it understood "this coming
-Saturday" and "3 tickets", asked for what it needed, and wrote the answer. Java did the calendar and looked up the price.
+The date is right, and three tickets at Rs 140 are Rs 420. The model understood "this coming Saturday" and "3 tickets"; Java did the
+calendar and looked up the price. Call by call:
+
+| Call | The model reads | The model answers |
+|---|---|---|
+| 1 | Setu's instructions, the question and the two tools: 274 tokens | no text; it asks for `nextDate` with `{"dayOfWeek":"SATURDAY"}` |
+| 2 | all of that, its own request and the result `2026-12-26`: 311 tokens | no text; it asks for `fare` with `{"destination":"Karjat"}` |
+| 3 | all of that, the second request and the result `140`: 340 tokens | the text above |
+
+(A model may also ask for several tools at once, and then the question needs fewer calls.) A request for a tool is data, not text.
+The first one looked like this in the response:
+
+```json
+"content": null,
+"tool_calls": [{"id": "call_bUSvG1GhqadYezlI2CpFNErL", "type": "function",
+  "function": {"name": "nextDate", "arguments": "{\"dayOfWeek\":\"SATURDAY\"}"}}]
+```
+
 In chapter 15 the model also got an easy Saturday right by itself, and failed at the exam's date. With a tool you do not
 have to wonder which dates are easy enough.
 

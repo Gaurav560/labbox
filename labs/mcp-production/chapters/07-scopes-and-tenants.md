@@ -1,15 +1,15 @@
 :::step{type=story title="Signed in is not the same as allowed"}
-Since chapter 6, Opsdesk knows **who** calls. It still lets every caller do everything. Kaveri Cloud's on-call assistant has
-a token that says `incidents:read`, and nobody looks at that word: it can acknowledge incidents and draft rollbacks. A growth
-engineer could acknowledge a payments incident at 3 a.m. and the payments team would believe someone was on it. And the
-change-stop switch from chapter 4 opens for any signed-in caller.
+Since chapter 6, Opsdesk knows **who** calls. It still lets every caller do everything. The on-call assistant has a token that
+says `incidents:read`, and nobody looks at that word: it can acknowledge incidents and draft rollbacks. A growth engineer could
+acknowledge a payments incident at 3 a.m., and the payments team would believe someone was on it. And the change-stop switch
+from chapter 4 opens for any signed-in caller.
 
 Two questions remain, and they are different:
 
-1. **What kind of thing may this caller do?** Read, change incidents, or run the platform? That is the token's
-   **scopes**, granted by the sign-in service.
-2. **Whose things?** Even an engineer allowed to change incidents should change only **their own team's**. Kaveri Cloud's
-   teams share one Opsdesk; to each of them it must look as if it were theirs alone. That is **tenant isolation**.
+1. **What kind of thing may this caller do?** Read, change incidents, or run the platform? The token's **scopes** say it,
+   and the sign-in service grants them.
+2. **Whose things?** An engineer should change only **their own team's** incidents, although all teams share one Opsdesk. That is
+   **tenant isolation**.
 
 :::mission
 Require the right scope for each tool and for the change-stop switch, with a 403 that tells the client what to ask for;
@@ -19,8 +19,7 @@ then let engineers act only on their own team's incidents and services, and keep
 
 :::step{type=history title="Two keys for one box"}
 A bank's safe deposit vault is shared by hundreds of customers, and each box opens with **two keys**: the bank's guard
-key, which only the bank's staff hold, and the customer's own key, which fits that one box. The bank decides who may
-enter the vault; the customer's key decides which box opens.
+key, which only the bank's staff hold, and the customer's own key, which fits that one box.
 
 :::photo{src="/lesson-images/mcp-servers/safe-deposit-vault-1908.webp" alt="A massive round steel vault door standing open next to its circular doorway, with barred gates inside leading to the safe deposit boxes" credit="The Cleveland Trust Company (book of 1908)" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Safe_deposit_vault_1908.jpg"}
 The door to the safe deposit vault of the Cleveland Trust Company, Cleveland, Ohio, photographed in 1908. One vault for every customer; inside, every box is someone's alone.
@@ -42,43 +41,28 @@ Opsdesk has three scopes. The sign-in service decides who may have which:
 Spring turns each scope of a token into an **authority**, a right with a name: `SCOPE_` plus the scope. So the rule for the switch
 is `requestMatchers("/admin/**").hasAuthority("SCOPE_opsdesk:admin")`.
 
-Where to check the tools? On the 2026-07-28 protocol, every `tools/call` carries its tool's name in the `Mcp-Name` header, and
-Opsdesk refuses a request whose header disagrees with its body (error -32020). So Spring Security can decide before MCP runs, by
-that header. A request matcher may be any function that takes the request and answers yes or no. Two traps wait there:
+And the tools? On the 2026-07-28 protocol, every `tools/call` carries its tool's name in the `Mcp-Name` header, and Opsdesk refuses a
+request whose header disagrees with its body (error -32020). So Spring Security can decide by that header, in one place, before any tool code runs. A
+request matcher may be any function that takes the request and answers yes or no. Two traps wait there:
 
 1. **Most requests have no such header.** `tools/list` and `server/discover` name no tool, so `getHeader("Mcp-Name")` returns
    `null`. And `Set.of(...).contains(null)` does not answer "no": it throws a `NullPointerException`, and nobody can list the tools.
 2. **The name may be encoded.** A header can carry only simple characters. For all others, MCP wraps the value like this:
-   `=?base64?`, the name in base64, `?=`. MCP unwraps it before it compares and before it runs the tool, and the specification says
-   that everyone who looks at this header MUST do the same.
+   `=?base64?`, the name in base64, `?=`. It unwraps it before it runs the tool. A rule that compares the header as it comes does not
+   know a wrapped `acknowledge_incident`, lets the call pass as reading, and MCP runs it. (The first version of this course's own code
+   had this hole.)
 
-The second trap is a hole that is easy to miss. The first version of this course's own code compared the header as it came. This is
-what the read-only assistant got, once with the plain name and once with the same name wrapped:
+A check in front of a program must read the request **exactly as the program will**. So use MCP's own decoder, from the SDK:
+`McpHeaderDecoder.decodeValue(header)` returns the plain name for both forms, and `null` when the wrapping is broken (MCP refuses such a
+request).
 
-```text
-Mcp-Name: acknowledge_incident
-HTTP/1.1 403
-{"error":"This needs the scope incidents:write. Ask the sign-in service for a token with it."}
-
-Mcp-Name: =?base64?YWNrbm93bGVkZ2VfaW5jaWRlbnQ=?=
-HTTP/1.1 200
-INC-2044 acknowledged by assistant.
-```
-
-The rule saw a name that it did not know and let the request pass as reading. MCP saw `acknowledge_incident` and ran it. The lesson
-goes beyond this header: a check in front of a program must read the request **exactly as the program will**. So use the same
-decoder as MCP does. It is in the SDK: `McpHeaderDecoder.decodeValue(header)` returns the plain name for both forms, and `null` when
-the wrapping is broken (MCP refuses such a request).
-
-Check yourself: why not check scopes inside each tool method instead? (You can, and for rules that depend on data you
-must. But a rule that depends only on the tool's name is best kept in one place, before any tool code runs.)
+Check yourself: a request has no `Mcp-Name` header. Which scope does it need? (`incidents:read`. It calls no tool, so it changes nothing.)
 :::
 
 :::step{type=example title="Worked example: the dashboard says which scope is missing"}
 When a token lacks a scope, the specification's answer is **step-up authorization**: refuse with **403**, and name the scope in the
-`WWW-Authenticate` header. The client then goes back to the sign-in service for a token with that scope, if the person or program
-may have it. Spring's own answer is a 403 too, but it only says that "higher privileges" are needed. To name the scope you write an
-`accessDeniedHandler`.
+`WWW-Authenticate` header. The client then asks the sign-in service for a token with that scope. Spring's own 403 only says that "higher
+privileges" are needed. To name the scope you write an `accessDeniedHandler`.
 
 Only to read; it is not in your project. The metrics dashboard of chapter 6 lets everyone with `metrics:read` look at numbers, and
 asks for `metrics:write` to delete them:
@@ -110,9 +94,9 @@ WWW-Authenticate: Bearer error="insufficient_scope", scope="metrics:write"
 
 1. The rules are read from top to bottom, and the first one that fits decides. `anyRequest()` comes last.
 2. The second rule has a function as its matcher. It gets the request (an `HttpServletRequest`) and looks at its method.
-3. The handler gets the request, the response and the exception. It writes the answer: the status, the header, a short body. Spring
-   calls it only for callers with a valid token; a caller without one still gets the 401.
-4. The dashboard is refused in one case only, so it names one scope. Opsdesk has three: its handler must work out which one **this**
+3. The handler writes the answer: the status, the header, a short body. A caller without a valid token never gets here, and still
+   sees the 401.
+4. The dashboard refuses in one case only, so it names one scope. Opsdesk has three: its handler must work out which one **this**
    request needed.
 :::
 
@@ -178,7 +162,9 @@ WWW-Authenticate: Bearer error="insufficient_scope", scope="incidents:write", re
 {"error":"This needs the scope incidents:write. Ask the sign-in service for a token with it."}
 ```
 
-A client that reads this knows what to ask the sign-in service for. The assistant asks, and the sign-in service says no:
+Twice the same answer. With the hole of the first version, the wrapped name got `HTTP/1.1 200` and "INC-2044 acknowledged by assistant."
+
+A client that reads the 403 knows what to ask the sign-in service for. The assistant asks, and the sign-in service says no:
 
 ```bash run
 cd /workspace/07-scopes-and-tenants && bash token.sh "incidents:read incidents:write"

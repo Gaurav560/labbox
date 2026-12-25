@@ -1,0 +1,785 @@
+{
+ "tasks": [
+  {
+   "lab": "spring-ai",
+   "chapter": "advisors",
+   "task": "language_advisor",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "augmentSystemMessage(String) replaces the system message",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "the language was added, but Atlas's own system prompt was lost"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "advisors",
+   "task": "usage_advisor",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "chain.nextCall called twice",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "adviseCall calls chain.nextCall(request) twice",
+    "note": "while this slip is in place the language task also fails, with IllegalStateException: No CallAdvisors available to execute"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "embeddings",
+   "task": "cosine_similarity",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "no brackets around the product of the lengths",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "should be 1.0000, and you return 56.0000 ... brackets are missing"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "embeddings",
+   "task": "nearest_exhibit",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "one embedding request per exhibit",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "one question took 7 requests"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "guardrails",
+   "task": "question_limit",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": ">= instead of >",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "a question of exactly 300 characters was refused"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "live",
+   "task": "live_chat",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "no null check for the documents",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "refused message stops your code with a NullPointerException"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "options",
+   "task": "token_usage",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "two model calls, one for text and one for usage",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "one question called the model 2 times"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "streaming",
+   "task": "stream_answer",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": ".call().content() wrapped in Flux.just",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "the model was asked for the whole answer at once"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "tools",
+   "task": "show_times_tool",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "ignored the date, passed LocalDate.now",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "asked for Saturday 2026-11-28, and got the seats of another day",
+    "note": "a second slip (no @ToolParam description) was also refused with a clear message"
+   }
+  },
+  {
+   "lab": "spring-ai",
+   "chapter": "vector-store",
+   "task": "add_documents",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "count written as the literal 12 instead of documents.size()",
+    "refused": false,
+    "leads_to_cause": "no",
+    "message": "passed",
+    "note": "the task asks for the number from the list; forgetting store.add was refused with a clear message"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "03-first-endpoints",
+   "task": "hello",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "greeting without the !",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "answered, but with different text. Mind the capital letters and the !"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "05-beans",
+   "task": "one_counter",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "constructor assigns counter = counter, field keeps the new one",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "the field holds another one, made with new. Keep the one that comes in"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "06-dependency-injection",
+   "task": "primary_gateway",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": "second way: own @MainGateway annotation carrying @Primary. A third try (@Fallback on CardGateway) was refused: 'Mark UpiGateway itself as the main one'; counted as my slip, the card says mark this bean"
+    }
+   ],
+   "slip": {
+    "what": "@Primary on CardGateway",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "GET /pay/5000 should pay with the UPI gateway"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "07-configuration-and-profiles",
+   "task": "shop_properties",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "yml key free-delivery-above instead of free-delivery-above-paise",
+    "refused": true,
+    "leads_to_cause": "partly",
+    "message": "should show the values from application.yml, read through ShopProperties (Got ...0)"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "08-auto-configuration",
+   "task": "on_property",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "property written shop.festival.enable",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Nothing in application.properties sets shop.festival.enabled yet"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "09-bean-lifecycle",
+   "task": "prototype_scope",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "@Scope(\"Prototype\")",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Spring knows no scope called \"Prototype\""
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "17-errors",
+   "task": "not_found_problem",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "forStatus instead of forStatusAndDetail",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "ProblemDetail with the title and the exception's message as detail"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "20-repositories",
+   "task": "find_by_category",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "findByCategory without OrderBy",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "should list the snacks sorted by name"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "29-calling-services",
+   "task": "handle_supplier_errors",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "request factory built but not given to the builder",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "A slow supplier held the request for 3004 ms ... give the request factory to the builder"
+   }
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "chapter": "30-capstone",
+   "task": "checkout_errors",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "Collectors.toMap without a merge function",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "two messages for one field ... Collectors.toMap stops at the second one"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "capstone",
+   "task": "answer_with_sources",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "no distinct, one entry per piece",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "the file is listed once for each piece"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "embeddings",
+   "task": "cosine",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "returned the dot product only",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "cosine([1,2,3],[1,2,3]) is wrong. Dot product divided by (length of a times length of b)"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "first-app",
+   "task": "chat_model",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "model name gpt-6-luna instead of alias",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "The model name must be \"ai-chat\""
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "memory",
+   "task": "memory_per_passenger",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "one shared chatMemory",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Ravi's request contains Asha's message: the memories are shared"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "neurons",
+   "task": "neuron_fire",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "bias added inside the loop",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Your bias counts once for every input"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "streaming",
+   "task": "token_stream",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "future completed in onPartialResponse",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "it holds only the first piece"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "structured",
+   "task": "classify_topic",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "topic returns String",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "topic(...) should return the Topic enum"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "supervisor",
+   "task": "tool_agent",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "agent built without tools",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "the agent has no tools. Give RailTools to its builder"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "tools",
+   "task": "tools_in_service",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "new RailTools() instead of the parameter",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Use the parameter tools, not a new RailTools()"
+   }
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "transformers",
+   "task": "attention_weights",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "divided by sqrt of number of keys",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Divide by the square root of the vector length (2), not of the number of keys (3)"
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "spring-ai",
+   "lesson_mark": 4.6,
+   "task_mark": 4.5,
+   "world_class": "almost",
+   "praise": "Every claim comes with a measurement from a real run (temperature, the 20 rupee sign attack, the follow-up question that fails), which beats the Spring AI reference docs for learning.",
+   "complaint": "Chapter 20: the task live_chat cannot be seen working until the other task, assemble_atlas, is done, and chapter 20 and chapter 12 pack very long reading (pgvector, query rewriting, a 9-row launch list) around small tasks.",
+   "answer": "The complaint was the length of the last chapter: it is shorter before its tasks now."
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "lesson_mark": 4.6,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "praise": "It shows every mistake with its real message before you can make it (start-up failures, the singleton receipt bug), clearer than Spring Start Here by Spilca for a first reader.",
+   "complaint": "Chapter 7, shop_properties: with a misspelled key in application.yml (free-delivery-above) Check only says the values should come through ShopProperties and shows 0, without naming the key that did not bind."
+  },
+  {
+   "lab": "langchain4j",
+   "lesson_mark": 4.5,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "praise": "You build the neuron, attention and then a whole help desk, with measured failures (the free trip to Goa, the guardrail that refused short questions) that the official LangChain4j documentation never shows.",
+   "complaint": "Chapters 19, 29 and 30 are very long (approval of tools, supervisor planning, guardrail experiments) around one or two small tasks, and in chapter 19 the tools_in_service task cannot pass until date_tool is done.",
+   "answer": "The complaint was the length of chapters 19, 29 and 30: they are shorter before their tasks now."
+  }
+ ]
+}

@@ -5,7 +5,7 @@ a date, a fare and some arithmetic, in an order no workflow was written for.
 
 You could write one more workflow. Or you could let a model **plan**: give it a set of agents with clear
 descriptions, and let it decide which to call, with which arguments, until the request is done. LangChain4j calls
-that model a **supervisor**, and this is what its documentation calls **pure agentic AI**.
+that model a **supervisor**, and this way of working **pure agentic AI**.
 
 :::mission
 Give a fare agent its tool, then build a supervisor that plans over the fare agent and a date agent and answers with
@@ -22,18 +22,12 @@ new code.
 In **March 2023** Microsoft researchers published **HuggingGPT**: a language model that read a request, chose which
 specialist models from the Hugging Face hub to run, in which order, and combined their results. A model as a
 **controller** of other models. The same year, plan-and-execute agents split the work into a **planner** that writes
-the next step and **workers** that do it. Through 2024 and 2025, frameworks made the idea a standard building block:
-a supervisor agent over a team of sub-agents, as in LangGraph's supervisor and LangChain4j's `supervisorBuilder()`.
+the next step and **workers** that do it. In 2024 and 2025 a supervisor over a team of sub-agents became a standard part of
+frameworks such as LangGraph and LangChain4j.
 
 :::solved
 **Requests nobody planned for.** A supervisor can combine its agents in new ways for new requests. The price is
 predictability: you no longer know in advance how many calls a request will take, or that the plan will be right.
-:::
-
-:::timeline
-- **2022** ReAct: a model chooses its next action (chapter 27).
-- **2023** HuggingGPT: a model as controller of other models; planner and worker agents.
-- **2024 to 2025** Supervisor agents in agent frameworks, including LangChain4j.
 :::
 :::
 
@@ -60,9 +54,6 @@ LuggageAgent luggage = AgenticServices.agentBuilder(LuggageAgent.class)
 ```
 
 So the fare agent never guesses a fare, and the date agent never guesses a date: each asks Java.
-
-The `@Agent` description matters more here than anywhere else in the course. The supervisor's model reads only the agents'
-names, descriptions and arguments to decide what to call. A vague description leads to a wrong plan.
 :::
 
 :::step{type=task task=tool_agent title="Your turn: the fare agent" file="29-supervisor/src/main/java/com/setu/Supervisor.java" line="18-22"}
@@ -104,8 +95,8 @@ Calling `invoke(request)` runs a loop:
 2. LangChain4j runs that agent with those arguments and stores its result.
 3. Back to the planner with the new result, until it answers with the agent name `done` and a recap of what was found.
 
-LangChain4j's instructions tell the planner to do things *"in small steps"*, *"never taking any shortcuts or relying on your
-own knowledge"*. Two settings shape the answer:
+The planner reads only the agents' names, descriptions and arguments. So an `@Agent` description matters more here than anywhere
+else in the course: a vague one leads to a wrong plan. Two settings shape the answer:
 
 | Setting | What it does |
 |---|---|
@@ -195,13 +186,9 @@ Goa, so there is no fare for 2 adults" in six runs of six. The sturdier repair i
 for "no such station", such as a record with a price and a message. And put this question into the golden set of chapter 26,
 so the mistake cannot come back unnoticed.
 
-The two rules that were already in `CONTEXT` have stories too:
-
-- **The fare is for ONE adult.** An older model, gpt-4o-mini, called 420 the total for two. Today's model gives 840 even
-  without the rule (eight runs of eight). Keep the rule: one day your provider will change the model again.
-- **Answer in English.** LangChain4j asks the planner to answer *"in the same language as the user request"*. In eight runs
-  without any house rules the numbers were right every time, but the English question was answered seven times in Hindi and
-  once in Spanish. With the rule: ten answers of ten in English.
+**And without any house rules?** In eight such runs the numbers were right every time, but the English question was answered seven
+times in Hindi and once in Spanish. LangChain4j only asks the planner to answer *"in the same language as the user request"*. With
+the rule in `CONTEXT`: ten answers of ten in English.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -245,6 +232,12 @@ of everything that was found.
 :::
 
 :::step{type=deep-dive title="Go deeper: supervisors safely"}
+**Why a rule stays.** `CONTEXT` says that the fare is for ONE adult. An older model, gpt-4o-mini, called 420 the total for two.
+Today's model gives 840 even without the rule (eight runs of eight). Keep it: one day your provider will change the model again.
+
+**What the planner is told.** LangChain4j's own instructions tell it to do things *"in small steps"*, *"never taking any shortcuts or
+relying on your own knowledge"*.
+
 **A ceiling.** `.maxAgentsInvocations(n)` caps how many agents one request may call, like `maxIterations` for loops. Without
 it the cap is 10.
 
@@ -269,6 +262,6 @@ You can now:
 Next, chapter 30: the capstone. Setu goes live as one Spring Boot app with everything from this course.
 
 :::photo{src="/lesson-images/langchain4j/l4j-29-notes.webp" alt="Handwritten notes titled Supervisor agents, a model plans which agents to call: a planner model reads the request and each agent name, description and arguments, picks the next agent and repeats until it answers done; request, planner picks an agent, agent uses its tool, planner reads the result, done with a summary; 7 model calls, the planner 3 the biggest; no context gave 420 for two adults, wrong; with context 840, right; the LAST strategy answered just 420" ai="true"}
-One page of notes for this chapter. (The wrong 420 for two adults came from an older model; see "Careful" above.)
+One page of notes for this chapter. (The wrong 420 for two adults came from an older model; see Go deeper.)
 :::
 :::

@@ -1,16 +1,16 @@
 :::step{type=story title="Which call was slow?"}
 The platform team's dashboard shows that Opsdesk's `/mcp` endpoint got slow on Tuesday evening. Fine, but slow at **what**? Every MCP
-request is the same `POST /mcp`. For a web server's numbers, a quick `search_incidents` and a long export of logs look the same. And when
-an assistant's answer was wrong, nobody can say which tools it had called, in which order, and which of them had failed.
+request is the same `POST /mcp`, a quick `search_incidents` like a long export of logs. And when an assistant's answer was wrong, nobody can
+say which tools it had called, in which order, and which of them had failed.
 
 **Logs** tell you what one program did, line by line. **Traces** tell you what happened to one request, in every program that it touched:
-the assistant, its model, Opsdesk, and the model that Opsdesk itself calls. Each piece of work is a **span**: it has a name, a start, a
-duration, a status, and some facts about it (its **attributes**). Spans sit inside each other, and all spans of one request have the same
+the assistant, its model, Opsdesk. Each piece of work is a **span**: it has a name, a start, a duration, a status, and some facts about it
+(its **attributes**). Spans sit inside each other, and all spans of one request have the same
 **trace id**.
 
-The 2026-07-28 specification points this way too: it deprecates MCP's own logging and says to use OpenTelemetry. OpenTelemetry is the
-common standard for traces, with libraries for all the big languages. Spring Boot has a starter for it, and this chapter's Opsdesk already
-uses it. It records HTTP requests without any code of yours. It knows nothing about tools. That part is yours.
+The common standard for traces is **OpenTelemetry**, and the 2026-07-28 specification of MCP points to it too, in place of MCP's own
+logging. Spring Boot has a starter for it, and this chapter's Opsdesk already uses it. It records HTTP requests without any code of
+yours. It knows nothing about tools. That part is yours.
 
 :::mission
 Record a span for every tool call, named and tagged with OpenTelemetry's rules for MCP, with failed calls marked; then continue the
@@ -20,22 +20,20 @@ caller's trace when a request brings its trace context in `_meta`. At the end, r
 
 :::step{type=history title="A box that remembers the flight"}
 In 1953 and 1954 several de Havilland Comet airliners, the first jets in passenger service, broke up in the air, and
-investigators had almost nothing to tell them what had happened in the last minutes. David Warren, a chemist at
-Australia's Aeronautical Research Laboratories in Melbourne, proposed a device that would record the crew's voices and
-the instruments' readings, in a box built to survive the crash. His prototype was working by 1958.
+investigators had almost nothing to tell them what had happened in the last minutes. David Warren, a chemist in Melbourne,
+proposed a device that would record the crew's voices and the instruments' readings, in a box built to survive the crash.
+His prototype was working by 1958.
 
 :::photo{src="/lesson-images/mcp-servers/flight-recorder-warren.webp" alt="An elderly man in glasses sitting behind an open orange box with tape reels inside, and an older recorder in a case beside it" credit="Unknown author" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Dave_Warren_with_BlackBox_Prototype.jpg"}
 David Warren with his prototype flight recorder. The "black box" records what happened while it happens, so that people who were not there can understand it later.
 :::
 
-A trace is a flight recorder for a request: written while it runs, read by someone else, later, when something went
-wrong.
+A trace is a flight recorder for a request.
 :::
 
 :::step{type=concept title="What belongs on a tool's span" file="10-observability/src/main/java/com/opsdesk/SpanLog.java" line="15-42"}
 OpenTelemetry has rules for the names on spans, its **semantic conventions**. When everybody follows them, every tracing tool can read
-every program's spans. The rules for MCP are young: version 0.1.0, still marked "development", so names may change. This is what they
-ask of a server, for a call of `search_incidents`:
+every program's spans. This is what they ask of an MCP server, for a call of `search_incidents`:
 
 | On the span | Value |
 |---|---|
@@ -47,21 +45,16 @@ ask of a server, for a call of `search_incidents`:
 | `mcp.protocol.version` | `2026-07-28` |
 | `error.type` | `tool_error`, and only when the tool answered `isError` |
 
-They also ask for `jsonrpc.request.id`, the number of the request. It is missing on Opsdesk's spans: the layer that you are going to write
-is given the tool's name and its arguments, and not the request around them.
-
-Where should the code for it go? Neither Spring AI's MCP modules (2.1.1) nor the MCP Java SDK (2.2.1) record spans for tools: we looked
-into their jars. You could write it into each of the 18 tool methods, and forget it in the nineteenth. Instead, Opsdesk wraps **every tool
-once, when it has started**, in the same `InMemorySyncToolRepository` that you know from chapter 4.
+Where should the code for it go? You could write it into each of the 18 tool methods, and forget it in the nineteenth. Instead, Opsdesk
+wraps **every tool once, when it has started**, in the same `InMemorySyncToolRepository` that you know from chapter 4.
 
 Two things are given:
 
-- `SpanLog` writes each finished span into the log, one line each. So you can see traces here without a tracing system. In production, the
-  spans go to an OpenTelemetry collector.
+- `SpanLog` writes each finished span into the log, one line each. So you can see traces here without a tracing system.
 - `finish(span, outcome)` in `ToolTracing` looks at a tool's answer, marks an `isError` with `tool_error`, and ends the span.
 
-Check yourself: why mark an `isError` answer as an error, when the HTTP request got a 200? (The engineer and the model saw a failure, and
-the HTTP layer cannot know. Whoever searches for failed calls later needs it on the span.)
+Check yourself: why mark an `isError` answer as an error, when the HTTP request got a 200? (The HTTP layer cannot know that the tool failed.
+Whoever searches for failed calls later needs it on the span.)
 :::
 
 :::step{type=example title="Worked example: when is a tool done?"}
@@ -118,14 +111,14 @@ export_logs: the handler returned after 0 ms
 export_logs: the work was done after 492 ms
 ```
 
-1. **Out and in again.** `find` gives the tool, `remove` takes it out, `add` puts the new one in its place. The new tool has the same
-   definition and the same required capabilities, so clients notice nothing. (Without the second one, `rollback_deploy` would forget that
-   it needs a client that can show a form.)
+1. **Out and in again.** `find` gives the tool, `remove` takes it out, `add` puts the new one in its place, with the same definition and
+   the same required capabilities. So clients notice nothing. (Without the second one, `rollback_deploy` would forget that it needs a
+   client that can show a form.)
 2. **The handler** is the code that runs for a call. The new one calls the original and hands its answer on.
 3. **There are two kinds of answer.** Most tools answer with a `Result`: the work is done, and `result()` gives you the **outcome**, the
    thing that the caller will see. Tools that report their progress, such as `export_logs`, answer with a `Streaming`. That is not the work,
-   it is a **body** that MCP runs afterwards. After 0 ms the handler had returned, and nothing was exported yet. (The compiler does not
-   take it for granted that these two are all: a `switch` over them needs a `default`.)
+   it is a **body** that MCP runs afterwards. After 0 ms nothing was exported yet. (For the compiler there could be more kinds: a `switch`
+   over these two needs a `default`.)
 4. So the wrapper returns a new stream. Its body runs the original body. When that comes back with the outcome, the work really is done.
 :::
 
@@ -154,19 +147,15 @@ span name="read runbook" trace=28150d92fdfc3b06ac0a70689396edf2 span=dfdd16391ea
 span name="read runbook" trace=f046f605ec8e269a731d42d6a300eed7 span=97c985b0fbfbf782 parent=0000000000000000 ms=8 status=ERROR attributes=ReadOnlyArrayMap{runbook.name=checkout.md}
 ```
 
-1. The **tracer** is Spring's own, from its library Micrometer Tracing. OpenTelemetry's library works behind it, so these are OpenTelemetry's
-   spans. One word is different: what OpenTelemetry calls an attribute is a **tag** here.
+1. The **tracer** is Spring's own, from its library Micrometer Tracing, and OpenTelemetry's library works behind it. One word is
+   different: what OpenTelemetry calls an attribute is a **tag** here.
 2. The **builder** takes everything that is known at the start: the name, the tags, and with `kind(...)` the kind. The new span's parent is
    the span that is current right now.
 3. `withSpan(span)` makes this span the **current** one until the `try` block ends. Whatever starts a span in there gets this one as its
-   parent, without being told. That is true for your code, and also for what Spring records by itself, such as a call to a model.
-4. `error(e)` writes the exception on the span and sets the status `ERROR`. Then the exception is thrown on. The caller must still see it.
+   parent: your code, and also what Spring records by itself, such as a call to a model.
+4. `error(e)` writes the exception on the span and sets the status `ERROR`. Then the exception is thrown on: the caller must still see it.
 5. A span that nobody ends is never recorded. Here `finally` is the right place, because the work is over when this method returns. You
    have just seen a case where it is not.
-
-OpenTelemetry's own API for Java does the same with other names, and you will meet it in its documentation. One of them is a trap in a
-Spring application: `makeCurrent()`. Spring does not look there. We tried it in Opsdesk, and the spans of a model call stood **beside** the
-tool's span and not under it. Then the tool looks slow, and nothing under it says why.
 :::
 
 :::step{type=task task=otel_spans title="Your turn: a span per tool call" file="10-observability/src/main/java/com/opsdesk/ToolTracing.java" line="37-56"}
@@ -478,6 +467,12 @@ of the next tool, and the tools' own code stays about incidents. Chapter 7 had t
 :::step{type=deep-dive title="Go deeper: observability in practice"}
 - **Send the spans somewhere.** Set `management.opentelemetry.tracing.export.otlp.endpoint` to an OpenTelemetry collector, and look at the
   traces in any tracing tool. `SpanLog` is for learning.
+- **OpenTelemetry's own API for Java** does the same as Spring's tracer, with other names, and you will meet it in its documentation. One of
+  them is a trap in a Spring application: `makeCurrent()`. Spring does not look there. We tried it in Opsdesk, and the spans of a model call
+  stood **beside** the tool's span and not under it. Then the tool looks slow, and nothing under it says why.
+- **What is missing on your spans.** The conventions also ask for `jsonrpc.request.id`, the number of the request. Your wrapper is given the
+  tool's name and its arguments, and not the request around them. And you need the wrapper: neither Spring AI's MCP modules (2.1.1) nor the
+  MCP Java SDK (2.2.1) record spans for tools. We looked into their jars.
 - **Log lines know their trace.** Since this chapter, every line that Opsdesk logs for a request has the trace id and the span id in
   brackets. So you can go from a slow trace to its log lines, and back.
 - **One trace in ten.** We sent Opsdesk twenty calls at a time, without a pause, for 75 seconds. With every trace kept, its log grew to 407 MB. With one
@@ -495,7 +490,7 @@ of the next tool, and the tools' own code stays about incidents. Chapter 7 had t
 - **Less noise.** `management.observations.enable.spring.security=false` switches Spring Security's spans off. Then a tool's span stands
   directly under its HTTP request.
 - **Spec and docs:** MCP specification 2026-07-28, "Deprecated features"; OpenTelemetry's "Semantic conventions for Model Context Protocol",
-  now in its own GenAI repository; W3C, "Trace Context"; Spring Boot reference, "Tracing" and "Metrics"; Micrometer Tracing, "Using
+  now in its own GenAI repository (version 0.1.0, still marked "development", so names may change); W3C, "Trace Context"; Spring Boot reference, "Tracing" and "Metrics"; Micrometer Tracing, "Using
   Micrometer Tracing Directly".
 :::
 

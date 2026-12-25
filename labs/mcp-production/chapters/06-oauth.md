@@ -4,13 +4,13 @@ engineer's laptop all present one string, and Opsdesk cannot tell them apart. Wh
 only way to lock them out is to change the key for everyone. And the audit question "who rolled back checkout on
 Tuesday?" has no answer.
 
-Kaveri Cloud already has a **sign-in service**, as most companies do. People and programs sign in there once; it gives
-them a short-lived, signed **access token** that says who they are, what they may do, and **which service** it is for.
-Opsdesk's job is only to check tokens, never to see passwords.
+Kaveri Cloud already has a **sign-in service**, as most companies do. It gives people and programs a short-lived, signed
+**access token** that says who they are, what they may do, and **which service** it is for. Opsdesk only has to check
+tokens, and never sees a password.
 
-The MCP specification's authorization section is built on exactly this: OAuth 2.1, where an MCP server is a **resource
-server**. Your folder now has a small sign-in service, `signin/` (Spring Authorization Server, on port 9090). It knows one
-client: Kaveri Cloud's on-call assistant, an AI assistant that may read incidents and nothing else.
+MCP's authorization is built on exactly this: OAuth 2.1, where an MCP server is a **resource server**. A small sign-in
+service is in your folder now, `signin/` (Spring Authorization Server, on port 9090). It knows the on-call assistant, an AI
+assistant that may read incidents and nothing else.
 
 :::mission
 Replace the shared key with OAuth: publish Opsdesk's Protected Resource Metadata and point every 401 to it; then accept
@@ -19,9 +19,8 @@ only tokens signed by the sign-in service, still valid, and made for Opsdesk.
 :::
 
 :::step{type=history title="Let the bearer pass"}
-On 18 May 1871, during the Paris Commune, an officer at Neuilly wrote a pass for Alix Payen, an ambulance nurse:
-"Laisser passer la citoyenne Payen, ambulancière du 153e bataillon, pour se rendre à Paris et revenir": let her pass, to
-go to Paris and come back. Two days later another officer checked it and added his own note.
+On 18 May 1871, during the Paris Commune, an officer at Neuilly wrote a pass for Alix Payen, an ambulance nurse: "Laisser
+passer la citoyenne Payen", let her pass, to go to Paris and come back.
 
 :::photo{src="/lesson-images/mcp-servers/laissez-passer-1871.webp" alt="A small handwritten pass on yellowed paper with a round red stamp, dated Neuilly, May 1871, and signed by the officer on duty" credit="Baillo, officer on duty at Neuilly" license="Public domain" source="https://commons.wikimedia.org/wiki/File:Alix_Payen_Laissez-passer_20_May_1871_Neuilly.jpg"}
 Alix Payen's laissez-passer, written at Neuilly on 18 May 1871 and checked on 20 May. Issued by one officer, read by others, for one person, one purpose and one destination.
@@ -41,20 +40,17 @@ The roles, as MCP's authorization specification names them:
 | resource server | Opsdesk: it checks tokens, nothing else |
 
 How does a client that has never seen Opsdesk learn where to sign in? With **Protected Resource Metadata** (RFC 9728), a small
-JSON document. Signing in is optional in MCP, but a server that asks for tokens must publish this document:
+JSON document that every MCP server with sign-in must publish:
 
 1. The client calls `http://localhost:8080/mcp` without a token and gets **401** with
    `WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oauth-protected-resource"`.
 2. It follows that link. The document names the **resource** it is about, the **authorization servers** to sign in at, and the
    **scopes** to begin with. A scope is a name for what a token allows, like `incidents:read`.
-3. It signs in at that authorization server, asking for a token **for this resource**, and calls again.
+3. It checks that `resource` is exactly the address that it called. Then it signs in at the authorization server, asks for a token
+   **for this resource**, and calls again.
 
-Between steps 2 and 3 the client must check one thing: the `resource` in the document has to be exactly the address that it
-called. RFC 9728 says that a client must not use the document otherwise. Without this rule, a hostile server could hand out
-a document about somebody else's service and collect tokens for it.
-
-Spring Security 7 serves the document and adds the link to every 401. But it can only guess what is in it. With its default
-settings, the document for Opsdesk said, captured in this lab:
+Spring Security 7 serves the document and adds the link to every 401. But it can only guess what is in it. With the default
+settings, Opsdesk's document said:
 
 ```text
 {"resource":"http://localhost:8080","bearer_methods_supported":["header"],"tls_client_certificate_bound_access_tokens":true}
@@ -62,20 +58,16 @@ settings, the document for Opsdesk said, captured in this lab:
 
 It names no sign-in service, and two of its three statements are false for Opsdesk:
 
-- `resource`: Spring takes it from the address of the document. Clients call `http://localhost:8080/mcp`, so a careful client
-  throws this document away.
-- `tls_client_certificate_bound_access_tokens`: it promises that a token works only together with its owner's TLS certificate.
+- `resource` is not the address that clients call, `http://localhost:8080/mcp`. A careful client throws this document away.
+- `tls_client_certificate_bound_access_tokens` promises that a token works only together with its owner's TLS certificate.
   Opsdesk does no such thing.
 
-Metadata is a promise to clients. You will write one that is true.
+You will write one that is true.
 
-Opsdesk also stops using sessions and CSRF protection (CSRF is an attack in which another web page makes a signed-in browser
-send a request; Spring stops it with a secret in every form). Here every request carries its own token, and a browser does not
-add tokens by itself. The change manager's approval pages (`/approvals/**`) stay open in this course. They need a sign-in for the browser, and
-the release checklist in chapter 11 has this on its list of open points.
+Opsdesk also stops using sessions and CSRF protection. (CSRF is an attack in which another web page makes a signed-in browser
+send a request.) Here every request carries its own token, and a browser does not add tokens by itself.
 
-Check yourself: why must Opsdesk never ask the client for the user's password? (The sign-in service is the only place
-passwords go. A resource server that handles passwords becomes a second place to steal them from.)
+Check yourself: why must Opsdesk never ask for a password itself? (It would be a second place to steal passwords from.)
 :::
 
 :::step{type=try title="Try it: what the sign-in service tells about itself"}
@@ -86,8 +78,7 @@ for each, and a third one for commands. Start the sign-in service in the first:
 cd /workspace/06-oauth/signin && mvn -q -o spring-boot:run
 ```
 
-A sign-in service publishes a document too, at a fixed address. Look at it from another terminal, only at the three lines that
-matter today:
+It publishes a document too, at a fixed address. Look at it from another terminal, only at the three lines that matter today:
 
 ```bash run
 curl -s localhost:9090/.well-known/oauth-authorization-server | jq '{issuer, token_endpoint, jwks_uri}'
@@ -149,9 +140,8 @@ WWW-Authenticate: Bearer resource_metadata="http://localhost:3000/.well-known/oa
 2. `oauth2ResourceServer(o -> o.jwt(...))` makes this a resource server. JWT is the token's format: a signed piece of JSON.
 3. `protectedResourceMetadataCustomizer` gets a builder `b`. Each call on it becomes one entry of the document. Compare the two.
 4. The issuer comes from the settings, so it is written down in one place only.
-5. `scope` names the scope to **begin with**, and nothing more. When the 401 names no scope, as here, MCP tells a client to ask for
-   **every** scope on this list. The dashboard has another one, for deleting numbers. It is not on the list, so nobody asks for it
-   without need. MCP's security guide puts "Publishing all possible scopes" first in its list of common mistakes.
+5. `scope` names the scope to **begin with**, and nothing more. The dashboard has another one, for deleting numbers, and leaves it
+   out. You will soon see why.
 :::
 
 :::step{type=task task=resource_metadata title="Your turn: a resource server" file="06-oauth/src/main/java/com/opsdesk/SecurityConfig.java" line="16-28"}
@@ -222,7 +212,8 @@ WWW-Authenticate: Bearer resource_metadata="http://localhost:8080/.well-known/oa
 }
 ```
 
-The `resource` is the address we called, so the document counts, and it sends us to the sign-in service. Go on by hand. Ask there
+The `resource` is the address we called, so the document counts. (A client that does not check this can be tricked: a hostile server
+hands out a document about somebody else's service, and collects tokens for it.) It sends us to the sign-in service. Go on by hand. Ask there
 where the tokens come from. Then be the assistant, with its name and secret, and ask for one. Ask a second time for more than the
 assistant may have:
 
@@ -246,8 +237,9 @@ tokens come from http://localhost:9090/oauth2/token
 
 The first answer is a token (we cut it short), with its scope and its lifetime in seconds. The second is the reason for your short
 list of scopes. From this sign-in service, a client that asks for more than it may have gets **no token at all**, not a smaller one. (Another
-service may give the smaller one. The rules allow both.) With `incidents:write` on
-the list, every client without another hint would ask for both, and the assistant would stand outside.
+service may give the smaller one. The rules allow both.) When a 401 names no scope, MCP tells a client to ask for **every** scope on
+the list. So with `incidents:write` on it, the assistant would stand outside. MCP's security guide puts "Publishing all possible scopes"
+first in its list of common mistakes.
 
 `token.sh` is the first of these two requests as a script. `modern.sh` sends the token that it finds in the variable
 `OPSDESK_TOKEN`:
@@ -276,17 +268,7 @@ A token is checked in four ways, all from settings:
 
 The last is the one teams forget, and MCP's specification insists on it. Kaveri Cloud's metrics dashboard
 (`http://localhost:3000`) accepts tokens from the same sign-in service. Without an audience check, a token the
-assistant got for the dashboard works at Opsdesk too. And whoever breaks into the dashboard can take the tokens that arrive there
-and use them at Opsdesk.
-
-MCP's security guide names two more mistakes with tokens. Their names sound alike, so here they are side by side:
-
-| Mistake | What goes wrong | The rule |
-|---|---|---|
-| **token passthrough** | a server hands the token that it received on to the next system. That system cannot tell the server from its caller, and its logs name the wrong one | a server gets a token of its own for every system that it calls |
-| **confused deputy** | a server with rights of its own is tricked into using them for somebody else. In MCP: a server signs in at another company **for** its users, always under the same name. A user agreed to that name once, and the other company does not ask again. Now an attacker's program comes through the same server, and nobody asks the user | such a server asks the user itself, for every new program, before it sends them on |
-
-Opsdesk signs in nowhere for its users, so the second one cannot happen here. Remember the name for the day when a server of yours does.
+assistant got for the dashboard works at Opsdesk too.
 
 The fix has two halves. The client asks for a token **for a resource** (RFC 8707: `resource=http://localhost:8080/mcp`),
 and the sign-in service writes that into the token's `aud` claim (the `audienceFromResource` customizer in `signin/`). A
@@ -306,9 +288,8 @@ bash token.sh | claims
 `sub` says who it is, `aud` for which service, `scope` what it allows, and `iss` who signed it. The times are seconds since 1970:
 from `iat` to `exp` are 300 seconds, five minutes. The other half is yours: Opsdesk refuses any token whose `aud` is not Opsdesk.
 
-Check yourself: Opsdesk itself calls the model gateway (for `summarise_incident`). Should it forward the engineer's token there?
-(No. That is token passthrough: the gateway would accept a token meant for Opsdesk. A server that calls another service
-gets its own token for that service.)
+Check yourself: somebody breaks into the dashboard, and copies the tokens that arrive there. What do they open at Opsdesk? (Everything, as
+long as nobody looks at `aud`. With the audience check, nothing.)
 :::
 
 :::step{type=task task=audience_check title="Your turn: tokens for Opsdesk only" file="06-oauth/src/main/resources/application.properties" line="50-53"}
@@ -346,20 +327,17 @@ WWW-Authenticate: Bearer error="invalid_token", error_description="An error occu
 The token is genuine, and Opsdesk says what is wrong with it: `The aud claim is not valid`. The link to the metadata is there
 again, so the client can find out which token it needs.
 
-**And with a real sign-in service?** Kaveri Cloud's is a small program in your folder. At work it will be Microsoft Entra ID, Auth0,
-Keycloak or another one. Opsdesk needs no new code for it, because your three settings name it. Open
-`https://<its address>/.well-known/openid-configuration` in a browser, and copy `issuer` and `jwks_uri` from there, letter by letter.
-What differs is how such a service fills `aud`:
+**Two more mistakes with tokens.** MCP's security guide names them, and their names sound alike:
 
-| Service | `aud` in a token for Opsdesk |
-|---|---|
-| Keycloak | it does not look at `resource`, unless you start it with `--features=resource-indicators` (still experimental there) and write Opsdesk's address into the attribute `resource_url` of Opsdesk's client. Without that, give the scope an **Audience** mapper with Opsdesk's address |
-| Auth0 | it has a parameter of its own, `audience`. It takes `resource` too, once you switch on the "Resource Parameter Compatibility Profile" in its settings, when a **person** signs in. For a program's token (client credentials) use `audience` |
-| Amazon Cognito | the address from `resource`, as here, but only when a **person** signs in on Cognito's own page. A program's token (client credentials) cannot be made for a resource |
-| Microsoft Entra ID | in its v2.0 tokens always the client ID of Opsdesk's registration there, not Opsdesk's address. So this ID goes into `audiences`. The scopes stand in the claim `scp`, which Spring reads as well |
+| Mistake | What goes wrong | The rule |
+|---|---|---|
+| **token passthrough** | a server hands the token that it received on to the next system. That system cannot tell the server from its caller, and its logs name the wrong one | a server gets a token of its own for every system that it calls |
+| **confused deputy** | a server with rights of its own is tricked into using them for somebody else. In MCP: a server signs in at another company **for** its users, always under the same name. A user agreed to that name once, and the other company does not ask again. Now an attacker's program comes through the same server, and nobody asks the user | such a server asks the user itself, for every new program, before it sends them on |
 
-So get one real token first, take it apart as you did above, and only then write `audiences`. (This is for your own project: the lab
-machine cannot reach these services.)
+Opsdesk signs in nowhere for its users, so the second one cannot happen here. Remember the name for the day when a server of yours does.
+
+Check yourself: Opsdesk itself calls the model gateway (for `summarise_incident`). Should it forward the engineer's token there?
+(No. That is token passthrough: the gateway would accept a token meant for Opsdesk.)
 :::
 
 :::step{type=try title="Try it: a person signs in" file="06-oauth/person.sh" line="17-65"}
@@ -534,6 +512,21 @@ service would work everywhere, and one leaked token would open every service.
 :::
 
 :::step{type=deep-dive title="Go deeper: OAuth for MCP in practice"}
+**With a real sign-in service.** Kaveri Cloud's is a small program in your folder. At work it will be Microsoft Entra ID, Auth0,
+Keycloak or another one. Opsdesk needs no new code for it, because your three settings name it. Open
+`https://<its address>/.well-known/openid-configuration` in a browser, and copy `issuer` and `jwks_uri` from there, letter by letter.
+What differs is how such a service fills `aud`:
+
+| Service | `aud` in a token for Opsdesk |
+|---|---|
+| Keycloak | it does not look at `resource`, unless you start it with `--features=resource-indicators` (still experimental there) and write Opsdesk's address into the attribute `resource_url` of Opsdesk's client. Without that, give the scope an **Audience** mapper with Opsdesk's address |
+| Auth0 | it has a parameter of its own, `audience`. It takes `resource` too, once you switch on the "Resource Parameter Compatibility Profile" in its settings, when a **person** signs in. For a program's token (client credentials) use `audience` |
+| Amazon Cognito | the address from `resource`, as here, but only when a **person** signs in on Cognito's own page. A program's token (client credentials) cannot be made for a resource |
+| Microsoft Entra ID | in its v2.0 tokens always the client ID of Opsdesk's registration there, not Opsdesk's address. So this ID goes into `audiences`. The scopes stand in the claim `scp`, which Spring reads as well |
+
+So get one real token first, take it apart as you did above, and only then write `audiences`. (This is for your own project: the lab
+machine cannot reach these services.)
+
 - **Short tokens, refresh elsewhere.** Five-minute tokens limit the damage of a leak; the client refreshes them with
   the sign-in service, never with Opsdesk.
 - **Sign-in managed by the company.** People at Kaveri Cloud also use MCP servers of other companies, each with a sign-in service of its

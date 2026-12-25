@@ -28,8 +28,8 @@ Location: /apiaries/4
 Nobody asked who you are. Before Hivelog is put on the internet, it must know **who is calling**, and **what they may
 do**.
 
-The cooperative's rules are simple. Anyone may read the records. A keeper who has signed in may add apiaries, add and
-change the hives of their own apiaries, and record harvests there. Only an admin (Asha, the secretary) may delete a hive.
+The rules: anyone may read the records. A keeper who has signed in may add apiaries, add and change the hives of their
+own apiaries, and record harvests there. Only an admin (Asha, the secretary) may delete a hive.
 
 The people are in the table `keepers`:
 
@@ -71,15 +71,7 @@ Fernando Corbató, who led MIT's time-sharing system and gave computers their fi
 :::solved
 **Keep a fingerprint, not the password.** Unix (1979) stored only a scrambled form of each password, computed with a
 random **salt** so that two equal passwords look different. To check a login, scramble what was typed the same way and
-compare. A stolen file of fingerprints does not give back the passwords.
-:::
-
-:::timeline
-- **1961** CTSS at MIT: passwords on a shared computer.
-- **1962** The first password leak: the file is printed.
-- **1979** Unix stores salted password hashes.
-- **2009** Colin Percival publishes **scrypt**, made slow and memory-hungry on purpose to resist guessing.
-- **2015** RFC 7519 defines JSON Web Tokens, signed tokens like the ones in this chapter.
+compare.
 :::
 :::
 
@@ -92,15 +84,11 @@ scrypt$a7e3c1d9f0b24e6c8d5a1f3b7e9c2d40$0a0da2ce0d65dae0ad835e6ea6144e7befc795c4
 
 Three parts, separated by `$`: the method (`scrypt`), the **salt** (16 random bytes, in hexadecimal), and the **hash**
 (32 bytes). A **hash function** turns any input into a fixed-size fingerprint, and it cannot be run backwards: from the
-hash you cannot compute the password. **scrypt** is a hash built to be slow and to need memory, so that an attacker who
-steals the table cannot try billions of guesses a second. (Fast hashes such as SHA-256 are the wrong tool for
-passwords for exactly that reason.)
+hash you cannot compute the password. **scrypt** (Colin Percival, 2009) is slow and needs memory on purpose, so that a
+thief who has the table cannot try billions of guesses a second. (With a fast hash such as SHA-256, that is possible.)
 
-`verifyPassword(password, stored)` hashes the typed password again with the stored salt and compares the result with
-the stored hash, using `crypto.timingSafeEqual`, which takes the same time however many bytes match. A normal
-comparison stops at the first different byte, and the time it takes can leak how close a guess was.
-
-Try both functions. This command hashes a password and checks two guesses against the hash:
+`verifyPassword(password, stored)` hashes the typed password again, with the stored salt, and compares the two hashes.
+This command makes a hash and checks two guesses against it:
 
 ```bash run
 cd /workspace/15-auth && node -e 'const { hashPassword, verifyPassword } = require("./auth/passwords"); hashPassword("queen-bee-1").then(async (stored) => console.log(stored, await verifyPassword("queen-bee-1", stored), await verifyPassword("queen-bee-2", stored)))'
@@ -110,39 +98,23 @@ cd /workspace/15-auth && node -e 'const { hashPassword, verifyPassword } = requi
 scrypt$77ed5c87111078f5e6ebb7425f507f57$753eb0419386678eea2a1ccc330f7c85992543e46a72f8592b10eee95c8c066e true false
 ```
 
-Run it again. The salt is new, so the whole text is different, and the two answers are the same.
+Run it again: the salt is new, so the whole text is different.
 
-Everything here comes from Node's own `node:crypto` module: no package needed. `promisify` turns `crypto.scrypt`, which
-takes a callback, into a function you can `await`.
-
-**The clock talks too.** What should a login do with an email that no keeper has? There is no stored hash to compare
-with, so the quick way is to refuse at once. We built it that way first and timed six logins with a wrong password:
+**The clock talks too.** What should a login do with an email that no keeper has? There is no hash to compare with, so
+our first version refused at once. We timed four logins with a wrong password:
 
 ```text
 ravi 0.042687 s
 nobody 0.006961 s
 ravi 0.040985 s
 nobody 0.002029 s
-ravi 0.038725 s
-nobody 0.002934 s
 ```
 
-Hivelog said the same words every time, "wrong email or password". The clock said more: `ravi@hivelog.example` exists,
-and `nobody@hivelog.example` does not. A stranger can collect the real emails that way, and then guess passwords only
-for them.
+Hivelog said the same words every time, "wrong email or password". The clock said more: Ravi's email exists, and
+`nobody@hivelog.example` does not. A stranger can find the real emails that way, and then guess passwords only for them.
 
-That is what `DUMMY_HASH` in line 9 is for. It is the hash of a long random password that was thrown away, so it belongs
-to nobody. When no keeper has the email, the login verifies the typed password against this hash, forgets the answer and
-refuses. Both cases now cost the same slow work. The same six logins after that change:
-
-```text
-ravi 0.032345 s
-nobody 0.033083 s
-ravi 0.033930 s
-nobody 0.037941 s
-ravi 0.043859 s
-nobody 0.037468 s
-```
+That is what `DUMMY_HASH` in line 9 is for, the hash of a long random password that was thrown away. When no keeper has
+the email, the login verifies the typed password against this hash and refuses. Both cases then cost the same slow work.
 :::
 
 :::step{type=concept title="A signed token: who you are, proven" file="15-auth/auth/tokens.js" line="1-36"}
@@ -156,14 +128,14 @@ eyJzdWIiOjIsInJvbGUiOiJrZWVwZXIiLCJleHAiOjE3OTU5NzkwNjR9.LPOUBRrMwUU90leXQuEXabK
 
 1. **The payload**, `eyJzdWIi...`: JSON written in **base64url** (a way of writing bytes with letters, digits, `-`
    and `_`). Decoded, it says `{"sub":2,"role":"keeper","exp":1795979064}`: keeper 2, a keeper, and the moment it
-   expires (seconds since 1 January 1970; eight hours after login). It is **not secret**: anyone can read it.
+   expires (seconds since 1 January 1970; eight hours after login). These are the token's **claims**. They are **not
+   secret**: anyone can read them.
 2. **The signature**, `LPOUBRrM...`: an **HMAC** (a keyed hash) of the payload, made with a **secret** only the server
    knows. Change one letter of the payload, and the signature no longer matches; without the secret, nobody can
    compute the right one.
 
-`verify(token)` recomputes the signature and compares it (timing-safe again), then checks `exp`. It gives back the
-claims, or `null` for anything forged, broken or expired. Make a token for Meera, read it, and then read it once more
-with one letter added:
+`verify(token)` makes the signature again, compares it, and checks `exp`. It gives back the claims, or `null` for
+anything forged, broken or expired. Make a token for Meera, read it, and then read it once more with one letter added:
 
 ```bash run
 cd /workspace/15-auth && node -e 'const { sign, verify } = require("./auth/tokens"); const t = sign({ sub: 3, role: "keeper" }); console.log(t); console.log(verify(t)); console.log(verify(t + "x"))'
@@ -391,7 +363,7 @@ Press **Check**.
 
 :::step{type=try title="Whose hive is it?" file="15-auth/auth/ownership.js" line="1-24"}
 Hivelog now knows who is calling, and which role they have. One question is still open. Meera looks after the apiary
-Tapola Lakeside, and TL-01, which is hive 6, stands there. Sign in as **Ravi**, and change her hive:
+Tapola Lakeside, and hive 6 stands there. Sign in as **Ravi**, and change her hive:
 
 ```bash run
 TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
@@ -403,50 +375,23 @@ curl -X PATCH localhost:3000/hives/6 -H "Authorization: Bearer $TOKEN" -H "Conte
 ```
 
 It worked, and it should not have. Ravi is a keeper, a keeper may change hives, and nobody asked **whose** hive this is.
-All it took was another number in the address. The name of this hole is **broken object level authorization**, and it has
+All it took was another number in the address. This hole is called **broken object level authorization**, and it has
 stood in first place on OWASP's list of the ten most serious risks for APIs since the list began in 2019. (OWASP is a
 non-profit organisation for the security of software.) It is so common because everything looks right: there is a login,
 a token and a role.
 
-The database knows the answer. Every apiary has a keeper, in the column `keeper_id`:
-
-```bash run
-psql -c 'SELECT a.id, a.name, k.name AS keeper FROM apiaries a JOIN keepers k ON k.id = a.keeper_id ORDER BY a.id'
-```
-
-```text
- id |      name       |   keeper
-----+-----------------+-------------
-  1 | Manghar Ridge   | Ravi Shinde
-  2 | Bhilar Orchard  | Ravi Shinde
-  3 | Tapola Lakeside | Meera Pawar
-(3 rows)
-```
-
-`auth/ownership.js` asks for it. The file is complete, and it exports two functions that make a middleware, as
-`requireRole` does:
-
-- `ownHive(idOf)` looks up the keeper of the apiary in which a hive stands, and `ownApiary(idOf)` the keeper of an
-  apiary.
-- `idOf` is a small function that says where in the request the id is. A PATCH has it in the path,
-  `(req) => req.params.id`, and a POST in its body, `(req) => req.body?.apiaryId`.
-- The caller's own hive, or an admin: the request goes on. Another keeper's: **403**. No such hive: it goes on too,
-  because the route has its own answer for that, the 404.
-
-No route uses it yet. Put it to work in `routes/hives.js`. Load it below the line that loads `requireAuth`:
+The database knows the answer: every apiary has a keeper, in the column `keeper_id`. `auth/ownership.js` asks for it, and
+the file is complete. `ownHive(idOf)` makes a middleware, as `requireRole` does, and `idOf` tells it where in the request
+the hive's number is. For another keeper's hive it answers **403**. Load it in `routes/hives.js`, below the line that loads
+`requireAuth`:
 
 ```js
-const { ownApiary, ownHive } = require("../auth/ownership");
+const { ownHive } = require("../auth/ownership");
 ```
 
-Then name it in the three routes that add or change a hive, right behind `requireAuth`, because it needs `req.keeper`:
+Then name it in the PATCH route, right behind `requireAuth`, because it needs `req.keeper`:
 
 ```js
-router.post("/", requireAuth, ownApiary((req) => req.body?.apiaryId), async (req, res) => {
-```
-
-```js
-router.put("/:id", requireAuth, ownHive((req) => req.params.id), (req, res) => change(HiveUpdate, req, res));
 router.patch("/:id", requireAuth, ownHive((req) => req.params.id), (req, res) => change(HivePatch, req, res));
 ```
 
@@ -463,34 +408,21 @@ curl -w "\n" -X PATCH localhost:3000/hives/2 -H "Authorization: Bearer $TOKEN" -
 {"id":2,"apiaryId":1,"name":"MR-02","species":"Apis cerana","frames":6,"status":"weak","honeyKg":0}
 ```
 
-**The same hole, once more.** `POST /harvests` still lets Ravi record honey for Meera's hive. Close it in
-`routes/harvests.js` in the same way. There the hive's number comes in the body, as `hiveId`. This request shows
-whether it worked:
-
-```bash run
-TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
-curl -w "\n" -X POST localhost:3000/harvests -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"hiveId":6,"date":"2026-12-01","kg":4.5}'
-```
-
-```text
-{"error":"this belongs to another keeper's apiary"}
-```
-
-(In the chapters after this one, both files are in place already.)
-
 A role says **what kind of thing** you may do, ownership says **to which record**. Every route that takes an id from a
 client needs both answers, on the server. Hiding the button in the app is not enough: the hiker had no app, only curl.
 
-**Check yourself:** could Hivelog answer 404 here instead of 403? (Yes, and some APIs do, so that a stranger cannot even
-find out which numbers exist. In Hivelog anyone may read the hives, so there is nothing to hide, and 403 is the honest
-answer.)
+(PUT, a new hive and a new harvest have the same hole. Go deeper closes them, and from chapter 16 on all of them are
+closed.)
 :::
 
 :::step{type=try title="The standard token: JWT" file="15-auth/jwt.js" line="1-38"}
 Hivelog's token has two parts. The tokens you will meet almost everywhere else have three. They are **JSON Web Tokens**,
-JWT for short (RFC 7519). The idea is the one you know: claims, a signature, an expiry. The extra part stands in front: a
-**header** that names the algorithm. `jwt.js` makes such a token with nothing but `node:crypto`. It is for practice, and
-not a part of Hivelog. In the second terminal:
+JWT for short (RFC 7519, from 2015). The idea is the one you know: claims, a signature, an expiry. The extra part stands
+in front: a **header** that names the algorithm. Because it is a standard, programs in any language can read each other's
+tokens.
+
+`jwt.js` makes such a token with nothing but `node:crypto`. It is for practice, and not a part of Hivelog. In the second
+terminal:
 
 ```bash run
 cd /workspace/15-auth && node jwt.js
@@ -508,92 +440,20 @@ strict says     null
 secret for it. Its header says `"alg":"none"`, which means "I am not signed", and there is nothing after the last dot.
 
 - `trusting` (lines 17 to 21) does what the header says, and lets a stranger in as an admin. Some early JWT libraries did
-  exactly that. It is the first attack in the official advice for JWTs (RFC 8725, from 2020).
+  exactly that.
 - `strict` (lines 25 to 29) chooses the algorithm itself, and the forged token is worth nothing.
 
-So the server decides how a token is checked, never the token. This is one of several rules that are easy to forget, and
-the reason why teams leave standard tokens to a library:
-
-| A JWT library also checks | So that |
-|---|---|
-| the algorithm, against a list that **you** give it | a header cannot switch the check off |
-| `exp`, and `nbf` ("not before"), with a few seconds to spare if you wish | two servers whose clocks differ a little still agree |
-| `iss`, who made the token, and `aud`, for whom | a token made for the cooperative's honey shop does not open Hivelog |
-| the signature with the right key of several, named by `kid` in the header | a key can be replaced without signing everybody out |
-
-Many also work with a pair of keys: a private one makes tokens, and a public one can only check them. Then ten
-services can read a token, and one can write it.
-
-**On your own computer.** The usual packages are `jose` and `jsonwebtoken`; this lab has neither. In a project of your
-own, install one:
-
-```bash
-npm install jose
-```
-
-With it, the two functions of `auth/tokens.js` become:
-
-```js
-const { SignJWT, jwtVerify } = require("jose");
-
-const secret = new TextEncoder().encode(process.env.HIVELOG_SECRET);
-
-async function sign(keeper) {
-  return new SignJWT({ role: keeper.role })
-    .setProtectedHeader({ alg: "HS256" })
-    .setSubject(String(keeper.id))
-    .setIssuer("hivelog")
-    .setAudience("hivelog-app")
-    .setIssuedAt()
-    .setExpirationTime("8h")
-    .sign(secret);
-}
-
-async function verify(token) {
-  const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"], issuer: "hivelog", audience: "hivelog-app" });
-  return payload; // jwtVerify throws when anything is wrong
-}
-```
-
-We ran it with jose 6.3.1 and gave it four bad tokens. It refused each one, with a code that says why:
-
-| The token | `err.code` |
-|---|---|
-| the forged one, with `"alg":"none"` | `ERR_JOSE_ALG_NOT_ALLOWED` |
-| the role changed to admin, the old signature kept | `ERR_JWS_SIGNATURE_VERIFICATION_FAILED` |
-| expired a minute ago | `ERR_JWT_EXPIRED` |
-| made for `honey-shop` | `ERR_JWT_CLAIM_VALIDATION_FAILED` |
+So the server decides how a token is checked, never the token. That is one of several rules that are easy to forget, and
+the reason why teams leave JWTs to a library.
 
 **Which one, then?** Hivelog makes its tokens and checks them itself, so its small format is enough, and it has no header
-that could lie. As soon as a second program has to read your tokens, use the standard and a library.
+that could lie. As soon as a second program has to read your tokens, use the standard and a library. (Go deeper has the
+code for `jose`.)
 
-**What no signed token can do: stop at once.** Suppose Asha gives up her post as secretary, and from today she is a
-keeper like the others. She signed in this morning. Play it with Hivelog itself:
-
-```bash run
-TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"asha@hivelog.example","password":"honeycomb-42"}' | cut -d'"' -f4)
-psql -c "UPDATE keepers SET role = 'keeper' WHERE name = 'Asha Jadhav'"
-curl -i -X DELETE localhost:3000/hives/7 -H "Authorization: Bearer $TOKEN"
-```
-
-```text
-UPDATE 1
-HTTP/1.1 204 No Content
-...
-```
-
-The table says keeper, the token still says admin, and Hivelog believes the token until its `exp`, for up to eight hours.
-Nobody asks the database. That makes tokens fast, and this is the price. A JWT behaves in the same way. There are three
-ways out:
-
-| The way | What stays, or what it costs |
-|---|---|
-| **A short life.** The token lasts 15 minutes. The app also gets a **refresh token**, a long random text that the server keeps in a table, and fetches its next token with it. To sign somebody out, delete the row | the last token still works, for up to 15 minutes |
-| **A version number** in `keepers` and in every token. `requireAuth` compares the two. Add one to the number, and all older tokens of this keeper are dead | one query for every request |
-| **A list of revoked tokens**, which means tokens that were called back. A JWT has a claim for that, `jti`, the token's own id | one look-up for every request |
-
-`bash /lab/setup/hivelog.sh` puts the records back, and Asha is an admin again. In chapter 16 you will meet the other
-design, in which the server looks up who is calling at every request anyway.
+**What no signed token can do: stop at once.** Suppose Asha gives up her post as secretary, and the table says keeper from
+today. The token of this morning still says admin, and Hivelog believes it until its `exp`, for up to eight hours. Nobody
+asks the database: that makes tokens fast, and this is the price. (Go deeper plays it, with three ways out.) In chapter 16
+you will meet the other design, in which the server looks up who is calling at every request anyway.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -624,7 +484,101 @@ tokens. Bigger systems add refresh tokens and a list of revoked tokens.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: slow hashes, sessions, and signing in with Google"}
+:::step{type=deep-dive title="Go deeper: the other routes, jose, revoked tokens, slower hashes"}
+**Ownership in the other routes.** `ownHive` looks up the keeper of the apiary in which a hive stands, `ownApiary` the
+keeper of an apiary. Both let an admin pass. When there is no such hive, the request goes on too, because the route has its own
+answer for that, the 404. PUT has the id in the path, like PATCH. A POST has it in its body. So these three lines of
+`routes/hives.js` change:
+
+```js
+const { ownApiary, ownHive } = require("../auth/ownership");
+
+router.post("/", requireAuth, ownApiary((req) => req.body?.apiaryId), async (req, res) => {
+
+router.put("/:id", requireAuth, ownHive((req) => req.params.id), (req, res) => change(HiveUpdate, req, res));
+```
+
+`POST /harvests` still lets Ravi record honey for Meera's hive. Close it in `routes/harvests.js` in the same way; there the
+hive's number is called `hiveId`. This request shows whether it worked:
+
+```bash run
+TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
+curl -w "\n" -X POST localhost:3000/harvests -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"hiveId":6,"date":"2026-12-01","kg":4.5}'
+```
+
+```text
+{"error":"this belongs to another keeper's apiary"}
+```
+
+(Some APIs answer 404 here, so that a stranger cannot even find out which numbers exist. In Hivelog anyone may read the
+hives, so there is nothing to hide, and 403 is the honest answer.)
+
+**A JWT with a library: jose.** The usual packages are `jose` and `jsonwebtoken`. This lab has neither; in a project of your
+own, `npm install jose`. With it, the two functions of `auth/tokens.js` become:
+
+```js
+const { SignJWT, jwtVerify } = require("jose");
+
+const secret = new TextEncoder().encode(process.env.HIVELOG_SECRET);
+
+async function sign(keeper) {
+  return new SignJWT({ role: keeper.role })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(keeper.id))
+    .setIssuer("hivelog")
+    .setAudience("hivelog-app")
+    .setIssuedAt()
+    .setExpirationTime("8h")
+    .sign(secret);
+}
+
+async function verify(token) {
+  const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"], issuer: "hivelog", audience: "hivelog-app" });
+  return payload; // jwtVerify throws when anything is wrong
+}
+```
+
+We gave jose 6.3.1 four bad tokens, and it refused each one. `err.code` says why: `ERR_JOSE_ALG_NOT_ALLOWED`,
+`ERR_JWS_SIGNATURE_VERIFICATION_FAILED`, `ERR_JWT_EXPIRED` and `ERR_JWT_CLAIM_VALIDATION_FAILED`.
+
+| What a JWT library checks | So that |
+|---|---|
+| the algorithm, against a list that **you** give it | a header with `"alg":"none"` cannot switch the check off. (This is the first attack in the official advice for JWTs, RFC 8725) |
+| the signature, with the right key of several, named by `kid` in the header | nobody changes the role, and a key can be replaced without signing everybody out |
+| `exp`, and `nbf` ("not before"), with a few seconds to spare if you wish | two servers whose clocks differ a little still agree |
+| `iss`, who made the token, and `aud`, for whom | a token made for the cooperative's honey shop does not open Hivelog |
+
+Many also work with a pair of keys: a private one makes tokens, and a public one can only check them. Then ten
+services can read a token, and one can write it.
+
+**Ending a token at once.** Play Asha's last day as secretary with Hivelog itself:
+
+```bash run
+TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"asha@hivelog.example","password":"honeycomb-42"}' | cut -d'"' -f4)
+psql -c "UPDATE keepers SET role = 'keeper' WHERE name = 'Asha Jadhav'"
+curl -i -X DELETE localhost:3000/hives/7 -H "Authorization: Bearer $TOKEN"
+```
+
+```text
+UPDATE 1
+HTTP/1.1 204 No Content
+...
+```
+
+The table says keeper, the token still says admin, and the hive is gone. A JWT behaves in the same way. There are three ways out:
+
+| The way | What stays, or what it costs |
+|---|---|
+| **A short life.** The token lasts 15 minutes. The app also gets a **refresh token**, a long random text that the server keeps in a table, and fetches its next token with it. To sign somebody out, delete the row | the last token still works, for up to 15 minutes |
+| **A version number** in `keepers` and in every token. `requireAuth` compares the two. Add one to the number, and all older tokens of this keeper are dead | one query for every request |
+| **A list of revoked tokens**, which means tokens that were called back. A JWT has a claim for that, `jti`, the token's own id | one look-up for every request |
+
+(`bash /lab/setup/hivelog.sh` puts the records back, and Asha is an admin again.)
+
+**Comparing without a clock.** `verifyPassword` and `verify` compare with `crypto.timingSafeEqual`, which takes the same time
+however many bytes match. A normal comparison stops at the first different byte, and the time it takes can leak how close a
+guess was.
+
 **How slow is slow enough?** scrypt has three settings: `N` (how much work and memory), `r` and `p`. Hivelog uses
 Node's default, `N` = 16384 (2 to the power of 14). OWASP, whose guides many teams follow, asks for at least 2 to the
 power of 17 today, eight times as much, and puts a newer method first: **Argon2id**, which Node has had as
@@ -632,14 +586,8 @@ power of 17 today, eight times as much, and puts a newer method first: **Argon2i
 `scrypt$16384$8$1$<salt>$<hash>`. Computers get faster, so one day you raise the numbers, and the old hashes must
 still be checked with the old ones.
 
-**Sessions.** The other common design keeps a random **session id** in a cookie, and what belongs to it on the server.
-Web pages often work that way. Chapter 16 has a small server with it, and compares the two.
-
 **Signing in with Google or GitHub.** **OAuth 2.0** and **OpenID Connect** let another service prove who someone is,
 so the app never handles a password at all. LabBox itself signs you in that way.
-
-**Brute force.** Nothing stops a script from trying ten thousand passwords against `/login`. Chapter 16 adds a rate
-limit.
 :::
 
 :::step{type=recap}
@@ -651,7 +599,7 @@ You can now:
 - protect routes with `requireAuth` (401) and `requireRole` (403), as route-level middleware;
 - check on the server that a record belongs to the caller, for every id that a client sends;
 - say what a standard JWT adds, and why a server never lets the token choose the algorithm;
-- explain why a signed token goes on working until its `exp`, and three ways to end it sooner.
+- explain why a signed token goes on working until its `exp`, even when the table has changed.
 
 Next, chapter 16: security headers, CORS and rate limits.
 :::

@@ -40,14 +40,6 @@ Every part of Setu comes from the last few years, and you have met each one:
 **Ordinary engineering around a model.** None of these ideas makes the model smarter. Each one puts the model inside
 Java code that supplies facts, limits what it can do, and checks what it says. That is what makes it safe to run.
 :::
-
-:::timeline
-- **2017** Attention Is All You Need.
-- **2020** RAG.
-- **2023** Function calling; LangChain4j.
-- **2024** MCP.
-- **2025** LangChain4j 1.0 and agents.
-:::
 :::
 
 :::step{type=concept title="What the starter wires for you" file="30-capstone/src/main/java/com/setu/SetuAssistant.java" line="15-23"}
@@ -70,18 +62,11 @@ with the `sources()` that retrieval found.
 
 Nothing in the controller knows about tools, memory or retrieval. It calls one method.
 
-One class is not wired into the AI Service, but stands around the whole app: `ModelErrors` from chapter 18. When the model does not
-answer, the passenger gets one kind sentence with the status 503, after two tries of 10 seconds at most (the two limits are in
-`application.properties`).
+One class stands around the whole app: `ModelErrors` from chapter 18. When the model does not answer, after two tries of 10 seconds at
+most, the passenger gets one kind sentence with the status 503.
 
-Two of these pieces are a little different from the chapters where you met them:
-
-- **The error handlers.** The message of a Java exception is written for programmers. It can hold a file path, a query, even a
-  password. So this app lets the model read only errors that were written for it. Open `RailTools`: for a wrong station it
-  throws `ToolErrorVisibleToLlm.from("Sahyadri Rail does not go to ...")`. Any other exception stops the request.
-- **The threshold of the retriever** is 0.65, not chapter 23's 0.7. "Can I bring my dog?" scores 0.687 with the pets rules,
-  and "Can I take my bicycle?" 0.688 with the luggage rules: with 0.7 Setu answered both with "I don’t know". The price is
-  that a question may bring a piece it does not need. No threshold is right for every question.
+(Two pieces are a little different from their chapters: what the model may read of an error, and how close a rule must be to the
+question. Go deeper says why.)
 :::
 
 :::step{type=task task=rules_store title="Your turn: index the rule book at start-up" file="30-capstone/src/main/java/com/setu/KnowledgeConfig.java" line="24-31"}
@@ -313,13 +298,6 @@ is in these requests:
 4. **Guardrails.** The long message was refused with HTTP 400. `calls` did not go up: it never reached the chat model. (It was
    still embedded first, because retrieval runs before the guardrail.)
 
-**A prompt that names every source.** Open `setu-system.txt`. In chapter 25 it said: *If the answer is not in the facts below,
-say "I don't know"*. That was fine as long as there were only facts. With the rule book added, Setu answered "Can I bring my
-guitar?" with "I don’t know" in two runs of three, although the right rule had been sent with the question: it was not in the
-facts **below**. The capstone's message names all three places: the facts, the tools, and the rule book information that comes
-with a question. Then 13 test questions got good answers in three runs of three, and "I don’t know" only where the
-railway has no rule. When you add a feature, read your prompt again.
-
 **The bill.** 2,461 input tokens and 120 output tokens for three answers cost about $0.0003 at gpt-6-luna's prices ($0.10 and
 $0.50 a million), or $0.0001 an answer. At 10,000 questions a day that is about one dollar a day.
 
@@ -486,6 +464,21 @@ Today is {{current_date}}.
 
 An order too many costs the office a glance, so this tool runs at once. One that pays money back should wait for a yes
 (`requiresApproval`, chapter 19). And the list is gone after a restart: before the office relies on it, it belongs in a database.
+
+**Errors that the model may read.** The message of a Java exception is written for programmers. It can hold a file path, a query, even a
+password. So this app lets the model read only errors that were written for it. Open `RailTools`: for a wrong station it
+throws `ToolErrorVisibleToLlm.from("Sahyadri Rail does not go to ...")`. Any other exception stops the request.
+
+**How close a rule must be.** The threshold of the retriever is 0.65, not chapter 23's 0.7. "Can I bring my dog?" scores 0.687 with the
+pets rules, and "Can I take my bicycle?" 0.688 with the luggage rules: with 0.7 Setu answered both with "I don’t know". The price is
+that a question may bring a piece it does not need. No threshold is right for every question.
+
+**A prompt that names every source.** Open `setu-system.txt`. In chapter 25 it said: *If the answer is not in the facts below,
+say "I don't know"*. That was fine as long as there were only facts. With the rule book added, Setu answered "Can I bring my
+guitar?" with "I don’t know" in two runs of three, although the right rule had been sent with the question: it was not in the
+facts **below**. The capstone's message names all three places: the facts, the tools, and the rule book information that comes
+with a question. Then 13 test questions got good answers in three runs of three, and "I don’t know" only where the
+railway has no rule. When you add a feature, read your prompt again.
 
 **Who is asking?** The name is still a word in the request, so anyone can write "meera" and read on in her conversation. Before real
 passengers come, take the name from the login (chapter 18).
