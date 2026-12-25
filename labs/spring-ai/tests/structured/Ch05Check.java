@@ -148,6 +148,9 @@ class Ch05Check {
         });
     }
 
+    /** Three of them, as a word or as a digit. But not "30 exhibits", and not "names of at most three words". */
+    static final java.util.regex.Pattern THREE = java.util.regex.Pattern.compile("(?<![\\d-])\\b(three|3|trio)\\b(?! ?(-|to|or) ?\\d)(?! (\\w+ )?(words?|sentences?|letters?|lines?|minutes?)\\b)");
+
     @Test
     void exhibitList() {
         R.task("exhibit_list", () -> {
@@ -163,7 +166,7 @@ class Ch05Check {
                 JsonNode request = request("exhibit_list", "/suggest", "interest", interest, "the names of three exhibits", body);
                 if (request == null) return;
                 String all = (asked(request) + request.path("response_format")).toLowerCase();  // the number may also stand in the description of a field
-                if (!all.contains("three") && !own(request).contains("3")) {
+                if (!THREE.matcher(all).find()) {
                     R.fail("exhibit_list", "the request does not say how many exhibits you want. Ask for three.", "... three ...", own(request));
                     return;
                 }

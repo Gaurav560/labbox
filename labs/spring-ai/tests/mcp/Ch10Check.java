@@ -85,12 +85,18 @@ class Ch10Check {
                     return;
                 }
                 String sentence = init.instructions().strip();
-                if (sentence.startsWith("Rain, wind and temperature") || sentence.split("\\s+").length < 4) {
+                // The sentence is the learner's own. It has to name something of this museum, in whatever words; one word alone is no sentence.
+                boolean ours = java.util.regex.Pattern.compile("museum|planetar|exhibit|opening|\\bhours\\b|\\btimings?\\b|\\bshows?\\b|\\bvisit|\\bseats?\\b|deccan|\\bpune\\b|[\\u0900-\\u0DFF]{2}", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(sentence).find();
+                // What is left when the words are gone that every server could say of itself ("My first MCP server with some useful tools").
+                String left = sentence.toLowerCase().replaceAll("\\b(this|is|it|an?|the|my|our|your|own|first|new|mcp|server|spring|ai|java|atlas|version|made|with|for|of|from|in|and|some|useful|tools?|hello|world|works?|todo|test\\w*|write|one|sentence|words?|here|go|instructions?|everybody)\\b|[\\W\\d_]+", " ").strip();
+                boolean unsure = !ours && left.split(" +").length > 2 && !left.matches(".*\\b(weather|rain|wind|temperature)\\b.*");
+                if (sentence.startsWith("Rain, wind and temperature") || !ours && !unsure || sentence.split("\\s+").length < 2) {
                     R.fail("mcp_server", sentence.startsWith("Rain") ? "the instructions are still those of the weather station. Tell clients in your own words what they can ask the museum's server."
-                            : "the instructions are too short to help anybody. Another assistant reads them to decide whether to ask your server: write one sentence that says what it can find out here.", "a sentence of yours about the museum", sentence);
+                            : "the instructions do not say yet what can be asked here. Another assistant reads them to decide whether to ask your server: write one sentence that says what it can find out about the museum.", "a sentence of yours about the museum", sentence);
                     return;
                 }
-                R.pass("mcp_server", "A real MCP client connected to /mcp and met atlas-museum: Atlas now speaks the protocol.");
+                R.pass("mcp_server", "A real MCP client connected to /mcp and met atlas-museum: Atlas now speaks the protocol."
+                        + (unsure ? " One thing to look at: Check did not find the museum in your sentence. Another assistant has never heard of Atlas, so it needs to read what it can ask here: about the museum, its hours, its shows." : ""));
             }
         });
     }

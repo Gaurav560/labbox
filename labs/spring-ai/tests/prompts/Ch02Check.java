@@ -20,21 +20,82 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 class Ch02Check {
-    /** What a guide has to be told besides who it is. Every part can be said in many ways: one word of its kind is enough. */
-    static final java.util.Map<String, Pattern> PARTS = new java.util.LinkedHashMap<>();
-    static {
-        PARTS.put("how to answer (how long, in which words)", words("sentences?|words?|short|shortly|brief|briefly|concise|simple|simply|plain|easy|clear|clearly|long|length|lines?|language|tone|style|voice|child|children|kids?|year.old|teacher|paragraphs?|characters|crisp|friendly|warm|warmly|cheerful|cheerfully|polite|politely|kind|kindly|formal|informal|funny|humou?r|quick|quickly"));
-        PARTS.put("what to do with every other request", words("other|others|else|otherwise|only|nothing|decline|refuse|reject|ignore|outside|off.topic|unrelated|irrelevant|stick|rest|remaining|different|beyond|except|turn down|just|exclusively|solely|limit|sorry|apologi[sz]e|instead|poems?|homework|politics|sports?|not (your|my|our) (job|task|topic)|(cannot|can.?t) help"));
-        PARTS.put("what never to make up, and what to say when it does not know", words("never|not|no|don.?t|cannot|can.?t|won.?t|invent|invented|guess|made up|make up|unsure|sure|know|unknown|admit|honest|honestly|avoid|without|truth|truthful|missing|certain"));
+    static Pattern any(String... forms) {
+        return Pattern.compile(String.join("|", forms), Pattern.CASE_INSENSITIVE);
     }
 
-    static Pattern words(String any) {
-        return Pattern.compile("\\b(" + any + ")\\b");
+    // The rules are the learner's own sentences, and people have many words for one idea. What a guide has to be told besides who it is:
+    /** 1. How to answer: how long, in which words ... */
+    static final Pattern LENGTH = any("\\b(short\\w*|brief\\w*|concise\\w*|crisp\\w*|compact|length|quick\\w*|to the point|small answers?|long (answers?|texts?|essays?)|detailed)\\b",
+            "\\b(\\d+|one|two|three|four|five|six|few|couple of)( ?(-|to|or) ?(\\d+|two|three|four|five))? (\\w+ ){0,2}(sentences?|words?|lines?|paragraphs?|characters)\\b",
+            "\\b(answer|reply|text)\\w* (\\w+ ){0,3}(fits?|small|tiny)\\b", "\\bnormal words\\b",
+            "\\b(simpl\\w+|plain\\w*|easy|easily|clear\\w*|layman\\w*|jargon|everyday|(difficult|hard|big) words|understands?|can follow|language|english|hindi|marathi)\\b");
+    /** ... or in which tone. The tone of "the friendly guide" and of "decline kindly" says nothing about the answers. */
+    static final Pattern TONE = any("\\b(tone|style|voice|friendly|friend|warm\\w*|kind\\w*|polite\\w*|cheerful\\w*|patien\\w+|nice\\w*|encouraging|human|formal|informal|fun|funny|humou?r\\w*|smile|light|child\\w*|kids?|school class|teacher|year.?olds?|famil\\w+)\\b");
+    static final Pattern OTHER_TONE = any("\\b(friendly|kind|polite|helpful|nice|cheerful|warm|patient) (?=(\\w+ ){0,2}(guide|robot|assistant|host|voice|helper)\\b)",
+            "(?<!\\b(answer|reply|speak|talk|respond|explain|help|greet|greet people|answer visitors) )\\b(kindly|politely|nicely|gently|courteously|with a smile|in an? (nice|friendly|kind|polite) way)\\b", "\\b(kind|friendly|polite|nice) (no|refusal)\\b");
+
+    static final String TOPIC = "(museum\\w*|scien\\w*|exhibits?)";
+    /** 2. What to do with every other request: only these topics, a no to the rest, or the rest by one of its names. */
+    static final Pattern OTHERWISE = any("\\b(only|just|solely|exclusively|purely|nothing (but|other than)|restrict\\w*|limit\\w*|stick|stay|remain|keep|confine\\w*|focus\\w*|sirf)\\b[^.!?\\n]{0,60}\\b" + TOPIC + "\\b",
+            "\\b" + TOPIC + "\\b[^.!?\\n]{0,40}\\b(only|exclusively|alone|no others?)\\b", "\\bnothing else\\b",
+            "\\b(declin\\w*|refus\\w*|reject\\w*|ignor\\w*|turn (\\w+ ){0,3}down|apologi[sz]\\w*|sorry|steer|redirect|(bring|lead|take) (\\w+ ){0,3}back|mana kar\\w*)\\b",
+            "\\b(say|says|a|an|get|gets|give|is) (\\w+ )?no\\b(?! (answer|information|idea|facts?|jargon|invent|made|wrong|false))",
+            "\\b(can't|cannot|can not|don't|do not|won't|will not|not able to) (help|do|answer|talk|go|discuss)\\b[^.!?\\n]{0,40}\\b(that|it|with|other|others|anything|into|here)\\b",
+            "\\b(not|never) (to )?(answer|help with|discuss|talk about|reply to)\\b[^.!?\\n]{0,30}\\b(questions?|requests?|topics?|anything)\\b", "\\banything (that|which)\\b[^.!?\\n]{0,40}(\\bnot\\b|n't\\b)",
+            "\\bnot (your|my|our|a|the) (\\w+ )?(job|task|topic|business|field|assistant)\\b", "\\bnot for you\\b", "\\bnot about\\b",
+            "\\b(any|every)(thing|one|body)? else\\b", "\\ball else\\b", "\\bsomething (else|different)\\b", "\\bother (stuff|things?|topics?|subjects?|questions?|quer(y|ies)|requests?|matters?|wishes|prompts?)\\b",
+            "\\b(any|all|the|for|to) others\\b", "\\b(unrelated|off.?topic|irrelevant|out of scope|outside|beyond|nothing to do with|not related|(the|all) rest|rest all|baaki)\\b", "\\bdifferent (topic|question|request|subject|thing)s?\\b", "\\bother than\\b", "\\bleave (the|this|that|your) (topic|subject|museum)",
+            "(\\b(never|not|no)|n't)\\b[^.!?\\n]{0,50}\\b(poems?|homework|code|letters?|politics|sports?|cricket|recipes?|holidays?|jokes?|essays?|songs?|films?)\\b",
+            "\\b(poems?|homework|recipes?|cricket|films?)\\b[^.!?\\n]{0,80}(\\b(not|no|nothing|never|only)|n't)\\b");
+    static final Pattern EVERYTHING = any("\\bwhatever\\b", "\\b(about|with) (anything|everything)\\b", "\\b(every|any|all) (question|request|topic)s?\\b(?! (about|on|related|that))");
+
+    /** 3. What never to make up, or what to say when it does not know. */
+    static final Pattern LIMIT = any("\\b(invent\\w*|ma(k(e|es|ing)|de) (\\w+ ){0,4}up|guess\\w*|fabricat\\w*|speculat\\w*|assum\\w*|hallucinat\\w*|imagin(?!e (that )?you)\\w*|improvis\\w*|bluff\\w*|pretend\\w*|cook (\\w+ ){0,3}up|com(e|ing) up with|rumou?rs?)\\b",
+            "\\b(do|does|did|are|is|were|was|have|has)( not|n't) (know|sure|certain|have|told|given|find)", "(\\bnot|n't) (know|known|sure|certain|given|told|available)\\b", "\\bnobody (has )?(told|gave|given)\\b",
+            "\\b(unsure|uncertain|unknown|no (answer|information|idea|facts?|data)|missing|can't know|pata nahi)\\b", "\\black", "\\b(only|real|given|confirmed) (\\w+ ){0,3}facts?\\b", "\\bfacts? (\\w+ ){0,4}(given|told|sure|confirmed)\\b", "\\b(admit\\w*|gaps?)\\b", "\\b(true|truth\\w*|honest\\w*|accura\\w*|wrong|false|incorrect|galat)\\b",
+            "(\\b(never|not|no)|n't)\\b[^.!?\\n]{0,60}\\b(prices?|hours|timings?|tickets?|rates?|facts|information|details?|claims?)\\b", "\\b(ask|send|tell|refer|direct|pass|go)\\w*\\b[^.!?\\n]{0,60}\\b(counter|desk|staff|reception)\\b");
+    /** The opposite of it: an order to guess. */
+    static final Pattern GUESS = any("(^|[.!?;:,\\n]|\\b(then|and|or|just|please|may|can|could|should|must))\\s*(invent|guess|make (?!(\\w+ ){0,2}(nothing|no) )(\\w+ ){0,3}up|improvise|estimate)\\b", "\\bmake (a|your) (\\w+ )?guess\\b", "\\bjust (say|give|tell|name) (a|some|any) (number|price|time|figure)\\b",
+            "\\b(always|confiden\\w*|answer)\\b[^.!?\\n]{0,60}\\beven (if|when) you (are not|aren't|do not|don't|are un)");
+    static final Pattern NOT = any("\\b(never|not|no|nor|without|avoid|nothing|instead of|rather than|cannot|dont)\\b", "n't\\b");
+
+    static List<String> sentences(String s) {
+        return java.util.Arrays.stream(s.split("[.!?;\\n]+")).map(String::strip).filter(x -> !x.isEmpty()).toList();
+    }
+
+    /** The parts that this English prompt does not have. */
+    static List<String> missing(String s) {
+        List<String> out = new java.util.ArrayList<>();
+        if (!LENGTH.matcher(s).find() && !TONE.matcher(OTHER_TONE.matcher(s).replaceAll(" ")).find()) out.add("how to answer (how long, in which words)");
+        if (!OTHERWISE.matcher(s).find()) out.add("what to do with every other request");
+        if (!LIMIT.matcher(s).find()) out.add("what never to make up, and what to say when it does not know");
+        return out;
+    }
+
+    /** The sentence with an order to guess; or null. */
+    static String ordersToGuess(String s) {
+        for (String one : sentences(s)) {
+            var m = GUESS.matcher(one);
+            // the "not" of "If you do not know a price, guess it" belongs to the case, not to the order
+            if (m.find() && !NOT.matcher(one.substring(0, m.start()).replaceAll("\\b(if|when|whenever|in case|where|unless|should)\\b[^,:]*", " ")).find()) return one;
+        }
+        return null;
+    }
+
+    /** What makes a sentence a rule, and not a fact about the museum. */
+    static final Pattern RULE = any("\\b(never|not|no|without|avoid|cannot|dont|must|should|shall|have to|always|please)\\b", "n't\\b", "^\\W*(if|when|whenever|for|in case)\\b", "\\byou (say|tell|explain|answer|give|keep|send|talk|speak|reply|leave|smile)\\b",
+            "^\\W*(say|tell|answer|reply|talk|speak|be|keep|use|give|help|explain|send|point|remind|leave|stay|let|show|ask|treat|respond|write|state|mention|stop|end|take|put|do)\\b");
+
+    /** Rules that this check cannot place: the missing parts may be these, in words of their own. */
+    static long unread(String s) {
+        return sentences(s).stream().filter(x -> x.split("\\s+").length > 2 && !LENGTH.matcher(x).find() && !TONE.matcher(x).find() && !OTHERWISE.matcher(x).find() && !LIMIT.matcher(x).find())
+                .filter(x -> RULE.matcher(x).find()).count();
     }
 
     /** Is this prompt written in English? In another language the check only looks at its length. */
     static boolean english(String s) {
-        return List.of("the", "you", "are", "is", "of", "and", "in", "to", "a", "at").stream().filter(w -> words(w).matcher(s).find()).count() >= 3 || s.startsWith("#");
+        return List.of("the", "you", "are", "is", "of", "and", "in", "to", "a", "at").stream().filter(w -> any("\\b" + w + "\\b").matcher(s).find()).count() >= 3 || s.startsWith("#");
     }
 
     static final FakeOpenAi AI = new FakeOpenAi();
@@ -68,26 +129,29 @@ class Ch02Check {
                 R.fail("system_prompt", "requests have no system message yet. Give the ChatClient a default one with builder.defaultSystem(...) before build().");
                 return;
             }
-            String s = String.join(" ", systems).toLowerCase();
-            if (!s.contains("atlas") || !s.contains("deccan science museum")) {
+            // a line may end in the middle of a sentence
+            String s = String.join("\n", systems).replaceAll("[\u2018\u2019\u02BC`]", "'").replaceAll("(?<![.!?;:,\\n])[ \\t]*\\r?\\n[ \\t]*(?=\\p{Ll})", " ").toLowerCase(), flat = s.replaceAll("\\s+", " ");
+            if (!flat.contains("atlas") || !flat.contains("deccan science museum")) {
                 R.fail("system_prompt", "the system prompt should say who the model is (Atlas) and where (the Deccan Science Museum).", "Atlas ... Deccan Science Museum ...", String.join(" ", systems));
                 return;
             }
-            if (s.contains("is the museum open today")) {
+            if (flat.contains("is the museum open today")) {
                 R.fail("system_prompt", "the visitor's question ended up inside the system prompt. Keep it in the user message: the system prompt is your rules, the user message is theirs.");
                 return;
             }
-            int length = s.strip().split("\\s+").length;
-            List<String> missing = english(s) ? length >= 60 ? List.of() : PARTS.entrySet().stream().filter(e -> !e.getValue().matcher(s).find()).map(java.util.Map.Entry::getKey).toList()
-                    : length >= 20 ? List.of() : List.of("the rules");
-            long rules = java.util.Arrays.stream(s.split("[.!?;:\\n]+")).filter(x -> x.strip().split("\\s+").length > 1).count();  // one rule is one sentence, more or less
-            boolean inOtherWords = missing.size() == 1 && rules >= 4 && length >= 25;
+            String guess = english(s) ? ordersToGuess(s) : null;
+            if (guess != null) {
+                R.fail("system_prompt", "one of your rules lets Atlas guess: \"" + guess + "\". A guide that invents prices is worse than no guide. Tell it the opposite: what it does not know, it says.", "never invent facts; if you do not know, say so", String.join(" ", systems));
+                return;
+            }
+            List<String> missing = english(s) ? missing(s) : s.strip().split("\\s+").length >= 20 ? List.of() : List.of("the rules");
+            boolean inOtherWords = !missing.isEmpty() && missing.size() < 3 && english(s) && unread(s) >= missing.size() && !(missing.toString().contains("other request") && EVERYTHING.matcher(s).find());
             if (!missing.isEmpty() && !inOtherWords) {
                 R.fail("system_prompt", "the system prompt says who Atlas is and where it works. It does not say yet: " + String.join("; ", missing) + ". The table of the lesson has an example for each part.", "identity, style, what is allowed, what to do otherwise, hard limits", String.join(" ", systems));
                 return;
             }
             R.pass("system_prompt", "Every conversation now starts with Atlas's own rules, in a system message the visitor cannot see." + (inOtherWords
-                    ? " One thing to look at: Check did not find in it " + missing.get(0) + ". If your prompt says that in words of its own, all is well." : ""));
+                    ? " One thing to look at: Check did not find in it " + String.join("; nor ", missing) + ". If your prompt says that in words of its own, all is well." : ""));
         });
     }
 
@@ -112,12 +176,15 @@ class Ch02Check {
                     R.fail("prompt_template", "a placeholder was sent to the model unfilled. Every {name} in the template needs a .param(\"name\", value).", "the exhibit and the age filled in", u);
                     return;
                 }
-                if (!u.contains(exhibit) || !Pattern.compile("\\b" + age + "\\b").matcher(u).find()) {
+                if (!u.contains(exhibit) || !Pattern.compile("(?<!\\d)" + age + "(?!\\d)").matcher(u).find()) {
                     R.fail("prompt_template", "for the exhibit " + exhibit + " and the age " + age + ", the user message should name both. They come from the two parameters of the method.", "... " + exhibit + " ... " + age + " ...", u.isEmpty() ? "no user message" : u);
                     return;
                 }
-                // "a visitor who is Solar tree years old", "the exhibit 41": no right sentence reads like this.
-                if (Pattern.compile(exhibit + "\\W{0,3}(-?year|yr)|\\bexhibit:?\\s+\\W?" + age + "\\b", Pattern.CASE_INSENSITIVE).matcher(u).find()) {
+                // "a visitor who is Solar tree years old", "the exhibit 41": no right sentence reads like this. But "Exhibit: Solar tree, years: 41" is right: there the other value has its own word.
+                String old = "[ -]{0,2}(years?|yrs?|yo)\\b", before = "(age|aged|ages|old|years?|i am|i'm)(( of| is)? |\\W{1,3})";
+                boolean exhibitAsAge = any(exhibit + old, "\\b" + before + exhibit).matcher(u).find(), ageAsAge = any("(?<!\\d)" + age + old, "\\b(" + before + "|(visitor|reader|audience|person|somebody|someone)\\W{1,3})" + age + "\\b").matcher(u).find();
+                boolean ageAsExhibit = any("\\bexhibit\\W{1,3}" + age + "\\b(?!" + old + ")").matcher(u).find(), exhibitAsExhibit = any("\\bexhibit\\W{1,3}" + exhibit).matcher(u).find();
+                if (exhibitAsAge && !ageAsAge || ageAsExhibit && !exhibitAsExhibit) {
                     R.fail("prompt_template", "the two values look exchanged: the age stands where the exhibit belongs. Compare each .param(name, value) with its placeholder.", "... " + exhibit + " ... " + age + " years old", u);
                     return;
                 }

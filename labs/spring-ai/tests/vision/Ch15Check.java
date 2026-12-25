@@ -199,11 +199,14 @@ class Ch15Check {
                     R.fail("exhibit_from_photo", "the names run into each other, and the model cannot see where one ends. String.join(\", \", list) puts a comma between them.", "Foucault pendulum, Planetarium dome, ...", cut(asked.substring(Math.max(0, asked.indexOf(EXHIBITS.get(0))))));
                     return;
                 }
-                if (!asked.toLowerCase().contains("none")) {
+                String[] halves = picture.words().split("Your response should be in JSON", 2);
+                boolean inTheField = ((halves.length > 1 ? halves[1] : "") + AI.chat(-1).path("response_format")).toLowerCase().contains("none");  // the word may also stand in the description of the record's field: Spring AI sends it along
+                if (!inTheField && !asked.toLowerCase().contains("none")) {
                     R.fail("exhibit_from_photo", "the question does not say what to answer for a photo of something else. Ask for the word none in that case, so that the website can rely on it.", "a question that offers the answer none", cut(asked));
                     return;
                 }
-                if (!asked.toLowerCase().replaceAll("none\\s+(of|fits?|match(es)?|appl(y|ies))\\b", "").contains("none")) {
+                if (!inTheField && !asked.toLowerCase().replaceAll("none\\s+(of|fits?|match(es|ing)?|appl(y|ies)|(is|are|was) (right|correct|shown|there|in|on|visible|similar|known))\\b"
+                        + "|\\b(if|when) (you|there|it|the (photo|picture|image))( \\w+)? (find|see|is|are|shows?|contains?|recogni[sz]e) none\\b", "").contains("none")) {
                     R.fail("exhibit_from_photo", "the word none stands in your question, but not as the answer. Tell the model to answer with exactly this word when the photo shows something else.", "for example: ... answer none.", asked.length() > 160 ? "..." + asked.substring(asked.length() - 160) : asked);
                     return;
                 }

@@ -63,20 +63,55 @@ class Ch07Check {
         return null;
     }
 
-    /** What to say when a tool has no real description. (Without one, Spring AI sends the method's name in its place.) Null when all is well. */
-    static String noDescription(JsonNode fn) {
+    static Pattern any(String... forms) {
+        return Pattern.compile(String.join("|", forms), Pattern.CASE_INSENSITIVE);
+    }
+
+    // The descriptions are the learner's own sentences, so the check looks for the idea, in whatever words: what this tool tells, and how the date has to be written.
+    static final Pattern HOURS = any("\\bopen", "\\bclos", "\\bhours\\b", "\\btimings?\\b", "\\bvisit", "\\bwhen\\b", "\\bkhul", "\\bband\\b"), SHOWS = any("planetar", "\\bshows?\\b", "\\bdome\\b", "\\bfilms?\\b", "\\bmovies?\\b", "\\bstars?\\b", "\\bseats?\\b", "\\bprogramme?\\b");
+    /** The words of the two tools that were there before, and of a description that nobody has written yet. */
+    static final Pattern OTHER_TOOL = any("today's date", "\\bnext given day\\b", "\\btodo\\b");
+
+    /** What to say when a tool has no real description, or the one of another tool. (Without one, Spring AI sends the method's name in its place.) Null when all is well. */
+    static String noDescription(JsonNode fn, Pattern subject, Pattern othersSubject, String tells) {
         String d = fn.path("description").asString("").strip();
-        if (d.contains(" ")) return null;
+        if (d.contains(" ") && (subject.matcher(d).find() || !othersSubject.matcher(d).find() && !OTHER_TOOL.matcher(d).find())) return null;
+        if (d.contains(" ")) return "the description of this tool speaks of something else, and the model believes it: it would not ask this tool for " + tells + ". Say in one sentence what it tells, and for which day.";
         return "all that the model reads about this tool is \"" + d + "\". The tool needs a description: say in one sentence what it tells, and for which day, with @Tool(description = \"...\").";
     }
 
-    /** Does the model read somewhere, in the tool's description or in the parameter's, how it should write the date? */
-    static boolean tellsTheForm(JsonNode fn) {
-        String d = (fn.path("description").asString("") + " " + fn.path("parameters").path("properties").path("date")).toLowerCase();
-        return Pattern.compile("y{2,4}\\W?m{1,2}\\W?d{1,2}|\\biso\\b|iso.?8601|\\b\\d{4}-\\d{2}-\\d{2}\\b|year\\W{1,3}month\\W{1,3}day|\"format\":\"date\"").matcher(d).find();
+    /** A remark for a description in which the subject was not found: the check may not know the learner's word for it. */
+    static String unsure(JsonNode fn, Pattern subject, String tells) {
+        return subject.matcher(fn.path("description").asString("")).find() ? "" : " One thing to look at: Check did not find " + tells + " in your description of the tool. The model chooses a tool by this text alone, so it has to say what the tool tells.";
     }
 
-    static final String NO_FORM = "the model does not read in which form it should send the date. It may write \"next Monday\" or 30.11.2026 then, and LocalDate.parse cannot read either. Tell it the form YYYY-MM-DD in the description of the parameter.";
+    /** Does the model read somewhere, in the tool's description or in the parameter's, how it should write the date? "yes"; "perhaps" (year, month and day, and no word about what stands between them); or "no". */
+    static String dateForm(JsonNode fn) {
+        String d = (fn.path("description").asString("") + " " + fn.path("parameters").path("properties").path("date")).toLowerCase().replaceAll("[\\u2010-\\u2015]", "-").replaceAll("\\\\n|\\s+", " ");
+        if (any("y{3,4}-m{1,2}-d{1,2}", "(?<!\\d)\\d{4}-\\d\\d-\\d\\d(?!\\d)", "\\biso\\b", "iso.?8601", "%y-%m-%d", "\"format\":\"date\"").matcher(d).find()) return "yes";
+        Matcher m = Pattern.compile("y{4}(\\W{1,3})m{2}(\\W{1,3})d{2}|\\byear\\b(.{1,30}?)\\bmonth\\b(.{1,30}?)\\bday\\b").matcher(d);
+        if (!m.find() || (m.group(1) + m.group(2) + m.group(3) + m.group(4)).replace("null", "").matches(".*[/.].*")) return "no";
+        return any("hyphen", "\\bdash", "\\bminus\\b", "year-month", "by -", "[\"'(]-[\"')]").matcher(d).find() ? "yes" : "perhaps";
+    }
+
+    static String noForm(JsonNode fn) {
+        String d = fn.path("description").asString("") + " " + fn.path("parameters").path("properties").path("date").path("description").asString("");
+        return any("\\b[dmy]{2,4}[/. -]?[dmy]{2,4}[/. -]?[dmy]{2,4}\\b", "\\d{1,4}[/.]\\d{1,2}[/.]\\d{1,4}").matcher(d).find()
+                ? "your description asks the model for another form of the date than your method can read. LocalDate.parse reads only YYYY-MM-DD: the year first, and a hyphen between the parts."
+                : "the model does not read in which form it should send the date. It may write \"next Monday\" or 30.11.2026 then, and LocalDate.parse cannot read either. Tell it the form YYYY-MM-DD in the description of the parameter.";
+    }
+
+    static String remark(String form) {
+        return form.equals("yes") ? "" : " One thing to improve: your description names year, month and day, and not what stands between them. LocalDate.parse reads only the form 2026-11-30: with an example like that, no model can miss it.";
+    }
+
+    /** The museum is closed, or it is open from ten to six, in the words that people use for it. */
+    static final Pattern CLOSED = any("\\bclosed\\b", "\\bclosing day\\b", "\\bshut\\b", "(\\bnot|n['\u2019]t) open\\b(?! (before|after|until|till))", "\\bband\\b", "\"open\" ?: ?false"), FROM_TEN = any("\\b10[:.]00\\b", "\\b10 ?(h\\b|am\\b|a\\.m\\.|o'clock)", "\\bten\\b", "\\b10 ?(-|to|until|till) ?18\\b"),
+            TO_SIX = any("\\b18[:.]00\\b", "\\b18 ?h\\b", "\\b6([:.]00)? ?(pm\\b|p\\.m\\.)", "\\bsix\\b", "\\b10 ?(-|to|until|till) ?18\\b");
+
+    static boolean openTenToSix(String said) {
+        return FROM_TEN.matcher(said).find() && TO_SIX.matcher(said).find();
+    }
 
     /** The numbers in a tool's result, without its times and dates: in "11:00" and "2026-11-28" no seats are counted. */
     static Set<String> numbers(String result) {
@@ -105,8 +140,9 @@ class Ch07Check {
                 return;
             }
             JsonNode fn = tool(first, "openingHours");
-            if (noDescription(fn) != null) {
-                R.fail("opening_hours_tool", noDescription(fn), "a sentence for the model", fn.path("description").asString("none"));
+            String nothing = noDescription(fn, HOURS, SHOWS, "the opening hours");
+            if (nothing != null) {
+                R.fail("opening_hours_tool", nothing, "a sentence for the model", fn.path("description").asString("none"));
                 return;
             }
             if (!fn.path("parameters").path("properties").has("date")) {
@@ -117,8 +153,9 @@ class Ch07Check {
                 R.fail("opening_hours_tool", "the parameter date has no description, so the model has to guess how to write a date. Tell it the form with @ToolParam(description = \"...\").", "a description such as: the date, as YYYY-MM-DD", "none");
                 return;
             }
-            if (!tellsTheForm(fn)) {
-                R.fail("opening_hours_tool", NO_FORM, "the date, as YYYY-MM-DD", fn.path("parameters").path("properties").path("date").path("description").asString(""));
+            String form = dateForm(fn);
+            if (form.equals("no")) {
+                R.fail("opening_hours_tool", noForm(fn), "the date, as YYYY-MM-DD", fn.path("parameters").path("properties").path("date").path("description").asString(""));
                 return;
             }
             String asked = String.join(" / ", FakeOpenAi.texts(first, "user"));
@@ -133,7 +170,7 @@ class Ch07Check {
                 R.fail("opening_hours_tool", "the model asked for openingHours(2026-11-30), a Monday, and your tool gave nothing back. Return the sentence: what a tool only prints stays in the terminal, and the model never reads it.", "Closed ...", monday);
                 return;
             }
-            if (!(monday.toLowerCase().contains("closed") || monday.replace(" ", "").contains("\"open\":false"))) {
+            if (!CLOSED.matcher(monday).find()) {
                 R.fail("opening_hours_tool", "the model asked for openingHours(2026-11-30), a Monday; the answer sent back should say the museum is closed.", "Closed ...", monday);
                 return;
             }
@@ -144,7 +181,7 @@ class Ch07Check {
                 R.fail("opening_hours_tool", "your tool says the same for every date. It should look at the date it gets: closed on a Monday, the opening hours on any other day.", "two different answers", tuesday);
                 return;
             }
-            if (!tuesday.contains("10:00") || !tuesday.contains("18:00")) {
+            if (!openTenToSix(tuesday)) {
                 R.fail("opening_hours_tool", "on a Tuesday the tool should give the opening hours.", "Open ... 10:00 to 18:00 ...", tuesday);
                 return;
             }
@@ -152,12 +189,12 @@ class Ch07Check {
                 AI.reset();
                 callTool("openingHours", "{\"date\":\"" + day[0] + "\"}");
                 String said = toolResult(ask("Is the museum open on " + day[0] + "?"));
-                boolean open = said.contains("10:00") && said.contains("18:00"), closed = said.toLowerCase().contains("closed") || said.replace(" ", "").contains("\"open\":false");
+                boolean open = openTenToSix(said), closed = CLOSED.matcher(said).find();
                 if (day[2].equals("open") ? open : closed) continue;
                 R.fail("opening_hours_tool", day[0] + " is " + day[1] + ", and the museum is " + day[2] + " then. Closed only on a Monday, and on every Monday: ask the date for its day of the week.", day[2].equals("open") ? "Open ... 10:00 to 18:00 ..." : "Closed ...", said);
                 return;
             }
-            R.pass("opening_hours_tool", "The model asked for openingHours, Spring AI ran your method, and the real hours went back to the model: no more invented hours." + added);
+            R.pass("opening_hours_tool", "The model asked for openingHours, Spring AI ran your method, and the real hours went back to the model: no more invented hours." + added + unsure(fn, HOURS, "the opening hours") + remark(form));
         });
     }
 
@@ -172,16 +209,18 @@ class Ch07Check {
                 return;
             }
             JsonNode shows = tool(AI.chat(0), "planetariumShows");
-            if (noDescription(shows) != null) {
-                R.fail("show_times_tool", noDescription(shows), "a sentence for the model", shows.path("description").asString("none"));
+            String nothing = noDescription(shows, SHOWS, HOURS, "the shows");
+            if (nothing != null) {
+                R.fail("show_times_tool", nothing, "a sentence for the model", shows.path("description").asString("none"));
                 return;
             }
             if (!shows.path("parameters").path("properties").has("date")) {
                 R.fail("show_times_tool", "the tool needs a parameter called date, like the first one: the model fills it in by this name.", "date", shows.path("parameters").path("properties").toString());
                 return;
             }
-            if (!tellsTheForm(shows)) {
-                R.fail("show_times_tool", NO_FORM, "the date, as YYYY-MM-DD", shows.path("parameters").path("properties").path("date").path("description").asString("no description"));
+            String form = dateForm(shows);
+            if (form.equals("no")) {
+                R.fail("show_times_tool", noForm(shows), "the date, as YYYY-MM-DD", shows.path("parameters").path("properties").path("date").path("description").asString("no description"));
                 return;
             }
             String result = toolResult(visitor);
@@ -204,7 +243,7 @@ class Ch07Check {
                 R.fail("show_times_tool", "the shows of a Saturday are right, but for Tuesday 2026-12-01 the seats are not the schedule's. Pass the date that the model sends on to schedule.showsOn(...).", "16:00 Black Holes, 60 seats", tuesday);
                 return;
             }
-            R.pass("show_times_tool", "Three shows, with their free seats, straight from the schedule: the model can now tell a visitor that the 14:00 show is full.");
+            R.pass("show_times_tool", "Three shows, with their free seats, straight from the schedule: the model can now tell a visitor that the 14:00 show is full." + unsure(shows, SHOWS, "the shows") + remark(form));
         });
     }
 }
