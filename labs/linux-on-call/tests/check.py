@@ -231,6 +231,12 @@ def kill_tree_by_cwd(folder):
 
 # ---------------------------------------------------------------- chapter 1: why Linux
 
+def in_there(times, what):
+    """The right answer stands in its file more than once. The learner has found it, and >> is taught only in chapter 4: a word in the pass message."""
+    return (f" One thing to tidy up: the {what} stands in the file {'twice' if times == 2 else f'{times} times'}. >> adds a line every time, "
+            "and a single > starts the file afresh.")
+
+
 def hidden_file():
     got = answer("01-why-linux", "answer-hidden.txt")
     if got is None:
@@ -240,8 +246,7 @@ def hidden_file():
     if got.lower() == "pulsar":
         return report("hidden_file", True, "Right: pulsar. Hidden files only need ls -a; nothing on Linux is truly hidden.")
     if set(got.lower().split()) == {"pulsar"}:
-        return report("hidden_file", False, "The right word, but it stands in the file more than once: >> adds a line every time. A single > starts the file afresh.",
-                      "one word", got[:80])
+        return report("hidden_file", True, "Right: pulsar. Hidden files only need ls -a; nothing on Linux is truly hidden." + in_there(len(got.split()), "word"))
     if re.search(r"\bpulsar\b", got.lower()):
         return report("hidden_file", False, "Close: you found it. The file should hold only the word itself: no sentence, no quotes, "
                       "no full stop.", "one word", got[:80])
@@ -264,9 +269,9 @@ def deep_file():
     words = " ".join(got.lower().split())
     if words in ("crab nebula", "the crab nebula"):
         return report("deep_file", True, "The Crab Nebula it is. Four cd's deep, or one cd with the whole path: both work.")
-    if set(got.lower().splitlines()) == {"crab nebula"}:
-        return report("deep_file", False, "The right name, but it stands in the file more than once: >> adds a line every time. A single > starts the file afresh.",
-                      "Crab Nebula", got[:80])
+    lines = [" ".join(l.split()) for l in got.lower().splitlines() if l.strip()]
+    if set(lines) == {"crab nebula"}:
+        return report("deep_file", True, "The Crab Nebula it is. Four cd's deep, or one cd with the whole path: both work." + in_there(len(lines), "name"))
     if "crab nebula" in got.lower():
         return report("deep_file", False, "Close: you found it. The file should hold only the target's name: no other words, no quotes.",
                       "Crab Nebula", got[:80])
@@ -391,8 +396,10 @@ def count_observations():
     if got == "1248":
         return report("count_observations", True, "1,248 observations: wc -l counts 1,249 lines, minus the header. You did not miss it.")
     if set(got.split()) == {"1248"}:
-        return report("count_observations", False, "The right number, but it stands in the file more than once: >> adds a line every time. A single > starts the file afresh.",
-                      "one number", got[:80])
+        return report("count_observations", True, "1,248 observations: wc -l counts 1,249 lines, minus the header. You did not miss it." + in_there(len(got.split()), "number"))
+    if got == "1,248":
+        return report("count_observations", True, "1,248 observations: wc -l counts 1,249 lines, minus the header. You did not miss it. One thing to tidy up: "
+                      "people read a comma easily, and programs often do not. In a file, 1248 is safer.")
     if re.search(r"\d\s*[-+]\s*\d", got):
         return report("count_observations", False, "The file holds a sum, not its result: echo writes the text as it stands. Work it out and write the number.", "a number", got[:80])
     if re.sub(r"[^0-9]", "", got) == "1248" or re.match(r"1248\D", got):
@@ -422,8 +429,10 @@ def last_lines():
     if got == want:
         return report("last_lines", True, "The last 20 lines, exactly. tail picked them, and > saved them in a file.")
     n = len(got.splitlines())
-    if got.splitlines() == want.splitlines():
-        return report("last_lines", False, "The right 20 lines, but the last one has no end, so wc -l counts only 19. Let tail and > write the file: they bring the end of every line along.", "20 lines", "19 lines")
+    if got.rstrip() == want.rstrip():  # saved from an editor or a copy: the last line without its end, or empty lines behind it
+        return report("last_lines", True, "The last 20 lines, all of them. One thing to tidy up: " + (
+                      "there is no line end behind the last one, so wc -l counts only 19." if not got.endswith("\n") else
+                      f"empty lines stand behind them, so wc -l counts {n}.") + " tail, with a > behind it, writes the file exactly.")
     if n != 20:
         return report("last_lines", False, f"recent.log has {n} {'line' if n == 1 else 'lines'}; it should have the last 20 of app.log." + (
                       " tail -n +20 begins at line 20 and goes on to the end. Without the +, 20 counts from the end." if n == len(log.read_text().splitlines()) - 19 else ""),
@@ -588,6 +597,8 @@ def log_tool(task):
             elif task == "count_5xx" and re.fullmatch(r"\d+", got):
                 n = int(got)
                 why = ("500 itself is a failure too: from 500 on, not above 500." if n == sum(500 < c <= 599 for c in codes) else
+                       "It finds only the codes that begin with 50, and 599 begins with 59. Compare the fifth field as a number: from 500 to 599."
+                       if re.search(r"""["' ]50["' ]|50\\?[.\[]""", code_only) and n == sum(str(c).startswith("50") for c in codes) else
                        "599 is a failure too: up to 599, not below it." if n == sum(500 <= c < 599 for c in codes) else
                        "It counts only the status 500. 501, 502, 503 and 599 are failures of the server as well." if n == codes.count(500) else
                        "It counts the 4xx too, and those are mistakes of the client. The task asks for 500 to 599." if n == sum(c >= 400 for c in codes) else
@@ -656,13 +667,15 @@ def find_big():
         return report("find_big", False, missing("06-finding", "big-files.txt", start=" find can write its list there with >."))
     lines = [l for l in f.read_text().splitlines() if l.strip()]
     got = {norm(l, "06-finding") for l in lines}
+    inside = any(f"server/{p}" in BIG for p in got)  # find was started in the folder server: the same files, and shorter paths
+    if inside:
+        got = {f"server/{p}" for p in got}
     if got == BIG:
-        return report("find_big", True, "Three big files, 6.5 MB between them, found without opening a single folder by hand.")
+        return report("find_big", True, "Three big files, 6.5 MB between them, found without opening a single folder by hand." + (
+                      " One thing to tidy up: your paths begin inside the folder server, and big-files.txt lies one level higher, so from there they lead nowhere. "
+                      "find server ... writes them with server/ in front." if inside else ""))
     if "server/data/cache.bin" in got:
         return report("find_big", False, "cache.bin is 900 KB: under 1 MB. find -size +1M means bigger than 1 MB.", sorted(BIG), sorted(got))
-    if {f"server/{p}" for p in got} == BIG:
-        return report("find_big", False, "The right three files, but their paths begin inside the folder server. Run find from 06-finding, one level higher: "
-                      "then every path begins with server/.", sorted(BIG), sorted(got))
     names, lacks = {p.rsplit("/", 1)[1] for p in BIG}, sorted(BIG - got)
     why = ("" if not got else " These are only the names. A path says in which folder the file is, too." if got == names else
            " All three stand on one line." if len(lines) == 1 and all(p in lines[0] for p in BIG) else
@@ -682,15 +695,17 @@ def find_secret():
     full = got
     files = list(dict.fromkeys(norm(l.split(":")[0], "06-finding") for l in got.splitlines() if l.strip()))
     got = files[0] if files else ""
-    if "server/app/legacy/settings.old.conf" in files and len(files) > 1:
+    if {"server/app/legacy/settings.old.conf", "app/legacy/settings.old.conf"} & set(files) and len(files) > 1:
         return report("find_secret", False, f"Your answer names {len(files)} files, and only one of them holds a real password. Search for the exact text DB_PASSWORD=, with the "
                       "equals sign.", "one path", full[:160])
-    if got == "server/app/legacy/settings.old.conf" and ":" in full:
+    inside = "server/" + got == "server/app/legacy/settings.old.conf"  # grep was started in the folder server
+    if (got == "server/app/legacy/settings.old.conf" or inside) and ":" in full:
         return report("find_secret", False, "You found the file. The answer should hold only its path: leave out the colon and everything behind it (grep -l prints "
                       "the path alone).", "the path alone", full[:120])
-    if got == "server/app/legacy/settings.old.conf":
+    if got == "server/app/legacy/settings.old.conf" or inside:
         return report("find_secret", True, "Found it: an old settings file with a real password in plain text. On a real server, "
-                      "you would now change that password and delete the file.")
+                      "you would now change that password and delete the file." + (
+                      " One thing to tidy up: your path begins inside the folder server. From 06-finding, where your answer lies, it is server/app/legacy/settings.old.conf." if inside else ""))
     if "server" not in full and "DB_PASSWORD" in full:
         return report("find_secret", False, "That is what the file says, not where it is. The answer should be the path of the file: grep -l prints the path alone.",
                       "a path under server/", full[:120])
@@ -935,6 +950,14 @@ def run_background():
 
 # ---------------------------------------------------------------- chapter 9: disk full and permissions (the old chapter 2)
 
+def below(folder):
+    """Every file below a folder that can be reached. (chmod 600 on a folder, a slip of the next task, hides what is in it.)"""
+    for p in sorted(folder.rglob("*")):
+        with contextlib.suppress(PermissionError):
+            if p.is_file():
+                yield p
+
+
 def free_disk():
     logs = WS / "09-disk-full/server/var/log/app"
     debug = logs / "debug.log"
@@ -945,12 +968,12 @@ def free_disk():
                       "space until a restart; empty it instead. Make an empty one with: touch /workspace/09-disk-full/server/var/log/app/debug.log")
     size = debug.stat().st_size
     if size > 0:
-        stray = next((p for p in (WS / "09-disk-full").rglob("debug.log*") if p != debug and p.is_file() and not p.stat().st_size), None)
+        stray = next((p for p in below(WS / "09-disk-full") if p.name.startswith("debug.log") and p != debug and not p.stat().st_size), None)
         return report("free_disk", False, "debug.log is nearly empty: one byte is left, the line end that echo writes. A > with no command in front of it writes nothing." if size == 1 else
                       f"The big debug.log is as full as before, and there is a new, empty {stray.name} in {stray.parent.relative_to(WS)}. truncate and > make a new file when there is none "
                       "with that name where you stand." if stray else "debug.log is not empty yet.", "debug.log: 0 bytes", f"debug.log: {size} bytes")
-    for p in (WS / "09-disk-full").rglob("*"):  # the same data under another name takes the same space
-        if p.is_file() and p.stat().st_size > 300_000 and b"DEBUG cache probe" in p.open("rb").read(200):
+    for p in below(WS / "09-disk-full"):  # the same data under another name takes the same space
+        if p.stat().st_size > 300_000 and b"DEBUG cache probe" in p.open("rb").read(200):
             return report("free_disk", False, f"debug.log is empty, but all its lines are still on the disk, as {p.relative_to(WS / '09-disk-full')}. A new name or a copy frees nothing: "
                           "the disk is as full as before.", "no copy of the big log", f"{p.name}: {p.stat().st_size} bytes")
     for name, want in SIZES.items():
@@ -1355,13 +1378,14 @@ def path_tool():
     if path == old:
         return report("path_tool", False, "tara-status answers, but not because of PATH: env.sh left the list as it was. The task asks for the bin folder in front of it; then every program "
                       "that you put there is a command.", f"PATH={bin_dir}:...", f"PATH={path}"[:120])
-    if folders[0] != bin_dir and not folders[0].startswith("/"):
-        return report("path_tool", False, f"tara-status works here only by luck: {folders[0]} has no / in front, so it is searched for in the folder where you stand, and that is / in this "
+    at = next((i for i, f in enumerate(folders) if f.startswith("/") and os.path.realpath(f) == os.path.realpath(bin_dir)), None)
+    if at is None:
+        odd = next((f for f in folders if not f.startswith("/")), folders[0])
+        return report("path_tool", False, f"tara-status works here only by luck: {odd} has no / in front, so it is searched for in the folder where you stand, and that is / in this "
                       "test. The full path begins with a /.", f"PATH={bin_dir}:...", f"PATH={path}"[:120])
-    if folders[0] != bin_dir:
-        return report("path_tool", False, "tara-status works, but its folder is not the first in the list. The task asks for the front: there, your own version of a command wins.",
-                      f"PATH={bin_dir}:...", f"PATH={path}"[:120])
-    report("path_tool", True, "tara-status runs from any folder, and every other command still works.")
+    report("path_tool", True, "tara-status runs from any folder, and every other command still works." + ("" if at == 0 else
+           " One thing to know: the task puts the folder in front of the list, and yours stands further back. The shell takes the first match, so with another tara-status "
+           "in a folder before it, that one would run."))
 
 
 # ---------------------------------------------------------------- chapter 13: networking

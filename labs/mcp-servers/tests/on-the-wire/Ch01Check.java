@@ -128,7 +128,7 @@ class Ch01Check {
                     return;
                 }
                 String checkout = text(c.callTool(new McpSchema.CallToolRequest("search_incidents", Map.of("service", "checkout"))));
-                if (checkout.strip().startsWith("[") && checkout.contains("INC-2041")) {
+                if (checkout.strip().matches("(?s)\\[\\s*[\"{].*") && checkout.contains("INC-2041")) {  // a JSON list, and not a line that begins with [SEV2]
                     R.fail("first_tool", "the method returns a list, and Spring AI writes a list as JSON, all on one line. Return one text, with the lines joined by line breaks.",
                             "one line per incident", checkout.strip());
                     return;

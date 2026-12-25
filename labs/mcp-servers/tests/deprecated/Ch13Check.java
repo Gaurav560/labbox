@@ -167,13 +167,8 @@ class Ch13Check {
                             logged.lines().filter(l -> l.contains("INC-2041")).findFirst().orElse("").strip());
                     return;
                 }
-                if (takesContext("SummaryTools", "summarise_incident")) {
-                    R.fail("summarise_logs", "everything works, and the request context is still a parameter of the method. Nothing uses it any more: the tool's only parameter is id. Take it out, so that "
-                            + "nobody wonders what the client is asked for.", "only id", "McpSyncRequestContext and id");
-                    return;
-                }
                 R.pass("summarise_logs", "summarise_incident works from a client with no sampling: Opsdesk sent its own system prompt and INC-2041's "
-                        + "timeline to its model. When the model was down, it answered with the key events, and the reason went to the log.");
+                        + "timeline to its model. When the model was down, it answered with the key events, and the reason went to the log." + leftOver("SummaryTools", "summarise_incident"));
             } finally {
                 AI.reset();
             }
@@ -183,6 +178,12 @@ class Ch13Check {
     /** An answer without the refused name in it, and without the link, which may or may not stand in the list of files. */
     static String withoutNames(String answer, String name) {
         return answer.replace(name, "").replace(name.substring(name.lastIndexOf('/') + 1), "").replace("shortcut.md", "");
+    }
+
+    /** A parameter that nothing uses does no harm to any client: a word in the pass message, not a no. */
+    static String leftOver(String file, String tool) throws Exception {
+        return takesContext(file, tool) ? " One thing to tidy up: the request context is still a parameter of the method, and nothing has to be asked of the client any more. "
+                + "Take it out, so that the next reader does not look for a question." : "";
     }
 
     /** Does the method of this tool still take the context of a session? */
@@ -247,13 +248,8 @@ class Ch13Check {
                         return;
                     }
                 }
-                if (takesContext("RunbookFiles", "runbook_file")) {
-                    R.fail("no_roots", "everything works, and the request context is still a parameter of the method. Nothing uses it any more: the tool's only parameter is name. Take it out.",
-                            "only name", "McpSyncRequestContext and name");
-                    return;
-                }
                 R.pass("no_roots", "runbook_file reads from the configured folder for any client, and refuses \"..\", an absolute path and a "
-                        + "symbolic link that leads outside it; a miss lists the real files.");
+                        + "symbolic link that leads outside it; a miss lists the real files." + leftOver("RunbookFiles", "runbook_file"));
             }
         });
     }

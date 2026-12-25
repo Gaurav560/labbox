@@ -1,0 +1,486 @@
+{
+ "tasks": [
+  {
+   "lab": "linux-on-call",
+   "chapter": "why-linux",
+   "task": "deep_file",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "saved the second target",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Orion Nebula is in tonight's plan, but another target comes first."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "files",
+   "task": "backup_copy",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "ran cp -r twice",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "targets-backup holds the copy and, inside it, a second copy called targets: cp -r ran twice."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "01-reading-logs",
+   "task": "count_5xx",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "grep -c \" 50\"",
+    "refused": true,
+    "leads_to_cause": "partly",
+    "message": "On a log you have not seen, count_5xx.sh printed 46, and 56 requests failed. 599 is a failure too: up to 599, not below it."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "01-reading-logs",
+   "task": "top_ips",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "stopped after head -3",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "The right three addresses in the right order, but each line holds more than the address: the count is still there."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "scripts",
+   "task": "check_file",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "$1 without quotes",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "\"no such file.txt\" does not exist, ... [: too many arguments ... put it in double quotes everywhere."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "loops",
+   "task": "daily_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "header line counted",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Each count is one too high: the header line is not a capture."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "environment",
+   "task": "env_defaults",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "single quotes",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "It printed the $ signs themselves: single quotes keep a text as it is, double quotes fill the values in."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "services",
+   "task": "unit_file",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "User= under [Unit]",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "User= stands in [Unit], where systemd ignores it. It belongs in [Service]."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "services",
+   "task": "cron_lines",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "5 * * * * for every 5 minutes",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "A plain 5 in the minute field means at minute 5 of every hour."
+   }
+  },
+  {
+   "lab": "linux-on-call",
+   "chapter": "networking",
+   "task": "health_check",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "curl -sf with no time limit",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "For a service that takes 8 seconds: it said UP. A slow answer is a kind of DOWN: give curl a time limit."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "on-the-wire",
+   "task": "first_tool",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": false,
+     "verdict": "unfair",
+     "code": "@McpTool(name=\"search_incidents\",...) public String search(String service) returning open.stream().map(i -> \"[%s] %s | %s | %s | owner: %s | opened %s\".formatted(i.severity(), i.id(), ...)).collect(joining(\"\\n\")) (a String, two lines)",
+     "message": "Not yet: the method returns a list, and Spring AI writes a list as JSON, all on one line. Return one text, with the lines joined by line breaks.",
+     "why": "The answer is one String with one line per incident (verified with wire.sh). It is refused only because each line starts with [SEV2]; the same code without the brackets passes. The message is false."
+    }
+   ],
+   "slip": {
+    "what": "empty string when nothing is open",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "when a service has no open incidents, say so in a sentence; an empty answer leaves the model guessing."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "tool-errors",
+   "task": "close_matches",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "unknown id returned as ok, not as error",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "an unknown id should be a tool error (isError true), not a normal answer: return Results.error(...)."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "prompts",
+   "task": "completions",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "case-sensitive startsWith",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "an engineer who types inc-204 in small letters should get the same suggestions as for INC-204."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "pagination",
+   "task": "cursor_pages",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "service in the cursor not checked",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "a cursor from search's history was accepted for checkout. A cursor belongs to its query: put the service in it, and refuse it for another service."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "client",
+   "task": "assistant_answer",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "system prompt given, tools forgotten",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "the model was offered no Opsdesk tools, so it can only guess. Give the ChatClient the ToolCallbackProvider that the MCP client starter made."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "testing",
+   "task": "own_tests",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "assertThat(r.isError()); with no isTrue",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "your rollback test does not ask whether the refusal is an error ... (A line like assertThat(r.isError()); with nothing behind it checks nothing.)"
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "testing",
+   "task": "bug_caught",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "label test only asks isNotNull",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "Your tests still pass on a broken Opsdesk where rollback_deploy is labelled read-only and not destructive. Add a test that reads rollback_deploy from client.listTools() and expects destructiveHint true and readOnlyHint false."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "stateless",
+   "task": "modern_on",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "only switched the property, left McpSyncRequestContext",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "export_logs is missing from tools/list: a modern server skips methods that take McpSyncRequestContext (see the WARN at start-up). Take McpModernSyncRequestContext and McpSyncNotifier instead."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "lock-the-door",
+   "task": "origin_check",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "allowedOrigins given, allowedHosts forgotten",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "a request addressed to evil.example (the DNS rebinding trick) must be refused (421): pass allowedHosts too."
+   }
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "whole-team",
+   "task": "cite_sources",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "one set of sources as a field of the class",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": "two engineers asked at the same time, and their sources got mixed. ... Make a new set for each question, inside ask, and keep it out of the fields of the class."
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "linux-on-call",
+   "lesson_mark": 4.6,
+   "task_mark": 4.7,
+   "world_class": "almost",
+   "praise": "Every task feels like a real on-call job, the slips the lesson warns about are the ones you make, and Check says what is wrong on data you never saw (compared with Shotts, The Linux Command Line).",
+   "complaint": "In 'Services, logs and cron' (chapter 14) systemctl and crontab are not installed, so a long stretch is reading output from another machine and the two tasks are only typing files that never run."
+  },
+  {
+   "lab": "mcp-servers",
+   "lesson_mark": 4.6,
+   "task_mark": 4.4,
+   "world_class": "almost",
+   "praise": "One server grows from a first tool to a locked shared service with real captured output and honest findings about models and Spring AI (compared with the official MCP docs and Hugging Face's MCP course, neither goes this deep in Java).",
+   "complaint": "In chapter 1 'first_tool', a correct answer whose lines start with [SEV2] is refused with a false message that says the method returns a list on one line.",
+   "answer": "The complaint was a right answer that Check refused, because its lines begin with [SEV2]: it passes now. It was the only right answer of the whole exam that was refused."
+  }
+ ]
+}

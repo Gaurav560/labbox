@@ -227,8 +227,12 @@ class Ch22Check {
                         + "leave them out of the filter (shouldNotFilter).", "not 401", "401");
                 return;
             }
-            String src = Files.readString(Path.of("src/main/java/com/opsdesk/ApiKeyFilter.java"))
-                    .replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", ""); // the code without its comments
+            String src = "";
+            try (var files = Files.walk(Path.of("src/main/java"))) { // the comparison may stand in a class of its own
+                for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                    src += Files.readString(f).replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", ""); // the code without its comments
+                }
+            }
             if (!src.contains("isEqual(")) {
                 R.fail("api_key", "compare keys with MessageDigest.isEqual: equals stops at the first different character, and the time it takes "
                         + "tells an attacker how much of a guess was right.");

@@ -1,0 +1,482 @@
+{
+ "tasks": [
+  {
+   "lab": "redis-in-practice",
+   "chapter": "03-hashes-and-lists",
+   "task": "order_queue",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "LPOP instead of RPOP",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "04-sets-and-sorted-sets",
+   "task": "common_customers",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "SUNIONSTORE instead of SINTERSTORE",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "06-caching-for-real",
+   "task": "price_cache",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "hit returns the cached text, no int()",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "cache-savings",
+   "task": "hit_counter",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "miss counted before the 404 check",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "stampede",
+   "task": "stampede_lock",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "lock taken with NX but without EX",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "stampede",
+   "task": "jitter_ttl",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "ex=60 + randint(0,15)",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "09-streams",
+   "task": "kitchen_group",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "acknowledged the newest order instead of the first",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "performance",
+   "task": "slowlog_config",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "threshold 10 (thinking ms)",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "10-memory-and-eviction",
+   "task": "find_big_key",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "raised maxmemory instead of removing the key",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "redis-in-practice",
+   "chapter": "10-memory-and-eviction",
+   "task": "eviction_policy",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "allkeys-lru",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "02-global-limit",
+   "task": "plan_limits",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "plan remembered in a dict after the first lookup",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "atomic-limits",
+   "task": "atomic_bucket",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "refill without the capacity cap",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "atomic-limits",
+   "task": "atomic_cost",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "script called once per token in a loop",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "fixed-window",
+   "task": "window_any_size",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "now // WINDOW * WINDOW (window start, not number)",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "one-time-codes",
+   "task": "otp_per_phone",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "INCR then EXPIRE on every request, so refusals restart the window",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "quotas-and-headers",
+   "task": "ratelimit_headers",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "Reset given as seconds until midnight",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "redis-down",
+   "task": "fail_closed",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "503 without Retry-After",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "redis-down",
+   "task": "fail_open",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "except Exception around guard",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "sliding-window",
+   "task": "sliding_counter",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "weighted by the share passed, not the share left",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rate-limiter",
+   "chapter": "token-bucket",
+   "task": "request_cost",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "wait computed from cost instead of the missing tokens",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "redis-in-practice",
+   "lesson_mark": 4.6,
+   "task_mark": 4.8,
+   "world_class": "almost",
+   "praise": "Every idea is tied to a real incident with numbers you can reproduce (compared with Redis University and Redis in Action, it explains more gently and checks harder).",
+   "complaint": "Chapter 4 (sets and sorted sets, file 05) ends with two long try steps, the second bringing JSON documents and search with many new commands at once that no task uses."
+  },
+  {
+   "lab": "rate-limiter",
+   "lesson_mark": 4.8,
+   "task_mark": 4.8,
+   "world_class": "yes",
+   "praise": "You build every limiter yourself and Check attacks it with bursts, races and a paused Redis; deeper and more hands-on than the rate limiter chapter of Alex Xu's System Design Interview.",
+   "complaint": "Chapters 9 and 10 (and the chapter 8 quota task) are very long walls of text: chapter 10's file is about 24,000 characters and each task card lists many conditions before you can type."
+  }
+ ]
+}
