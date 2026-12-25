@@ -9,39 +9,89 @@ STATUS = "T-4471: crew assigned; East zone crew 2; Wednesday 8:00 to 11:00"
 
 
 def _parts(fake, body) -> list[str]:
-    """The texts that reached the model in one request. It does not matter which message holds what: the model reads all of them."""
-    return [text for m in body["messages"] if m["role"] in ("system", "developer", "user") for text in fake.texts({"messages": [m]}, m["role"])]
+    """The texts that reached the model in one request. It does not matter which message holds what: the model reads all of them. An AIMessage and a ToolMessage say by their kind what they hold."""
+    kind = {"assistant": "(AIMessage) ", "tool": "(ToolMessage) "}
+    return [kind.get(m["role"], "") + text for m in body["messages"] for text in fake.texts({"messages": [m]}, m["role"])]
 
 
-def _what_the_model_got(fake, bodies, check: str, sentences: list[str]) -> str:
-    """"" when CHECK and both texts reached the model, each text with a word in front of it that says what it is; else the
-    reason. One call for the whole answer is the usual way, one call for each sentence is right too."""
+# What stands above the two texts are the learner's own words, and people have many for one thing. So the check looks for the family of a word:
+# the text that the tools gave ("facts", "ticket data", "what we know"), or the one that Harsh wrote ("draft", "his reply", "sentences to check").
+GIVEN = re.compile(r"tool|result|\bfacts?\b|\bdata|ticket|sourc|record|look(ed|s|ing)? ?up|referen|context|evidence|truth|\btrue\b|\bknow|system|status|\binfo|allowed|found|return|report|rely|original|against|proof|basis")
+WRITTEN = re.compile(r"\ban[sw]+er|\bans\b|repl(y|ie)|respon[sd]|draft|messag|harsh|letter|claim|statement|sentence|candidate|\bsen[dt]\b|\bwr[io]t|assistant|citizen|generated"
+                     r"|\bto (be )?(check|label|judge|verif|review)|\b(check|label|judge|verify|review) (this|it|the following)\b")
+NAMES_IT = re.compile(r"\b(an[sw]+er|ans|reply|response|draft|message|letter|claims?|statement|candidate|harsh(?=\W*$)|harsh('s)?( \w+)? (said|says|wrote|answered|replied))\b(?! (may|must|should|can|has to|is allowed))")
+BY_HARSH = re.compile(r"an[sw]+er|\brepl(y|ie)|draft|respons|harsh")
+EMPTY_WORDS = re.compile(r"\b(the|an?|this|these|that|here|is|are|and|of|two|both|texts?|first|second|next|another|other|one|input|part|block|section|paragraph|string|content|number|no|compare|please|kindly|"
+                         r"following|follows|below|above|start|begin|end|hello|hi|dear|\w)\b|[\W\d_]")
+
+
+def _line(above: str) -> str:
+    """The words right above a text: the last line, or sentence, with letters in it. A closing tag belongs to the text before."""
+    return next((line for line in reversed(re.split(r"[.!?\n]", re.sub(r"</[^>]*>", "", above))) if sum(c.isalpha() for c in line) > 2), "")
+
+
+def _headings(parts: list[str], check: str, sentences: list[str], first: str) -> tuple[str, str]:
+    """(what is wrong with the words above the two texts, or a remark about them) for one request; first is the first sentence of the answer in it."""
+    above, place = {}, {}
+    for text in (STATUS, first):  # what stands in front of each text, in its own message
+        place[text] = next(i for i, part in enumerate(parts) if text in part)
+        before = parts[place[text]].split(text)[0]
+        for other in (check, STATUS, *sentences):
+            before = before.split(other)[-1] if other.rstrip(".!") != text else before
+        above[text] = before.lower()
+    given, written = above[STATUS], above[first]
+    nothing = "The model gets two texts, and nothing says which one is the answer and which one the tools gave. Write above each of them what it is."
+    if not _line(given) or not _line(written):
+        told = "\n\n".join(parts).replace(check, "")
+        opening = told[:min(told.index(STATUS), told.index(first))].lower()
+        between = told[min(told.index(STATUS), told.index(first)):max(told.index(STATUS), told.index(first))]
+        one, other = GIVEN.search(opening), BY_HARSH.search(opening)
+        if one and other and (one.start() < other.start()) == (told.index(STATUS) < told.index(first)) and re.search(r"\n\s*\n|\n\W*[-=*#_~\"'`<>\d]", between):
+            return "", ""  # "Here are the tool results first, and the answer after the line": one sentence for both
+        last = next(s.rstrip(".!") for s in reversed(sentences) if s.rstrip(".!") in told)
+        if GIVEN.search(told.split(STATUS)[-1].split("\n")[0].split(first)[0].lower()) and WRITTEN.search(told.split(last)[-1].split("\n")[0].lower()):
+            return "", ""  # the words stand behind the texts: "... (from the tools)", "... (the answer)"
+        if place[STATUS] != place[first] and (GIVEN.search(given) if _line(given) else WRITTEN.search(written)):
+            which = "the answer" if _line(given) else "the text from the tools"
+            return "", f" One thing to improve: nothing stands right above {which}. The model can work out what it is, because the other text has a heading. With a heading of its own, it need not."
+        if _line(given) and GIVEN.search(given) or _line(written) and WRITTEN.search(written):
+            bare = "the answer" if _line(given) else "the text from the tools"
+            return f"One of the two texts has words above it that say what it is. {bare[0].upper() + bare[1:]} has none, so the model cannot tell where it begins and what it is. Write that above it too.", ""
+        return nothing, ""
+    if GIVEN.search(_line(written)) and not WRITTEN.search(_line(written)) and NAMES_IT.search(_line(given)) and not GIVEN.search(_line(given)):
+        return "The two headings have changed places: the answer stands under the one for the tool results.", ""
+    if EMPTY_WORDS.sub("", _line(given)) == EMPTY_WORDS.sub("", _line(written)) != "":
+        return "Both texts stand under the same words, so the model cannot tell which one is the answer and which one the tools gave.", ""
+    if GIVEN.search(given) or WRITTEN.search(written):
+        return "", ""
+    if all(len(EMPTY_WORDS.sub("", _line(words))) < 3 for words in (given, written)):
+        return nothing, ""
+    return "", " One thing to look at: Check does not know the words above your two texts. They should say which one is the answer and which one the tools gave. If yours do, all is well."
+
+
+def _what_the_model_got(fake, bodies, check: str, sentences: list[str]) -> tuple[str, str]:
+    """(the reason why the model cannot do its work, or a remark): CHECK and both texts have to reach it, each text with words
+    that say what it is. One call for the whole answer is the usual way, one call for each sentence is right too."""
     asked = [_parts(fake, body) for body in bodies]
     if not any(check in part for parts in asked for part in parts):
-        return "The model did not get the instructions in CHECK."
+        return "The model did not get the instructions in CHECK.", ""
     lost = [name for name, wanted in (("the tool results", [STATUS]), ("the answer", [s.rstrip(".!") for s in sentences]))
             if not all(any(text in part for parts in asked for part in parts) for text in wanted)]
     if lost:
-        return f"The model compares two texts, and {' and '.join(lost)} did not reach it."
+        return f"The model compares two texts, and {' and '.join(lost)} did not reach it.", ""
     whole = [parts for parts in asked if any(check in part for part in parts) and any(STATUS in part for part in parts)]
     alone = [s for s in sentences if not any(s.rstrip(".!") in part for parts in whole for part in parts)]
     if alone:
-        return f'The model cannot compare this sentence with anything: "{alone[0]}" Every call that labels a sentence has to carry CHECK and the tool results too.'
+        return f'The model cannot compare this sentence with anything: "{alone[0]}" Every call that labels a sentence has to carry CHECK and the tool results too.', ""
+    remark = ""
     for parts in whole:
         first = next((s.rstrip(".!") for s in sentences if any(s.rstrip(".!") in part for part in parts)), None)
-        if first is None:
-            continue
-        above = {}
-        for text in (STATUS, first):  # what stands in front of each text, in its own message
-            before = next(part for part in parts if text in part).split(text)[0]
-            for other in (check, STATUS, *sentences):
-                before = before.split(other)[-1] if other.rstrip(".!") != text else before
-            above[text] = before.lower()
-        if any(sum(c.isalpha() for c in before) < 3 for before in above.values()):
-            return "The model gets two texts, and nothing says which one is the answer and which one the tools gave. Write above each what it is."
-        if re.search("tool|result", above[first]) and "answer" not in above[first] and "answer" in above[STATUS] and not re.search("tool|result", above[STATUS]):
-            return "The two headings have changed places: the answer stands under the one for the tool results."
-    return ""
+        if first is not None:
+            wrong, said = _headings(parts, check, sentences, first)
+            if wrong:
+                return wrong, ""
+            remark = remark or said
+    return "", remark
 
 
 def test_check_claims(fake):
@@ -83,7 +133,8 @@ def test_check_claims(fake):
             body = bodies[-1]
             if (body.get("response_format") or {}).get("type") != "json_schema" and not body.get("tools"):
                 return r.failed("check_claims", "The model was asked for plain text. Give it the form of its answer: structured output with the class Verdict.")
-            if why_not := _what_the_model_got(fake, bodies, reflection.CHECK, [t for t, _ in sentences]):
+            why_not, remark = _what_the_model_got(fake, bodies, reflection.CHECK, [t for t, _ in sentences])
+            if why_not:
                 return r.failed("check_claims", why_not, "CHECK, the tool results and the answer, each text with a heading",
                                 "\n".join(_parts(fake, body)).replace(reflection.CHECK, "(CHECK)") or "nothing")
             if got is None:
@@ -92,7 +143,7 @@ def test_check_claims(fake):
                 if isinstance(got, list) and got and not all(isinstance(g, str) for g in got):
                     why = "The list should hold the texts of the sentences, not the whole Sentence objects."
                 return r.failed("check_claims", why, want, got)
-        r.passed("check_claims", "The model labels each sentence; Python decides what counts as a problem.")
+        r.passed("check_claims", "The model labels each sentence; Python decides what counts as a problem." + remark)
     r.task("check_claims", check)
 
 
@@ -157,7 +208,8 @@ def test_revise_or_finish(fake, monkeypatch):
             if not any(claim.rstrip(".") in t for t in texts):
                 return r.failed(name, "The draft goes back to agent, but the feedback does not. Without it the writer does not know what was wrong. Put feedback into the update, under messages.",
                                 "the feedback, in messages", texts or "no message")
-            if sum(c.isalpha() for c in " ".join(texts).replace(claim.rstrip("."), "")) < 20:
+            own = " ".join(texts).replace(claim.rstrip("."), "")  # the words around the claim: any will do that say more than "here is a list"
+            if len(re.sub(r"\b(problems?|claims?|new_?claims?|lists?|checker|feedback|sentences?|hello|hi|here|found|note|this|these|the|is|are|and|of|in|\w)\b|[\W\d_]", "", own, flags=re.I)) < 3:
                 return r.failed(name, "The writer gets the list of claims and no word about what to do with them. Send the text in feedback: it names the claims and asks for a new answer.",
                                 "the text in feedback", texts)
             if said[-1].type != "human":
@@ -204,5 +256,7 @@ def test_revise_or_finish(fake, monkeypatch):
             if goto != "hand_over":
                 return r.failed(name, "With MAX_ROUNDS = 1 only one rewrite is allowed, and the second check with a problem should go to hand_over. Compare rounds with MAX_ROUNDS, not with a number of your own.",
                                 "'hand_over'", r.node(goto))
-        r.passed(name, "Send it, rewrite it, or hand it to a person: three ways out, and every question starts from zero.")
+        short = sum(c.isalpha() for c in own) < 20
+        r.passed(name, "Send it, rewrite it, or hand it to a person: three ways out, and every question starts from zero."
+                 + (" Your words for the writer are short, and that is fine. The text that was ready in feedback also asks the writer to keep every fact that the tools gave." if short else ""))
     r.task("revise_or_finish", check)
