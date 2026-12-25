@@ -157,6 +157,48 @@ The usual slips:
 Press **Check**. It inspects the server.
 :::
 
+:::step{type=try title="On your own: Trails 2.0.1, tonight"}
+Trails 2.0, your release, has been out for some days. On Friday evening a hiker writes: Kalsubai is 6 km **up**, and then 6 km down
+again. The page only says `Distance: 6 km`, and a group that trusted it came down in the dark. The correction has to be out tonight,
+as version **2.0.1**.
+
+But the days went on without you. Meera has pushed two commits to main: a good line about iron ladders, and a page that nobody should
+see yet. And in your own folder, a half-written line waits in `README.md`. This plays those days. (Finish both tasks of this chapter
+first.)
+
+```bash run
+cd /workspace/14-capstone && git clone -q server/trails.git meera && cd meera &&
+git config user.name Meera && git config user.email meera@trails.example &&
+sed -i 's/hard/hard, with iron ladders/' trails.md &&
+git commit -qam 'Mention the iron ladders on Kalsubai' &&
+echo '# Photos (not ready yet)' > photos.md && git add photos.md &&
+git commit -qm 'Start a page for photos' && git push -q &&
+cd ../trails && echo 'Draft: a page about night treks' >> README.md
+```
+
+This time there is no Check, no TODO and no recipe. You are done when these commands, in `/workspace/14-capstone/trails`, answer like
+this:
+
+| Command | What it must say |
+|---|---|
+| `git diff v2.0 v2.0.1` | `- Distance: 6 km` has become `- Distance: 6 km each way`. Nothing else has slipped into the new version |
+| `git ls-remote --tags origin` | two lines for `v2.0` and two for `v2.0.1`: annotated tags, and both on the server |
+| `git rev-parse v2.0` | the same hash as before you began. A version that is out does not move |
+| `git show origin/main:trails.md` | the corrected distance is here as well, or the mistake would come back with the next version. And Meera's ladders are still here |
+| `git show origin/main:photos.md` | Meera's page, as she left it |
+| `git status --short --branch` | `## main...origin/main`, and below it ` M README.md`: your half-written line is still yours alone |
+| `git stash list` | nothing |
+
+One warning, and a calm one: on the way, Git will probably stop at a conflict. Nothing is broken. Each side has one good line and one
+old one (chapter 5).
+
+So begin as you did with Ravi's mess: look, write down a plan, and only then act. Chapters 5, 8, 9, 11 and 13 have what you need. Take
+as long as you like, tomorrow too. (To begin again, run `bash /lab/setup/14.sh`, then `cd /workspace/14-capstone/trails`, do the two
+tasks once more, and then the block above.)
+
+One way to do it is further down, in "Go deeper: where to go from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Chapter 7 said: do not rewrite history. Why was it right to rewrite these two commits?
@@ -183,6 +225,40 @@ Tags travel only when you push them. One more command, `git push origin v2.0`, a
 :::
 
 :::step{type=deep-dive title="Go deeper: where to go from here"}
+**One way to publish 2.0.1.** Look here after your own try. Your order may be another one. What counts is what the seven commands say.
+
+```bash
+git fetch                                  # look first: what does the server have by now?
+git log --oneline --graph --all
+git stash                                  # the half-written line is not for tonight
+git switch -c fix/kalsubai-distance v2.0   # begin with what people see
+# in the editor: Kalsubai is "6 km each way"
+git commit -am 'Say that Kalsubai is 6 km each way'
+git tag -a v2.0.1 -m 'Release 2.0.1: Kalsubai is 6 km each way'
+git push origin v2.0.1                     # tonight's work is out
+
+git switch main
+git pull                                   # Meera's two commits
+git merge fix/kalsubai-distance            # stops at the conflict
+# in the editor: "6 km each way" from one side, "hard, with iron ladders" from the other
+git add trails.md
+git commit
+git push
+git branch -d fix/kalsubai-distance
+git stash pop                              # and on with the half-written line
+```
+
+- **The new branch begins at the tag `v2.0`, and not at main.** So nothing from main can slip into the new version, whatever has
+  happened there.
+- **The stash comes first.** Uncommitted changes travel along when you switch (chapter 8), and `git commit -am` takes them all. We left
+  the stash out to see it: `git diff --stat v2.0 v2.0.1` then lists `README.md` too, and your half-written line is published.
+- **The tag goes out before the tidying.** It takes its commit along to the server, so no hiker has to wait for our conflict. It also
+  keeps that commit safe when the branch is gone.
+- **The merge brings the correction home.** Now main contains the very commit that `v2.0.1` marks, and `git tag --merged main` lists both
+  versions. A `git cherry-pick` onto main is just as right. Then main has the same change in a commit of its own.
+- **Main first is a good order, too:** correct it there, and cherry-pick that commit onto a branch that begins at `v2.0`. Then the
+  conflict comes up in the release, and you are the one who keeps the ladders out of it.
+
 You now know the Git that most professional engineers use every day, and the parts that frighten many of them. Some
 directions for later:
 

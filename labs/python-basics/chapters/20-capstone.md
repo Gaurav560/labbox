@@ -266,6 +266,78 @@ files. Between them travels one plain dictionary, and the contract says what is 
 exactly like this: many small pieces, each with a clear contract.
 :::
 
+:::step{type=try title="On your own: the month on one page" file="20-capstone/report.py" line="5"}
+The friends who split the bills with you (chapter 14) ask where all the money went in March. Pocket knows, but it answers with a
+dictionary, and they see nothing but brackets. They wish for one page that anybody understands at a glance:
+
+```text
+Total: ₹30,086.00 in 41 payments
+
+rent         ₹18,000.00  ████████████████████
+shopping      ₹4,095.00  █████
+fun           ₹3,250.00  ████
+food          ₹2,262.50  ███
+bills         ₹1,548.00  ██
+travel          ₹930.50  █
+
+Not counted, please repair these lines: 16, 24, 32
+```
+
+This time there is no Check and no TODO. You begin with an empty file, `20-capstone/show_report.py`, and what goes into it is for
+you to decide. Only the results are fixed:
+
+| Situation | What the page shows |
+|---|---|
+| several categories | one line for each, the most expensive first. Two with the same total stand from A to Z |
+| their bars | 20 blocks for the first one. The others in proportion, to the nearest whole block: half the money, half the bar |
+| a total of zero or less, because of refunds | the line has no bar |
+| every line of the file is good | the sentence about repairs is not there |
+| not one good line | `No payments in this file.` instead of the total |
+| the file does not exist | only `File not found: missing.csv`, on the error channel, and exit code 1 |
+
+When it works, this prints the page above:
+
+```bash
+cd /workspace/20-capstone && python3 show_report.py expenses.csv
+```
+
+For the rare cases, this makes two small files. One has only the header, the other nothing but refunds. (Everything before the
+word `END` goes into the file.)
+
+```bash run
+cd /workspace/20-capstone && head -1 expenses.csv > empty.csv && cat > refunds.csv <<'END'
+date,category,amount
+2026-04-02,food,-50
+2026-04-05,travel,-20
+END
+```
+
+```bash
+python3 show_report.py empty.csv; python3 show_report.py refunds.csv; python3 show_report.py missing.csv; echo "exit code $?"
+```
+
+```text
+No payments in this file.
+Total: ₹-70.00 in 2 payments
+
+travel          ₹-20.00
+food            ₹-50.00
+File not found: missing.csv
+exit code 1
+```
+
+How wide your columns are is a matter of taste. (Copy the block `█` from this page, or take a `#`.)
+
+One warning. You will probably meet `TypeError: can't multiply sequence by non-int of type 'float'`. Your program has asked for
+a text 4.55 times, and Python repeats a text only a whole number of times.
+
+Chapters 3, 7, 11, 12 and 19 hold pieces that fit. If you like, write a test for the bars too (chapter 18). It sees only what a
+function gives back: which of yours could it ask? Take as long as you want, tomorrow as well. At the end, `> march.txt` behind the
+command puts the page into a file for your friends.
+
+One way to do it is further down, in "Go deeper: make Pocket yours, and where to go from here".
+:::
+
 :::step{type=try title="Pocket on your own computer"}
 Everything you wrote in this course is yours, and none of it needs this website. This step is for **your own computer**, not
 for the lab machine. Nothing in it is checked, so take your time.
@@ -354,22 +426,81 @@ a new, sorted list, so it can stand after `return`.
 :::
 
 :::step{type=deep-dive title="Go deeper: make Pocket yours, and where to go from here"}
-**Make Pocket yours.** Nothing here is checked. Pick one idea, keep it small, and run it after every few lines, as you have
-done all along.
+**One way to write `show_report.py`.** Look here after your own try. Yours may look different and be just as good.
 
-- **Your own month.** Write down what you spend for a week in a CSV file with the same three columns, and run your
-  report on it. Real data finds the mistakes that made-up data does not.
-- **A report for people.** A dictionary is good for programs and hard to read for people. Write `show_report.py`: it
-  prints the total with `format_price` (chapter 3), then one line for each category, the biggest first (chapters 11
-  and 12), and at the end the lines of the file to repair.
-- **A command.** Give `show_report.py` a `main()` with `argparse` (chapter 19), so that
-  `python3 show_report.py expenses.csv --top 3` works, and a missing file gives one friendly line.
-- **Your own tests.** Write `test_report.py` (chapter 18). Start with `five.csv`, because the contract tells you every
-  answer. Then add the cases that worried you most.
-- **A Pocket that remembers.** The `Pocket` of chapter 16 forgets everything when the program ends. Give it a method
-  that saves its expenses to a file, CSV or JSON, and one that reads them back (chapter 15).
-- **Less typing.** Copy a few payment messages from your phone into a text file, and let a pattern find the amounts and the
-  dates (chapter 17).
+```python
+# The month on one page: python3 show_report.py expenses.csv
+import argparse
+import sys
+
+from report import monthly_report
+
+
+def format_price(amount):
+    return f"₹{amount:,.2f}"
+
+
+def bar(amount, biggest):
+    """20 blocks for the biggest amount, fewer for the others."""
+    if amount <= 0:
+        return ""
+    return "█" * round(20 * amount / biggest)
+
+
+def page(report):
+    """The page as a list of lines."""
+    if report["count"] == 0:
+        lines = ["No payments in this file."]
+    else:
+        lines = [f"Total: {format_price(report['total'])} in {report['count']} payments", ""]
+        ranking = sorted(report["per_category"].items(), key=lambda pair: (-pair[1], pair[0]))
+        biggest = ranking[0][1]
+        for category, amount in ranking:
+            lines.append(f"{category:<10} {format_price(amount):>12}  {bar(amount, biggest)}")
+    if report["bad_lines"]:
+        numbers = ", ".join([str(number) for number in report["bad_lines"]])
+        lines.append("")
+        lines.append(f"Not counted, please repair these lines: {numbers}")
+    return lines
+
+
+def main():
+    parser = argparse.ArgumentParser(description="The month on one page")
+    parser.add_argument("path", help="the CSV file with the expenses")
+    args = parser.parse_args()
+    try:
+        report = monthly_report(args.path)
+    except FileNotFoundError:
+        print(f"File not found: {args.path}", file=sys.stderr)
+        sys.exit(1)
+    for line in page(report):
+        print(line)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+- **`page` gives back a list of lines, and only `main` prints.** So a test can hand `page` a small dictionary, and count the
+  blocks with `lines[2].count("█")`.
+- **`page` knows the contract of `monthly_report`, and nothing about files.** `monthly_report` stayed as it was. If your payments
+  come from somewhere else one day, the page stays as it is, too.
+- **`bar` asks first whether the amount is above zero.** We left that question out to see what happens: in `refunds.csv`, food got
+  50 blocks. Minus divided by minus is plus, so the biggest refund drew the longest bar.
+- **`format_price` stands here once more**, with its two lines. A copy of chapter 17's `money.py` in this folder and an `import`
+  are just as right, and better as soon as a second program wants it.
+- **The columns have fixed widths**, 10 and 12. A longer name pushes its own line to the right. `max(len(name) for name in
+  report["per_category"])` finds the longest one, and with that number in `width`, `{category:<{width}}` fits every name.
+
+**More ideas for Pocket.** Pick one, keep it small, and run it after every few lines, as you have done all along.
+
+- **Your own month.** Write down what you spend for a week, in a CSV file with the same three columns, and print your page of it.
+  Real data finds the mistakes that made-up data does not.
+- **Only the top.** Give the page an option `--top 3`, as in chapter 19.
+- **A Pocket that remembers.** The `Pocket` of chapter 16 forgets everything when the program ends. Give it a method that saves
+  its expenses to a file, and one that reads them back (chapter 15).
+- **Less typing.** Copy a few payment messages from your phone into a text file, and let a pattern find the amounts and the dates
+  (chapter 17).
 
 **Where people go next.** You can now write real Python programs: read data, clean it, analyse it, test it and run it as a
 tool. From here, there are many roads:

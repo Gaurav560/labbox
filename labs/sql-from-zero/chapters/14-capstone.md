@@ -280,6 +280,60 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=try title="On your own: the emptiest day of the week"}
+The meeting went well. But one investor asked a question that nobody could answer: **on which day of the week are your buses
+emptiest?** On that day, Safar wants to sell cheaper tickets. Somebody has counted in a hurry, and says Tuesday, with only 1,306
+bookings. But November had five Sundays and five Mondays, and not all buses have the same size.
+
+So the founders need a third page: one row for each day of the week, the emptiest first. This time there is no Check and no TODO.
+The file is new, `14-capstone/weekdays.sql`, and the plan is yours.
+
+| Column | Meaning |
+|---|---|
+| `weekday` | the day on which the trips left: `Mon`, `Tue` and so on |
+| `trips` | the trips that left on this day of the week in November, also those without a single passenger |
+| `seats` | all the seats on their buses |
+| `sold` | the seats with a confirmed booking |
+| `full_percent` | how many percent of the seats were sold, with one decimal |
+
+```bash
+cd /workspace/14-capstone && psql -f weekdays.sql
+```
+
+Sunday is the day with the most bookings. This is its row:
+
+```text
+ weekday | trips | seats | sold | full_percent
+---------+-------+-------+------+--------------
+ Sun     |    80 |  2950 | 1832 |         62.1
+```
+
+The other six are for you to find. You can check them without us, because you know what the seven days must add up to: 480 trips,
+as in your route report, and 10,464 sold seats (chapter 6, with the original data). All the seats together are 17,700. A wrong
+number says where to look:
+
+| You see | Look here |
+|---|---|
+| 324 trips in all | the trips without a passenger are missing (chapter 5) |
+| hundreds of thousands of seats | every trip stands there once for each of its bookings (chapter 6) |
+| 12,005 sold seats | the cancelled ones are among them (chapter 2) |
+| 10,620 sold seats | every empty trip was counted as one sold seat (chapter 7) |
+| 0 percent everywhere | a whole number was divided by a whole number (chapter 3) |
+
+And next month? December has a single trip so far, your own number 481 from chapter 10, and nobody has booked it. (If you have
+put the original data back, run your `add_trip.sql` once more.) With December in your file, the page must say:
+
+```text
+ weekday | trips | seats | sold | full_percent
+---------+-------+-------+------+--------------
+ Tue     |     1 |    30 |    0 |          0.0
+(1 row)
+```
+
+Take as long as you like, tomorrow too. One way to do it, and the name of the day, are further down, in "Go deeper: where to go
+from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Next month one route runs its trips but sells no seat. Your report then shows 15 routes instead of 16. What is the most
@@ -309,7 +363,53 @@ second rule makes that order the same every time, but not fairer.
 :::
 
 :::step{type=deep-dive title="Go deeper: where to go from here"}
-You can now read, change, protect, design and speed up a real relational database. A few directions for later:
+**One way to find the emptiest day.** Look here after your own try. Yours may look different and be just as good.
+
+```sql
+-- How full were November's buses on each day of the week? The emptiest day first.
+WITH trip_sales AS (
+  SELECT t.id, to_char(t.departs_at, 'Dy') AS weekday, bu.seats, COUNT(b.id) AS sold
+  FROM trips t
+  JOIN buses bu ON bu.id = t.bus_id
+  LEFT JOIN bookings b ON b.trip_id = t.id AND b.status = 'confirmed'
+  WHERE t.departs_at >= '2026-11-01' AND t.departs_at < '2026-12-01'
+  GROUP BY t.id, bu.seats
+)
+SELECT weekday, COUNT(*) AS trips, SUM(seats) AS seats, SUM(sold) AS sold,
+       round(100.0 * SUM(sold) / SUM(seats), 1) AS full_percent
+FROM trip_sales
+GROUP BY weekday
+ORDER BY full_percent, weekday;
+```
+
+```text
+ weekday | trips | seats | sold | full_percent
+---------+-------+-------+------+--------------
+ Mon     |    80 |  2950 | 1570 |         53.2
+ Tue     |    64 |  2360 | 1306 |         55.3
+ Wed     |    64 |  2360 | 1376 |         58.3
+ Fri     |    64 |  2360 | 1398 |         59.2
+ Thu     |    64 |  2360 | 1429 |         60.6
+ Sun     |    80 |  2950 | 1832 |         62.1
+ Sat     |    64 |  2360 | 1553 |         65.8
+(7 rows)
+```
+
+It is Monday, and not Tuesday. The hurried count could not see it: Monday has 1,570 bookings, more than any other day but Sunday. But
+of the 80 buses that left on the five Mondays, 29 drove without a single passenger.
+
+- **One row per what?** The answer is there twice. The step `trip_sales` has one row for each trip, the main query one for each
+  weekday. Once every trip is a single row, nothing can multiply any more, and the second half only adds up.
+- **The empty trips stay.** That is the work of the `LEFT JOIN`, of the status in the `ON`, and of `COUNT(b.id)`, the three
+  decisions of chapter 7. With a plain `JOIN` the page says Tuesday again, with 85.9 percent against Monday's 86.3 (we tried it).
+- **The percentage comes from the two sums.** The average of the trips' own percentages is 55.0 for Monday. There, a bus with 30
+  seats weighs as much as one with 45.
+- **The month stands in one place only.** For December you change two dates, and there is no third one to forget.
+- **Two steps side by side are just as right:** one for the trips and seats of each weekday, one for its sold seats, joined as in
+  your route report. Our way pays off with the investor's next question: what were the empty seats worth? With `t.fare_paise` in
+  the step, that is one more column, `round(SUM((seats - sold) * fare_paise) / 100)`. For the Mondays, it says Rs 10.9 lakh.
+
+**Where people go next.** You can now read, change, protect, design and speed up a real relational database. A few directions for later:
 
 **Postgres features worth knowing.** JSON columns (`jsonb`) for flexible data with indexes; full-text search; arrays;
 `generate_series` for calendars (Safar's own data was made with it); extensions such as PostGIS for maps.

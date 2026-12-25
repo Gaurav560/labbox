@@ -265,6 +265,73 @@ is a day, without a time and without a place, and `"2026-02-30"` is refused with
 will still use `Date` for years.
 :::
 
+:::step{type=try title="On your own: the longest streak" file="19-capstone/listening.csv" line="2-19"}
+The first reports are out, and Mixtape's listeners have a new wish: a **streak**. How many days in a row did I listen, at my
+best? A day counts when it has 30 minutes or more. The report cannot tell them, because it never looks at the dates. So Mixtape
+needs one more program:
+
+```bash
+cd /workspace/19-capstone && node streak.js listening.csv
+```
+
+```text
+9 days in a row, from 1 Nov 2026 to 9 Nov 2026
+```
+
+This time there is no Check and no TODO. The new file, `19-capstone/streak.js`, is yours from its first line. Where it gets the
+rows, which functions it has and how it writes the dates is for you to decide. Only the answers are fixed:
+
+| Situation | The answer |
+|---|---|
+| several lines for one day | their minutes belong together. Exactly 30 is enough, even as 5.1 + 11.2 + 13.7 |
+| a broken line | it does not count, just as in your report |
+| lines that are not in order | the same answer as for lines in order |
+| 30 November, then 1 December | these are days in a row |
+| two streaks of the same length | the first of them |
+| no day with 30 minutes | `No streak yet`, and no error |
+
+This makes an empty month, and a small file with three of these cases in it. (Everything before the word `END` goes into the
+file.)
+
+```bash run
+cd /workspace/19-capstone && head -1 listening.csv > empty.csv && cat > small.csv <<'END'
+date,category,minutes
+2026-12-02,songs,40
+2026-11-30,songs,20
+2026-12-01,podcasts,5.1
+2026-12-01,songs,11.2
+2026-12-01,radio,13.7
+2026-11-30,radio,15
+2026-12-05,songs,90
+END
+```
+
+```bash
+node streak.js small.csv; node streak.js empty.csv
+```
+
+```text
+3 days in a row, from 30 Nov 2026 to 2 Dec 2026
+No streak yet
+```
+
+Do you get another number for November? Then the number tells you what is still missing:
+
+| Your number | Look here |
+|---|---|
+| 30 | every day counts, the short ones too |
+| 11 | line 19 counts, although it has no category |
+| 8 | you count the steps from one day to the next. Nine days have only eight steps between them |
+| 7 | each line stands alone, but the minutes of one day belong together |
+| 1 | two Dates are compared with `===`. Each one is an object of its own, like the arrays in chapter 12, so they are never equal |
+
+Chapters 3, 8, 10, 11 and 17 hold pieces that fit, and `days.js` has the dates. If you change `report.js` on the way, press
+**Check** at the end: the report must still be right. And if you like, turn `small.csv` into a test (chapter 18). Take as long
+as you want, tomorrow as well.
+
+One way to do it is further down, in "Go deeper: another file, and where JavaScript goes from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 `lines.forEach((line, i) => ...)`: a blank line sits at index 2. What line number is the row at index 3?
@@ -392,6 +459,73 @@ once. Both tools can work while you type: in VS Code, install the extensions **P
 :::
 
 :::step{type=deep-dive title="Go deeper: another file, and where JavaScript goes from here"}
+**One way to write `streak.js`.** Look here after your own try. Yours may look different and be just as good.
+
+```js
+// The longest streak: node streak.js listening.csv
+const { readRows } = require("./report.js");
+
+const ENOUGH = 30; // minutes a day
+const ONE_DAY = 24 * 60 * 60 * 1000; // in milliseconds
+
+// The days that count, the earliest first: ["2026-11-01", "2026-11-02", ...]
+function goodDays(rows) {
+  const minutes = {};
+  for (const row of rows.filter((r) => r.good)) {
+    minutes[row.date] = (minutes[row.date] ?? 0) + row.minutes;
+  }
+  return Object.keys(minutes)
+    .filter((day) => Math.round(minutes[day] * 100) / 100 >= ENOUGH)
+    .sort();
+}
+
+// The longest row of days: { length, first, last }
+function longestStreak(rows) {
+  let best = { length: 0 };
+  let current = { length: 0 };
+  for (const day of goodDays(rows)) {
+    if (current.length > 0 && new Date(day) - new Date(current.last) === ONE_DAY) {
+      current = { ...current, length: current.length + 1, last: day };
+    } else {
+      current = { length: 1, first: day, last: day };
+    }
+    if (current.length > best.length) {
+      best = current;
+    }
+  }
+  return best;
+}
+
+if (require.main === module) {
+  const { length, first, last } = longestStreak(readRows(process.argv[2] ?? "listening.csv"));
+  if (length === 0) {
+    console.log("No streak yet");
+  } else {
+    const forPeople = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
+    const show = (day) => forPeople.format(new Date(day));
+    console.log(`${length} ${length === 1 ? "day" : "days"} in a row, from ${show(first)} to ${show(last)}`);
+  }
+}
+
+module.exports = { longestStreak };
+```
+
+- **The rows come from `report.js`.** Ours has a function `readRows(path)`, which gives back one object for every row:
+  `{ lineNumber, date, category, minutes, good }`. Both tasks use it, and for the streak we only added its name to
+  `module.exports`. So a single place decides what a broken line is, and the report and the streak can never disagree. If yours
+  reads the file in the middle of `monthlyReport`, give that part a function of its own first, and let **Check** tell you whether
+  the report is still right.
+- **First the days, then the streak.** `goodDays` makes a short list of days, in order. After that, `longestStreak` only has to
+  ask whether a day follows the one before it.
+- **Texts are sorted, Dates are subtracted.** `sort()` compares texts (chapter 8), and here that is right, because every date has
+  the same length and begins with the year. For the distance between two days it takes real Dates.
+- **The rounding saves a day.** 5.1 + 11.2 + 13.7 is `29.999999999999996` in JavaScript (chapter 3). Without `Math.round`, the
+  listener loses 1 December, and `small.csv` gives `1 day in a row`.
+- **`longestStreak` prints nothing.** So a test can ask it: `assert.equal(longestStreak(readRows("small.csv")).length, 3)`.
+
+Now look at 10 November once more. The listener had 29.6 minutes on that day, and line 19, the broken one, belongs to it. With its
+30 minutes the streak would be 11 days long. That is why a good report names its broken lines: somebody may want to repair them.
+
 **The same report for another file.** Nothing in your two functions knows about music. Each row needs a date, a
 category and a number, whatever they are about. `expenses.csv`, in the same folder, is a month of a small company's
 spending, in rupees. `report.js` takes the name of a file as its first word (chapter 17's `process.argv`), so try it:
@@ -413,13 +547,12 @@ bad lines [16,24,32]
 
 A new file, a new subject, new broken lines, and not one line of code changed. That is what a good function gives you.
 
-**Three more jobs, if you want practice.** Nothing checks them, and you know everything they need:
+**Three more jobs, if you want practice.** You know everything they need:
 
 - Print the category with the most minutes first (chapter 11's `sort`, on the list that `Object.entries` gives).
 - `node report.js missing.csv` ends in a long stack trace. Give it chapter 17's friendly message and exit code.
-- Put the five lines of "Guess first" into a small file and write `report.test.js` for it (chapter 18). To compare what
-  two arrays hold, use `assert.deepEqual(report.badLines, [3, 4])`: `assert.equal` would compare their addresses
-  (chapter 12), and fail.
+- Put the five lines of "Guess first" into a small file and write `report.test.js` for it (chapter 18). To compare what two
+  arrays hold, use `assert.deepEqual(report.badLines, [3, 4])`.
 
 **What comes next.** You now know the JavaScript that real code is made of. The natural next steps:
 
