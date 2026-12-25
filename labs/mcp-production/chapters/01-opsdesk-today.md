@@ -218,6 +218,8 @@ That is the safe way to lose a tool, but it leaves a trap: about 70 lines that l
 can never run. The next person to read `IncidentTools` will think Opsdesk can roll back. Dead code like this belongs in the
 version history, not in the file. Chapters 2 and 3 of this course build the rollback again, the 2026 way: a draft in a
 handle, and a confirmation that travels in the requests themselves.
+(Did you write a `ModernRollback.java` at the end of chapter 12 of the course before? It was the short way. Here you build the
+long one from the ground up, so this Opsdesk comes without that file.)
 
 `RollbackConfirmation.java` (the record behind the confirmation form) is used only by this method, so it goes too.
 
