@@ -309,8 +309,9 @@ Customer 42 needs two keys that a cluster will always place together. Store them
 1. A **cart**, as a hash, with `rice` set to `2`. Its name must end in `:cart`.
 2. A **wishlist**, as a set, containing `mangoes`. Its name must end in `:wishlist`.
 
-Both names must contain `customer:42` (a brace in between is fine), and they must land in the **same slot**. Test your names
-with the small Python program from two steps ago before you use them. Press **Check**.
+Both names must contain `customer:42` (a brace in between is fine), and they must land in the **same slot**. The part inside the
+braces must say which customer it is: one tag for all customers would put them all on one server. Test your names with the small
+Python program from two steps ago before you use them. Press **Check**.
 
 If you first made `customer:42:cart` and `customer:42:wishlist` with plain names, you do not need to delete them: Check
 looks for a pair that shares a slot.

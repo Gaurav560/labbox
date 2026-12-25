@@ -1,0 +1,27 @@
+{
+ "lab": "rate-limiter",
+ "tasks": [
+  {
+   "chapter": "01-shared-limit",
+   "task": "per_key_limit",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Wrong but accepted: the dict in memory with LIMIT = 5 on each of the two copies (passed five times out of five, without Redis); counters with other names (rate:..., second before key, a hash), which then failed the next task with the words 'first make per_key_limit pass'; _counts still filled beside Redis. The gauge of p95 no longer says 'not yet' beside a passed task on a busy computer. Each right answer pressed five times."
+  },
+  {
+   "chapter": "01-shared-limit",
+   "task": "keys_expire",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Wrong but accepted: lifetimes of 10 and 60 seconds (the task says 2). Each right answer pressed five times."
+  }
+ ]
+}

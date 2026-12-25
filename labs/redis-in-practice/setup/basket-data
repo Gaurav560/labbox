@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""basket-data <chapter>: puts a chapter's data into the lab's Redis again, as it was on your first visit.
+"""basket-data <chapter>: puts a chapter's data into the lab's Redis again, as the chapter begins.
 
     basket-data 13
 
@@ -122,6 +122,7 @@ def chapter_14():
     drop_cached_pages()
     r.unlink("debug:log")
     wait_until_freed()
+    r.config_resetstat()  # before the filling: it frees the statistics kept for each command, enough to end the incident
     with room():
         for customer in (41, 42, 43, 44, 45):
             r.hset(f"cart:{customer}", mapping={"rice": 2, "dal": 1})
@@ -137,7 +138,6 @@ def chapter_14():
         time.sleep(0.5)  # what the loading itself needed is given back
         if over() > 500_000:
             break
-    r.config_resetstat()
 
 
 def chapter_15():
@@ -189,7 +189,7 @@ def main():
         CHAPTERS[number]()
     except redis.RedisError as e:
         sys.exit(f"That did not work: {e}")
-    print(f"Chapter {number}'s data is in Redis again, as on your first visit. Your files were not touched.")
+    print(f"Chapter {number}'s data is in Redis again, as the chapter begins. Other keys you stored are still there, and your files were not touched.")
 
 
 if __name__ == "__main__":

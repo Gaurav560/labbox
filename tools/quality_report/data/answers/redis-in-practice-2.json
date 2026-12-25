@@ -1,0 +1,225 @@
+{
+ "lab": "redis-in-practice",
+ "tasks": [
+  {
+   "chapter": "01-what-redis-is",
+   "task": "first_keys",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: Shop:Name and shop.name ('There is no key named shop:name yet') now name the key that is there; quotes or a line break that were stored too are named."
+  },
+  {
+   "chapter": "01-what-redis-is",
+   "task": "cups_counter",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: 132 eggs (INCRBY for DECRBY), a list under orders:today (it showed 'Got None'), order:today."
+  },
+  {
+   "chapter": "01-what-redis-is",
+   "task": "clean_up",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Commas between the names in DEL are recognised by what is left."
+  },
+  {
+   "chapter": "02-expiring-keys",
+   "task": "otp_expiry",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: a mistyped number or one with +91 ('it was never stored, or its time is over') now names the key that is there; a hash said 'Got None'."
+  },
+  {
+   "chapter": "02-expiring-keys",
+   "task": "session_ttl",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly, the messages lead to the cause (only the grammar of '1 seconds' was repaired)."
+  },
+  {
+   "chapter": "02-expiring-keys",
+   "task": "keep_forever",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "Nothing accepted or refused wrongly, the messages lead to the cause."
+  },
+  {
+   "chapter": "04-sets-and-sorted-sets",
+   "task": "unique_visitors",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: all names in one pair of quotes ('asha ravi asha meera ravi does not belong in it'), visitor:today."
+  },
+  {
+   "chapter": "04-sets-and-sorted-sets",
+   "task": "common_customers",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: SINTER, which only shows the names ('There is no customers:both set yet'), ZINTERSTORE, customer:both."
+  },
+  {
+   "chapter": "04-sets-and-sorted-sets",
+   "task": "top_sellers",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: the five packets given to the mangoes, or to a new member daal, got only 'dal still has 45'; sale:today."
+  },
+  {
+   "chapter": "cache-savings",
+   "task": "hit_counter",
+   "right_tried": 7,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "Right but refused: counting in a FastAPI background task (Check read the counters too early), and a price that the learner had changed with PUT before (Check wanted 40). Wrong but accepted: GET, plus one, SET; numbers from Python variables; counters with a lifetime of a minute."
+  },
+  {
+   "chapter": "cache-savings",
+   "task": "savings_report",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "Wrong but accepted: hits as 9.0 (the table asks for an int); with no reads an answer that holds only hit_rate."
+  },
+  {
+   "chapter": "stampede",
+   "task": "stampede_lock",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "Wrong but accepted: SETNX and EXPIRE as two commands; 503, null or no end when the price never appears (point 3 of the task was never tried); one sleep of five seconds; the lock taken for hits too. Each right answer pressed five times."
+  },
+  {
+   "chapter": "stampede",
+   "task": "jitter_ttl",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Wrong but accepted: a random lifetime in only one of two places; randint(45, 61) in most presses (six numbers are often right by luck, so the limits are read in app.py as well)."
+  },
+  {
+   "chapter": "07-atomic-operations",
+   "task": "otp_limit",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Wrong but accepted: a minute that starts only when the limit is passed, or with the third code. Misleading: a check for exactly 4 was called a read before the count. Each right answer pressed five times."
+  },
+  {
+   "chapter": "07-atomic-operations",
+   "task": "redeem_points",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Misleading: a balance changed by a refused redemption was called a comparison of texts; most other slips got only the two numbers. Each right answer pressed five times."
+  },
+  {
+   "chapter": "09-streams",
+   "task": "orders_stream",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Wrong but accepted: IDs chosen by hand (the task says that Redis chooses), a third field. Misleading: all three orders in one XADD ('Entry 1 says o3 mangoes')."
+  },
+  {
+   "chapter": "09-streams",
+   "task": "kitchen_group",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Wrong but accepted: a stream with only two orders. Misleading: XDEL in place of XACK ('Now acknowledge the first one'), NOACK, a group on another stream."
+  },
+  {
+   "chapter": "09-streams",
+   "task": "reclaim_stuck",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Wrong but accepted: XACK of payments that worker-2 never got (XREADGROUP answered nothing, or XAUTOCLAIM with too long an idle time). One stays: a worker-2 that claims one payment and acknowledges both leaves nothing behind that Check could see; the message only says what is sure."
+  },
+  {
+   "chapter": "10-memory-and-eviction",
+   "task": "find_big_key",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Wrong but accepted: RENAME (the memory stays full). The success message said that nothing else was touched, which Check cannot know. The lesson, the Check message and the chapter's setup follow the new basket-data (one command is enough)."
+  },
+  {
+   "chapter": "10-memory-and-eviction",
+   "task": "eviction_policy",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. SET in place of CONFIG SET now gets its own word."
+  }
+ ]
+}

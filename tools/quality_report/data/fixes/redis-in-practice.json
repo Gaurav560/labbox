@@ -718,6 +718,251 @@
    "was": "on a busy computer the first curl came before the app was ready: ten times 'Failed to connect', and counters of 0",
    "now": "the lesson names the line to wait for, Application startup complete",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py fresh_snapshot (chapter 11-persistence)",
+   "was": "every schedule that was not empty passed: only 3600 1, the numbers of each pair turned round, 60 1000 for 60 10000, minutes for seconds, the old 900 1 300 10 60 10000",
+   "now": "Check compares the three pairs that the task names, in any order, and says which one is missing and what a wrong pair means",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py fresh_snapshot",
+   "was": "a BGSAVE that Redis refused with an error (the lesson says that this can happen) counted as a snapshot",
+   "now": "refused calls do not count; the message says that Redis was still writing the log, and to send BGSAVE again",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py safe_unlock (08-distributed-locks)",
+   "was": "the answers of the endpoint were never read: always true, 1 and 0, and a 403 passed; so did a script that only compares with DEL after it, GETDEL and put back, and GET then DEL in book()",
+   "now": "Check reads the answer for a stranger, for the owner and for a lock that is gone, and looks at every command that touches the lock, in release_lock() and in book()",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py book_once; 11-locks.md",
+   "was": "a release on 409 and at the end, but not after an error, passed, although the task says 'in every case, also when something goes wrong in between'",
+   "now": "Check lets one booking fail in the middle (Redis refuses writes for a moment, as when it is full; the limits are put back at once) and looks for the lock. The lesson and the message say that the error in the app's terminal comes from there",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py book_once; 11-locks.md",
+   "was": "SETNX and then EXPIRE, a removed rider check, and a booking with a lifetime of its own passed",
+   "now": "each is refused with its reason; the lesson names SETNX and EXPIRE",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py price_cache; 07-caching.md (06-caching-for-real)",
+   "was": "px=60 (60 milliseconds), a lifetime of 6 seconds, a dict in Python with Redis only written, and a new lifetime at every hit (GETEX, EXPIRE) passed",
+   "now": "the lifetime has to be 60 seconds after the first call; Check plants another price under the key to see whether a hit comes from Redis, and looks whether the lifetime runs on; the lesson names the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py price_cache, price_invalidate",
+   "was": "whether the catalogue was asked again was judged by the clock (0.7 s)",
+   "now": "judged by the catalogue's own counter in Redis: a stall of the computer can no longer refuse a right answer",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py price_invalidate",
+   "was": "FLUSHDB and FLUSHALL, set(..., keepttl=True) without a copy, and a new price written only into the cache (after 60 seconds the old one is back) passed",
+   "now": "refused, each with what it does",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py slowlog_config (performance)",
+   "was": "1000 passed as 10 ms, also when the two numbers had changed places",
+   "now": "the threshold has to be the 10 ms of title, task and example",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py scan_not_keys; 17-capstone.md (13-production-capstone)",
+   "was": "a script with the whole SCAN walk inside, scan_iter without count (2,867 steps of 10 keys), session* for session:*, and a number counted once and kept in Python passed",
+   "now": "all refused with the reason; the lesson names the missing count with its real number",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py scan_not_keys, unlink_culprit",
+   "was": "after the lesson's own last step (session:s1 gets 30 minutes) a second press refused right answers: 'Redis holds only 29,999 sessions', 'The 30,000 sessions are gone too. Did you run FLUSHALL?'",
+   "now": "one expired session no longer counts as a lost data set",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py unlink_culprit",
+   "was": "RENAME passed as a removal; EXPIRE with lazyfree-lazy-expire yes (named in the lesson) was refused, and so was UNLINK next to a DEL of another key that took over 1 ms",
+   "now": "a big hash under another name is found; the setting is read; a slow DEL counts only without an UNLINK",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py replica_sync (12-scaling)",
+   "was": "REPLICAOF with the main server's address in place of its name was refused, although the copy worked",
+   "now": "accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py hash_tags; 16-replication-and-clusters.md",
+   "was": "one tag for all customers was refused for a reason that the task did not give; braces round the whole name got 'There is no cart, its name ends in :cart'",
+   "now": "the task gives the reason; Check says which text decides the slot of each name",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py bulk_import, profile_api (05-redis-from-python)",
+   "was": "'does not hold the 2000 rows. Expected 2000 fields, Got 2000 fields' for turned field names; 'A pipeline sends nothing until you execute it' for one key per row; 'answered 404, although customer N exists' for a wrong key",
+   "now": "the whole hash is compared with the learner's own data/sales.csv and the first difference is named; the key that the app asked for is named, also a forgotten f",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py menu_hash, customer_profile, order_queue; 04-hashes-and-lists.md (03-hashes-and-lists)",
+   "was": "a fourth price was refused although the task did not say 'only three'; orders 9 got the advice to overwrite it with HSET, against the task's own words; commas gave 'rice is 60,, and it should be 60'",
+   "now": "the task says it; HINCRBY is explained; commas, colons, other key names and an emptied list have their own sentences. An 8 that was typed by hand cannot be told apart after a restart: Check says a word about HINCRBY, and does not refuse",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py measure_latency, measure_redis; 01-why-redis.md (why-redis)",
+   "was": "nan, and 100000 for both rates (the -n number) passed; a list or a hash gave Redis's bare WRONGTYPE",
+   "now": "refused with the reason. The max of the line, and GET and SET in each other's place, cannot be told from a busy moment: Check names them in its message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py aof_on, slow_key_found, slowlog_config",
+   "was": "SET in place of CONFIG SET, quotes copied from redis-cli, two answers in each other's place, the small server on port 7000: only a general message",
+   "now": "each has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, last hints of order_queue and scan_not_keys",
+   "was": "each held the whole command or call of the solution",
+   "now": "they name the parts",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py ten_reads (chapter cache-savings)",
+   "was": "wanted the price 40, so a learner who had tried PUT /price/onions before was refused with a right answer; and it read the counters at once, so a count in a FastAPI background task was refused in most presses (8 hits for 9)",
+   "now": "any price will do, as long as all ten reads agree; Check waits up to a second for the last count",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py hit_counter",
+   "was": "accepted GET, plus one, SET (it loses counts when two customers come together, chapter 2's race), numbers that live in Python variables and are only copied to Redis, and counters with a lifetime of a minute",
+   "now": "Check sees the commands, and says for each what goes wrong and what INCR does instead; the task text gives the reason for INCR in half a sentence",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py savings_report",
+   "was": "accepted hits as 9.0 (the table asks for an int), and with no reads an answer that held only hit_rate",
+   "now": "ints are ints, and all five fields must be there in every answer",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py hit_counter, savings_report: messages",
+   "was": "'/price/onions answered 200 {\"price\":41}' when INCR got the key of the price; 'With no reads, /savings must answer 0, not an error' to an answer of 1 or null; only the two numbers for a missing line, a wrong name, a forgotten store",
+   "now": "each of these slips is named, and so are hits / misses, //, percent, swapped prices, json.dumps and the raise that is still there",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py stampede_lock",
+   "was": "never tried point 3 of the task ('If it never appears, ask the catalogue yourself'): 503, null and a loop without an end passed. So did SETNX and EXPIRE as two commands, one sleep of five seconds, and a lock that is taken for every hit",
+   "now": "Check takes a lock by hand like a winner that crashed and asks for that price, looks at the time the last customer waited, and reads one cached price once more. It needs about ten seconds now, and the lesson says so; the task text says that one command takes the lock and gives it its lifetime",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py stampede_lock: messages",
+   "was": "'30 requests at once made 30 calls' and nothing else, for nine different slips",
+   "now": "the slip is named: compared with \"OK\", turned round, no if, no second look, no pause, too few looks, the price deleted in place of the lock, px for ex, another name for the lock",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py jitter_ttl",
+   "was": "accepted a random lifetime in only one of the two places that store a price, and randint(45, 61) in most presses (six numbers are often right by luck); px=45 to 60 was called 'stored without a lifetime' or '0 seconds left'",
+   "now": "Check also reads the plain numbers in app.py (nothing is run, what is unclear counts as fine) and names the line",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py otp_limit",
+   "was": "accepted a minute that begins when the limit is passed, or with the third code: then the count of a phone that asks seldom never ends",
+   "now": "the count must have an end from the first code on, as the task says; a fifth code is tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py otp_limit: messages",
+   "was": "a test for exactly 4 was told 'your app reads the count first and adds to it in a second step'; a count that the app deletes after the 429 was 'missing'; nothing but the four numbers for 403, for two INCR and for PEXPIRE 60",
+   "now": "each is named, and with another key name the name that the app used",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py redeem_points: messages",
+   "was": "a refused redemption that sets the balance to 0 was told to compare numbers and not texts; an answer of the script that Python did not understand, a returned HTTPException, coins taken off beside the script, MULTI without WATCH got only two numbers",
+   "now": "each is named",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py orders_stream",
+   "was": "accepted IDs chosen by hand (1-1, 1-2, 1-3, although the task lets Redis choose) and a third field; all three orders in one XADD got 'Entry 1 says o3 mangoes, and it should say o1 rice'",
+   "now": "both are refused with the reason, and one XADD for all is recognised",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py kitchen_group",
+   "was": "accepted a stream that held only two of the three orders; XDEL in place of XACK got 'Now acknowledge the first one', three packers got 'small letters, no space'",
+   "now": "the three orders must be there; XDEL, the wrong consumer, another group, a group on another stream and a wrong acknowledgement are named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py reclaim_stuck",
+   "was": "accepted an XACK of payments that worker-2 never got: XREADGROUP had answered nothing, or XAUTOCLAIM with too long an idle time",
+   "now": "Redis knows whether a consumer ever got an entry: worker-2 must have got one",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py find_big_key",
+   "was": "accepted RENAME, which leaves the memory full; and said 'nothing else was touched' to a learner who had deleted all cached pages too",
+   "now": "the renamed list is found; the message says what Check has seen: the five carts are still there",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/14-memory-and-eviction.md, lab.yaml (setup of 10-memory-and-eviction)",
+   "was": "the lesson asked for two commands to bring the incident back (CONFIG RESETSTAT, then basket-data 14), and the chapter's setup did the same",
+   "now": "basket-data 14 does both now, so one command in the lesson and the plain setup script, as in the other chapters. Tried with 93 kinds of commands in the statistics: the incident came back 5 times of 5 with the setup, and 3 of 3 with basket-data 14 alone",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py first_keys, cups_counter, clean_up, otp_expiry, session_ttl, unique_visitors, common_customers, top_sellers, eviction_policy: messages",
+   "was": "'There is no key named ...' to a learner who had made it under a name one letter away; 'Got None' for a key of another type; all names in one pair of quotes; SINTER, which only shows; five packets given to another member; SET for CONFIG SET",
+   "now": "the key that is there, the type, the quotes, and the member that got the packets are named",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -764,6 +1009,16 @@
    "round": 2,
    "what": "Not taught, or only in part (see coverage_after/redis-in-practice.json).",
    "why": "At most two of the five compared courses teach them. They need a task, a worker or two more services."
+  },
+  {
+   "where": "tests/check.py customer_profile, measure_latency, measure_redis",
+   "what": "orders 8 typed by hand; the max for the avg; the two rates in each other's place",
+   "why": "the state is the same as after a right answer (after a restart Redis has no statistics; a busy computer prints such numbers): refusing them would refuse right answers by luck. Each gets a sentence in the pass message"
+  },
+  {
+   "where": "tests/check.py reclaim_stuck",
+   "what": "a worker-2 that claims one payment and acknowledges both passes",
+   "why": "after XACK, Redis keeps nothing about who held an entry: it looks like a right answer. The pass message only says what is sure"
   }
  ],
  "report_was_wrong": [
@@ -862,5 +1117,17 @@
    "cmds": "64 commands; to look at 0; lost folder 0; shown output lines matched 125/136 = 92%. The rest: times, random numbers, counts of a Redis that has seen the chapters before, and twice a curl that came before the app was ready on this very busy computer. In this run the incident of chapter 14 was there after all the other chapters (64.52 MB, 36,534 keys, OOM); two earlier runs of the same kind ended at 63.51 MB (no incident) and 0.2 MB over the limit",
    "answers_tried_by_hand": "Against the final checks: the lab's solution, my own answers from part 1, clearly different right answers, and the typical wrong ones. otp_limit: 7 right (INCR and EXPIRE when the count is 1; INCR and EXPIRE NX in MULTI; SET 0 NX EX and INCR; INCREX; a Lua script; WATCH with another attempt; async routes with redis.asyncio) and one with a quick GET before the INCR; wrong: GET then INCR (six runs, 20 of 20 each), GET then SET, EXPIRE every time. redeem_points: 4 right (script with DECRBY, script that answers a table, INCREX with a lower border, WATCH); wrong: no tonumber, comparing with 0, 100 written into the script, DECRBY and INCRBY back. stampede_lock: 4 right, 2 wrong (the lock deleted too early, never deleted). savings_report: 3 right, 6 wrong. kitchen_group: 9 states of the group. Chapters 2, 3 and 5: two right and two or more wrong answers. The other wrong answers of part 1 are refused by code that did not change. The incident of chapter 14: 4 of 4 with the new setup line after fifty kinds of commands, 0 of 6 without it"
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ redis-in-practice, 1 of 1 labs valid",
+  "test_lab": "✓ redis-in-practice: starter fails every task, solution passes every task (9 chapters: 0/19 with the starter, 19/19 with the solution)",
+  "cmds": "67 commands (the 6 chapters whose lesson changed); to look at 0; lost folder 0; shown output lines matched 158/184 = 86%. The rest: times, benchmark numbers, addresses and counters on a busy computer",
+  "answers_tried_by_hand": "166 right and 316 wrong answers for 19 tasks. Before the repairs 5 right ones were refused and 37 wrong ones accepted; now every right one passes and every wrong one is refused, except three that look the same as a right answer (see not_fixed). Answers with races, locks, replicas and SCAN were pressed five times each on the final check: 240 presses, all passed. My own answer of every task also went through the real button"
+ },
+ "tests_round_4-2": {
+  "validate": "✓ redis-in-practice, 1 of 1 labs valid",
+  "test_lab": "✓ redis-in-practice: starter fails every task, solution passes every task (all 17 chapters, list A's again too, because both lists share helpers in check.py)",
+  "cmds": "25 commands (the 3 chapters of list B whose lesson or setup changed); to look at 0; lost folder 0; shown output lines matched 42/48 = 88%. The rest: times, random lifetimes, memory numbers, the count of evicted keys",
+  "answers_tried_by_hand": "list B: 115 right and 254 wrong answers for 20 tasks, chosen for what the learner of round 3 had not tried. Before the repairs 2 right ones were refused and 22 wrong ones accepted, and 75 messages did not lead to the cause; now every right one passes and every wrong one is refused, except one that nobody can see (not_fixed). Right answers with time, races or random numbers (hit_counter, stampede_lock, jitter_ttl, otp_limit, redeem_points) were pressed five times each on the final check at a load of 30 to 40: none was refused. My own answer of every task also went through the real button"
  }
 }

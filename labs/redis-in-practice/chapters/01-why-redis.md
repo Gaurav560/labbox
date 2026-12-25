@@ -348,7 +348,8 @@ Run the benchmark yourself and keep the result:
 
 1. Run `redis-benchmark -t get,set -n 100000 -q` (it takes a few seconds).
 2. Store the two numbers it printed under `bench:get_per_sec` and `bench:set_per_sec`. For the run in the step before,
-   the first one would be `redis-cli SET bench:get_per_sec 62774`. Use your own numbers: Check knows ours.
+   the first one would be `redis-cli SET bench:get_per_sec 62774`. (The output names `SET` first, so take care that the two do
+   not change places.) Use your own numbers: Check knows ours.
 
 Press **Check**. It tells you how many requests a day your number adds up to. (A day has 86,400 seconds, so 100,000 a
 second is already 8.6 billion a day.)

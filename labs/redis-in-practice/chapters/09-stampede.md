@@ -154,7 +154,7 @@ at worst a few seconds late.
 :::step{type=task task=stampede_lock title="Your turn: survive the stampede"}
 Change `price()` in `09-stampede/app.py` so that on a miss, only one request asks the catalogue:
 
-1. On a miss, try to take a lock called `lock:price:<item>`, with a lifetime of 5 seconds.
+1. On a miss, try to take a lock called `lock:price:<item>`. One command takes it and gives it a lifetime of 5 seconds.
 2. If you got it: ask the catalogue, store the price and count the miss as now, then **delete the lock**. Python's
    `try: ... finally: ...` runs the `finally` part in every case, so the lock is deleted even if something fails.
 3. If you did not: wait 0.1 s and look in Redis again, up to 50 times. When the price appears, count a hit and
@@ -165,7 +165,7 @@ move them into a function of their own.)
 
 Run `python3 stampede.py paneer` again: it should say `catalogue calls: 1`. (If it says `No answer on port 8000` instead, the
 app could not load your file. The last lines in the app's terminal say which line stops it: chapter 6 shows how to read them.)
-Press **Check**.
+Press **Check**. It needs about ten seconds, because it also plays a winner that crashes.
 
 The usual slip: checking the lock and taking it in **two** commands, first a `GET`, then a `SET`. That is chapter 2's
 read-then-write race again: two requests can both see "no lock" before either of them sets it. On a computer this small it

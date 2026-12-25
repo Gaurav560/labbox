@@ -158,9 +158,11 @@ your app sends to Redis:
   But a customer who comes a few milliseconds later can look while the slot is still free, get the lock when the first
   booking is done, and book the slot a second time.
 - **The lock has no lifetime, or a far too long one.** That works until the day a request crashes while holding it, and then
-  the slot is blocked. (`px` counts milliseconds and `ex` counts seconds, so `ex=2000` is more than half an hour.)
+  the slot is blocked. (`px` counts milliseconds and `ex` counts seconds, so `ex=2000` is more than half an hour.) The same
+  happens when a second command sets the lifetime, `SETNX` and then `EXPIRE`: a request may die between the two.
 - **The release stands outside `finally`.** A booking that ends early, with an error or with a 409, then leaves its lock
-  behind.
+  behind. To see that, Check lets one booking fail in the middle: Redis refuses to store it. The long error about memory in
+  your app's terminal comes from there, and it is meant.
 :::
 
 :::step{type=concept title="Release only your own lock" file="11-locks/app.py" line="18-28"}

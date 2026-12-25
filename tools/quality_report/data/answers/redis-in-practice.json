@@ -1,0 +1,214 @@
+{
+ "lab": "redis-in-practice",
+ "tasks": [
+  {
+   "chapter": "why-redis",
+   "task": "measure_latency",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "nan passed (now refused). The max of the line for the avg (3.878 against 0.30) passes too: an avg from a busy moment looks the same, so Check now says how many times as long it took and where the avg stands. A list or a hash under the key answered with Redis's bare WRONGTYPE; now the key is named, and what to do."
+  },
+  {
+   "chapter": "why-redis",
+   "task": "measure_redis",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "100000 for both (the -n number) passed (now refused, with the reason). GET and SET in each other's place cannot be told from a busy run: Check now prints both numbers and a word when SET is far ahead; the task says that the output names SET first. inf answered with a Python error; now like every other text."
+  },
+  {
+   "chapter": "03-hashes-and-lists",
+   "task": "menu_hash",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "A fourth price (bread) was refused although the task did not say that only three may be there: the task says it now. Messages: 'rice is 60,, and it should be 60' for a comma, 'HSET overwrites a wrong price' for a missing field, no word about catalogue:rice or a misspelled key."
+  },
+  {
+   "chapter": "03-hashes-and-lists",
+   "task": "customer_profile",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "orders 8 typed by hand: the result is the same, and after a break Redis has no statistics, so it still passes; Check now says that this Redis has not run a single HINCRBY, and why it matters. orders 9 or 15: the message told the learner to overwrite the number with HSET, against the task's own words; now it explains HINCRBY."
+  },
+  {
+   "chapter": "03-hashes-and-lists",
+   "task": "order_queue",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Messages: commas ('The list holds o3, o2,'), pushed twice, and a list that is gone because all three were taken out ('There is no list yet'). The last hint held the whole push command."
+  },
+  {
+   "chapter": "05-redis-from-python",
+   "task": "profile_api",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: a wrong key or a forgotten f said only 'answered 404, although customer N exists'; Check now names the key that the app asked for (MONITOR), and the braces. A returned HTTPException (200) has its own sentence now."
+  },
+  {
+   "chapter": "05-redis-from-python",
+   "task": "bulk_import",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Messages: with the field names turned round or a wrong value it said 'does not hold the 2000 rows. Expected 2000 fields, Got 2000 fields'; with one key for every row, 'A pipeline sends nothing until you execute it'. Now the whole hash is compared with the learner's own data/sales.csv, and the first difference is named."
+  },
+  {
+   "chapter": "06-caching-for-real",
+   "task": "price_cache",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: px=60 (60 milliseconds), a lifetime of 6 seconds, a dict in Python with Redis only written, and a new lifetime at every hit (GETEX, EXPIRE), with which an old price stays for ever. Check now wants 60 seconds at the first call, plants another price under the key and looks whether the lifetime runs on; the lesson names the slip. Whether the catalogue was asked is counted (its own counter), no longer timed. Messages now name the wrong key and tell 'not stored' from 'stored, but not read'."
+  },
+  {
+   "chapter": "06-caching-for-real",
+   "task": "price_invalidate",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: FLUSHDB and FLUSHALL, set(..., keepttl=True) without a copy (a key without a lifetime), and the new price written only into the cache with the catalogue's own line lost (after 60 seconds the old price is back). Messages name the key that the PUT really deletes."
+  },
+  {
+   "chapter": "08-distributed-locks",
+   "task": "book_once",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: SETNX and then EXPIRE; a release on 409 and at the end, but not after an error (the task: 'in every case, also when something goes wrong in between'); the rider check removed; a booking with a lifetime of its own. Check now lets one booking fail in the middle (Redis refuses the write for a moment, as in chapter 14) and looks for the lock; the lesson and the pass message say so. 55 presses on the 11 right answers after the repair: 55 passed."
+  },
+  {
+   "chapter": "08-distributed-locks",
+   "task": "safe_unlock",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Check never read what the endpoint answered: always true, 1 and 0, and a 403 passed. Also accepted: a script that only compares with DEL after it, GETDEL and put back, and GET then DEL in book(). All refused now, each with its own sentence. DELEX IFEQ, r.delex(ifeq=...), WATCH with MULTI and r.lock() pass. 40 presses on the 8 right answers: 40 passed."
+  },
+  {
+   "chapter": "performance",
+   "task": "slow_key_found",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Messages: only one of the two answers stored, quotes copied from redis-cli's output, the two in each other's place, and the entry of the lesson's own example all got 'That key is not the one' or 'Store what you found'; each has its own sentence now."
+  },
+  {
+   "chapter": "performance",
+   "task": "slowlog_config",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: a threshold of 1000 (1 ms), also when the two numbers had changed places, although title, task and example say 10 ms. SET instead of CONFIG SET: the message now says that SET only made a key of that name."
+  },
+  {
+   "chapter": "11-persistence",
+   "task": "aof_on",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: SET appendonly yes (a key, not a setting) and the small server on port 7000 got only 'The append-only file is off'."
+  },
+  {
+   "chapter": "11-persistence",
+   "task": "fresh_snapshot",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: every schedule that was not empty (only 3600 1; the numbers of each pair turned round; 60 1000; minutes for seconds; the old 900 1 300 10 60 10000), although the task names the three pairs; and a BGSAVE that Redis had refused with an error, which the lesson itself says can happen. Check now reads the pairs (in any order) and tells a refused BGSAVE from a missing one."
+  },
+  {
+   "chapter": "12-scaling",
+   "task": "replica_sync",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused before: REPLICAOF with the main server's address in place of its name ('tries to copy the wrong server'), although the copy worked. The replica as a copy of itself (replica, localhost) now gets the reason. 30 presses on the 6 right answers: 30 passed."
+  },
+  {
+   "chapter": "12-scaling",
+   "task": "hash_tags",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "A tag {basket} for everybody was refused with a good reason that the task did not give: the task says it now. Messages: braces round the whole name or round the end got 'There is no cart, its name ends in :cart'; round or empty brackets got no reason; now Check says which text decides the slot of each name."
+  },
+  {
+   "chapter": "13-production-capstone",
+   "task": "scan_not_keys",
+   "right_tried": 12,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: a script with the whole SCAN walk inside (one command, everybody waits), scan_iter without count (2,867 steps of 10 keys; the task says about 1000), session* for session:*, and a number counted once and kept in Python. Refused before: a right answer pressed again after the lesson's own last step, once session:s1 (30 minutes) had expired. The last hint held the solution's call. 60 presses on the 12 right answers after the repair: 60 passed."
+  },
+  {
+   "chapter": "13-production-capstone",
+   "task": "unlink_culprit",
+   "right_tried": 10,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Accepted before: RENAME, which keeps all 150,000 fields. Refused before: EXPIRE with lazyfree-lazy-expire yes (the lesson names this setting), UNLINK next to a DEL of another own key that took over 1 ms, and a right answer pressed again after session:s1 had expired. 50 presses on the 10 right answers: 50 passed."
+  }
+ ]
+}

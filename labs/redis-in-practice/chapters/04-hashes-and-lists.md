@@ -133,7 +133,8 @@ Store three prices of Basket's catalogue, in rupees, in **one hash** called `cat
 | `dal` | `120` |
 | `mangoes` | `300` |
 
-One command can store all three. It should then answer `(integer) 3`, for three new fields.
+One command can store all three. It should then answer `(integer) 3`, for three new fields. Check wants exactly these three
+fields in the hash; `HDEL catalogue <field>` takes out one that does not belong.
 
 Look at the whole hash afterwards, then press **Check**. If you get a WRONGTYPE error, the key already holds
 something else, a plain string for example: `DEL catalogue` and try again. If you get the error `ERR wrong number of

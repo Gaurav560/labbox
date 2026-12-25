@@ -220,7 +220,7 @@ chapters:
     hints:
     - New orders go in at one end of a list; the packing team takes the oldest from the other end.
     - LPUSH adds on the left. RPOP takes from the right, so the oldest order comes out first.
-    - LPUSH orders:pending o1 o2 o3, then one RPOP. LRANGE orders:pending 0 -1 should show o3, o2.
+    - One push can take all three orders, in the order in which they came. One pop then takes o1. LRANGE orders:pending 0 -1 should show o3, o2.
     examples:
     - call: RPOP orders:pending
       gives: '"o1"'
@@ -530,8 +530,7 @@ chapters:
   minutes: 45
   setup:
   - bash
-  - -c
-  - redis-cli CONFIG RESETSTAT && exec bash /lab/setup/14.sh
+  - /lab/setup/14.sh
   tasks:
   - id: find_big_key
     title: find and remove what filled Redis
@@ -640,7 +639,7 @@ chapters:
     hints:
     - KEYS session:* walks all keys at once, and Redis serves nobody else until it is done.
     - SCAN walks the keys in small pieces. redis-py's scan_iter hides the cursor for you.
-    - Count what scan_iter(match="session:*", count=1000) gives, instead of len(r.keys(...)).
+    - scan_iter gives the names one by one, and it does not know how many will come. So count them as they arrive. It takes match and count, like the example in the step before.
     examples:
     - call: GET /sessions/active
       gives: '{"active": 30000}'

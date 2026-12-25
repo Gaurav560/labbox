@@ -158,12 +158,15 @@ Make `price()` in `07-caching/app.py` use cache-aside, following the worked exam
 
 Save the file, and uvicorn restarts the app by itself. Run the three-curl loop again: the first request should take
 1.5 s, the next two a millisecond or so. Press **Check**: it empties the cache, times a cold and a warm request, and
-looks at the lifetime you set. For the finished app it said: `First call 1.51 s, second 3 ms: about 563 times faster.`
+looks at the lifetime you set. Then it puts another price under the key for a moment, to see whether a hit really comes from
+Redis. For the finished app it said: `First call 1.51 s, second 3 ms: about 563 times faster.`
 
 The usual slips:
 
 - Storing without a lifetime: everything is fast, but `TTL price:atta` answers `-1`, and Check says the price must
   expire within 60 seconds. A price cached for ever never shows a change that bypasses your code.
+- Giving the copy a new lifetime at every hit, with `EXPIRE` or `GETEX`. A price that somebody reads every few seconds would
+  then never expire, and an old one could stay for ever. The 60 seconds begin when the price is stored, and run on.
 - Returning the cached text as it is: a hit answers `"price": "60"` in quotes, while a miss answers `60`. Check
   compares the whole answer, so both must be an `int`.
 :::

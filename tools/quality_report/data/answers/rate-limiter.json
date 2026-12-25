@@ -1,0 +1,203 @@
+{
+ "lab": "rate-limiter",
+ "tasks": [
+  {
+   "chapter": "why-limits",
+   "task": "count_per_key",
+   "right_tried": 12,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Refused before: time.monotonic() on every computer whose monotonic seconds begin inside Check's burst (about one in five): 'all 8 went through'. Now Check tries once more at another moment. Accepted before: datetime.now().second and time % 10, which meet their old count when they come back; the code is read for that, and the lesson names the slip. Messages: a count returned, a dict inside allow(), a missing int(), a returned HTTPException ('allow() lets everything pass'), allow() that waits ('This computer is very busy'), no return True ('0 of 8'). 60 presses on the 12 right answers after the repair: 60 passed."
+  },
+  {
+   "chapter": "why-limits",
+   "task": "answer_429",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: a detail without the limit, a detail with the braces in it (the f forgotten), and a refusal that comes after the lookup in the database. Messages: a returned HTTPException ('Nothing was refused yet: first make count_per_key pass'), Retry_After."
+  },
+  {
+   "chapter": "fixed-window",
+   "task": "window_any_size",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: the start of the window for its number, a float, the number 4 in the place of WINDOW, one too many (+ 1, ceil), and by luck LIMIT for WINDOW: the requests cannot show any of these. Check now also reads the small function and works out what it gives (plain arithmetic only, nothing of the learner's is run; whatever is unclear counts as fine), with WINDOW = 4 and 60. The lesson says so. 40 presses on the 8 right answers: 40 passed."
+  },
+  {
+   "chapter": "fixed-window",
+   "task": "retry_after_exact",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Accepted before: the clock read twice (the lesson's own usual slip; near a window's end it says 0) and the number 4 in the place of WINDOW. Found now by reading the function. 35 presses on the 7 right answers: 35 passed."
+  },
+  {
+   "chapter": "sliding-window",
+   "task": "sliding_log",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: the whole log cleared as soon as its oldest time is old (clear(), or pop() on the wrong side), and times cut to whole seconds with int(). Check now mixes old and young lookups of one key: exactly 3 of 5 may go through, and 0.2 seconds before three of them are 4 seconds old, none. Messages: one log for everybody ('Retry-After: 1 ... found an old one there'), a limiter that waits ('This computer is very busy'), no return True. 40 presses on the 8 right answers: 40 passed."
+  },
+  {
+   "chapter": "sliding-window",
+   "task": "sliding_counter",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. Messages: 'the limit is 6' for a missing return True and for one count shared by all keys. 30 presses on the 6 right answers: 30 passed."
+  },
+  {
+   "chapter": "token-bucket",
+   "task": "token_bucket",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: int() around the refill (a partner that asks five times a second never gets in again), a time cut to whole seconds, one bucket for all keys, and a wait of (1 - tokens) * RATE. Two more cannot be seen in this task because every wait is under a second (> for >=, always 1.0): the next task refuses both. Messages: True for 'go through' ('a new key starts with a full bucket'), a limiter that sleeps ('This computer is very busy'). The lesson names int(). 30 presses on the 6 right answers: 30 passed."
+  },
+  {
+   "chapter": "token-bucket",
+   "task": "request_cost",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly. A wait cut to 0 by int() (0 means go through) got the message that 8 lookups must cost 8 tokens, which they did. 20 presses on the 4 right answers: 20 passed."
+  },
+  {
+   "chapter": "atomic-limits",
+   "task": "atomic_bucket",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted before: no math.max(0, ...) (a clock that is set back, which the task names), the refill after the decision, and RATE before CAPACITY in args (both are 10 today). Check now puts buckets into Redis by hand: one counted 2 seconds ago, one with a time that lies ahead. Messages: int(float(...)) and math.max for math.min got the story of the race, a wrong key name 'does args hold them in that order?'. WATCH with another try, one of the lesson's three ways, passes too. 40 presses on the 8 right answers: 40 passed."
+  },
+  {
+   "chapter": "atomic-limits",
+   "task": "atomic_cost",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Accepted before (by luck, in some presses): one token after the other for a bulk, which takes tokens also when it is refused. A bulk of 10 now meets a bucket with 5 tokens and must leave them there. 20 presses on the 4 right answers: 20 passed."
+  },
+  {
+   "chapter": "02-global-limit",
+   "task": "global_limit",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The known fault is confirmed and repaired: the gauge said 'target 50, not yet' beside a passed task (a right answer gets 66.3). Its target is now what a right limiter can reach in the time the test really took: 66.3 of at most 67.1 to 67.4, 'met' in 6 of 6 presses through the real button. A computer that is too slow to send 80 a second gets another try, not a refusal. Messages: keys in the wrong order ('compare the order of args'), bucket:everyone ('the script returns the longer of the two waits'), a capacity of 5 ('check and pay both buckets in one call'). 30 presses on the 6 right answers: 30 passed."
+  },
+  {
+   "chapter": "02-global-limit",
+   "task": "plan_limits",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Accepted before: everyone's bucket with the plan's numbers, the numbers of args in the wrong half, and a plan guessed from the key's name (Check's own keys were called pro-... and free-...). Check now looks at bucket:all after a lookup of each plan, and its keys say nothing about the plan. 24 presses on the 4 right answers: 24 passed (a first version of my own test failed 2 of 20 and was repaired)."
+  },
+  {
+   "chapter": "quotas-and-headers",
+   "task": "daily_quota",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: use_quota() that returns the used lookups in place of those left. Without the headers of the next task nobody can see that; as soon as they are there, both checks name use_quota(). A Unix time given to ex= (the counter ends in 2083) now gets that year and the reason. 35 presses on the 7 right answers: 35 passed."
+  },
+  {
+   "chapter": "quotas-and-headers",
+   "task": "ratelimit_headers",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Nothing accepted or refused wrongly, all messages lead to the cause. New: Remaining that counts up (1, 2, 3) points to use_quota() in limiter.py. A middleware, which the lesson mentions, passes too. 25 presses on the 5 right answers: 25 passed."
+  },
+  {
+   "chapter": "one-time-codes",
+   "task": "otp_per_phone",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: a window of 60 seconds in the place of 600. The key's lifetime has a lower bound now, and the number is tried again after 9 minutes (its log entries are made older), when it must still be refused. A forgotten await is named (Python writes it into the log). 45 presses on the 9 right answers: 45 passed."
+  },
+  {
+   "chapter": "one-time-codes",
+   "task": "otp_per_ip",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: a window of 60 seconds, and one shared count for every request without the header ('unknown'), although the task wants the address of the connection there. Message: asked only after the SMS was sent ('SMS pumping. Allow at most 10') now says that refused requests were paid for. 20 presses on the 4 right answers: 20 passed."
+  },
+  {
+   "chapter": "redis-down",
+   "task": "fail_open",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: one more try (0.43 s), a missing socket_connect_timeout (a pause cannot show it), and a log line without the error. Check now reads the three settings from limiter.py; whatever is unclear there counts as fine. Messages: 2 or 200 in the place of 0.2 ('redis-py also tries again'), an except in the wrong place or for Python's own TimeoutError ('Already there?'), a second client without the settings. 35 presses on the 7 right answers: 35 passed."
+  },
+  {
+   "chapter": "redis-down",
+   "task": "fail_closed",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: log.warning for log.error, a 503 without a detail, and a number that is asked about although the address said no. Messages: a number as Retry-After ('Try again in a minute' was shown as the error), a code that is sent before or without the limits. 15 presses on the 3 right answers: 15 passed."
+  }
+ ]
+}

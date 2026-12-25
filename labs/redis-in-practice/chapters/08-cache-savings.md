@@ -143,7 +143,8 @@ In `price()` in `08-cache-savings/app.py` (the cache-aside you wrote in chapter 
 1. On a **hit**, add one to `stats:price:hits` before returning.
 2. On a **miss**, after storing the price, add one to `stats:price:misses`.
 
-Each is one line, like the ones in the worked example. Unknown items (the 404) are neither: do not count them.
+Each is one line, like the ones in the worked example: `INCR` adds one inside Redis, so no read is lost when two customers
+come at the same moment. Unknown items (the 404) are neither: do not count them.
 
 Save the file and read the price of onions a few times. Then look at both counters with
 `redis-cli MGET stats:price:hits stats:price:misses`. (Does the second one say `(nil)`? Then no read has missed yet, because

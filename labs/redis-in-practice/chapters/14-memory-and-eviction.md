@@ -167,11 +167,9 @@ More than thirty thousand keys, and nothing was evicted: under `noeviction`, not
 these, not equal.) Now find out **what** is filling it. You have the tools from the worked example.
 
 Did `SET` answer `OK` instead of the error? Then there is room again. Most keys here are cached pages that live two hours, so
-after a longer break many of them are gone. Start the incident once more, in the terminal (not at the `>` prompt). The first
-line clears the statistics that Redis keeps for each kind of command, because they take some of its memory too:
+after a longer break many of them are gone. Start the incident once more, in the terminal (not at the `>` prompt):
 
 ```bash
-redis-cli CONFIG RESETSTAT
 basket-data 14
 ```
 :::
@@ -190,8 +188,7 @@ When `SET lab:test ok` works again, press **Check**.
 Can removing a key work when Redis refuses writes? Yes: only commands that **need** memory are refused, and removing a key
 gives memory back.
 
-Deleted too much? The same two lines as in the step before, `redis-cli CONFIG RESETSTAT` and then `basket-data 14`, start the
-incident again, carts included.
+Deleted too much? The command from the step before, `basket-data 14`, starts the incident again, carts included.
 :::
 
 :::step{type=concept title="Never refuse writes again"}

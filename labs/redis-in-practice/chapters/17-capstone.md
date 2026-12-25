@@ -140,12 +140,13 @@ answer at all? Then the app could not load your file, and the last lines in its 
 **Check**. It reads Redis's own statistics while your endpoint runs, so it sees which commands were used, and in how many
 steps.
 
-Three slips are common here:
+Four slips are common here:
 
 - `len()` around `scan_iter(...)` fails with `object of type 'generator' has no len()`. A generator hands out one item at a
   time and does not know how many will come. So count them as they arrive.
 - Calling `r.scan(...)` **once** is a single step of the walk. The endpoint then answers about `1000` instead of `30000`.
 - A giant step, like `count=1000000`, walks all keys in one go, and everybody waits as long as with `KEYS`.
+- Without `count`, a step looks at only about 10 keys. The number is right, but in our lab the walk then took 2,867 round trips.
 :::
 
 :::step{type=concept title="Removing a big key: DEL or UNLINK"}
