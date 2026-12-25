@@ -27,7 +27,7 @@ def reference(golden, run):
     return rep
 
 
-def compare(rep, want, about):
+def compare(rep, want, about, cases=2):
     """None when the report is right, otherwise a message about the first number that is not."""
     if not isinstance(rep, dict):
         return "eval_report must return a dict with one percentage for each of FIELDS, and one for \"all_fields\"."
@@ -37,6 +37,12 @@ def compare(rep, want, about):
             continue
         if k not in rep:
             return f"The report has no number for {k!r}. It needs one for each of FIELDS, and one for \"all_fields\"."
+        if isinstance(got, str):
+            return f"{k} is the text {got!r}. Give the number alone, without a sign behind it: {w}."
+        if isinstance(got, int) and not isinstance(got, bool) and got == round(w) and w != round(w):
+            return f"{k} is {got}: keep one decimal place, {w}."
+        if isinstance(got, int) and not isinstance(got, bool) and w and round(got / cases * 100, 1) == w:
+            return f"{k} is {got}: that is how many cases are right. Give the percentage of all {cases} cases, {w}."
         if isinstance(got, float) and round(got, 1) == w:
             return f"{k} is {got}: round each percentage to 1 decimal place."
         if isinstance(got, (int, float)) and w and abs(got * 100 - w) < 0.06:
@@ -77,7 +83,7 @@ def test_eval_report():
             run = load_run(f"data/run_{name}.json")
             want = reference(golden, run)
             rep = eval_report(golden, run)
-            problem = compare(rep, want, f"This is the real run in data/run_{name}.json, with 30 cases. Use field_match for every comparison.")
+            problem = compare(rep, want, f"This is the real run in data/run_{name}.json, with 30 cases. Use field_match for every comparison.", len(golden))
             if problem:
                 return r.failed("eval_report", problem, want, rep)
         r.passed("eval_report", "Now \"how often is it right?\" has an answer per field, on real cases, that anyone can rerun.")
@@ -95,6 +101,8 @@ def test_regression_gate():
             (fell, 0.0, (False, [("incident_date", 90.0, 86.7)]),
              "incident_date fell from 90.0 to 86.7. The gate must stop this version and name the field, even though all_fields went up."),
             (fell, 5.0, (True, []), "With tolerance=5.0 a fall of 3.3 points is allowed: only a fall of more than 5 points counts."),
+            (fell, 3.0, (False, [("incident_date", 90.0, 86.7)]),
+             "incident_date fell from 90.0 to 86.7, by 3.3 points. tolerance=3.0 means 3 points, not a share of the number: 3.3 is more."),
             ({**base, "all_fields": 80.0}, 0.0, (False, [("all_fields", 90.0, 80.0)]), "all_fields fell from 90.0 to 80.0: look at it too, after the FIELDS."),
             (two, 0.0, (False, [("policy_no", 90.0, 80.0), ("photos_attached", 90.0, 86.7), ("all_fields", 90.0, 70.0)]),
              "Three numbers fell: list all of them, in the order of FIELDS, with all_fields last."),
@@ -107,6 +115,11 @@ def test_regression_gate():
             ok, drops = got
             oks.append(ok)
             if not r.same(drops, want[1]):
+                if isinstance(drops, list) and drops and not all(isinstance(d, (tuple, list)) and len(d) == 3 for d in drops):
+                    about = "Each fall is a tuple of three things: the name of the field, the number before, and the number after."
+                elif isinstance(drops, list) and drops and all(isinstance(d[1], (int, float)) and isinstance(d[2], (int, float)) and d[1] < d[2] for d in drops):
+                    about += (" The tuple has the number before first, and then the number after." if [d[0] for d in drops] == [d[0] for d in want[1]] else
+                              f" {drops[0][0]} is in your list, and that number went up.")
                 return r.failed("regression_gate", about, want, got)
             if bool(ok) != want[0]:
                 return r.failed("regression_gate", f"{about} So ok must be {want[0]}.", want, got)

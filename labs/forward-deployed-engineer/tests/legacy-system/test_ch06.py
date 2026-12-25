@@ -39,6 +39,9 @@ def test_fetch_policy():
         want = {"policy_no": "DS-POL-40000", "holder": "M. Joshi", "vehicle_reg": "MH12EB4010", "vehicle": "two-wheeler",
                 "start_date": "2026-04-27", "end_date": "2027-04-26", "sum_insured": 90000, "deductible": 1000}
         if got != want:
+            if isinstance(got, dict) and "number" in got and "policy_no" in got:
+                return r.failed("fetch_policy", "The dict has our names, and the old ones number, start and end still stand beside them. Each child gives one entry, under our name.",
+                                want, got)
             if isinstance(got, dict) and "number" in got:
                 return r.failed("fetch_policy", "The old system calls it <number>, <start> and <end>; Claimdesk uses policy_no, start_date and "
                                 "end_date. Use TAGS.get(child.tag, child.tag) as the key.", want, got)
@@ -49,7 +52,18 @@ def test_fetch_policy():
                 return r.failed("fetch_policy", "A tag that is not in TAGS keeps its own name. In your dict, such tags became the key None.", want, got)
             if isinstance(got, dict) and any(hasattr(v, "tag") for v in got.values()):
                 return r.failed("fetch_policy", "Your values are whole XML elements. Take the text inside each of them.", want, got)
-            return r.failed("fetch_policy", "Parse the XML with ET.fromstring and make one key per child element.", want, got)
+            why = "Parse the XML with ET.fromstring and make one key per child element."
+            if isinstance(got, dict) and set(got) < set(want):
+                missing = [k for k in want if k not in got]
+                why = f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing. Every child of <policy> becomes an entry, also those whose name stays the same."
+                if list(got) == ["policy_no"]:
+                    why = "Only the first child is there. Is the return inside the loop? It belongs behind it."
+                elif list(got) == ["deductible"]:
+                    why = "Only the last child is left. Is the dict made anew for every child? It is made once, above the loop."
+            return r.failed("fetch_policy", why, want, got)
+        if type(got["sum_insured"]) is not int or type(got["deductible"]) is not int:
+            return r.failed("fetch_policy", "The values of the keys in NUMBERS are whole numbers: int, and not float.", "sum_insured 90000, deductible 1000",
+                            f"sum_insured {got['sum_insured']!r}, deductible {got['deductible']!r}")
         want = {"policy_no": "40000", "holder": "X", "sum_insured": 5, "deductible": 0}
         got = legacy.parse_policy("<policy><number>40000</number><holder>X</holder><sum_insured>5</sum_insured><deductible>0</deductible></policy>")
         if got != want:
@@ -75,13 +89,15 @@ def test_retry_busy():
             except httpx.HTTPStatusError:
                 return r.failed("retry_busy", f"The old system was busy twice (503), and your function gave up after {c.calls} "
                                 f"{'try' if c.calls == 1 else 'tries'}. Catch that error, wait, and try again: with attempts=3 there are up to three "
-                                "tries.", "3 calls and the policy", f"{c.calls} {'call' if c.calls == 1 else 'calls'}, then HTTPStatusError")
+                                "tries." + (" If you do catch it: e.response.status_code is the number 503, not a text." if c.calls == 1 else ""), "3 calls and the policy", f"{c.calls} {'call' if c.calls == 1 else 'calls'}, then HTTPStatusError")
             except httpx.ConnectError:
                 return r.failed("retry_busy", "fetch_with_retry was given a client, and it asked for the policy without it. Hand the client on to "
                                 "fetch_policy.")
             if c.calls != 3 or not isinstance(got, dict) or got.get("policy_no") != "DS-POL-1":
                 return r.failed("retry_busy", "Busy, busy, then the answer: fetch_with_retry should try three times and return the policy.",
                                 "3 calls and the policy", f"{c.calls} calls, {got!r}")
+            if len(waits) == 3:
+                return r.failed("retry_busy", "Three tries have two waits between them. The first try comes at once, without a wait in front of it.", [0.2, 0.4], waits)
             if [round(w, 3) for w in waits] != [0.2, 0.4]:
                 return r.failed("retry_busy", "With wait=0.2 the first wait is 0.2 seconds and the second is twice as long, 0.4. Use the wait "
                                 "argument and time.sleep.", [0.2, 0.4], waits)
@@ -103,6 +119,9 @@ def test_retry_busy():
                                 "HTTPStatusError", "a return value")
             except httpx.HTTPStatusError:
                 pass
+            except Exception as e:  # noqa: BLE001
+                return r.failed("retry_busy", "Busy three times: after the last try, the error of the old system itself comes out, the last httpx.HTTPStatusError, so that the "
+                                f"caller can see the 503. Yours is another one, {type(e).__name__}. A plain raise inside the except passes the error on.", "HTTPStatusError", type(e).__name__)
             if c.calls != 3 or len(waits) != 2:
                 return r.failed("retry_busy", "Three tries means two waits, and no wait after the last try.", "3 calls, 2 waits",
                                 f"{c.calls} calls, {len(waits)} waits")

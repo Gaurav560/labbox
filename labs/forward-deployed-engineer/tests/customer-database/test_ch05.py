@@ -34,18 +34,75 @@ def small_db(last_day="2026-09-08 10:00"):
     return con
 
 
+def first_difference(con, got, want):
+    """About the first claim that is in the list and should not be there, or that is missing. None when all are the right ones."""
+    for claim_id, came, begins, ends in con.execute("SELECT claim_id, received_at, start_date, end_date FROM claims JOIN policies USING (policy_no) ORDER BY claim_id").fetchall():
+        about = f"it came on {came[:10]}, and its policy runs from {begins} to {ends}."
+        if claim_id in got and claim_id not in want:
+            return f"Your list has {claim_id}, and it does not belong there: {about} A claim is lapsed when it came on a day after the last one."
+        if claim_id not in got and claim_id in want:
+            return f"{claim_id} is missing in your list: {about} All claims that came on a day after the last one belong in it."
+    return None
+
+
 def ids_of(rows):
     return [tuple(x)[0] for x in rows] if isinstance(rows, list) else []
+
+
+def watched():
+    """The database, and a list that gets the SQL text of every query, as the code wrote it."""
+    said = []
+
+    class Cursor(sqlite3.Cursor):
+        def execute(self, sql, *values):
+            said.append(sql)
+            return super().execute(sql, *values)
+
+    class Connection(sqlite3.Connection):
+        def cursor(self, factory=Cursor):
+            return super().cursor(factory)
+
+        def execute(self, sql, *values):
+            return self.cursor().execute(sql, *values)
+    con = sqlite3.connect("file:data/policies.db?mode=ro", uri=True, factory=Connection)
+    con.row_factory = sqlite3.Row
+    return con, said
+
+
+def policy_of(policy_for_claim, con, claim_id):
+    """The learner's answer. The two usual slips with the question mark get a message of their own."""
+    try:
+        return policy_for_claim(con, claim_id)
+    except sqlite3.ProgrammingError as e:
+        if f"and there are {len(claim_id)} supplied" in str(e):
+            raise r.Told(f"SQLite got {len(claim_id)} values for one question mark: each letter of the claim id counts as one. (claim_id) is only a text in round "
+                         "brackets. A tuple with a single value needs a comma: (claim_id,).") from e
+        if "uses 0, and there are" in str(e):
+            raise r.Told("SQLite found no question mark in your query. Inside quotes, '?' is only a text. Write the ? without quotes around it.") from e
+        raise
+
+
+def not_the_policy(got):
+    """Why an answer for DS-26-10038 is not the policy as a dict."""
+    if got is None:
+        return "Your query found nothing. Look at the WHERE part: it is the claim's column claim_id that has to be equal to the id."
+    if isinstance(got, sqlite3.Row):
+        return "This is a row of the database, and not a dict yet. dict(row) makes one."
+    if isinstance(got, (list, tuple)):
+        return "One claim has one policy, so give back one dict, not a list or a tuple. fetchone() gives one row, and dict(row) makes a dict out of it."
+    if isinstance(got, dict) and "claim_id" in got and "holder" not in got:
+        return "These are the columns of the claim. The policy's columns come with SELECT p.*, from the other table."
+    return "JOIN claims to policies ON policy_no, WHERE c.claim_id = ?, and return dict(row)."
 
 
 def test_policy_for_claim():
     def check():
         from db import connect, policy_for_claim
         con = connect()
-        got = policy_for_claim(con, "DS-26-10038")
+        got = policy_of(policy_for_claim, con, "DS-26-10038")
         if not isinstance(got, dict) or got.get("policy_no") != "DS-POL-40000" or got.get("holder") != "M. Joshi":
-            return r.failed("policy_for_claim", "Claim DS-26-10038 belongs to policy DS-POL-40000 (holder M. Joshi). JOIN claims to policies "
-                            "ON policy_no, WHERE c.claim_id = ?, and return dict(row).", "DS-POL-40000, M. Joshi", got)
+            return r.failed("policy_for_claim", "Claim DS-26-10038 belongs to policy DS-POL-40000 (holder M. Joshi). " + not_the_policy(got), "DS-POL-40000, M. Joshi",
+                            repr(dict(got) if isinstance(got, sqlite3.Row) else got)[:300])
         if missing := [c for c in COLUMNS if c not in got]:
             return r.failed("policy_for_claim", f"The right policy, but the dict has no {', '.join(missing)}. Return every column of the policy: SELECT p.*.",
                             ", ".join(COLUMNS), ", ".join(got))
@@ -55,6 +112,12 @@ def test_policy_for_claim():
         if got.get("sum_insured") != 90000:
             return r.failed("policy_for_claim", "Return the values as the database gives them: sum_insured is the number 90000.",
                             90000, got.get("sum_insured"))
+        for claim_id, policy_no in con.execute("SELECT claim_id, policy_no FROM claims ORDER BY claim_id").fetchall():
+            other = policy_for_claim(con, claim_id)
+            if not isinstance(other, dict) or other.get("policy_no") != policy_no:
+                return r.failed("policy_for_claim", f"DS-26-10038 is right, but claim {claim_id} belongs to policy {policy_no}. Does your query say which policy goes with "
+                                "which claim (ON p.policy_no = c.policy_no)? Without that, every claim meets every policy, and the first one wins.", policy_no,
+                                other.get("policy_no") if isinstance(other, dict) else other)
         if policy_for_claim(con, "DS-26-99999") is not None:
             return r.failed("policy_for_claim", "An unknown claim has no policy: fetchone() gives None, and so should the function.",
                             None, policy_for_claim(con, "DS-26-99999"))
@@ -63,6 +126,14 @@ def test_policy_for_claim():
             return r.failed("policy_for_claim", "A claim id written as DS-26-99999' OR '1'='1 returned a policy: the id was pasted into the "
                             "SQL text, so it became SQL. Pass it as a parameter: execute(\"... WHERE c.claim_id = ?\", (claim_id,)).",
                             None, sneaky)
+        con, queries = watched()
+        policy_for_claim(con, "DS-26-10038")
+        if any("DS-26-10038" in sql for sql in queries):
+            return r.failed("policy_for_claim", "The answers are right, but the claim id still stands inside your SQL text. Taking quotes out of it stops one attack, and "
+                            "not the next one. Pass it as a parameter: a ? in the text, and (claim_id,) behind it.")
+        if len(queries) > 1:
+            return r.failed("policy_for_claim", f"The answers are right, but your function asks the database {len(queries)} times. Claimdesk will do that for every claim. The task asks "
+                            "for one query over both tables: a JOIN.", "1 query", f"{len(queries)} queries")
         r.passed("policy_for_claim", "A parameter is always data, never SQL: the sneaky id found nothing, as it should.")
     r.task("policy_for_claim", check)
 
@@ -77,6 +148,10 @@ def test_lapsed_claims():
                 ("DS-26-10220", "2026-06-18", "2026-07-20"), ("DS-26-10222", "2026-07-12", "2026-08-24")]
         if not r.same(got, want):
             why = "Six claims arrived after their policy had ended. Return (claim_id, end_date, received_day) tuples, sorted by claim_id."
+            if isinstance(got, list) and got and not all(isinstance(x, (tuple, list, sqlite3.Row)) and len(x) == 3 for x in got):
+                why = "Each claim in the list is a tuple of three texts: (claim_id, end_date, received_day)."
+            elif isinstance(got, list):
+                why = first_difference(connect(), ids_of(got), ids_of(want)) or why
             if isinstance(got, list) and got and [tuple(x)[:2] for x in got] == [w[:2] for w in want]:
                 why = ("The six claims are right. received_day should be the date alone, like \"2026-09-20\", without the time, and each row a "
                        "plain tuple: (claim_id, end_date, received_day).")

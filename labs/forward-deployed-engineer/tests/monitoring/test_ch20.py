@@ -18,7 +18,7 @@ ROWS = [
 ]
 MEANING = {
     "day": "day is the date, as in the log.",
-    "n": "n is the number of requests on that day.",
+    "n": "n is the number of requests on that day, also those that ended with an error.",
     "p50_ms": "p50_ms is the 50th percentile of the day's ms values. percentile() works it out for you.",
     "p95_ms": "p95_ms is the 95th percentile of the day's ms values. percentile() works it out for you.",
     "error_pct": "error_pct is the percentage of the day's requests with an error (error is not None), rounded to 1 decimal place.",
@@ -103,17 +103,44 @@ def alerts_of(days, baseline_days=7, factor=1.5):
     return [(d["day"], m, base[m], d[m]) for d in days[baseline_days:] for m in WATCH if d[m] > factor * base[m]]
 
 
+def about(got, want):
+    """One more sentence for the usual wrong lists of alerts, or nothing."""
+    if not isinstance(got, list) or not got:
+        return ""
+    if not all(isinstance(a, (tuple, list)) and len(a) == 4 for a in got):
+        return " Each alert is a tuple of four things: (day, metric, baseline, value)."
+    got = [tuple(a) for a in got]
+    if odd := next((a for a in got if a[1] not in WATCH), None):
+        return f" Your list has an alert for {odd[1]}. Only the four numbers in WATCH are watched."
+    if [(d, m, b, v) for d, m, v, b in got] == want:
+        return " In the tuple, the baseline stands before the value."
+    if low := next((a for a in got if isinstance(a[3], (int, float)) and isinstance(a[2], (int, float)) and a[3] < a[2]), None):
+        return f" Your list has {low[1]} of {low[0]}, which is less than usual. That is no alert: only more than the baseline allows is one."
+    usual = {m: b for _, m, b, _ in want}
+    for d, m, b, _ in got:
+        if m in usual and b != usual[m]:
+            return (" The third part of the tuple is the baseline itself, and not the limit that comes from it." if b == 1.5 * usual[m] else
+                    f" The baseline of {m} is the average of d1 to d7, {usual[m]}, for every day after them. Yours is {b} on {d}.")
+    missing = [a for a in want if a not in got]
+    if missing and missing[0][0] == "d10" and all(a in want for a in got):
+        return " The alert for d10 is missing. The baseline stays the average of d1 to d7, 30.0 refers, also after d8 and d9."
+    if len(got) < len(want) and all(a in want for a in got):
+        return " The alerts in your list are right, and others are missing. Your code has to go on after an alert, to the next number and to the next day."
+    return ""
+
+
 def test_drift_alerts():
     def check():
         from monitor import drift_alerts, load_log
-        days = [day(f"d{i}") for i in range(1, 8)] + [day("d8", refer_pct=46.0), day("d9", refer_pct=45.0, p95_ms=4000, error_pct=3.0)]
+        days = [day(f"d{i}") for i in range(1, 8)] + [day("d8", refer_pct=46.0, n=90, p50_ms=2500, cost_rs=1.2), day("d9", refer_pct=45.0, p95_ms=4000, error_pct=3.0),
+                                                      day("d10", refer_pct=47.0, no_amount_pct=2.0)]
         want = alerts_of(days)
         got = drift_alerts(days)
         if isinstance(got, list) and not r.same(got, want) and sorted(map(str, r.plain(got))) == sorted(map(str, r.plain(want))):
             return r.failed("drift_alerts", "These are the right alerts in another order. Go day by day, and within a day in the order of WATCH.", want, got)
         if not r.same(got, want):
             return r.failed("drift_alerts", "d1 to d7 are normal: p95 1800, errors 2.0, refers 30.0. On d8 there are 46.0 refers, on d9 45.0 refers, 3.0 errors "
-                            "and a p95 of 4000. Only what is more than 1.5 times the baseline is an alert; exactly 1.5 times is not.", want, got)
+                            "and a p95 of 4000, on d10 47.0 refers. Only what is more than 1.5 times the baseline is an alert; exactly 1.5 times is not." + about(got, want), want, got)
         days = [day(f"d{i}", refer_pct=10.0) for i in range(1, 7)] + [day("d7", refer_pct=81.0), day("d8", refer_pct=31.0)]
         if not r.same(drift_alerts(days), alerts_of(days)):
             return r.failed("drift_alerts", "Here d1 to d6 have 10.0 refers, d7 has 81.0 and d8 has 31.0. The baseline is the average of the first 7 days, rounded to "

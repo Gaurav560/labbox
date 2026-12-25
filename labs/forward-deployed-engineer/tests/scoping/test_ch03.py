@@ -11,6 +11,10 @@ def test_pilot_slice():
         cases = [claim(cid="in"), claim(amount="50000", cid="edge"), claim(amount="50500", cid="big"),
                  claim(vehicle="car", cid="car"), claim(channel="branch", cid="branch")]
         got = pilot_slice(cases)
+        if len(cases) != 5:
+            return r.failed("pilot_slice", "Your function takes rows out of the list that it is walking through. Then it skips the row after each one that it "
+                            "takes out, and the caller's list is changed too. Make a new list with the rows that you keep.", "5 claims in the list, as before",
+                            f"{len(cases)} claims in the list")
         if not isinstance(got, (list, tuple)) or not all(isinstance(c, dict) for c in got):
             return r.failed("pilot_slice", "Give back a list with the claims themselves: the whole rows that belong to the pilot, not their number and not "
                             "only one of their values.", "a list of claims", repr(got)[:200])
@@ -19,6 +23,8 @@ def test_pilot_slice():
             if "in" not in got:
                 return r.failed("pilot_slice", "The first row of the task's table is a two-wheeler, sent by email, for Rs 20,000. It belongs to the pilot, "
                                 "and your function leaves it out. Compare your words with the table letter by letter.", ["in", "edge"], got)
+            if "edge" not in got and len(pilot_slice([claim(cid="first"), claim(cid="second")])) == 1:
+                return r.failed("pilot_slice", "Your function comes back after the first claim. Is the return inside the loop? It belongs behind it.", ["in", "edge"], got)
             if "edge" not in got:
                 return r.failed("pilot_slice", "A Rs 50,000 claim is in the pilot (\"or less\"): use <= 50000, and turn amount_rs into an "
                                 "int first (it is a string in the CSV).", ["in", "edge"], got)
@@ -36,6 +42,10 @@ def test_pilot_slice():
                                 "57 claims", f"{len(got)} claims")
         if len(got) != 57:
             return r.failed("pilot_slice", "On the real export the pilot should hold 57 claims, each of them once.", 57, len(got))
+        want = [c["claim_id"] for c in claims if c["claim_id"] in got]
+        if got != want:
+            return r.failed("pilot_slice", "These are the right 57 claims, in another order. Keep the order in which they came.", ", ".join(want[:4]) + ", ...",
+                            ", ".join(got[:4]) + ", ...")
         r.passed("pilot_slice", "57 of 240 claims: small enough to finish in weeks, real enough to matter. That is a pilot.")
     r.task("pilot_slice", check)
 
@@ -44,10 +54,15 @@ def test_measurable_goal():
     def check():
         from scope import GOAL, missing_parts
         if missing_parts(GOAL) != []:
-            return r.failed("measurable_goal", "The pilot's GOAL has all five parts, so nothing is missing: give back an empty list.", [], missing_parts(GOAL))
+            got, why = missing_parts(GOAL), ""
+            if got == ["baseline"]:
+                why = " Its baseline is 12.2: a number with a fraction (a float) is a number too."
+            elif isinstance(got, list) and "metric" in got and "baseline" not in got:
+                why = " Only baseline and target have to be numbers. The other three are texts."
+            return r.failed("measurable_goal", "The pilot's GOAL has all five parts, so nothing is missing: give back an empty list." + why, [], got)
         vague = missing_parts({"metric": "make claims faster"})
         if vague != ["baseline", "target", "unit", "by"]:
-            return r.failed("measurable_goal", "\"Make claims faster\" has a metric and nothing else. List each absent part, in the order of "
+            return r.failed("measurable_goal", "\"Make claims faster\" has a metric and nothing else. List each absent part once, in the order of "
                             "PARTS.", ["baseline", "target", "unit", "by"], vague)
         words = missing_parts({"metric": "m", "baseline": "about 12", "target": "much less", "unit": "days", "by": "2026-12-31"})
         if words != ["baseline", "target"]:

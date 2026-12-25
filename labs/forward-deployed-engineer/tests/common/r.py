@@ -68,6 +68,24 @@ def _said(e: BaseException) -> str:
     return f"{type(e).__name__}: {text}" if text else type(e).__name__
 
 
+# What a beginner can do about some errors that Python describes in its own terms.
+HINTS = [
+    (r"not supported between instances of '(?:str' and '(?:int|float)|(?:int|float)' and 'str)'", "One of the two is a text. int(...) makes a number out of it."),
+    (r"'NoneType' object is not subscriptable|'NoneType' object has no attribute|argument of type 'NoneType'", "Here is nothing (None) where your code expects a value. Ask for that case first."),
+    (r"'list' object has no attribute", "It is a list. Take one thing out of it first, with [0] or in a loop."),
+    (r"'dict' object has no attribute", "It is a dict. Its values are read with square brackets and the key in quotes."),
+    (r"'(?!NoneType|int|float|function|method|type|set|generator|builtin)[\w.]+' object is not subscriptable", "It is an object. Its parts are read with a dot, like thing.name."),
+    (r"string indices must be integers", "It is a text here, and not a dict. json.loads makes a dict out of a JSON text; and a loop over a dict hands out its keys."),
+    (r"BaseModel\.__init__\(\) takes 1 positional argument", "A class of pydantic takes its values by name. Two stars in front of a dict hand each value over under its key: (**row)."),
+    (r"Decorators defined with incorrect fields", "The name in @field_validator(...) has to be one of the fields of this class."),
+]
+
+
+def hint(said: str) -> str:
+    """One more sentence for an error that a beginner cannot act on, or nothing."""
+    return next((" " + text for pattern, text in HINTS if re.search(pattern, said)), "")
+
+
 def explain(e: BaseException) -> str:
     """What went wrong, for the learner: the error's own words, and the line of their own file that has to change."""
     if isinstance(e, Told):
@@ -86,11 +104,11 @@ def explain(e: BaseException) -> str:
                  "although it works in your terminal.") if model and model.chat_requests else ""
         plus = " In a pattern, + repeats what stands before it. A real plus sign is written \\+." if "nothing to repeat" in said and "+" in (f.line or "") else ""
         return (f"line {f.lineno} of {f.filename[len(here):]} stops the file, so nothing in it can be checked: `{(f.line or '').strip()}`. "
-                f"It {slow or 'gives ' + said}{inside}.{plus}{asked} Fix this line. If it only tries your code, remove it, or move it under "
+                f"It {slow or 'gives ' + said}{inside}.{hint(said)}{plus}{asked} Fix this line. If it only tries your code, remove it, or move it under "
                 "`if __name__ == \"__main__\":` at the end.")
     if own:
         f = own[-1]
-        return f"your code {slow or 'stopped with ' + said} ({f.filename[len(here):]}, line {f.lineno}: `{(f.line or '').strip()}`)."
+        return f"your code {slow or 'stopped with ' + said} ({f.filename[len(here):]}, line {f.lineno}: `{(f.line or '').strip()}`).{hint(said)}"
     if m := re.search(r"cannot import name '(\w+)' from '(\w+)'|module '(\w+)' has no attribute '(\w+)'", str(e)):
         name, module = (m[1], m[2]) if m[1] else (m[4], m[3])
         return f"{module}.py has no {name}. Keep the names that the file had at the start of the chapter."

@@ -26,6 +26,9 @@ def test_pacer():
             return r.failed("pacer", "The first call never waits.", [], c.slept)
         c.t += 1.0
         p.wait()
+        if not c.slept and p.last is None:
+            return r.failed("pacer", "The second call came 1 second after the first one, and wait did not sleep: self.last is still None after the first call. Remember the time in "
+                            "self.last. A name without self. is gone when wait ends.", [2.0], c.slept)
         if not c.slept:
             return r.failed("pacer", "20 a minute is one call every 3 seconds. This call came 1 second after the last one, and wait did not sleep. "
                             "Wait with self.sleep(...) and take the time from self.clock(), not from the time module.", [2.0], c.slept)
@@ -46,6 +49,12 @@ def test_pacer():
         p.wait()
         if c.slept != [2.0, 3.0, 2.5]:
             return r.failed("pacer", "Exactly 3 seconds after the last call the gap is over: do not sleep.", [2.0, 3.0, 2.5], c.slept)
+        c = Clock()
+        p = Pacer(30, clock=c.now, sleep=c.sleep)
+        p.wait()
+        p.wait()
+        if c.slept != [2.0]:
+            return r.failed("pacer", "With Pacer(30) the gap is 2 seconds, and the second call comes directly after the first. Use self.gap, not the number 3.", [2.0], c.slept)
         r.passed("pacer", "However long the batch is, it now stays under the limit, and it never waits longer than it must.")
     r.task("pacer", check)
 
@@ -71,10 +80,22 @@ def test_cache():
             return r.failed("cache", "A new email is read with the function that comes in as extract, and your code did not call it. (safe_extract is only the one that is used "
                             "when nobody passes another.)", "1 call of extract", "0 calls")
         if not r.same(got, ({"policy_no": "DS-POL-40000", "text_len": 9}, None, True)) or len(calls) != 1:
-            return r.failed("cache", "A new email: call extract once and return (fields.model_dump(), None, True).",
+            why = ""
+            if len(calls) != 1:
+                why = f" Your code called it {len(calls)} times for one email, and every call costs money."
+            elif not isinstance(got, (tuple, list)) or len(got) != 3:
+                why = " These are three things: the fields, the problem (None here), and whether a call was made."
+            elif isinstance(got[0], str):
+                why = " Your fields are a text (JSON). model_dump() gives the dict, model_dump_json() the text."
+            elif hasattr(got[0], "model_dump"):
+                why = " Your fields are still the pydantic object. model_dump() turns it into a dict."
+            return r.failed("cache", "A new email: call extract once and return (fields.model_dump(), None, True)." + why,
                             ({"policy_no": "DS-POL-40000", "text_len": 9}, None, True), got)
         if cache.get(cache_key("email one")) != {"policy_no": "DS-POL-40000", "text_len": 9}:
-            return r.failed("cache", "Store the fields as a dict under cache_key(text, version).")
+            stored = cache.get(cache_key("email one"))
+            why = " In the cache of your code stands something else there." if stored is not None else " It stands there under another key." if cache else \
+                " The dict that came in as cache is still empty. It is the one that has to change, not a new one. (An empty dict counts as false in an `if`.)"
+            return r.failed("cache", "Store the fields as a dict under cache_key(text, version)." + why, {"policy_no": "DS-POL-40000", "text_len": 9}, stored)
         got = cached_extract("email one", cache, ok)
         if len(calls) != 1:
             return r.failed("cache", "The same email again must come from the cache, but extract was called once more. Look into the cache first.",

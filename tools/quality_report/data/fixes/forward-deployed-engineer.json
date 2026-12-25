@@ -792,6 +792,125 @@
    "was": "Plates had only spaces and dashes; an error on an empty column did not say so.",
    "now": "A plate with a dot and a slash (`only letters and digits`); the message names empty columns.",
    "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/r.py, explain (shared)",
+   "was": "Eight of Python's errors came without a word that a beginner can use, for example `'list' object has no attribute 'message'` or a text compared with a number.",
+   "now": "One more sentence behind them.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/scoping/test_ch03.py, pilot_slice",
+   "was": "The claims sorted by amount passed.",
+   "now": "The order of the real export is compared; a return inside the loop and a list changed while the loop walks through it are named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/customer-database/test_ch05.py, policy_for_claim",
+   "was": "Passed: a join without ON, because the first claim has the first policy of the table; two queries, although the task asks for one; an id without its quotes, pasted into the SQL text.",
+   "now": "All 240 claims are tried, the queries are counted, and the id may not stand in the SQL text.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/customer-database/test_ch05.py, lapsed_claims",
+   "was": "One sentence for every wrong list.",
+   "now": "The message names the first claim that is missing or too many, with its days.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/legacy-system/test_ch06.py",
+   "was": "sum_insured as 90000.0 passed, although the task says whole numbers.",
+   "now": "The two values have to be int; missing tags, only the first or the last child and an error of its own after the last try have messages.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/data-contract/test_ch07.py, claim_model; chapters/07-data-contract.md, table of the task",
+   "was": "Six wrong contracts passed: commercial refused, only the length checked, a decimal amount, a default, None allowed, a pattern that refuses MH12A1234.",
+   "now": "Good rows with each kind of vehicle and a one-letter series, bad ones with a letter O, with 12500.50 (in the table too) and without each field.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/data-contract/test_ch07.py, contract_report",
+   "was": "Seven different mistakes got `5 of the 12 rows` or `once per problem`.",
+   "now": "Each has its reason.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-call/test_ch08.py, call_cost",
+   "was": "A cost given back as a Decimal was refused with `Yours looks the same, and it is something else`.",
+   "now": "It is accepted. Nine wrong prices and months are recognised.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-call/test_ch08.py, ask_model",
+   "was": "A changed question or changed rules: Expected ['system', 'user'], Got ['system', 'user'].",
+   "now": "The message shows the text that differs.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/mcp-server/test_ch12.py, mcp_tools",
+   "was": "Passed: the policy as JSON text, a list around it, no type hint for what comes back.",
+   "now": "Refused with the reason, as the task asks for a dict and for type hints on both sides.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/day-five-demo/test_ch13.py, input_guard",
+   "was": "The length asked inside triage() passed, while TriageIn(email='help') was still accepted; the task tries exactly that line.",
+   "now": "TriageIn is tried on its own; gt and lt on a text have a message.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/golden-set/test_ch14.py, field_match; chapters/14-golden-set.md, task",
+   "was": "Seven wrong rules passed: any two bools, `in`, spaces inside, about the same amount, int() around a fraction, the word None, an empty text.",
+   "now": "A row for each. The task says `None` where it said `empty`.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/evals/test_ch15.py",
+   "was": "A tolerance taken as a share of the number passed.",
+   "now": "3.3 points with tolerance=3.0 are tried; counts, whole percents and texts are recognised.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/failure-analysis/test_ch16.py, classify_failure",
+   "was": "squash(got) == squash(truth) before the question for None passed; the word none then counts as a wrong form.",
+   "now": "That row is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/reliability/test_ch18.py",
+   "was": "A gap of 3 seconds written into the code passed.",
+   "now": "Pacer(30) is tried. Five wrong ways with the cache have their own words.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/human-review/test_ch19.py",
+   "was": "One sentence for every wrong report and for every wrong list of reasons.",
+   "now": "The message names the key and its meaning, or what is wrong with the reasons.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/monitoring/test_ch20.py, drift_alerts",
+   "was": "Alerts for n, p50_ms and cost_rs passed.",
+   "now": "A day on which those rise is tried, and one below the usual; the form of an alert and the baseline are explained.",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -873,5 +992,11 @@
   "test_lab": "All 22 chapters after the change of the shared helper r.py, then my nine once more on the final state: '✓ forward-deployed-engineer: starter fails every task, solution passes every task'.",
   "cmds": "messy-data: 'forward-deployed-engineer: 8 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 59/59 = 100%'.",
   "answers_tried_by_hand": "425 answers for 18 tasks against the final checks: 94 right ones accepted, 331 wrong ones refused, none judged wrongly. Run in the same way. My own answers also went through Check in a learner's machine: 18 of 18 passed. No call to a real model."
+ },
+ "tests_round_4-2": {
+  "validate": "✓ forward-deployed-engineer / 1 of 1 labs valid (strict). No em dash in the lab.",
+  "test_lab": "All 22 chapters, because common/r.py is shared: '✓ forward-deployed-engineer: starter fails every task, solution passes every task'. Starter 0/2, solution 2/2 in each chapter.",
+  "cmds": "data-contract, golden-set (the lessons that I changed): 'forward-deployed-engineer: 5 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 19/19 = 100%'.",
+  "answers_tried_by_hand": "377 answers for 26 tasks against the final checks: 104 right ones accepted, 273 wrong ones refused, none judged wrongly, all with the pretend model. The 425 answers of my first list ran once more: none judged wrongly. My own answer for each of the 26 tasks also passed Check in a learner's machine. No call to the real model. After these runs one explaining sentence changed in common/r.py: the answers of tools, and test-lab for tools and scoping, were run again."
  }
 }

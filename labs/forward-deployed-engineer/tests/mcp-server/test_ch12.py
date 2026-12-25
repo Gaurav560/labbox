@@ -41,7 +41,17 @@ def test_mcp_tools():
             return a, b, d, edges
         a, b, d, edges = asyncio.run(session(calls))
         if a.is_error or "MH12GH9012" not in a.content[0].text:
-            return r.failed("mcp_tools", "get_policy over MCP should return the policy (vehicle MH12GH9012).", "the policy", a.content[0].text if a.content else a)
+            return r.failed("mcp_tools", "get_policy over MCP should return the whole policy, with all fields that _policy reads (its vehicle is MH12GH9012).", "the policy",
+                            a.content[0].text if a.content else a)
+        if callable(own := getattr(server, "get_policy", None)):  # the function itself, as another part of the program would call it
+            data = own("DS-POL-40185")
+            data = asyncio.run(data) if inspect.isawaitable(data) else data
+            if isinstance(data, (str, list, tuple)):
+                return r.failed("mcp_tools", f"get_policy gives back {r.KINDS[type(data)]}. The task asks for the policy as a dict, so that a program can read each field: the dict that "
+                                "_policy gives you.", "a dict", repr(data)[:200])
+            if inspect.signature(own).return_annotation is inspect.Signature.empty:
+                return r.failed("mcp_tools", "Give get_policy a type hint for what comes back too: -> dict. The type hints of a tool are what others know about it.",
+                                "get_policy(policy_no: str) -> dict", f"get_policy{inspect.signature(own)}")
         said = lambda res: res.content[0].text.strip().lower() if res.content else ""
         if {said(b), said(d)} - {"true", "false"} and not b.is_error and not d.is_error:
             return r.failed("mcp_tools", "in_force gives back a bool, True or False, so that a program can use it too. Its type hint is -> bool.", "true or false", said(b))
@@ -52,6 +62,9 @@ def test_mcp_tools():
         if said(b) != "true" or said(d) != "false":
             return r.failed("mcp_tools", "in_force answers whether the policy covers that day. DS-POL-40185 covers 2026-10-04. DS-POL-40925 ended on 2026-10-20, so "
                             "2026-10-26 is outside.", ("true", "false"), (said(b), said(d)))
+        if len({said(res) for _, _, res in edges}) == 1:
+            return r.failed("mcp_tools", f"DS-POL-40925 runs from 2025-10-21 to 2026-10-20, and in_force says {said(edges[0][2])} for the days inside and outside of that. Does your "
+                            "code compare the day `on` that came in, and not another one?", "true, true, false, false", ", ".join(said(res) for _, _, res in edges))
         for on, want, res in edges:
             if said(res) != want:
                 return r.failed("mcp_tools", f"DS-POL-40925 runs from 2025-10-21 to 2026-10-20, both days included. in_force on {on} should be {want}.", want, said(res))

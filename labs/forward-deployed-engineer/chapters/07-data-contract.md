@@ -170,9 +170,11 @@ Write the class `Claim` in `contract.py`: the six fields that you and Priya agre
 | `claim_id` | `DS-26-10501` | `10508`, and `DS-26-105011` (six digits) |
 | `policy_no` | `DS-POL-40000` | an empty text, and `DS-POL-400001` |
 | `vehicle` | `two-wheeler`, `car`, `commercial` | `bike` |
-| `amount_rs` | `"12500"`, which becomes the number 12500 | `"0"`, `"abc"` |
+| `amount_rs` | `"12500"`, which becomes the number 12500 | `"0"`, `"12500.50"`, `"abc"` |
 | `received` | `"2026-10-02"`, which becomes a date | `2026-09-31` |
 | `vehicle_reg` | `MH12AB1234`, and `mh-12 ab 9876`, which becomes `MH12AB9876` | `KA01MN` |
+
+A claim needs all six: a row that lacks one of them is refused as well.
 
 The worked example has everything you need: a pattern, a fixed list of values, a limit, a date, and a validator that tidies
 a value before it checks it. `REG` (line 10) is the pattern of a clean registration. When a registration does not fit it,

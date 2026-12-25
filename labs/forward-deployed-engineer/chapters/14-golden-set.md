@@ -191,7 +191,8 @@ Write `field_match(field, got, truth)` in `golden.py`. It returns `True` when Cl
 name of the field comes in too, so that one field could get a rule of its own later.) This is the rule of the table two steps
 back, in words:
 
-- When the truth is empty, only an empty value is right. When the truth has a value, an empty one is wrong.
+- When the truth is `None`, only `None` is right, and not a text such as `""` or `"None"`. When the truth has a value, `None`
+  is wrong.
 - A yes/no is right when it is the same real bool.
 - A text is right when it is the same text. Only spaces at its two ends do not count.
 - A number is right when it is the same whole number. A text is not a number here, and neither is a bool.

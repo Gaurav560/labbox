@@ -15,6 +15,7 @@ def test_classify_failure():
                  ("incident_date", None, "2026-10-07", "missing", "nothing was read, and the truth has a value"),
                  ("incident_date", "2026-10-30", None, "invented", "the truth is empty, so there was nothing to read"),
                  ("policy_no", "null", None, "invented", "the truth is empty; the text \"null\" is not None"),
+                 ("vehicle_reg", "none", None, "invented", "the truth is empty, and the text \"none\" is a word. (squash(None) gives a word too, so ask for None before you squash)"),
                  ("policy_no", "ds-pol-40592", "DS-POL-40592", "format", "only the capitals differ"),
                  ("policy_no", "DS POL 40999", "DS-POL-40999", "format", "only the spaces and dashes differ"),
                  ("vehicle_reg", "mh12 ab-1234", "MH12AB1234", "format", "only capitals, spaces and dashes differ"),
@@ -25,7 +26,8 @@ def test_classify_failure():
         for field, got, truth, want, why in cases:
             res = classify_failure(field, got, truth)
             if res != want:
-                return r.failed("classify_failure", f"classify_failure({field!r}, {got!r}, {truth!r}) should be {want!r}: {why}.", want, res)
+                more = " The kind is one word, a text." if not isinstance(res, str) else " Write the kind in small letters." if res.lower() == want else ""
+                return r.failed("classify_failure", f"classify_failure({field!r}, {got!r}, {truth!r}) should be {want!r}: {why}.{more}", want, repr(res))
         r.passed("classify_failure", "Six wrong fields became four kinds of problem. Kinds can be fixed; cases can only be patched.")
     r.task("classify_failure", check)
 
@@ -49,7 +51,11 @@ def test_fix_fields():
         from failures import fix_fields
         got = fix_fields(dict(SRC))
         if got != SRC:
-            return r.failed("fix_fields", "Here everything is right already: return a dict with the same values.", SRC, got)
+            why = ""
+            if isinstance(got, dict):
+                gone, other = [k for k in SRC if k not in got], [k for k in SRC if k in got and got[k] != SRC[k]]
+                why = f" {', '.join(gone)}: missing in yours." if gone else f" In yours, {', '.join(other)} became another value." if other else ""
+            return r.failed("fix_fields", "Here everything is right already: return a dict with the same six fields and the same values." + why, SRC, got)
         cases = [("policy_no", "ds-pol-40592", "DS-POL-40592", "It squashes to DSPOL and five digits, so it gets the form DS-POL-40592."),
                  ("policy_no", "DS POL 40999", "DS-POL-40999", "It squashes to DSPOL and five digits, so it gets the form DS-POL-40999."),
                  ("policy_no", "ds pol-40999", "DS-POL-40999", "It squashes to DSPOL and five digits, so it gets the form DS-POL-40999."),
