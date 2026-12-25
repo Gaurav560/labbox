@@ -88,11 +88,11 @@ export const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Is there AI help while I code?",
-    a: <p>Yes. As you type, AI code completion suggests the next line in grey; press Tab to take it. The AI code assistant explains, reviews and gives hints when you are stuck. Neither writes a task's answer for you.</p>,
+    a: <p>Yes. In Lite, LabBox's own editor, AI code completion suggests the next line in grey as you type; press Tab to take it. A lab that opens in VS Code has a switch to Lite above its terminal. The AI code assistant explains, reviews and gives hints when you are stuck. Neither writes a task's answer for you.</p>,
   },
   {
     q: "What is the Token Factory?",
-    a: <p>We run open-source models on our own servers. With Pro you get a personal API key for them, with a daily and a weekly allowance, to use in the labs and in your own projects.</p>,
+    a: <p><strong>Coming soon.</strong> The idea: open-source models on our own servers, and an API key of your own for them. It is not ready, and no plan includes a key today. The AI labs do not need one: their machines reach real models already.</p>,
   },
   {
     q: "How do I sign up?",
@@ -104,7 +104,7 @@ export const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Is it free?",
-    a: <p>No. {SITE.product} is a paid product. Prices are on the way; nothing is charged without telling you first.</p>,
+    a: <p>The beginning of every course is free; the rest is in Pro. The <Link to="/pricing">pricing page</Link> says exactly what is free, what Pro includes and what it costs.</p>,
   },
   {
     q: "What do I need to know before I start?",
@@ -155,7 +155,8 @@ export function FaqPage() {
 /*
  * Pricing (owner, 27 November: "plans, no prices yet"; UI only; 1 December: "remove free, I am not giving it for free").
  * Then (owner: "there ain't a starter, it's Pro and Teams, that's it"): two plans, Pro for every learner and Teams for
- * colleges and companies. No prices yet and no buy button.
+ * colleges and companies. Prices and the buy button came on 9 December. Every line must stay true of the app as it is
+ * (backend/tests/test_site_words.py compares the lines with the code and the labs).
  */
 type Plan = { id: string; name: string; price: string; note: string; lines: string[]; cta: ReactNode; soon?: boolean; off?: boolean };
 
@@ -165,12 +166,12 @@ export function PricingPage() {
       id: "pro", name: "Pro", price: "₹4,999", note: "6 months, GST included; or ₹7,999 for 12 months",
       lines: [
         "Every lab access",
-        "Your own containerised Linux machine for every lab, ready in about a minute: VS Code, a terminal and every tool already installed. Nothing to set up.",
+        "Your own containerised Linux machine for every lab, ready in about a minute: an editor, a terminal and every tool already installed. Nothing to set up. The editor is VS Code; the five language labs use our own lighter one.",
         "Jarvis, your own personal voice agent, 24/7: talk out loud, and he knows your code and where you are stuck. Up to 20 minutes a day.",
-        "Real AI models on tap inside every lab: no API key, no card, a generous daily allowance",
-        "AI code completion line by line, plus an AI assistant that explains, reviews and unblocks you",
+        "Real AI models on tap inside every AI lab: no API key, no card, a generous daily allowance",
+        "An AI assistant that explains, reviews and unblocks you, and AI code completion line by line in our own editor, Lite",
+        "Custom labs: two a month, built for you in Python or JavaScript",
         "A shareable certificate for every lab you finish, verifiable by anyone",
-        "Every Premium Read",
       ],
       cta: <a className="btn btn-primary" href="#get-pro">Get Pro →</a>,
     },
@@ -186,7 +187,7 @@ export function PricingPage() {
     },
   ];
   return (
-    <InfoLayout wide title="Pricing" intro={<p>The first five lessons of chapter 1 in every course are free. Pro opens everything. Prices include GST.</p>}>
+    <InfoLayout wide title="Pricing" intro={<p>The first five scenes of every course are free. Pro opens everything. Prices include GST.</p>}>
       <div className="pricing">
         {plans.map((p) => (
           <section key={p.id} className={`plan ${p.soon ? "is-soon" : "is-now"} ${p.off ? "is-off" : ""}`} aria-labelledby={`plan-${p.id}`}>
@@ -228,8 +229,8 @@ export function ComingSoonPage() {
 }
 
 const PRICING_FAQS: { q: string; a: ReactNode }[] = [
-  { q: "Is LabBox free?", a: <p>The first five lessons of chapter 1 in every course are free, with their tasks and checks, so you can try any course. Everything else is in Pro: real machines and real models cost money to run.</p> },
-  { q: "What happens when my Pro ends?", a: <p>Your labs, tasks, streak and certificates stay with your account. Chapters past the free lessons lock again until you buy Pro again; nothing renews or charges by itself.</p> },
+  { q: "Is LabBox free?", a: <p>The first five scenes of every course are free, so you can see how it teaches. A scene is one screen of a lesson. Everything else is in Pro: real machines and real models cost money to run.</p> },
+  { q: "What happens when my Pro ends?", a: <p>Your labs, tasks, streak and certificates stay with your account. Everything past the free scenes locks again until you buy Pro again; nothing renews or charges by itself.</p> },
   { q: "How much does Pro cost?", a: <p>₹4,999 for 6 months or ₹7,999 for 12 months, GST included. You pay once through Razorpay (UPI, cards, net banking); nothing renews by itself, and buying again adds the months to what you have left.</p> },
   { q: "Can I get a refund?", a: <p>Yes, within 7 days of the purchase date: 93% of what you paid comes back in 5 to 7 working days. See the <Link to="/refund-policy">refund and cancellation policy</Link>.</p> },
   { q: "Do I get a GST invoice?", a: <p>Yes. Every purchase has a tax invoice from {SITE.company} (GSTIN 27AAHCT3749F1Z4) under Purchases in your profile menu; add your GSTIN at checkout to claim input tax credit.</p> },
@@ -247,7 +248,7 @@ export function RefundPage() {
         <li>A refund returns 93% of the amount you paid; a 7% refund charge covers payment and processing costs, the same as on Telusko's other courses.</li>
         <li>Refunds reach your bank account, card or UPI in 5 to 7 working days after we approve them.</li>
         <li>After 7 days from the purchase date, Pro cannot be refunded.</li>
-        <li>When a refund is made, the Pro months it paid for end, and chapters past the free lessons lock again. Your progress, XP and certificates stay with your account.</li>
+        <li>When a refund is made, the Pro months it paid for end, and everything past the free scenes locks again. Your progress, XP and certificates stay with your account.</li>
       </ul>
       <h2>Cancellation</h2>
       <ul>
@@ -267,13 +268,12 @@ export function PrivacyPage() {
 
       <h2>What we collect</h2>
       <ul>
-        <li><strong>Your account:</strong> your username and your password. Passwords are stored only as a one-way hash (bcrypt); we never see or store the password itself.</li>
+        <li><strong>Your account:</strong> you sign in with Google or GitHub; there is no LabBox password. From them we receive your name, your email address (only if they have verified it) and an account number, and from GitHub your user name there; nothing else. We use the email to keep your account recoverable and never post anything anywhere on your behalf.</li>
         <li><strong>Your learning activity:</strong> which steps and tasks you have done, your check results, your answers to questions, XP, streaks, levels, the goal you pick at sign up and your time zone (so a streak day matches your day).</li>
-        <li><strong>If you sign in with Google or GitHub:</strong> we receive your name, your email address (only if they have verified it) and an account number, nothing else. We use the email to keep your account recoverable and never post anything anywhere on your behalf.</li>
         <li><strong>Your certificates:</strong> when you claim a certificate for a lab you finished, the full name you type, the lab, the date and your task count appear on a public page that anyone with its link can open (that is what makes it shareable on LinkedIn or X). You can hide any certificate on its page at any time.</li>
         <li><strong>Your lab files:</strong> the files in your lab workspace and the output of what you run in your lab machine.</li>
         <li><strong>Technical data:</strong> our servers keep standard logs of requests, which include your IP address, the time and the page or action requested. We use them to keep the service running and secure.</li>
-        <li><strong>Your browser:</strong> we keep you signed in with a secure cookie that scripts on the page cannot read, and small preferences (theme, panel sizes) in your browser's local storage. The Preview tab and VS Code use one more cookie that only works for your own lab machine.</li>
+        <li><strong>Your browser:</strong> we keep you signed in with a secure cookie that scripts on the page cannot read, and small preferences (theme, panel sizes) and text you typed that is not saved yet in your browser's local storage. The Preview tab and VS Code use one more cookie that only works for your own lab machine.</li>
         <li><strong>Leaderboards and quiz battles:</strong> your XP, places and solves are ranked on the leaderboards; your name appears there only if you switch "Show my name" on, otherwise you are shown as "A learner". In a quiz battle, the other players see the name you choose for it and your score.</li>
       </ul>
 
@@ -291,7 +291,7 @@ export function PrivacyPage() {
       <p>To run your labs, check your work, save your progress, show your XP and streaks, keep the service secure, and fix problems.</p>
 
       <h2>How we protect it</h2>
-      <p>Each lab runs in its own isolated container with limits on memory and processes, and without open internet access: a lab reaches only the package registry it needs (such as PyPI or npm) and our AI gateway. Passwords are hashed. Access to our servers is restricted.</p>
+      <p>Each lab runs in its own isolated container with limits on memory and processes, and without open internet access: a lab reaches only the package registry it needs (such as PyPI or npm) and our AI gateway. We never see your Google or GitHub password. Access to our servers is restricted.</p>
 
       <h2>How long we keep it</h2>
       <p>We keep your account, progress and lab files for as long as your account exists. Lab machines are stopped when you are away; your files are kept so you can carry on. Server logs are kept only as long as we need them to run and secure the service.</p>
@@ -318,7 +318,7 @@ export function TermsPage() {
 
       <h2>Your account</h2>
       <ul>
-        <li>Keep your password to yourself. You are responsible for what happens under your account.</li>
+        <li>Let nobody else use the Google or GitHub account you sign in with. You are responsible for what happens under your LabBox account.</li>
         <li>One account per person, please.</li>
       </ul>
 

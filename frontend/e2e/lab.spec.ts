@@ -34,7 +34,8 @@ test.afterAll(() => {
 test("lesson flow: steps, predict, hint, run, check, recap, persistence", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic"))); // these tests drive the classic editor
   page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // ERR_NETWORK_CHANGED is this computer's hiccup, not the page's: Chrome drops what it loads when Docker adds a network, and the page asks again.
+  page.on("console", (m) => m.type() === "error" && !m.text().includes("ERR_NETWORK_CHANGED") && errors.push(m.text()));
 
   // Sign up and open the lab.
   await signIn(page, username, { first: true });
@@ -188,7 +189,7 @@ test("lesson flow: steps, predict, hint, run, check, recap, persistence", async 
 
 test("java lab renders its v2 steps", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic"))); // these tests drive the classic editor
-  await signIn(page, username);
+  await signIn(page, `j${username}`, { first: true }); // an account of its own: after a failed test the first one is not there
   await expect(page.getByText("Your labs")).toBeVisible();
   await page.goto("/labs/java-basics?chapter=01-methods"); // chapter 2 since the 22 November rewrite
   await expect(stepCount(page)).toHaveText("Scene 1 of 15", { timeout: 60_000 });
@@ -201,7 +202,7 @@ test("java lab renders its v2 steps", async ({ page }) => {
 
 test("lessons show pictures, a step-through trace and task cards", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic")));
-  await signIn(page, username);
+  await signIn(page, `p${username}`, { first: true }); // an account of its own: after a failed test the first one is not there
   await expect(page.getByText("Your labs")).toBeVisible();
   await page.goto("/labs/java-basics?chapter=01-methods&step=0"); // the test before this one left the learner further on (step counts from 0)
   await expect(stepCount(page)).toHaveText("Scene 1 of 15", { timeout: 60_000 });

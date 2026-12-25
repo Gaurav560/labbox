@@ -123,7 +123,7 @@ export default function HomePage() {
         {/* Jarvis, the personal AI agent (owner, 1 December: "add Jarvis to the homepage") */}
         <HomeJarvis signedIn={!!user} />
 
-        {/* AI code completion and personal API keys (owner, 1 December) */}
+        {/* AI code completion, and the API key that is still to come (owner, 1 December) */}
         <HomeAiTools />
 
         {live.length > 0 && (
@@ -185,7 +185,7 @@ export default function HomePage() {
           <div className="uh-final-text">
             <p className="u-kicker">Begin</p>
             <h2 id="final-title">Your machine is ready <em>when you are.</em></h2>
-            <p>Sign up, pick a goal, and you are writing code on a real machine within a minute.</p>
+            <p>Sign up, pick a lab, and you are writing code on a real machine within a minute.</p>
             {user ? (
               <Link className="h-btn h-btn-primary" to="/labs">Continue learning →</Link>
             ) : (

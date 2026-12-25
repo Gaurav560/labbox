@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
 import Jarvis from "../components/Jarvis";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, type LabDetail, type LabSummary, type NextStep, type Slots } from "../api";
 import { chapterNumber } from "../components/StatusBar";
 import { InkProgress, LabPrint, Seal, TRACK_INK } from "../components/UkiyoArt";
-import { byCategory, Directory, TRACK_LABEL } from "../components/UkiyoDirectory";
+import { byCategory, Directory, offered, TRACK_LABEL } from "../components/UkiyoDirectory";
 import { useAuth, firstName } from "../auth";
 import DrillCard from "../components/DrillCard";
 import ProfileMenu from "../components/ProfileMenu";
 import { LeagueCard, Ticker } from "../components/LeagueCard";
 import Logo from "../components/Logo";
+import Lost, { whyLost } from "../components/Lost";
 import { useToast } from "../components/Toasts";
 import ThemeButton from "../components/ThemeButton";
 import { SHOW_UPCOMING, UPCOMING as COMING_FEATURES } from "../components/Upcoming";
@@ -27,11 +28,19 @@ export default function LabsPage() {
   const [nextLab, setNextLab] = useState<LabDetail | null>(null);   // the lab of the next step (chapters, track)
   const [slots, setSlots] = useState<Slots | null>(null);
 
+  const [lost, setLost] = useState("");  // the labs did not arrive: said in their place, and asked again
+  const [tries, setTries] = useState(0);
+  const [arrived, setArrived] = useState(0);  // at which try: after a loss the cards above the labs ask once more too
+
   useEffect(() => {
-    api.labs().then(setLabs).catch((e) => toast(e.message));
+    api.labs().then((l) => { setLabs(l); setLost(""); setArrived(tries); }).catch((e) => {
+      const why = whyLost(e);
+      setLost(why ?? "");
+      if (!why) toast(e.message);
+    });
     api.next().then(setNext).catch(() => {});
     api.slots().then(setSlots).catch(() => {});
-  }, [toast]);
+  }, [toast, tries]);
 
   useEffect(() => {
     if (next) api.lab(next.lab_id).then(setNextLab).catch(() => setNextLab(null));
@@ -46,6 +55,7 @@ export default function LabsPage() {
 
   const groups = useMemo(() => (labs ? byCategory(labs) : []), [labs]);
   const withLabs = groups.filter((g) => g.labs.length);
+  const hello = next?.kind === "continue" ? "Welcome back" : "Welcome"; // a new account has nothing to come back to yet
 
   return (
     <div className="labs-page u-dash-page">
@@ -65,16 +75,18 @@ export default function LabsPage() {
           <span className="u-vertical" aria-hidden="true">The lab index</span>
           <div>
             <p className="u-kicker">{greeting()}</p>
-            <h1 className="u-dash-title">{firstName(user) ? <>Welcome back, <em>{firstName(user)}</em>.</> : user ? "Welcome back." : "Your labs."}</h1>
-            {labs && <p className="u-dash-sub">{labs.length} labs in {withLabs.length} categories. Every one runs in a real machine; you learn by building.</p>}
+            <h1 className="u-dash-title">{firstName(user) ? <>{hello}, <em>{firstName(user)}</em>.</> : user ? `${hello}.` : "Your labs."}</h1>
+            {labs && <p className="u-dash-sub">{offered(labs)} labs in {withLabs.length} categories. Every one runs in a real machine; you learn by building.</p>}
           </div>
         </header>
 
         {next && <Feature next={next} lab={nextLab} />}
 
-        <LeagueCard />
-        <Ticker />
-        <DrillCard />
+        <Fragment key={arrived}>
+          <LeagueCard />
+          <Ticker />
+          <DrillCard />
+        </Fragment>
 
         <section className="u-section" aria-labelledby="your-labs">
           <div className="u-section-head">
@@ -82,7 +94,7 @@ export default function LabsPage() {
             <span className="u-rule-fill" aria-hidden="true" />
           </div>
           {labs && slots?.limit != null && <SlotStrip slots={slots} labs={labs} />}
-          {!labs && <p className="muted">Loading...</p>}
+          {!labs && (lost ? <Lost what="Your labs" why={lost} onAgain={() => setTries((n) => n + 1)} /> : <p className="muted">Loading...</p>)}
           {labs && <Directory labs={labs} link={(lab) => `/courses/${lab.id}`} initial={category || "all"} />}
           {labs && SHOW_UPCOMING && <SoonStrip />}
         </section>
@@ -157,7 +169,7 @@ function Feature({ next, lab }: { next: NextStep; lab: LabDetail | null }) {
         <span className="u-feature-seal"><Seal lines={cont ? ["NEXT"] : ["START"]} size={58} /></span>
       </div>
       <div className="u-feature-text">
-        <p className="u-kicker">{cont ? "Continue where you left off" : "Start here"} · {TRACK_LABEL[track] ?? track}</p>
+        <p className="u-kicker">{cont ? "Continue where you left off" : "Start here"} · {TRACK_LABEL[track] ?? track}{!cont && lab?.level ? ` · ${lab.level}` : ""}</p>
         <h2 className="u-feature-title">{next.lab_title}</h2>
         <p className="u-feature-where">
           Chapter {next.chapter_number} of {next.chapters}: <strong>{next.chapter_title}</strong>

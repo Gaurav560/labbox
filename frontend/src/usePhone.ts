@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
-/** Phone-sized screens (the owner's UX review, step 4): the lab page becomes a reading mode there. */
-export const PHONE_QUERY = "(max-width: 760px)";
+/** Phone-sized screens (the owner's UX review, step 4): the lab page becomes a reading mode there. A narrow window alone is no
+ * phone: a laptop at 200% browser zoom is as narrow, and its learner keeps the editor. A phone is worked with a finger. */
+export const PHONE_QUERY = "(max-width: 760px) and (pointer: coarse)";
 
 export function usePhone(): boolean {
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia(PHONE_QUERY).matches);

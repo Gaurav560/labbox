@@ -35,8 +35,10 @@ test("a visitor asks for support, a learner sends feedback, an admin reads and c
     await expect(rows).toHaveCount(2);
     await expect(rows.filter({ hasText: "visitor@example.org" })).toContainText("Support");
     await expect(rows.filter({ hasText: "love it" })).toContainText("5 of 5");
-    for (let i = 0; i < 2; i++) await rows.first().getByRole("button", { name: "Close" }).click();
-    await expect(rows).toHaveCount(0);
+    for (const left of [1, 0]) {
+      await rows.first().getByRole("button", { name: "Close" }).click();
+      await expect(rows).toHaveCount(left); // the list has come again: a quicker second click would meet the same row
+    }
   } finally {
     execFileSync(`${ROOT}scripts/labbox`, ["admin", "revoke", name], { cwd: ROOT });
   }

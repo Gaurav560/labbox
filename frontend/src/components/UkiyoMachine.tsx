@@ -18,36 +18,37 @@ const AI: Piece = { logo: "labbox", icon: "ai", name: "AI code assistant", step:
 const GATEWAY: Piece = { logo: "torii", icon: "ai", name: "Model gateway", step: "real models, no API key, every token counted" };
 
 // Each lab's real machine (labs/<id>/lab.yaml and Dockerfile). Owner, 25 November: three AI labs, then Spring Boot,
-// Python, a database, Linux, FastAPI and Redis.
+// Python, a database, Linux, FastAPI and Redis. The versions are the labs' own: backend/tests/test_site_words.py
+// compares them, so a lab that moves on to a new version says here what to change.
 const LABS: Lab[] = [
   { id: "langchain", label: "LangChain", challenge: "A rule-based help desk",
-    pieces: [LINUX, P("python", "Python 3.12", "the language"), P("langchain", "LangChain 1.5", "and every package the course uses"), GATEWAY, EDITOR, AI] },
+    pieces: [LINUX, P("python", "Python 3.12", "the language"), P("langchain", "LangChain 1.7", "and every package the course uses"), GATEWAY, EDITOR, AI] },
   { id: "spring-ai", label: "Spring AI", challenge: "Connect /ask to the model",
-    pieces: [LINUX, P("java", "Java 21", "the JDK the course uses"), P("spring", "Spring Boot 4.2", "with Maven and every dependency, offline"),
+    pieces: [LINUX, P("java", "Java 25", "the JDK the course uses"), P("spring", "Spring Boot 4.2", "with Maven and every dependency, offline"),
       P("spring-ai", "Spring AI 2.1", "chat, prompts, tools and RAG for Java"), GATEWAY, EDITOR, AI] },
   { id: "rag-vector-databases", label: "RAG", challenge: "Find sections by their words",
     pieces: [LINUX, P("python", "Python 3.12", "the language"), { logo: "huggingface", icon: "ai", name: "Embedding models", step: "two local models, already downloaded" },
       P("sql", "FAISS and Qdrant", "vector search, running locally"), GATEWAY, EDITOR, AI] },
   { id: "spring-boot-first-api", label: "Spring Boot", challenge: "Name the application",
-    pieces: [LINUX, P("java", "Java 21", "the JDK the course uses"), P("spring", "Spring Boot 3.4", "with Maven and every dependency, offline"), EDITOR, AI] },
+    pieces: [LINUX, P("java", "Java 25", "the JDK the course uses"), P("spring", "Spring Boot 4.2", "with Maven and every dependency, offline"), EDITOR, AI] },
   { id: "python-basics", label: "Python", challenge: "hello.py: Pocket says hello",
     pieces: [LINUX, P("python", "Python 3.12", "the language, ready to run"), EDITOR, AI] },
-  { id: "postgres-indexing-incident", label: "Postgres", challenge: "Find the slow query",
-    pieces: [LINUX, P("python", "Python 3.12", "with psql"), P("postgresql", "PostgreSQL 16", "a real database server"),
-      P("sql", "1 million orders", "loaded and waiting to be slow"), EDITOR, AI] },
+  { id: "postgres-transactions-and-locks", label: "Postgres", challenge: "Stop the runaway export, gently",
+    pieces: [P("linux", "Debian 13", "a Linux machine for you, in a container"), P("postgresql", "PostgreSQL 19", "a real database server, and psql"),
+      P("sql", "50,000 prepaid meters", "loaded, and tonight you are on call"), EDITOR, AI] },
   { id: "linux-on-call", label: "Linux", challenge: "Find the hidden welcome note",
     pieces: [P("linux", "Ubuntu 24.04", "a whole Linux server to explore"), { logo: "gnubash", icon: "term", name: "Bash and the classic tools", step: "grep, sed, lsof, htop, tar and the rest" }, EDITOR, AI] },
-  { id: "fastapi-first-api", label: "FastAPI", challenge: "GET /menu: list every item",
+  { id: "fastapi-first-api", label: "FastAPI", challenge: "GET /items: every found item",
     pieces: [LINUX, P("python", "Python 3.12", "the language, with pip"), P("fastapi", "FastAPI", "the framework, answering in the Preview tab"), EDITOR, AI] },
   { id: "redis-in-practice", label: "Redis", challenge: "Measure one round trip to Redis",
     pieces: [LINUX, P("python", "Python 3.12", "with the redis client and redis-cli"), P("fastapi", "FastAPI", "a basket API to make fast"),
-      P("redis", "Redis 7.4", "the primary server"), P("redis", "Redis replica", "a second server, copying the first"), EDITOR, AI] },
+      P("redis", "Redis 8.12", "the primary server"), P("redis", "Redis replica", "a second server, for the replication chapter"), EDITOR, AI] },
 ];
 
 // Each lab's logo on its picker button (owner, 27 November: "some learners will miss that these are real buttons").
 const PICK_LOGO: Record<string, string> = {
   langchain: "langchain", "spring-ai": "spring-ai", "rag-vector-databases": "huggingface", "spring-boot-first-api": "spring",
-  "python-basics": "python", "postgres-indexing-incident": "postgresql", "linux-on-call": "linux", "fastapi-first-api": "fastapi",
+  "python-basics": "python", "postgres-transactions-and-locks": "postgresql", "linux-on-call": "linux", "fastapi-first-api": "fastapi",
   "redis-in-practice": "redis",
 };
 

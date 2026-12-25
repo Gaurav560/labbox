@@ -31,12 +31,20 @@ test("a challenge: open it, solve it on a real machine, see it on the board", as
 
   await page.goto("/labs/challenges?chapter=d01-run-length");
   await expect(page.locator(".status-label")).toHaveText("Running", { timeout: 90_000 });
+  // Not solved yet: the message shows the call as code, not with its backticks (25 December).
+  await page.locator(".step-dots button").last().click();
+  await page.locator(".footer-actions").getByRole("button", { name: "Check" }).click();
+  await expect(page.locator(".drawer-title")).toContainText("0 of 1 passed", { timeout: 60_000 });
+  await expect(page.locator(".check-drawer .res-message").first()).not.toContainText("`");
+  await expect(page.locator(".check-drawer .res-message code").first()).toContainText("squeeze(");
   const w = await request.put("/api/labs/challenges/files/content", { headers: auth, data: { path: "d01-run-length/squeeze.py", content: SOLUTION } });
   expect(w.ok()).toBeTruthy();
   await page.locator(".footer-actions").getByRole("button", { name: "Check" }).click();
   await expect(page.locator(".drawer-title")).toContainText("1 of 1 passed", { timeout: 60_000 });
 
-  await page.goto("/challenges");
+  // From the results back to the challenges and their board; the lesson's own "Next chapter" is another day's challenge.
+  await page.locator(".check-drawer").getByRole("link", { name: /^(See the board|All challenges)$/ }).click();
+  await expect(page).toHaveURL(/\/challenges$/);
   const done = page.locator(".ch-archive li", { hasText: "Squeeze a telemetry line" });
   await expect(done.locator(".ch-done")).toBeVisible();
   // The clock ran from the first opening, so the solve is timed (today's daily is this one until 8 December).

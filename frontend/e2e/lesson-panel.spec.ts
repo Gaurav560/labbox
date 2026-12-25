@@ -20,3 +20,15 @@ test("action mode hides and shows the lesson panel", async ({ page, request }) =
   await expect(page.locator(".left-panel")).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide the lesson" })).toBeVisible();
 });
+
+// A scene that is nothing but a "Go deeper" box: the learner need not open it first (25 December).
+test("a Go deeper scene shows its text at once, and can still be folded", async ({ page, request }) => {
+  const { token } = await (await request.post("/api/auth/signup", { data: { username: `deep${Date.now() % 1_000_000_000}`, password: "secret123" } })).json();
+  await page.addInitScript((t) => { localStorage.setItem("labbox.token", t); localStorage.setItem("labbox.mode", JSON.stringify("read")); }, token);
+  const { steps } = await (await request.get("/api/labs/python-basics/chapters/first-program", { headers: { Authorization: `Bearer ${token}` } })).json();
+  await page.goto(`/labs/python-basics?chapter=first-program&step=${steps.findIndex((s: { type: string }) => s.type === "deep-dive")}`);
+  const text = page.locator(".deep-dive p").first();
+  await expect(text).toBeVisible({ timeout: 30_000 });
+  await page.locator(".deep-dive summary").click();
+  await expect(text).toBeHidden();
+});

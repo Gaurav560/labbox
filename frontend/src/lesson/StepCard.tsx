@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { DesignAttempt, PredictState, Step, Task } from "../api";
 import { useStats } from "../stats";
 import ChoiceQuestion from "./ChoiceQuestion";
@@ -62,7 +63,7 @@ export default function StepCard(p: Props) {
       {title && <h2 id="step-title">{title}</h2>}
 
       {step.type === "deep-dive" ? (
-        <details className="deep-dive">
+        <details className="deep-dive" open>{/* the whole scene is this box: open, and whoever wants to can fold it */}
           <summary>Go deeper {step.minutes ? `(${step.minutes} min)` : ""}</summary>
           {body}
         </details>
@@ -118,7 +119,7 @@ export default function StepCard(p: Props) {
           ) : (
             <p className="muted">{p.tasksLeft === 1 ? "1 task still needs" : `${p.tasksLeft} tasks still need`} to pass before this chapter is complete.</p>
           )}
-          {p.hasNextChapter && (
+          {p.labId === "challenges" ? <Link className="btn btn-primary" to="/challenges">See the board →</Link> : p.hasNextChapter && (
             <button className="btn btn-primary" onClick={p.onNextChapter}>Next chapter →</button>
           )}
         </div>
@@ -151,7 +152,7 @@ function TaskBox(p: { labId: string; chapterId: string; task: Task; hints: strin
       </p>
       <HintLadder task={task} hints={p.hints} busy={p.hintBusy} onReveal={() => p.onHint(task.id)} />
       {/* One Check button: the one in the bar below, always in view (the owner's UX review). */}
-      <TutorBox key={`${p.labId}/${task.id}/${task.passed}`} labId={p.labId} chapterId={p.chapterId} task={task} />
+      <TutorBox key={`${p.labId}/${task.id}/${task.passed === true}`} labId={p.labId} chapterId={p.chapterId} task={task} />
     </div>
   );
 }

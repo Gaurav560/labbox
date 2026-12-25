@@ -34,6 +34,27 @@ test("a learner with XP this week sees their league, their place and the card on
   await expect(page).toHaveURL(/\/leaderboard\?tab=league$/);
 });
 
+test("one refresh that finds no server leaves the league on the page", async ({ page, request }) => {
+  await page.clock.install(); // the page refreshes the league every 30 seconds: the test turns the clock forward
+  await signIn(page, `lgr${Date.now() % 1e9}`, { first: true });
+  await skipAddressQuestion(request, await loginToken(page));
+  let away = false, lost = 0, good = 0;
+  await page.route("**/api/league/me", (r) => { if (away) { lost += 1; return r.abort("internetdisconnected"); } good += 1; return r.continue(); });
+  await page.goto("/leaderboard?tab=league");
+  await expect(page.locator(".lg-view")).toBeVisible();
+  away = true;
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => lost).toBe(3); // asked three times, and then given up until the next refresh
+  await page.waitForTimeout(500);
+  await expect(page.locator(".lg-view")).toBeVisible();
+  await expect(page.locator(".lost-note")).toHaveCount(0);
+  away = false;
+  good = 0;
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => good).toBeGreaterThan(0);
+  await expect(page.locator(".lg-view")).toBeVisible();
+});
+
 test("the ticker shows recent milestones and stays out of the way when there are none", async ({ page }) => {
   await signIn(page, `lgt_${Date.now() % 1e9}`, { first: true });
   await page.route("**/api/activity/feed", (r) => r.fulfill({ json: [

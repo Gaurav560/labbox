@@ -2979,7 +2979,7 @@ function LcNextToken() {
         );
       })}
       <text className="dg-note" x={0} y={262}>... and so on: the whole answer is 13 tokens, so 13 passes.</text>
-      <text className="dg-note" x={0} y={282}>Yellow: the token picked in that pass. "1,850" alone is 4 tokens.</text>
+      <text className="dg-note" x={0} y={282}>Yellow: the token picked in that pass. The price and the space before it are 4 tokens.</text>
       <text className="dg-note" x={0} y={310} style={{ opacity: 0.8 }}>Today's onion rate is Rs 1,850 per quintal.</text>
     </Svg>
   );
@@ -3599,7 +3599,7 @@ function LgDurable() {
   ];
   const right: [string, BoxTone][] = [
     ["run 1: book_crew, saved", "plain"], ["order_parts, saved", "plain"], ["SMS: 3 attempts, crash", "highlight"],
-    ["run 2: invoke({job}, config)", "accent"], ["from START again", "highlight"], ["2 crews, 2 orders (Rs 36,000)", "highlight"],
+    ["run 2: invoke({job}, config)", "accent"], ["from START again", "highlight"], ["2 crews, 2 orders", "highlight"],
   ];
   const col = (items: [string, BoxTone][], x: number) => items.map(([t, tone], i) => (
     <g key={x + "-" + i}>
@@ -4062,7 +4062,7 @@ function RsCargoRun() {
 function RsShadowing() {
   return (
     <SketchSteps
-      title="One name, four values"
+      title="One name, three values"
       intro='Press Play to follow "  12.5 m/s" into a number.'
       label="Shadowing"
       steps={[

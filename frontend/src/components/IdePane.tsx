@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { useTextSizes } from "../textSize";
 import { usePointer, useScreenSource } from "./jarvisScreen";
@@ -13,7 +13,8 @@ interface Snapshot { ready: boolean; open: string | null; screen: Record<string,
 export default function IdePane({ labId, onUnavailable }: { labId: string; onUnavailable: (why: string) => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [login, setLogin] = useState(""); // VS Code on its own address: its one-minute sign-in link, used first
-  const [state, setState] = useState<"starting" | "ready" | "slow">("starting");
+  const [state, setState] = useState<"starting" | "ready" | "slow" | "lost">("starting");
+  const [why, setWhy] = useState("");
   const [attempt, setAttempt] = useState(0);
   // VS Code reads font sizes only when it starts, so a new size reloads the frame (files and tabs stay).
   const { editor, terminal } = useTextSizes();
@@ -33,11 +34,39 @@ export default function IdePane({ labId, onUnavailable }: { labId: string; onUna
       setLogin(info.login ?? "");
       setState(info.ready ? "ready" : "slow");
     }).catch((e) => {
-      if (!cancelled) onUnavailable(e instanceof ApiError ? e.message : "VS Code could not start.");
+      if (cancelled) return;
+      // No answer, or a server that is busy or starting again, says nothing about VS Code: ask again, by itself too. The Lite
+      // editor takes over only when VS Code really cannot start here.
+      if (e instanceof ApiError && [0, 502, 503, 504].includes(e.status)) {
+        setWhy(e.status ? e.message : "LabBox could not be reached. Check your internet connection.");
+        setState("lost");
+      } else onUnavailable(e instanceof ApiError ? e.message : "VS Code could not start.");
     });
     return () => { cancelled = true; };
   }, [labId, attempt, onUnavailable]);
+  useEffect(() => {
+    if (state !== "lost") return;
+    // Only while somebody looks: VS Code starts the machine, and a browser tab in the background needs none.
+    const t = window.setInterval(() => document.visibilityState === "visible" && setAttempt((a) => a + 1), 8000);
+    return () => window.clearInterval(t);
+  }, [state, attempt]);
+  // The frame shows that nothing answers there any more (the machine was started again, or its pass has run out): start VS Code
+  // and load it anew, at most every ten seconds.
+  const lastGone = useRef(0);
+  const onGone = useCallback(() => {
+    if (Date.now() - lastGone.current < 10_000) return;
+    lastGone.current = Date.now();
+    setAttempt((a) => a + 1);
+  }, []);
 
+  if (state === "lost") {
+    return (
+      <div className="ide-wait" role="alert">
+        <p>VS Code did not open: {why}</p>
+        <button className="btn btn-primary" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+      </div>
+    );
+  }
   if (state === "starting" || !url) {
     return <div className="ide-wait"><span className="spinner" /> Starting your IDE...</div>;
   }
@@ -50,16 +79,31 @@ export default function IdePane({ labId, onUnavailable }: { labId: string; onUna
     );
   }
   const src = `${url}${url.includes("?") ? "&" : "?"}lb_fs=${sized.editor}&lb_ts=${sized.terminal}`;
-  return <IdeFrame labId={labId} key={src} src={src} login={login} />;
+  return <IdeFrame labId={labId} key={`${src}/${attempt}`} src={src} login={login} onGone={onGone} />;
+}
+
+/** The pass for VS Code's address lasts two hours. It is asked for only when a connection opens, so somebody who worked longer
+ * lost VS Code at the first blink of the network. Renewed while they type; VS Code on an address of its own takes it only
+ * from a frame (backend/app/ide_origin.py), so a hidden one opens there for a moment. */
+const PASS_RENEW_MS = 45 * 60_000;
+async function renewPass(labId: string): Promise<void> {
+  const info = await api.openIde(labId);
+  if (!info.login) return; // the same address: the answer has set the cookie
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.src = `${info.login}&next=${encodeURIComponent(`${new URL(info.url).pathname.replace(/\/$/, "")}/version`)}`;
+  document.body.append(frame);
+  window.setTimeout(() => frame.remove(), 15_000);
 }
 
 /** VS Code paints a white, empty window for a moment on its first start, before our dark theme and the chapter's file
  * load. Keep it behind the waiting screen until the bridge says the workbench is drawn in its theme. */
-function IdeFrame({ src, login, labId }: { src: string; login: string; labId: string }) {
+function IdeFrame({ src, login, labId, onGone }: { src: string; login: string; labId: string; onGone: () => void }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(false);
   const snap = useRef<Snapshot | null>(null);
   const lastBeat = useRef(0);
+  const passFrom = useRef(Date.now());
   const frameOrigin = new URL(src, window.location.href).origin;
   // With an IDE address, the frame opens the sign-in link first, which goes on to VS Code (the same link again after a
   // reload is fine: that address is signed in by then).
@@ -77,7 +121,13 @@ function IdeFrame({ src, login, labId }: { src: string; login: string; labId: st
         if (Date.now() - lastBeat.current > 60_000) {
           lastBeat.current = Date.now();
           api.machineActive(labId).catch(() => {});
+          if (Date.now() - passFrom.current > PASS_RENEW_MS) {
+            passFrom.current = Date.now();
+            renewPass(labId).catch(() => { passFrom.current = 0; }); // with the next beat again
+          }
         }
+      } else if (e.data.kind === "gone") {
+        onGone();
       } else if (e.data.kind === "snapshot") {
         snap.current = e.data as Snapshot;
         if (snap.current.ready) setShown(true);
@@ -93,11 +143,11 @@ function IdeFrame({ src, login, labId }: { src: string; login: string; labId: st
       window.removeEventListener("message", onMessage);
       window.clearInterval(hello);
     };
-  }, [frameOrigin, labId]);
+  }, [frameOrigin, labId, onGone]);
   // Where a line is in VS Code, for Jarvis's laser: the line on screen with that number (VS Code scrolls itself).
   usePointer((t) => {
     const frame = ref.current, s = snap.current;
-    if (t.kind !== "line" || !frame || !s) return null;
+    if (t.kind !== "line" || !frame?.offsetParent || !s) return null; // not opened yet, or unseen in Read mode
     if (t.file && s.open && !s.open.includes(t.file)) return null; // another file is open in VS Code
     const a = s.lines[String(t.from)], z = s.lines[String(t.to)] ?? a;
     if (!a || !z) return null;

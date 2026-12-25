@@ -31,7 +31,8 @@ test("onboarding, daily drill, streak, XP and skill map", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("labbox.editor", JSON.stringify("classic"))); // these tests drive the classic editor
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // ERR_NETWORK_CHANGED is this computer's hiccup, not the page's: Chrome drops what it loads when Docker adds a network, and the page asks again.
+  page.on("console", (m) => m.type() === "error" && !m.text().includes("ERR_NETWORK_CHANGED") && errors.push(m.text()));
 
   // 1. Sign up: new accounts go straight to their labs (owner, 30 November: the questions come back redesigned);
   // the onboarding page itself still works at /welcome.

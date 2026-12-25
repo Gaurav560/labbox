@@ -3,7 +3,7 @@
 import { useId, type CSSProperties } from "react";
 import type { Certificate } from "../api";
 import { labTone } from "../brand";
-import { issuedOn, qrUrl } from "../certificate";
+import { issuedDay, issuedOn, qrUrl } from "../certificate";
 import CertArt from "./CertArt";
 
 /** `sample`: shown inside another page (the home page), so the name and lab are not that page's headings. */
@@ -34,7 +34,7 @@ export default function CertificateSheet({ cert, label, sample = false }: { cert
             <span>Certificate {cert.id}</span>
             <span className="cert-issuer">{cert.issuer}</span>
           </div>
-          <CertStamp year={new Date(cert.issued_at).getFullYear()} />
+          <CertStamp year={issuedDay(cert.issued_at).year} />
           <span className="cert-marks">
             <a className="cert-qr" href={`/verify/${cert.id}`} title="Scan or open to verify this certificate">
               <span>Scan to verify</span>

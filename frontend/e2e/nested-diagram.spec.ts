@@ -3,6 +3,8 @@
    Phone width, so no machine starts. */
 import { expect, test } from "@playwright/test";
 
+test.use({ hasTouch: true }); // a phone, and not a narrow window on a laptop
+
 test("the AI circles show every circle inside the one before", async ({ page, request }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

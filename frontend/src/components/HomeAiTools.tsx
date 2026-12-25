@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 /*
  * Two AI features on the home page (owner, 1 December), on a dark band (owner: "make this look cool"):
  * - "AI code completion, line by line": an editor where the next line appears as glowing ghost text, taken with Tab,
- *   one line after another (the lab editor's real completion, OpenAI gpt-4o-mini through the LabBox gateway);
- * - "API keys we provide from our own Token Factory": open-source models on LabBox's own servers, one key per learner
- *   with a daily and a weekly limit, shown as a metal key card with two gauges.
+ *   one line after another (what the Lite editor really does; VS Code in the labs has no completion of ours);
+ * - the Token Factory's API key: open-source models on LabBox's own servers, one key per learner with a daily and a
+ *   weekly limit, shown as a metal key card with two gauges. Not built yet (Upcoming.tsx, "open-models"), so it says
+ *   Coming soon until there is a key to get.
  * Display only: nothing is sent anywhere, and the key shown is a placeholder.
  */
 const CODE: { typed: string; ghost: string }[] = [
@@ -65,12 +66,12 @@ function Gauge({ label, value, unit }: { label: string; value: number; unit: str
 
 function KeyCard() {
   return (
-    <div className="ai2-keywrap" role="img" aria-label="A LabBox Token Factory API key card with a daily and a weekly allowance">
+    <div className="ai2-keywrap" role="img" aria-label="A LabBox Token Factory API key card with a daily and a weekly allowance: coming soon">
       <div className="ai2-card">
         <div className="ai2-card-top"><span className="ai2-mark">LabBox</span><span className="ai2-card-kind">Token Factory</span></div>
         <div className="ai2-chip" />
         <code className="ai2-key">lbx_live_ •••• •••• •••• 7f3a</code>
-        <div className="ai2-card-foot"><span>Your API key</span><span>Open-source models</span></div>
+        <div className="ai2-card-foot"><span>Your API key</span><span>Coming soon</span></div>
       </div>
       <div className="ai2-gauges">
         <Gauge label="Daily" value={0.38} unit="resets daily" />
@@ -86,18 +87,18 @@ export default function HomeAiTools() {
       <div className="ai2-inner">
         <header className="ai2-head">
           <p className="ai2-kicker">Built-in AI</p>
-          <h2 id="aitools-title">AI in your editor. <em>API keys we provide from our own Token Factory.</em></h2>
+          <h2 id="aitools-title">AI in your editor. <em>Coming soon: an API key of your own.</em></h2>
         </header>
         <div className="ai2-grid">
           <article className="ai2-col">
             <Editor />
             <h3>AI code completion, line by line</h3>
-            <p>As you type, the next line appears in grey. Press Tab to take it, or keep typing your own.</p>
+            <p>In Lite, LabBox's own editor, the next line appears in grey as you type. Press Tab to take it, or keep typing your own.</p>
           </article>
           <article className="ai2-col">
             <KeyCard />
-            <h3>Your own API key, from our Token Factory</h3>
-            <p>We run open-source models on our own servers. Every learner gets a personal key with a daily and a weekly allowance, for the labs and for your own projects.</p>
+            <h3>Your own API key <span className="soon-chip">Coming soon</span></h3>
+            <p>The idea: open-source models on our own servers, the Token Factory, and a key of your own for them. There is no key to get today. The AI labs need none: their machines reach real models already.</p>
           </article>
         </div>
       </div>

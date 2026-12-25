@@ -43,7 +43,7 @@ test("Jarvis sees the lab, the unsaved code and cursor, and the terminal, but ne
   const lab = snap.lab as Record<string, unknown>;
   const ed = snap.editor as Record<string, unknown>;
   expect(lab.lab).toMatch(/Python/);
-  expect(String(lab.chapter)).toMatch(/^Chapter 1 of \d+/);
+  expect(String(lab.chapter)).toMatch(/^Chapter 1: /);
   expect(String(lab.step)).toMatch(/^Step \d+ of \d+/);
   expect(lab.editor).toBe("the Lite editor");
   expect(String(ed.path)).toMatch(/hello\.py$/);
@@ -95,7 +95,7 @@ test("the page tells Jarvis what happens: a chapter opened, a failed command, a 
   type Note = { kind: string; text: string; failing?: string[] };
   const notes = () => page.evaluate(() => (window as unknown as { notes: Note[] }).notes);
   await expect.poll(async () => (await notes()).map((n) => n.kind)).toContain("chapter");
-  expect((await notes()).find((n) => n.kind === "chapter")!.text).toMatch(/^They opened Python from zero, chapter 1 of \d+: "/);
+  expect((await notes()).find((n) => n.kind === "chapter")!.text).toMatch(/^They opened Python from zero, chapter 1: "/);
 
   const term = page.locator(".bottom-body:not([hidden]) .xterm-rows");
   await expect(term).toContainText("learner@python-basics", { timeout: 90_000 });
@@ -122,29 +122,37 @@ test("the page tells Jarvis what happens: a chapter opened, a failed command, a 
 });
 
 test("Jarvis opens the chapter and step they ask for, in this lab or another, without a reload", async ({ page }) => {
-  await signIn(page, "jopen");
+  await signIn(page, `jopen${Date.now() % 1_000_000_000}`, { first: true }); // it has opened no other lab yet
   const token = await loginToken(page);
   const headers = { Authorization: `Bearer ${token}` };
   const py = await (await page.request.get("/api/labs/python-basics", { headers })).json();
   const js = await (await page.request.get("/api/labs/javascript-basics", { headers })).json();
   await page.goto("/labs/python-basics");
   await expect.poll(async () => String(((await look(page, "screen")).lab as { chapter?: string } | undefined)?.chapter ?? ""), { timeout: 60_000 })
-    .toMatch(/^Chapter 1 of/);
+    .toMatch(/^Chapter 1: /);
   await page.evaluate(() => { (window as unknown as { marker: number }).marker = 42; }); // gone if the page reloads
   type Open = (t: { lab: string; chapter: string | null; step: number | null }) => void;
   const open = (t: Parameters<Open>[0]) => page.evaluate((t) => (window as unknown as { labboxOpen: Open }).labboxOpen(t), t);
   const where = async () => ((await look(page, "screen")).lab ?? {}) as { lab?: string; chapter?: string; step?: string }; // empty while a lab loads
 
   await open({ lab: "python-basics", chapter: py.chapters[1].id, step: 2 }); // "open chapter two, step three"
-  await expect.poll(async () => (await where()).chapter, { timeout: 30_000 }).toBe(`Chapter 2 of ${py.chapters.length}: ${py.chapters[1].title}`);
+  await expect.poll(async () => (await where()).chapter, { timeout: 30_000 }).toBe(`Chapter 2: ${py.chapters[1].title}`);
   await expect.poll(async () => (await where()).step).toMatch(/^Step 3 of /);
   await open({ lab: "python-basics", chapter: null, step: 0 }); // "back to the first step"
   await expect.poll(async () => (await where()).step).toMatch(/^Step 1 of /);
 
   await open({ lab: "javascript-basics", chapter: js.chapters[2].id, step: 1 }); // another lab
-  await expect(page).toHaveURL(/\/labs\/javascript-basics$/);
-  await expect.poll(async () => (await where()).chapter, { timeout: 60_000 }).toBe(`Chapter 3 of ${js.chapters.length}: ${js.chapters[2].title}`);
+  await expect(page).toHaveURL(/\/labs\/javascript-basics(\?|$)/);
+  await expect.poll(async () => (await where()).chapter, { timeout: 60_000 }).toBe(`Chapter 3: ${js.chapters[2].title}`);
   await expect.poll(async () => (await where()).step).toMatch(/^Step 2 of /);
+
+  // "Open the Java lab", which they have never opened: at its beginning, not at the chapter of the same name as the one open here.
+  await open({ lab: "javascript-basics", chapter: "04-loops", step: 3 });
+  await expect.poll(async () => (await where()).chapter, { timeout: 60_000 }).toMatch(/Loops$/);
+  await open({ lab: "java-basics", chapter: null, step: null });
+  await expect.poll(async () => (await where()).lab, { timeout: 60_000 }).toMatch(/Java from zero/);
+  await expect.poll(async () => (await where()).chapter, { timeout: 60_000 }).toMatch(/^Chapter 1: /);
+  await expect.poll(async () => (await where()).step).toMatch(/^Step 1 of /);
   expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(42); // no reload: Jarvis stays connected
 });
 

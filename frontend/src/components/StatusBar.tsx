@@ -95,10 +95,9 @@ export default function StatusBar(p: Props) {
   );
 }
 
-/** A course that opens with a chapter 0 (an introduction, id "00-...") numbers chapters by their ids, so the
- * menu matches the chapter folders; others count from 1. */
-export function chapterNumber(chapters: { id: string }[], i: number): number {
-  if (!chapters[0]?.id.startsWith("00-")) return i + 1;
-  const n = /^(\d+)-/.exec(chapters[i]?.id ?? "");
-  return n ? Number(n[1]) : i;  // the number in the id ("11-reading-the-request" is Ch 11), so the folders agree
+/** The number a chapter has on every page. The server says it (labs.chapter_number in the backend): a course that opens
+ * with a chapter 0 (Docker, Kubernetes, Spring Boot) counts from 0, so the menu, the chapter folders and the "Next,
+ * chapter 1" in the lesson agree; the others count from 1. */
+export function chapterNumber(chapters: { id: string; number?: number }[], i: number): number {
+  return chapters[i]?.number ?? i + 1;
 }

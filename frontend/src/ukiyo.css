@@ -130,6 +130,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
 
 /* ---------- 5. toasts and panels ---------- */
 .toast { border-radius: 4px; border: 1px solid var(--rule); }
+.toast-error { border-color: var(--danger); } /* an error looks like one */
 .drill-card { border-radius: var(--radius); border-color: var(--rule); }
 
 /* ---------- 6. artwork and signature pieces (UkiyoArt.tsx) ---------- */
@@ -268,6 +269,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
   background: #fffdf8; border: 2px solid var(--vermilion); box-shadow: 0 4px 12px -6px #0006; }
 .u-course-logo img { width: 30px; height: 30px; object-fit: contain; }
 .course-kicker { font: 600 11px var(--font-code); letter-spacing: .16em; color: var(--tone); }
+:root[data-theme="dark"] .course-kicker { color: color-mix(in srgb, var(--tone) 42%, #eef3ff); } /* the inks are made for paper: indigo on black was 1.6 to 1 */
 .course-hero h1 { font-size: clamp(38px, 4.4vw, 60px); line-height: 1.02; margin: 10px 0 12px; }
 .course-sub { font-size: 17px; }
 .course-bar { height: 2px; border-radius: 0; background: var(--rule); }
@@ -374,6 +376,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
 .uh-panel:hover, .uh-panel:focus-visible { flex: 2.8; text-decoration: none; }
 .uh-panel-art { position: absolute; inset: 0; }
 .uh-panel-shade { position: absolute; inset: 0; background: linear-gradient(to top, #14120fdd 0%, #14120f33 45%, transparent 70%); }
+.uh-panel-shade::after { content: ""; position: absolute; inset: 0; background: #14120f; opacity: 0; transition: opacity .35s; }
+.uh-panel:hover .uh-panel-shade::after, .uh-panel:focus-visible .uh-panel-shade::after { opacity: .66; } /* the list reads on any picture, a white window too */
 .uh-panel-name { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); writing-mode: vertical-rl;
   font: 600 26px var(--font-serif); white-space: nowrap; transition: opacity .3s; text-shadow: 0 1px 8px #000a; }
 .uh-panel-open { position: absolute; left: 22px; right: 22px; bottom: 22px; display: grid; gap: 6px; opacity: 0;
@@ -490,8 +494,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--v
 .profile-stat small.profile-best { margin-top: -4px; letter-spacing: .08em; text-transform: none; font-weight: 500; }
 .profile-today { font: italic 14px/1.45 var(--font-serif); color: var(--muted); }
 .profile-exit { justify-content: flex-start; height: 40px; padding: 0; margin-top: -4px; border: 0; border-top: 1px solid var(--rule);
-  border-radius: 0; background: none; color: var(--muted); font: 600 13px var(--font-text); }
-.profile-exit:hover { border-color: var(--rule); background: none; color: var(--vermilion); }
+  border-radius: 0; background: var(--card); color: var(--muted); font: 600 13px var(--font-text); }
+.profile-exit:hover { border-color: var(--rule); background: var(--card); color: var(--vermilion); }
 
 /* ---------- 15. start a lab: the machine packs itself (home page, owner 25 November) ---------- */
 /* waiting for a click: one clear button over the empty slots */
@@ -2307,6 +2311,7 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .ai2-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(24px, 3.5vw, 48px); margin-top: clamp(32px, 4vw, 52px); }
 .ai2-col h3 { margin: 22px 0 6px; font: 700 clamp(19px, 1.6vw, 22px)/1.25 var(--font-serif); color: #f6f0e4; }
 .ai2-col p { margin: 0; color: #b8ae9f; font-size: 15.5px; line-height: 1.6; max-width: 32em; }
+.ai2-col .soon-chip { --ink: #ff9a4d; margin-left: 8px; vertical-align: 2px; color: #ffc08c; } /* this band is dark in both themes */
 /* editor */
 .ai2-editor { border-radius: 16px; background: linear-gradient(180deg, #171513, #100f0e); border: 1px solid #ffffff14;
   box-shadow: 0 0 0 1px #00000080, 0 40px 80px -40px #e2583f55, 0 30px 60px -30px #000; overflow: hidden; height: 360px; display: flex; flex-direction: column; }
@@ -2476,7 +2481,7 @@ div.hp-poster.is-open.is-soon { cursor: default; }
 .hj-live-tag i { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; animation: hf-blink 1.4s steps(1) infinite; }
 .hj-tap { display: inline-flex; align-items: center; gap: 8px; }
 .hj-tap .hj-mic { width: 7px; height: 7px; background: #ff9a4d; }
-.hj-panel.is-sample .hj-log { opacity: .78; }
+.hj-panel.is-sample .hj-log { opacity: .78; margin-bottom: 38px; } /* room for "Tap to talk", which lies in this corner */
 /* The used-up card fits the smallest phones: its text and button wrap inside the panel (iPhone SE, 320 px) */
 .hj-end, .hj-end > * { min-width: 0; max-width: 100%; }
 .hj-end .h-btn { white-space: normal; text-align: center; }

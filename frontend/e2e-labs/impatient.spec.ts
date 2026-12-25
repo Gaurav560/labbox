@@ -1,12 +1,14 @@
 /* An impatient learner (24 December): clicks at random and quickly through chapters, scenes, Read and Action mode, Check, hints,
-   questions, terminals, reloads, now and then Stop or Reset. The page must never break, the server never answer with an error
-   of its own, and when the dust settles the lesson on the screen must be the chosen chapter's, the open file one of its folder,
-   and the terminal alive. The clicks come from a seed, so a failure can be played again.
+   questions, terminals, reloads, now and then Stop or Reset, and types a word into the open file in between. The page must never
+   break, the server never answer with an error of its own, and when the dust settles the lesson on the screen must be the chosen
+   chapter's, the open file one of its folder, the terminal alive, and every word typed since the last Reset in exactly one file
+   on the machine. The clicks come from a seed, so a failure can be played again.
 
      LABBOX_LABS=python-basics,express-api npm run test:labs -- impatient.spec.ts
      IMPATIENT_SEED=7 IMPATIENT_CLICKS=120 LABBOX_LABS=express-api npm run test:labs -- impatient.spec.ts
      IMPATIENT_EDITOR=vscode LABBOX_LABS=express-api npm run test:labs -- impatient.spec.ts */
 import { expect, test, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { LABS, inTerminal, newLearner } from "./learner";
@@ -45,10 +47,13 @@ for (const lab of labs) {
       let hiccup = 0;
       page.on("requestfailed", (r) => { if (/ERR_NETWORK_CHANGED/.test(r.failure()?.errorText ?? "")) hiccup = Date.now(); });
       page.on("pageerror", (e) => {
-        const at = Date.now(), text = String(e).slice(0, 200);
-        setTimeout(() => { if (Math.abs(hiccup - at) > 5000 || !/dynamically imported module|^Event$/.test(text)) say(`the page broke: ${text}`); }, 1000);
+        const at = Date.now(), text = String(e.stack ?? e).slice(0, 1200);
+        setTimeout(() => { if (Math.abs(hiccup - at) > 5000 || !/dynamically imported module|^Event$/.test(String(e))) say(`the page broke: ${text}`); }, 1000);
       });
-      page.on("dialog", (d) => void d.accept());
+      page.on("dialog", (d) => { // the only question of the browser that a click here may bring
+        if (!/^Reset this lab\?/.test(d.message()) && d.type() !== "beforeunload") say(`the page asks: ${d.message().slice(0, 160)}`);
+        void d.accept();
+      });
       page.on("response", (r) => { if (r.url().includes("/api/") && r.status() >= 500 && r.status() !== 503) say(`${r.status()} from ${new URL(r.url()).pathname}`); });
 
       await page.goto(`/labs/${lab}`);
@@ -61,7 +66,20 @@ for (const lab of labs) {
       };
       const footer = (name: RegExp) => page.locator(".footer-actions").getByRole("button", { name });
       const press = async (name: RegExp) => { const b = footer(name).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await b.click({ timeout: 1500 }).catch(() => {}); };
+      // Words typed into the open file. A reload, another chapter, Stop or a Check right afterwards must not lose one.
+      const editor = vscode ? page.frameLocator("iframe.ide-frame").locator(".editor-instance .view-lines").first() : page.locator(".editor-pane .monaco-editor .view-lines").first();
+      let words: string[] = [], n = 0;
+      const typeAWord = async () => {
+        if (!(await editor.isVisible().catch(() => false)) || !(await editor.click({ timeout: 1500 }).then(() => true, () => false))) return;
+        const word = `zq${seed}x${++n}${Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(roll() * 26))).join("")}q`;
+        await page.keyboard.press("Control+End");
+        await page.keyboard.press("Enter");
+        await page.keyboard.type(word);
+        did.push(word);
+        words.push(word);
+      };
       const moves: [number, string, () => Promise<unknown>][] = [
+        [5, "typing", typeAWord],
         [6, "another chapter", async () => { const c = pick(chapters); did.push(c.id); await page.locator("#chapter-select").selectOption(c.id, { timeout: 1500 }).catch(() => {}); }],
         [9, "Continue", () => press(/Continue/)],
         [3, "Back", () => press(/Back/)],
@@ -75,7 +93,7 @@ for (const lab of labs) {
         [1, "close the results", async () => { await page.getByRole("button", { name: "Close results" }).click({ timeout: 500 }).catch(() => {}); }],
         [0.7, "reload", () => page.reload()],
         [0.4, "Stop machine", async () => { if (await click(page, "button:has-text('Machine')")) await page.getByRole("menuitem", { name: /Stop/ }).or(page.getByRole("button", { name: /^Stop/ })).first().click({ timeout: 800 }).catch(() => {}); }],
-        [0.3, "Reset lab", async () => { if (await click(page, "button:has-text('Machine')")) await page.getByRole("menuitem", { name: /Reset/ }).or(page.getByRole("button", { name: /^Reset/ })).first().click({ timeout: 800 }).catch(() => {}); }],
+        [0.3, "Reset lab", async () => { words = []; if (await click(page, "button:has-text('Machine')")) await page.getByRole("menuitem", { name: /Reset/ }).or(page.getByRole("button", { name: /^Reset/ })).first().click({ timeout: 800 }).catch(() => {}); }],
       ];
       const total = moves.reduce((n, [w]) => n + w, 0);
       for (let i = 0; i < CLICKS; i++) {
@@ -128,6 +146,14 @@ for (const lab of labs) {
         for (let i = 0; i < (vscode ? 120 : 30) && (!open || !fits(open)); i++) { await page.waitForTimeout(500); open = await openFile(); }
         if (!open) say(`chapter ${id}: no file is open`);
         else if (!fits(open)) say(`chapter ${id} shows ${open}`);
+      }
+      if (await page.locator(".editor-note").count()) say(`a note over the editor: ${(await page.locator(".editor-note").first().innerText()).replace(/\s+/g, " ")}`);
+      console.log(`${lab}, seed ${seed}: ${n} words typed, ${words.length} of them since the last Reset`);
+      for (const word of words) {
+        const where = () => { try { return execFileSync("docker", ["exec", me.machine(), "grep", "-rl", "--", word, "/workspace"]).toString().trim().split("\n").filter(Boolean); } catch { return []; } };
+        let found = where();
+        for (let i = 0; i < 20 && found.length !== 1; i++) { await page.waitForTimeout(500); found = where(); }
+        if (found.length !== 1) say(`the typed word ${word} is in ${found.length ? found.join(" and ") : "no file"}`);
       }
       if ((await inTerminal(page, "true", 90)) !== "0") say("the terminal does not answer");
       await page.request.post(`/api/labs/${lab}/workspace/stop`, { headers: me.headers });

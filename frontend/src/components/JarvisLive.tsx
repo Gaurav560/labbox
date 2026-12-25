@@ -117,6 +117,7 @@ function Live({ guest = false }: { guest?: boolean }) {
   const [lines, setLines] = useState<Line[]>([]); // the conversation so far (the last few lines)
   const [hint, setHint] = useState("");
   const [note, setNote] = useState("");
+  const [refused, setRefused] = useState(""); // the server's no to a talk, for the home page's panel
   const [needTap, setNeedTap] = useState(false);
   const [open, setOpen] = useState(false);
   const openRef = useRef(open);
@@ -470,6 +471,7 @@ function Live({ guest = false }: { guest?: boolean }) {
     movedRef.current = false;
     setProblem((p) => (p === "limit" ? p : ""));
     setNote("");
+    setRefused("");
     setPhase("connecting");
     let ticket: { ticket: string; path: string };
     try {
@@ -487,7 +489,9 @@ function Live({ guest = false }: { guest?: boolean }) {
         return;
       }
       setPhase("idle");
-      setNote(err instanceof ApiError ? err.message : "Jarvis could not start just now.");
+      const why = err instanceof ApiError ? err.message : "Jarvis could not start just now.";
+      setNote(why);
+      setRefused(why);
       return;
     }
     await ensureAudio().catch(() => {});
@@ -540,6 +544,7 @@ function Live({ guest = false }: { guest?: boolean }) {
   // "Sir or Ma'am?" once, before his first greeting (owner, 2 December: "Jarvis asking the first time an account logs in:
   // sir or ma'am? only once"). Until it is answered (or dismissed) he does not greet, so the greeting uses the answer.
   const askAddress = !!st && !st.preferences.address && !st.preferences.address_asked;
+  const onLabPage = /^\/labs\/[^/]+/.test(here); // there the card would lie on the terminal: the question waits for the dashboard
   const askingRef = useRef(askAddress);
   askingRef.current = askAddress;
   connectRef.current = connect;
@@ -616,6 +621,11 @@ function Live({ guest = false }: { guest?: boolean }) {
   }, []);
   const start = async () => {
     if (spentRef.current) return; // a visitor with no time left: the panels already say so
+    if (inline.current && st && !st.availability.available) { // known before the microphone is asked for: say why, start nothing
+      setRefused(st.availability.reason || "Jarvis could not start just now.");
+      load(); // for the next try: a new day may have begun
+      return;
+    }
     userEnded.current = false;
     if (!inline.current) setOpen(true);
     setView("main");
@@ -660,12 +670,12 @@ function Live({ guest = false }: { guest?: boolean }) {
       : muted ? "muted" : speaking ? "speaking" : server === "processing" ? "processing" : "listening";
     const lim = usage ? Math.min(usage.voice_seconds, usage.voice_limit_seconds) : 0;
     publishMirror({
-      active: spent || phase !== "idle" || guestDone || problem === "limit" || problem === "permission",
+      active: spent || phase !== "idle" || guestDone || problem === "limit" || problem === "permission" || !!refused,
       state: s2, label: LABEL[s2 as LState] ?? "", lines: lines.filter((l) => l.text).map(({ id, who, text }) => ({ id, who, text })).slice(-4),
       audio: audioObj, used: usage ? `${mmss(lim)} of ${mmss(usage.voice_limit_seconds)}` : "", muted, guestDone: guestDone || spent,
-      note: problem === "permission" ? "Allow the microphone for this site, then try again." : note,
+      note: problem === "permission" ? "Allow the microphone for this site, then try again." : note, refused,
     });
-  }, [lines, playing, phase, server, problem, muted, usage, audioObj, guestDone, note, spent]);
+  }, [lines, playing, phase, server, problem, muted, usage, audioObj, guestDone, note, refused, spent]);
 
   if (!enabled || !st) return null;
   const live = phase === "live";
@@ -855,7 +865,7 @@ function Live({ guest = false }: { guest?: boolean }) {
           Click anywhere to hear Jarvis
         </button>
       )}
-      {!open && askAddress && <AskAddress name={firstName(me?.display_name)} onAnswer={setPrefs} />}
+      {!open && askAddress && !onLabPage && <AskAddress name={firstName(me?.display_name)} onAnswer={setPrefs} />}
       {!open && bubble && (
         <button type="button" className="jl-bubble" aria-live="polite" onClick={() => { setOpen(true); setBubble(""); }}>{bubble}</button>
       )}
@@ -882,7 +892,7 @@ function AskAddress({ name, onAnswer }: { name: string; onAnswer: (p: { address?
   const [value, setValue] = useState(name);
   return (
     <div className="jl-ask" role="dialog" aria-label="How should Jarvis address you?">
-      <p><b>Jarvis here.</b> Before we begin: how should I address you?</p>
+      <p><b>I am Jarvis,</b> your voice assistant in the labs. Before we begin: how should I address you?</p>
       {typing ? (
         <form className="jl-ask-row" onSubmit={(e) => { e.preventDefault(); const v = value.trim(); if (v) onAnswer({ address: v }); }}>
           <input aria-label="Your first name" maxLength={40} value={value} autoFocus placeholder="Your first name" onChange={(e) => setValue(e.target.value)} />

@@ -1,6 +1,6 @@
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { useTextSizes } from "../textSize";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { registerAiCompletion, setAiCompletion } from "../aiComplete";
 import { registerCompletions } from "../completions";
@@ -26,7 +26,13 @@ interface Props {
   onClose: (path: string) => void;
   onChange: (path: string, value: string) => void;
   onSave: (path: string) => void;
+  note?: ReactNode; // about the open file, above its text (it was changed outside the editor)
 }
+
+/** Tab writes spaces in the code, so the keyboard would never get out of the editor: this key (Monaco's own) lets it. */
+const MAC = /Mac/.test(navigator.platform);
+const LEAVE_KEY = MAC ? "Ctrl+Shift+M" : "Ctrl+M";
+let leaving = false; // the key was pressed: a switch for the whole page, and Monaco does not say how it stands
 
 function saveLabel(tab: Tab | undefined): string {
   if (!tab) return "";
@@ -36,7 +42,7 @@ function saveLabel(tab: Tab | undefined): string {
   return "Saved ✓";
 }
 
-export default function EditorPane({ labId, tabs, activePath, onSelect, onClose, onChange, onSave }: Props) {
+export default function EditorPane({ labId, tabs, activePath, onSelect, onClose, onChange, onSave, note }: Props) {
   const editorPct = useTextSizes().editor;
   const { theme } = useTheme();
   // AI completion: offered when the server has a code model; the learner can switch it off.
@@ -54,13 +60,18 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
   saveRef.current = onSave;
 
   const [cursor, setCursor] = useState({ line: 1, col: 1, selected: 0 });
+  const [tabLeaves, setTabLeaves] = useState(leaving);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  // A grey AI suggestion belongs to the file it was written for. It is taken away before the next file comes in (a layout
+  // effect runs before the editor's own): Monaco looked for its line in the new file, and stopped with an error if that one is shorter.
+  useLayoutEffect(() => { editorRef.current?.trigger("labbox", "editor.action.inlineSuggest.hide", null); }, [activePath]);
 
   // What Jarvis sees of the editor when he looks: the open file with their unsaved code (around the cursor, if the
   // file is long), where the cursor is, and what is selected.
   useScreenSource("editor", () => {
     if (!active) return { open_file: null, note: "No file is open in the editor." };
     const ed = editorRef.current;
+    if (ed && !ed.getDomNode()?.offsetParent) return { open_file: null, note: "They are reading: the editor is not on the screen." };
     const sel = ed?.getSelection();
     const selected = sel && ed?.getModel() ? ed.getModel()!.getValueInRange(sel) : "";
     const part = around(active.content, cursor.line);
@@ -89,7 +100,7 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
     let right = 0;
     for (let n = from; n <= to; n++) right = Math.max(right, ed.getScrolledVisiblePosition({ lineNumber: n, column: model.getLineMaxColumn(n) })?.left ?? 0);
     const z = ed.getScrolledVisiblePosition({ lineNumber: to, column: 1 });
-    if (!box || !a || !z) return null;
+    if (!box?.width || !a || !z) return null; // not there, or unseen in Read mode
     const visibleRight = (ed.getLayoutInfo().width - ed.getLayoutInfo().minimap.minimapWidth - 20); // the text area's right edge
     return new DOMRect(box.left + a.left, box.top + a.top, Math.max(24, Math.min(right, visibleRight) - a.left), z.top + z.height - a.top);
   });
@@ -102,6 +113,11 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
       const sel = e.selection;
       const selected = editor.getModel()?.getValueInRange(sel).length ?? 0;
       setCursor({ line: sel.positionLineNumber, col: sel.positionColumn, selected });
+    });
+    editor.addCommand(MAC ? monaco.KeyMod.WinCtrl | monaco.KeyMod.Shift | monaco.KeyCode.KeyM : monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyM, () => {
+      editor.trigger("keyboard", "editor.action.toggleTabFocusMode", null);
+      leaving = !leaving;
+      setTabLeaves(leaving);
     });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       if (activeRef.current) saveRef.current(activeRef.current);
@@ -118,7 +134,20 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
           const name = t.path.split("/").pop() ?? t.path;
           const dirty = t.content !== t.saved;
           return (
-            <div key={t.path} role="tab" aria-selected={t.path === activePath} className={`tab ${t.path === activePath ? "active" : ""} ${dirty ? "dirty" : ""}`} onClick={() => onSelect(t.path)} title={t.path}>
+            <div
+              key={t.path}
+              role="tab"
+              tabIndex={0}
+              aria-selected={t.path === activePath}
+              className={`tab ${t.path === activePath ? "active" : ""} ${dirty ? "dirty" : ""}`}
+              onClick={(e) => { e.currentTarget.blur(); onSelect(t.path); }} // with a mouse the keyboard stays the page's, as before
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return; // its close button has keys of its own
+                e.preventDefault();
+                onSelect(t.path);
+              }}
+              title={t.path}
+            >
               <FileIcon name={name} />
               <span className="tab-name">{name}</span>
               <button
@@ -147,6 +176,7 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
           ))}
         </nav>
       )}
+      {note}
       <div className="editor-body">
         {active ? (
           <Editor
@@ -173,7 +203,7 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
               guides: { bracketPairs: "active", indentation: true, highlightActiveIndentation: true },
               stickyScroll: { enabled: true },
               minimap: { enabled: true, renderCharacters: false, maxColumn: 80, showSlider: "mouseover", scale: 1 },
-              scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+              scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false, alwaysConsumeMouseWheel: false }, // at the end of the code the page scrolls on
               overviewRulerBorder: false,
               fixedOverflowWidgets: true,
               scrollBeyondLastLine: false,
@@ -200,6 +230,9 @@ export default function EditorPane({ labId, tabs, activePath, onSelect, onClose,
         <footer className="editor-status" aria-label="Editor status">
           <span className={`status-item ${active.status === "error" ? "fail" : ""}`}>{saveLabel(active)}</span>
           <span className="spacer" />
+          <span className="status-item leave-key" title="In the code Tab writes spaces. After this key it moves on to the next button; the same key gives the spaces back. It works in the terminal too.">
+            {tabLeaves ? `Tab leaves the editor (${LEAVE_KEY}: Tab writes spaces)` : `${LEAVE_KEY}: Tab leaves the editor`}
+          </span>
           <span className="status-item">Ln {cursor.line}, Col {cursor.col}{cursor.selected ? ` (${cursor.selected} selected)` : ""}</span>
           <span className="status-item">Spaces: 4</span>
           <span className="status-item">UTF-8</span>

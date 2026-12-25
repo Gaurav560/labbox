@@ -46,6 +46,12 @@ function Showcase() {
   );
 }
 
+// A sign-in that Google or GitHub refused comes back without ?next= (backend/app/routers/oauth_routes.py): this tab remembers where
+// the learner was heading, for their second try.
+const NEXT_KEY = "labbox.next";
+const remember = (next: string) => { try { sessionStorage.setItem(NEXT_KEY, next); } catch { /* storage blocked */ } };
+const remembered = () => { try { return sessionStorage.getItem(NEXT_KEY); } catch { return null; } };
+
 export default function LoginPage() {
   const { user, adopt } = useAuth();
   const navigate = useNavigate();
@@ -54,18 +60,24 @@ export default function LoginPage() {
   const [signupOpen, setSignupOpen] = useState(true);
   const signupMode = signupOpen && params.get("signup") === "1"; // from "Start free" on the home page
   // Where to go after logging in: a path on this site (never another site), else the dashboard.
-  const wanted = params.get("next") ?? "";
+  const wanted = params.get("next") ?? (params.has("oauth_error") ? remembered() : null) ?? "";
   // Only a path on this site: one leading slash, and no backslash, space or control character anywhere (React Router 6
   // treats some of those as another site; 5 December, security review).
   const next = /^\/(?![/\\])[^\\\s\u0000-\u001f\u007f]*$/.test(wanted) ? wanted : "/labs";
   const [error, setError] = useState("");
   const [providers, setProviders] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [noAnswer, setNoAnswer] = useState(false); // from the server, about its sign-ins: asked again every few seconds
   // Back from Google or GitHub: ?oauth=<one-time code> becomes a login; ?oauth_error says why it did not.
   const oauthCode = params.get("oauth");
   const [finishing, setFinishing] = useState(Boolean(oauthCode));
   useEffect(() => {
-    api.authOptions().then((o) => { setSignupOpen(o.signup); setProviders(o.providers ?? []); }).catch(() => undefined).finally(() => setLoaded(true));
+    let timer = 0, left = false;
+    const ask = () => api.authOptions()
+      .then((o) => { if (left) return; setSignupOpen(o.signup); setProviders(o.providers ?? []); setLoaded(true); setNoAnswer(false); })
+      .catch(() => { if (left) return; setNoAnswer(true); timer = window.setTimeout(ask, 4000); });
+    void ask();
+    return () => { left = true; window.clearTimeout(timer); };
   }, []);
   useEffect(() => {
     const failed = params.get("oauth_error");
@@ -99,15 +111,16 @@ export default function LoginPage() {
           {!finishing && (
             <div className="auth-oauth">
               {providers.includes("google") && (
-                <a className="auth-oauth-btn" href={`/api/auth/oauth/google/start?next=${encodeURIComponent(next)}`}>
+                <a className="auth-oauth-btn" href={`/api/auth/oauth/google/start?next=${encodeURIComponent(next)}`} onClick={() => remember(next)}>
                   <GoogleMark /> Continue with Google
                 </a>
               )}
               {providers.includes("github") && (
-                <a className="auth-oauth-btn" href={`/api/auth/oauth/github/start?next=${encodeURIComponent(next)}`}>
+                <a className="auth-oauth-btn" href={`/api/auth/oauth/github/start?next=${encodeURIComponent(next)}`} onClick={() => remember(next)}>
                   <GitHubMark /> Continue with GitHub
                 </a>
               )}
+              {noAnswer && <p className="muted" role="status">LabBox cannot be reached right now. This page tries again every few seconds.</p>}
               {loaded && providers.length === 0 && <p className="muted">Sign-in is not set up on this site yet.</p>}
             </div>
           )}

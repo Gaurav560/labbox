@@ -8,6 +8,7 @@ import { useAuth } from "../auth";
 import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
+import Lost, { whyLost } from "../components/Lost";
 import { ArenaHero, ArenaNav, Avatar } from "../components/Arena";
 
 type Kind = "overall" | "accuracy";
@@ -38,11 +39,12 @@ function MyTeamPanel({ onChange }: { onChange: () => void }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
-  const load = () => teams.me().then(setTeam).catch(() => setTeam(null));
+  const [lost, setLost] = useState("");
+  const load = () => teams.me().then((t) => { setTeam(t); setLost(""); }).catch((e) => setLost(whyLost(e) ?? e.message));
   useEffect(() => { void load(); }, []);
   const act = (p: Promise<unknown>) => p.then(() => { setMsg(""); void load(); onChange(); })
     .catch((e) => setMsg(e instanceof ApiError ? e.message : "That did not work. Try again."));
-  if (team === undefined) return null;
+  if (team === undefined) return lost ? <Lost what="Your team" why={lost} onAgain={load} /> : null;
   if (team === null) {
     return (
       <div className="tm-panel">
@@ -77,20 +79,23 @@ function MyTeamPanel({ onChange }: { onChange: () => void }) {
 
 function GroupsView({ which, period }: { which: "teams" | "tracks"; period: BoardPeriod }) {
   const { user } = useAuth();
-  const [rows, setRows] = useState<GroupRow[] | null>(null);
+  const [last, setLast] = useState<{ board: string; rows: GroupRow[] | null; lost: string } | null>(null);
   const [tick, setTick] = useState(0);
+  const board = `${which}/${period}`;
+  const { rows, lost } = last?.board === board ? last : { rows: null, lost: "" }; // nothing of the board before is shown here
   useEffect(() => {
     let left = false; // another board was opened: a late answer for this one is not shown there
-    const show = (r: GroupRow[]) => { if (!left) setRows(r); };
-    const load = () => (which === "teams" ? teams.board(period) : teams.tracks()).then(show).catch(() => show([]));
+    const load = () => (which === "teams" ? teams.board(period) : teams.tracks())
+      .then((r) => { if (!left) setLast({ board, rows: r, lost: "" }); })
+      .catch((e) => { if (!left) setLast((was) => ({ board, rows: was?.board === board ? was.rows : null, lost: whyLost(e) ?? e.message })); });
     void load();
     const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, REFRESH_MS);
     return () => { left = true; window.clearInterval(t); };
-  }, [which, period, tick]);
+  }, [which, period, board, tick]);
   return (
     <>
       {which === "teams" && user && <MyTeamPanel onChange={() => setTick((n) => n + 1)} />}
-      {rows === null && <p className="muted">Loading...</p>}
+      {rows === null && (lost ? <Lost what="This board" why={lost} onAgain={() => setTick((n) => n + 1)} /> : <p className="muted">Loading...</p>)}
       {rows && rows.length === 0 && <p className="lb-empty">{which === "teams" ? "No team has 3 active members yet. Make one and bring two friends." : "No one has earned XP this week yet."}</p>}
       {rows && rows.length > 0 && <GroupTable rows={rows} unit={which === "teams" ? "Active members" : "Learners"} />}
     </>
@@ -208,15 +213,17 @@ export function timeLeft(until: string): string {
 
 function LeagueView() {
   const [league, setLeague] = useState<MyLeague | null>(null);
-  const [error, setError] = useState("");
+  const [lost, setLost] = useState("");
+  const load = useCallback(() => {
+    boards.myLeague().then((l) => { setLeague(l); setLost(""); }).catch((e) => setLost(whyLost(e) ?? e.message));
+  }, []);
   useEffect(() => {
-    const load = () => boards.myLeague().then(setLeague).catch((e) => setError(e instanceof Error ? e.message : "Your league could not load."));
     load();
     const t = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, REFRESH_MS);
     return () => window.clearInterval(t);
-  }, []);
-  if (error) return <p className="error">{error}</p>;
-  if (!league) return <p className="muted">Loading your league...</p>;
+  }, [load]);
+  // One refresh that finds no server changes nothing: the league on the page is half a minute old, and the next one brings it up to date.
+  if (!league) return lost ? <Lost what="Your league" why={lost} onAgain={load} /> : <p className="muted">Loading your league...</p>;
   const lastLine = league.last_week === "season" ? "A new season began: everyone starts again in Hello World."
     : league.last_week === "up" ? `Last week you moved up to ${league.tier_name}.`
     : league.last_week === "down" ? `Last week you moved down to ${league.tier_name}.` : null;
@@ -288,8 +295,9 @@ export default function LeaderboardPage() {
 
   const boardNow = useRef(""); // the board on the screen: a late answer for the one before is not shown
   const load = useCallback((fresh: boolean) => {
+    const here = () => boardNow.current === `${kind}/${period}`;
     boards.get(kind, period).then((b) => {
-      if (boardNow.current !== `${kind}/${period}`) return;
+      if (!here()) return;
       // A row whose rank changed since the last refresh glows for a moment (the board is live).
       const before = last.current, now = new Map<string, number>(), changed = new Set<string>();
       for (const r of b.rows) {
@@ -301,13 +309,14 @@ export default function LeaderboardPage() {
       setMoved(changed);
       setBoard(b);
       setError("");
-    }).catch((e) => setError(e instanceof Error ? e.message : "The leaderboard could not load."));
+    }).catch((e) => { if (here()) setError(whyLost(e) ?? e.message); });
   }, [kind, period]);
 
   useEffect(() => {
     document.title = "Leaderboard | LabBox by Telusko";
     if (view === "league" || view === "teams" || view === "tracks") return;
     setBoard(null);
+    setError("");
     last.current = new Map();
     boardNow.current = `${kind}/${period}`;
     load(true);
@@ -351,10 +360,11 @@ export default function LeaderboardPage() {
         {user && <NameSwitch />}
         {view === "league" && <LeagueView />}
         {(view === "teams" || view === "tracks") && <GroupsView which={view} period={period} />}
-        {boardView && error && <p className="error">{error}</p>}
+        {boardView && !board && error && <Lost what="The leaderboard" why={error} onAgain={() => load(true)} />}
         {boardView && !board && !error && <p className="muted">Loading the board...</p>}
         {boardView && board && board.rows.length === 0 && (
-          <p className="lb-empty">No one is on this board yet. {user ? "Pass a task and you are first." : <Link to="/login?signup=1">Start free and be first.</Link>}</p>
+          <p className="lb-empty">No one is on this board yet. {!user ? <Link to="/login?signup=1">Start free and be first.</Link>
+            : board.min_solved ? `Solve ${board.min_solved} tasks ${period === "all" ? "in all" : `this ${period}`} to get on it.` : "Pass a task and you are first."}</p>
         )}
         {boardView && board && board.rows.length > 0 && (
           <>

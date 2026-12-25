@@ -4,5 +4,5 @@ export const SITE = {
   company: "Telusko", // the parent company (endorsement line, legal pages, copyright)
   full: "LabBox by Telusko",
   contactEmail: "connect@telusko.com",
-  legalUpdated: "9 December 2026",
+  legalUpdated: "25 December 2026",
 };

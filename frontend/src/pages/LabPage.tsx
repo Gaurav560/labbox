@@ -6,6 +6,7 @@ import { api, ApiError, type CheckCertificate, type CheckResponse, type FileNode
 import { useAuth } from "../auth";
 import { usePhone, useViewportWidth } from "../usePhone";
 import ProWall from "../components/ProWall";
+import NotFoundPage from "./NotFoundPage";
 import ChapterPanel from "../components/ChapterPanel";
 import CheckDrawer from "../components/CheckDrawer";
 import IdePane from "../components/IdePane";
@@ -13,7 +14,7 @@ import EditorPane, { type Tab } from "../components/EditorPane";
 import FileTree from "../components/FileTree";
 import PreviewPane from "../components/PreviewPane";
 import Splitter from "../components/Splitter";
-import StatusBar, { type UiStatus } from "../components/StatusBar";
+import StatusBar, { chapterNumber, type UiStatus } from "../components/StatusBar";
 import TaskList from "../components/TaskList";
 import TerminalPane, { type TerminalHandle } from "../components/TerminalPane";
 import { useToast } from "../components/Toasts";
@@ -22,6 +23,7 @@ import StepCard, { NO_PREDICT } from "../lesson/StepCard";
 import TutorBox from "../lesson/TutorBox";
 import { labBrand } from "../brand";
 import { MODEL_PREFIX, modelUri, monaco } from "../monaco";
+import { dropDraft, dropDrafts, keepDraft, readDraft } from "../drafts";
 import { usePersistentState } from "../persist";
 import { findText, noteToJarvis, OPEN_EVENT, peekPendingOpen, takePendingOpen, usePointer, useScreenSource, type OpenTarget } from "../components/jarvisScreen";
 import ReadCode from "../lesson/ReadCode";
@@ -33,6 +35,10 @@ const AUTOSAVE_MS = 800;
 const TREE_POLL_MS = 5000;
 const STATUS_POLL_MS = 10000;
 const STEP_SAVE_MS = 400;
+const READ_KEEPS_MS = 10 * 60 * 1000;
+
+/** No answer, or the server itself failed: worth asking again. Anything else is an answer (a file closed with chmod, a full disk: 507). */
+const lostOnTheWay = (e: unknown) => e instanceof ApiError && [0, 500, 502, 503, 504].includes(e.status || 0);
 
 function firstFile(nodes: FileNode[]): string | null {
   for (const n of nodes) {
@@ -70,22 +76,24 @@ export default function LabPage() {
       .then((s) => (s.labs[labId] === "locked" ? navigate(`/courses/${labId}`, { replace: true }) : setOpen(true)))
       .catch(() => setOpen(true));  // the lab's own calls still answer 403 if it is locked
   }, [labId, navigate]);
-  return open ? <LabWorkspace /> : null;
+  return open ? <LabWorkspace key={labId} /> : null; // another lab starts from nothing: no chapter or scene of the lab before
 }
 
 function LabWorkspace() {
   const { labId = "" } = useParams();
   const { user } = useAuth();
+  const me = user?.id ?? 0;
   const toast = useToast();
   const { celebrate } = useStats();
 
   const [lab, setLab] = useState<LabDetail | null>(null);
+  const [noSuchLab, setNoSuchLab] = useState(false); // an old or mistyped link: said so, instead of "Loading chapter..." for ever
   const [chapterId, setChapterId] = useState("");
   // The chapter on the screen now: an answer that was asked for in another chapter (a Check can take a minute) must not
   // land in this one.
   const chapterNow = useRef(chapterId);
   chapterNow.current = chapterId;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const phone = usePhone();
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [steps, setSteps] = useState<Step[] | null>(null);
@@ -159,6 +167,14 @@ function LabWorkspace() {
   // Read mode's list of steps on the left; the panel button closes it and brings it back (remembered).
   const [outlineOpen, setOutlineOpen] = usePersistentState("steps-list", false);  // closed until opened (owner)
   const showOutline = reading && !phone;
+  // The editor and the terminals stay on the page, unseen, when the learner goes back to reading: a server that runs in a
+  // terminal must not end because they looked something up. Not for ever: an open terminal keeps the machine running.
+  const [workStays, setWorkStays] = useState(!reading);
+  useEffect(() => {
+    if (!reading) return setWorkStays(true);
+    const id = window.setTimeout(() => setWorkStays(false), READ_KEEPS_MS);
+    return () => window.clearTimeout(id);
+  }, [reading]);
   // Action mode can hide the whole lesson panel, so the editor and terminal get the page (owner, 25 November).
   const [lessonOpen, setLessonOpen] = usePersistentState("lesson-panel", true);
   const lessonHidden = !reading && !lessonOpen;
@@ -177,11 +193,12 @@ function LabWorkspace() {
   const useIde = labHasIde && editorKind === "vscode" && !ideError && !narrow;
   const onIdeUnavailable = useCallback((why: string) => setIdeError(why), []);
   const switchEditor = (kind: "vscode" | "classic") => {
-    if (kind === "classic") {
+    if (kind === "classic" && useIde) {
       // VS Code may have changed files: reopen them fresh instead of showing (or saving) old copies.
       setTabs([]);
       setActivePath(null);
     }
+    if (kind === "vscode") void saveAll();
     setIdeError(null);
     setEditorKind(kind);
   };
@@ -206,11 +223,13 @@ function LabWorkspace() {
     return detail;
   }, [labId]);
 
-  const refreshTree = useCallback(async () => {
+  /** quiet: a look that the learner did not ask for. When it fails the next one comes in a few seconds, and a message
+   * every time would lie over the page for as long as the connection is away (on a phone over Back and Continue). */
+  const refreshTree = useCallback(async (quiet = false) => {
     try {
       setTree(await api.tree(labId));
     } catch (e) {
-      toast(`Could not load files: ${errMsg(e)}`);
+      if (!quiet) toast(`Could not load files: ${errMsg(e)}`);
     }
   }, [labId, toast]);
 
@@ -220,21 +239,38 @@ function LabWorkspace() {
   // is gone: say so, with Try again.
   const [busyNote, setBusyNote] = useState<string | null>(null);
 
+  // Every start, stop and reset counts one up, so that the regular look below never believes an answer from before it.
+  const machineAct = useRef(0);
+  // VS Code runs inside the machine: after a stop or a reset it must be started there again, and the frame loaded anew.
+  // Without that it went on taking text and saved none of it.
+  const [ideKey, setIdeKey] = useState(0);
+  const machineEnded = useRef(false);
+  const machineRuns = useCallback(() => {
+    machineAct.current++; // a look that was asked while it started says "stopped"
+    setStatus("running");
+    setBusyNote(null);
+    setTerminalKey((k) => k + 1);
+    setIdeError(null);
+    if (machineEnded.current) setIdeKey((k) => k + 1);
+    machineEnded.current = false;
+  }, []);
+
   const startMachine = useCallback(async () => {
+    machineAct.current++;
     setStatus("starting");
     setStopReason(null);
     setBusyNote(null);
     try {
       await api.startWorkspace(labId);
-      setStatus("running");
-      setTerminalKey((k) => k + 1);
+      machineRuns();
     } catch (e) {
       setStatus("error");
-      if (e instanceof ApiError && e.status === 503) setBusyNote(e.message);
+      if (e instanceof ApiError && e.status === 404) setNoSuchLab(true);
+      else if (e instanceof ApiError && e.status === 503) setBusyNote(e.message);
       else if (e instanceof ApiError && !e.status) setBusyNote("Your machine did not start: LabBox could not be reached. Check your internet connection, then press Try again.");
       else toast(`Could not start your machine: ${errMsg(e)}`);
     }
-  }, [labId, toast]);
+  }, [labId, machineRuns, toast]);
 
   // ?step= (from a skill map subtopic) opens that lesson step of the ?chapter= once, on arrival.
   const arrivalStep = useRef<{ chapter: string; step: number } | null>(
@@ -265,7 +301,7 @@ function LabWorkspace() {
         const firstOpen = wanted ?? d.chapters.find((c) => c.tasks.some((t) => !t.passed)) ?? d.chapters[0];
         setChapterId(firstOpen.id);
       })
-      .catch((e) => notArrived("", e));
+      .catch((e) => (e instanceof ApiError && e.status === 404 ? setNoSuchLab(true) : notArrived("", e)));
     // searchParams is read once on arrival: later changes must not reload the lab and move the learner.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadLab, notArrived, labTry]);
@@ -277,7 +313,7 @@ function LabWorkspace() {
   const ensureMachine = useCallback(() => {
     if (machineAsked.current) return;
     machineAsked.current = true;
-    startMachine().then(refreshTree);
+    startMachine().then(() => refreshTree(true));
   }, [startMachine, refreshTree]);
   useEffect(() => {
     if (!reading) ensureMachine();
@@ -322,6 +358,24 @@ function LabWorkspace() {
     const t = window.setTimeout(askAgain, 6000); // a try that fails too brings a new note, and so the next try
     return () => window.clearTimeout(t);
   }, [lessonLost, askAgain]);
+
+  // The browser tab names the chapter, so that two open labs can be told apart.
+  useEffect(() => {
+    const before = document.title;
+    const c = lab?.chapters.find((x) => x.id === chapterId);
+    if (lab && c) document.title = `${c.title} | ${lab.title} | LabBox`;
+    return () => { document.title = before; };
+  }, [lab, chapterId]);
+
+  // The address names the chapter and the scene on the screen: a reload, or a copied link, opens this place, and not the one
+  // they came for.
+  useEffect(() => {
+    if (!chapterId || stepsFor !== chapterId) return;
+    if (searchParams.get("chapter") === chapterId && searchParams.get("step") === String(step)) return;
+    // A moment after the last move: Safari refuses many address changes in a row, with an error that would take the page away.
+    const t = window.setTimeout(() => setSearchParams({ chapter: chapterId, step: String(step) }, { replace: true }), 250);
+    return () => window.clearTimeout(t);
+  }, [chapterId, stepsFor, step, searchParams, setSearchParams]);
 
   // Chapter setup: seed data or an injected incident, once per learner. Also starts the incident timer.
   const chapterMeta = lab?.chapters.find((c) => c.id === chapterId);
@@ -408,11 +462,28 @@ function LabWorkspace() {
   const stepBack = hasScenes ? (
     <button className="btn step-btn" onClick={() => goStep(step - 1)} disabled={step === 0}>← Back</button>
   ) : null;
-  const stepNext = (primary: boolean) => hasScenes ? (
-    <button className={`btn step-btn ${primary ? "btn-primary" : ""}`} onClick={() => goStep(step + 1)} disabled={step >= steps!.length - 1}>
-      Continue →
-    </button>
-  ) : null;
+  const stepNext = (primary: boolean) => {
+    if (!hasScenes) return null;
+    const at = lab?.chapters.findIndex((c) => c.id === chapterId) ?? -1, next = at >= 0 ? lab?.chapters[at + 1] : undefined;
+    // Where the free scenes end, the way on is the card under the scene (on a phone only its upper edge shows).
+    if (lockedFrom != null && step >= steps!.length - 1) {
+      return (
+        <button className={`btn step-btn ${primary ? "btn-primary" : ""}`} onClick={() => document.querySelector(".prowall")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          How it goes on ↓
+        </button>
+      );
+    }
+    // The last scene: the way on is the next chapter, and once this one is done it is the button to press.
+    if (step >= steps!.length - 1 && next && labId !== "challenges") {
+      const done = lab!.chapters[at].tasks.every((t) => t.passed);
+      return <button className={`btn step-btn ${primary || done ? "btn-primary" : ""}`} onClick={() => setChapterId(next.id)}>Next chapter →</button>;
+    }
+    return (
+      <button className={`btn step-btn ${primary ? "btn-primary" : ""}`} onClick={() => goStep(step + 1)} disabled={step >= steps!.length - 1}>
+        Continue →
+      </button>
+    );
+  };
 
   // Jarvis opens a chapter or step of this lab (the learner asked him to): another chapter loads at that step (or where
   // they left off in it); the same chapter just moves to the step.
@@ -468,6 +539,13 @@ function LabWorkspace() {
     try {
       const r = await api.hint(labId, chapterId, taskId);
       setHints((h) => ({ ...h, [taskId]: r.hints }));
+      // It stands at the end of the task's scene, often far below what is on the screen: the button in the bottom bar seemed
+      // dead, and it costs XP (25 December).
+      window.setTimeout(() => {
+        const last = document.querySelector<HTMLElement>(".hints .hint-list li:last-child");
+        last?.scrollIntoView({ block: "center", behavior: "smooth" });
+        last?.classList.add("hint-new");
+      }, 60);
       setLab((l) =>
         l && {
           ...l,
@@ -485,6 +563,7 @@ function LabWorkspace() {
   }
 
   function runInTerminal(command: string) {
+    setDrawerOpen(false); // the results of a Check lie over the terminal
     setBottomTab("terminal");
     // Let the terminal tab become visible first, then paste (no Enter: the learner presses it).
     window.setTimeout(() => {
@@ -505,6 +584,7 @@ function LabWorkspace() {
   // "Run in terminal" in Read mode opens Action mode and pastes the command once the terminal is connected.
   const pendingRun = useRef<string | null>(null);
   function runFromRead(command: string) {
+    setDrawerOpen(false); // the results of a Check lie over the terminal
     pendingRun.current = command;
     setMode("action");
   }
@@ -527,17 +607,27 @@ function LabWorkspace() {
 
   // Files created in the terminal show up after a poll.
   useEffect(() => {
-    const id = window.setInterval(() => document.visibilityState === "visible" && refreshTree(), TREE_POLL_MS);
+    if (reading) return;
+    const id = window.setInterval(() => document.visibilityState === "visible" && refreshTree(true), TREE_POLL_MS);
     return () => window.clearInterval(id);
-  }, [refreshTree]);
+  }, [refreshTree, reading]);
 
   // Notice when the idle reaper (or anything else) stopped the machine.
+  const statusNow = useRef(status);
+  statusNow.current = status;
   useEffect(() => {
     const id = window.setInterval(async () => {
       if (document.visibilityState !== "visible") return;
+      const act = machineAct.current;
       try {
         const s = await api.workspaceStatus(labId);
-        setStatus((cur) => (cur === "running" && s.status !== "running" ? "stopped" : cur));
+        if (act !== machineAct.current) return; // asked before the last start, stop or reset
+        if (statusNow.current === "running" && s.status !== "running") {
+          machineEnded.current = true;
+          setStatus("stopped");
+        } else if ((statusNow.current === "stopped" || statusNow.current === "error") && s.status === "running") {
+          machineRuns(); // started from another window, or by VS Code
+        }
         setStopReason(s.status !== "running" ? s.stopped_reason ?? null : null);
         setServices(s.services);
       } catch {
@@ -545,7 +635,7 @@ function LabWorkspace() {
       }
     }, STATUS_POLL_MS);
     return () => window.clearInterval(id);
-  }, [labId]);
+  }, [labId, machineRuns]);
 
   // Open the first file once, so a new learner lands with code in front of them.
   useEffect(() => {
@@ -587,7 +677,10 @@ function LabWorkspace() {
     const views = editors.map((e) => e.saveViewState());
     fromDisk.current = true;
     try {
-      model.setValue(content);
+      // One edit, not a new text: Ctrl+Z brings back what stood here before.
+      model.pushStackElement();
+      model.pushEditOperations([], [{ range: model.getFullModelRange(), text: content }], () => null);
+      model.pushStackElement();
     } finally {
       fromDisk.current = false;
     }
@@ -623,6 +716,25 @@ function LabWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tree]);
 
+  // A file that was changed outside the editor (a command in the terminal, another window) while text for it was typed here:
+  // what the disk holds now, or null when it is gone. The learner decides in a line above the text; until then nothing is
+  // saved, and nothing is thrown away. (It was a question of the browser before. Chrome answers such a question with Cancel
+  // by itself when another browser tab is in front, and Cancel meant: throw my text away.)
+  const [clashes, setClashes] = useState<Record<string, { content: string; version?: string | null } | null>>({});
+  const clashNow = useRef(clashes);
+  clashNow.current = clashes;
+  const setClash = (path: string, disk: { content: string; version?: string | null } | null | undefined) => {
+    const next = { ...clashNow.current };
+    if (disk === undefined) delete next[path];
+    else next[path] = disk;
+    clashNow.current = next;
+    setClashes(next);
+  };
+  const failures = useRef(new Map<string, number>()); // saves in a row that did not reach the server
+  const unanswered = useRef(new Map<string, string>()); // the text of a save whose answer got lost: the file may hold it
+  const refused = useRef(new Map<string, string>()); // why the server did not take a file's last text (a full disk, a file closed with chmod)
+  const sent = useRef(new Map<string, string>()); // the text of the last save on its way: after a reload the file may hold it
+
   // Saves for one path run one after another so an older write never lands last.
   const save = useCallback(
     (path: string): Promise<void> => {
@@ -633,41 +745,85 @@ function LabWorkspace() {
         const tab = tabsRef.current.find((t) => t.path === path);
         if (!tab || tab.content === tab.saved) return;
         const content = tab.content;
+        keepDraft(me, labId, path, content, tab.saved, sent.current.get(path));
+        if (path in clashNow.current) return;
+        sent.current.set(path, content);
         patchTab(path, () => ({ status: "saving" }));
         const saved = (version?: string | null) => {
           patchTab(path, () => ({ saved: content, version, status: "idle" }));
           tabsRef.current = tabsRef.current.map((t) => (t.path === path ? { ...t, saved: content, version } : t));
+          failures.current.delete(path);
+          unanswered.current.delete(path);
+          refused.current.delete(path);
+          dropDraft(me, labId, path);
         };
         try {
-          saved((await api.writeFile(labId, path, content, tab.version)).version);
-        } catch (e) {
+          return saved((await api.writeFile(labId, path, content, tab.version)).version);
+        } catch (first) {
+          let e = first;
           if (e instanceof ApiError && e.status === 409) {
-            // A command in the terminal (git merge, a formatter) or another window changed the file since this text was read.
-            const keep = window.confirm(`${path} was changed outside this editor: by a command in the terminal, or in another window.\n\nOK: keep the text you see here and replace the file.\nCancel: throw this edit away and show the file as it is now.`);
+            // The file is another one than the text was typed on. Look before asking: it may be this very text, or the one
+            // before it, saved a moment ago by a request whose answer got lost; or a command that changed nothing in it.
             try {
-              if (keep) return saved((await api.writeFile(labId, path, content)).version);
-              const now = await api.readFile(labId, path);
-              return showFromDisk(path, now.content, now.version);
+              const disk = await api.readFile(labId, path);
+              if (disk.content === content) return saved(disk.version);
+              if (disk.content === tab.saved || disk.content === unanswered.current.get(path)) {
+                return saved((await api.writeFile(labId, path, content, disk.version)).version);
+              }
+              setClash(path, disk);
+              return patchTab(path, () => ({ status: "error" }));
             } catch (again) {
-              if (!keep && again instanceof ApiError && again.status === 404) return dropTabs((p) => p === path); // the command deleted it
+              if (again instanceof ApiError && again.status === 404) {
+                setClash(path, null);
+                return patchTab(path, () => ({ status: "error" }));
+              }
               e = again;
             }
           }
           patchTab(path, () => ({ status: "error" }));
-          toast(`Could not save ${path}: ${errMsg(e)}`);
+          const lost = lostOnTheWay(e), before = failures.current.get(path) ?? 0;
+          failures.current.set(path, before + 1);
+          refused.current.delete(path);
+          if (!lost) refused.current.set(path, errMsg(e));
+          if (lost) {
+            unanswered.current.set(path, content);
+            // Asked again until it works, also when the learner types nothing more.
+            if (!timers.current.has(path)) timers.current.set(path, window.setTimeout(() => save(path), before ? 5000 : 2000));
+          }
+          if (!lost || !before) toast(`Could not save ${path}: ${errMsg(e)}${lost ? ". Your text is kept here, and saved as soon as LabBox answers." : ""}`);
         }
       };
       const chain = (saveChains.current.get(path) ?? Promise.resolve()).then(run);
       saveChains.current.set(path, chain);
       return chain;
     },
-    [labId, toast],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [labId, me, toast],
   );
+
+  /** The learner has decided about a file that was changed outside the editor. */
+  async function settleClash(path: string, mine: boolean) {
+    const disk = clashNow.current[path];
+    if (disk === undefined) return;
+    setClash(path, undefined);
+    if (!mine) {
+      dropDraft(me, labId, path);
+      if (disk) showFromDisk(path, disk.content, disk.version);
+      else dropTabs((p) => p === path);
+      return;
+    }
+    const version = disk ? disk.version : undefined; // gone: written anew, whatever stands there by now
+    const base = { saved: disk?.content ?? "", version, status: "idle" as const };
+    tabsRef.current = tabsRef.current.map((t) => (t.path === path ? { ...t, ...base } : t));
+    patchTab(path, () => base);
+    await save(path);
+  }
 
   const saveAll = useCallback(() => Promise.all(tabsRef.current.map((t) => save(t.path))), [save]);
 
   function onChange(path: string, value: string) {
     if (fromDisk.current) return;
+    focusWish.current++; // they are writing: a file that a scene asked for a moment ago no longer opens over it
     tabsRef.current = tabsRef.current.map((t) => (t.path === path ? { ...t, content: value } : t));
     patchTab(path, () => ({ content: value }));
     const old = timers.current.get(path);
@@ -690,12 +846,12 @@ function LabWorkspace() {
     if (hasOwnFile(steps[step])) return;
     const wish = ++focusWish.current;
     api.chapterFocus(labId, chapterId, useIde).then((f) => {
-      refreshTree(); // opening a chapter may have brought its starter folder in (plan A)
+      refreshTree(true); // opening a chapter may have brought its starter folder in (plan A)
       if (!f.path || useIde || wish !== focusWish.current) return;
       const path = f.path;
       chapterFileOpened.current = true;
-      openFile(path).then(() => revealLine(path, f.line));
-    }).catch(() => {});
+      openFile(path, wish).then(() => revealLine(path, f.line));
+    }).catch(() => { if (focusedRef.current === key) focusedRef.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, chapterId, useIde, labId, steps, stepsFor]);
 
@@ -709,19 +865,21 @@ function LabWorkspace() {
     stepFocusRef.current = key;
     const wish = ++focusWish.current;
     api.chapterFocus(labId, chapterId, useIde, step).then((f) => {
-      if (step === 0 || !chapterFileOpened.current) refreshTree(); // a newly reached chapter's folder (plan A)
+      if (step === 0 || !chapterFileOpened.current) refreshTree(true); // a newly reached chapter's folder (plan A)
       if (!f.path || useIde || wish !== focusWish.current) return;
       const path = f.path;
       chapterFileOpened.current = true;
-      openFile(path).then(() => revealLine(path, f.line, f.end_line ?? undefined));
-    }).catch(() => {});
+      openFile(path, wish).then(() => revealLine(path, f.line, f.end_line ?? undefined));
+    }).catch(() => { if (stepFocusRef.current === key) stepFocusRef.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, chapterId, step, steps, stepsFor, useIde, labId]);
 
   // The file asked for last is the one shown, whatever order the answers arrive in (the first-file
   // open and the chapter's file can both be loading; with several backend workers either may finish first).
+  // wish: the page itself wants the file (a chapter, a scene). If the learner has begun to type while it was on its way, it only
+  // gets its tab: their next letters must not land in another file.
   const openSeq = useRef(0);
-  async function openFile(path: string) {
+  async function openFile(path: string, wish?: number) {
     const seq = ++openSeq.current;
     if (tabsRef.current.some((t) => t.path === path)) {
       setActivePath(path);
@@ -729,8 +887,22 @@ function LabWorkspace() {
     }
     try {
       const { content, version } = await api.readFile(labId, path);
-      setTabs((ts) => (ts.some((t) => t.path === path) ? ts : [...ts, { path, content, saved: content, version, status: "idle" }]));
-      if (seq === openSeq.current) setActivePath(path);
+      // Text that could not be saved the last time (drafts.ts) is shown in place of the file's, and saved now.
+      const draft = readDraft(me, labId, path);
+      const back = draft && draft.content !== content ? draft : null;
+      if (draft && !back) dropDraft(me, labId, path);
+      const tab: Tab = { path, content: back?.content ?? content, saved: content, version, status: "idle" };
+      const open = tabsRef.current.some((t) => t.path === path); // two requests for one file: the first has opened it
+      if (!open) {
+        tabsRef.current = [...tabsRef.current, tab];
+        setTabs((ts) => (ts.some((t) => t.path === path) ? ts : [...ts, tab]));
+      }
+      if (seq === openSeq.current && (wish === undefined || wish === focusWish.current || !tabsRef.current.some((t) => t.path !== path))) setActivePath(path);
+      if (open) return;
+      if (back && (back.saved === content || back.sent === content)) {
+        toast(`Your last text in ${path} was not saved the last time. It is back.`, "info");
+        void save(path);
+      } else if (back) setClash(path, { content, version }); // the file has changed since: they decide
     } catch (e) {
       toast(errMsg(e));
     }
@@ -738,6 +910,11 @@ function LabWorkspace() {
 
   async function closeTab(path: string) {
     await save(path);
+    const last = tabsRef.current.find((t) => t.path === path);
+    if (last && last.content !== last.saved) {
+      toast(`${path} is closed, and its last text is not saved. It comes back when you open the file again in this browser.`);
+      setClash(path, undefined);
+    }
     const ts = tabsRef.current;
     const i = ts.findIndex((t) => t.path === path);
     const next = ts.filter((t) => t.path !== path);
@@ -749,6 +926,7 @@ function LabWorkspace() {
   function dropTabs(match: (path: string) => boolean) {
     for (const t of tabsRef.current) {
       if (!match(t.path)) continue;
+      if (t.path in clashNow.current) setClash(t.path, undefined);
       const timer = timers.current.get(t.path);
       if (timer) window.clearTimeout(timer);
       timers.current.delete(t.path);
@@ -773,6 +951,24 @@ function LabWorkspace() {
 
   // Save pending edits when the user leaves the page.
   useEffect(() => () => void saveAll(), [saveAll]);
+  // Closing or reloading the browser tab ends ordinary requests; this kind goes on after the page is gone. If it fails too,
+  // the text is in the browser's storage (drafts.ts) and comes back with the file.
+  useEffect(() => {
+    const leave = () => {
+      for (const t of tabsRef.current) {
+        if (t.content === t.saved) continue;
+        keepDraft(me, labId, t.path, t.content, t.saved, sent.current.get(t.path));
+        if (!(t.path in clashNow.current)) void api.writeFile(labId, t.path, t.content, t.version, true).catch(() => {});
+      }
+    };
+    const away = () => { if (document.visibilityState === "hidden") void saveAll(); };
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", away);
+    };
+  }, [labId, me, saveAll]);
 
   // ---------- file tree actions ----------
 
@@ -805,6 +1001,7 @@ function LabWorkspace() {
   async function deleteEntry(path: string, type: "file" | "dir") {
     if (!window.confirm(`Delete ${type === "dir" ? "folder" : "file"} ${path}?${type === "dir" ? " Everything inside it is deleted too." : ""}`)) return;
     try {
+      for (const t of tabsRef.current) if (t.path === path || t.path.startsWith(path + "/")) dropDraft(me, labId, t.path);
       dropTabs((p) => p === path || p.startsWith(path + "/"));
       await api.deleteEntry(labId, path);
       await refreshTree();
@@ -815,10 +1012,26 @@ function LabWorkspace() {
 
   // ---------- machine actions ----------
 
+  // A terminal connects again by itself after a break, and that starts a machine which had been stopped meanwhile. VS Code does
+  // not come back with it: asked once per return of the first terminal, and loaded anew if it had to be started again.
+  const connectedOnce = useRef(false);
+  function terminalConnected(n: number) {
+    if (machineEnded.current) return machineRuns(); // the page knew of the stop
+    setStatus("running");
+    if (n !== 1) return;
+    if (connectedOnce.current && useIde) {
+      api.openIde(labId).then((ide) => { if (ide.started) setIdeKey((k) => k + 1); }).catch(() => {});
+    }
+    connectedOnce.current = true;
+  }
+
   async function stopMachine() {
     try {
       await saveAll();
+      machineAct.current++;
       await api.stopWorkspace(labId);
+      machineAct.current++; // a look that was asked while it stopped
+      machineEnded.current = true;
       setStatus("stopped");
     } catch (e) {
       toast(errMsg(e));
@@ -828,12 +1041,14 @@ function LabWorkspace() {
   async function resetLab() {
     if (!window.confirm("Reset this lab? This deletes your files for this lab and restores the starter files.")) return;
     dropTabs(() => true);
+    dropDrafts(me, labId);
+    machineAct.current++;
+    machineEnded.current = true;
     setStatus("starting");
     focusedRef.current = stepFocusRef.current = null; // the chapter's file opens again on the fresh machine
     try {
       await api.resetWorkspace(labId);
-      setStatus("running");
-      setTerminalKey((k) => k + 1);
+      machineRuns();
       setResult(null);
       setDrawerOpen(false);
       await refreshTree();
@@ -844,12 +1059,29 @@ function LabWorkspace() {
     }
   }
 
+  /** A file of the chapter on the screen, or one outside all chapter folders. */
+  const ofThisChapter = (path: string) => {
+    const top = path.split("/")[0], folder = chapter?.folder ?? chapterId;
+    return top === folder || !path.includes("/") || !lab?.chapters.some((c) => (c.folder ?? c.id) === top);
+  };
+
+  const checkRun = useRef(0);
   async function runCheck() {
     const wasDone = !!chapter && chapter.tasks.every((t) => t.passed);
+    const run = ++checkRun.current, latest = () => run === checkRun.current; // pressed again: only the last one says when it is over
     setChecking(true);
     setDrawerOpen(true);
     try {
       await saveAll();
+      // Only the Lite editor's text: VS Code saves its own, and shows no question about a file that waits in Lite.
+      const old = useIde ? undefined : tabsRef.current.find((t) => t.content !== t.saved && (failures.current.has(t.path) || t.path in clashNow.current) && ofThisChapter(t.path));
+      if (old) { // Check would judge the file as it was before
+        setDrawerOpen(false);
+        setActivePath(old.path); // the question stands above its text
+        toast(old.path in clashNow.current ? `${old.path} was changed outside the editor. Say above its text which one to keep, then press Check again.`
+          : `Your last change in ${old.path} is not saved, so Check would look at the old file. ${refused.current.get(old.path) ?? "Try again in a moment."}`);
+        return;
+      }
       // VS Code saves half a second after the last key (files.autoSave, backend/app/ide.py): a quick click on Check waits for it.
       if (useIde) await new Promise((r) => window.setTimeout(r, 700));
       const res = await api.check(labId, chapterId);
@@ -863,7 +1095,7 @@ function LabWorkspace() {
       noteToJarvis({
         kind: "check",
         failing: failing.map((r) => r.task),
-        text: `They pressed Check in ${lab?.title ?? labId}, ${chapter ? `chapter ${chapterIndex + 1} "${chapter.title}"` : chapterId}: `
+        text: `They pressed Check in ${lab?.title ?? labId}, ${lab && chapter ? `chapter ${chapterNumber(lab.chapters, chapterIndex)} "${chapter.title}"` : chapterId}: `
           + `${res.passed_count} of ${res.total_count} tasks passing.`
           + failing.map((r) => ` "${r.title}" failed: ${r.message}${r.expected != null ? ` (expected ${r.expected}, got ${r.actual ?? "nothing"})` : ""}.`).join("")
           + (() => {
@@ -876,18 +1108,19 @@ function LabWorkspace() {
       if (res.xp_awarded?.length) {
         api.chapterProgress(labId, chapterId).then((p) => { if (here()) setChapterXp(p.xp_earned); }).catch(() => {});
       }
-      const detail = await loadLab();
-      const now = detail.chapters.find((c) => c.id === chapterId);
+      if (latest()) setChecking(false);
+      const detail = await loadLab().catch(() => null); // the marks in the chapter list; the result itself stands without them
+      const now = detail?.chapters.find((c) => c.id === chapterId);
       if (!wasDone && now?.tasks.every((t) => t.passed)) {
         confettiBurst();
         const recap = steps?.findIndex((s) => s.type === "recap") ?? -1;
-        if (recap >= 0 && here()) goStep(recap);
+        if (recap >= 0 && here() && latest()) goStep(recap);
       }
     } catch (e) {
       setDrawerOpen(false);
       toast(e instanceof ApiError && e.status === 429 ? "A check is already running" : `Check failed: ${errMsg(e)}`);
     } finally {
-      setChecking(false);
+      if (latest()) setChecking(false);
     }
   }
 
@@ -899,10 +1132,11 @@ function LabWorkspace() {
   const current = steps?.[step];
   // Tasks on steps the learner has not reached yet: a check runs them too, but they are "coming up",
   // not failures (shown neutral in the results and the task dots).
-  const upcoming: Record<string, number> = Object.fromEntries(
+  const upcoming: Record<string, number> = labId === "challenges" ? {} : Object.fromEntries( // a challenge is solved from its first scene on
     (steps ?? []).flatMap((st, i) => (st.type === "task" && st.task && i > Math.max(visited, step) ? [[st.task, i + 1]] : [])),
   );
   const tasks = chapter?.tasks ?? [];
+  const atTask = (current?.type === "task" || current?.type === "incident") && !tasks.find((t) => t.id === current.task)?.passed;
   const activeTask = tasks.find((t) => t.id === current?.task) ?? tasks.find((t) => !t.passed);
   const activeHintsLeft = activeTask ? activeTask.hint_count - (hints[activeTask.id]?.length ?? 0) : 0;
   const [tutorOpen, setTutorOpen] = useState(false);
@@ -971,14 +1205,14 @@ function LabWorkspace() {
     if (!lab || !chapter || !steps || stepsFor !== chapter.id || notedChapter.current === `${labId}/${chapter.id}`) return;
     notedChapter.current = `${labId}/${chapter.id}`;
     const at = steps[step];
-    noteToJarvis({ kind: "chapter", lab: labId, chapter: chapter.id, text: `They opened ${lab.title}, chapter ${chapterIndex + 1} of ${lab.chapters.length}: "${chapter.title}"`
+    noteToJarvis({ kind: "chapter", lab: labId, chapter: chapter.id, text: `They opened ${lab.title}, chapter ${chapterNumber(lab.chapters, chapterIndex)}: "${chapter.title}"`
       + `, at step ${step + 1} of ${steps.length}${at?.title ? ` ("${at.title}")` : ""}.` });
   }, [lab, chapter, chapterIndex, labId, steps, stepsFor, step]);
   // What Jarvis sees of this page when he looks (components/jarvisScreen.ts): where they are, what is open, the last
   // Check. The open file's code and cursor come from the Lite editor itself; the terminals report their own lines.
   useScreenSource("lab", () => ({
     lab: lab?.title ?? labId,
-    chapter: chapter ? `Chapter ${chapterIndex + 1} of ${lab?.chapters.length}: ${chapter.title}` : chapterId || null,
+    chapter: lab && chapter ? `Chapter ${chapterNumber(lab.chapters, chapterIndex)}: ${chapter.title}` : chapterId || null,
     step: steps ? `Step ${step + 1} of ${steps.length}${current?.title ? `: ${current.title}` : ""} (${current?.type ?? "?"})` : null,
     step_points_at: current?.file ? `${current.file}${current.line ? `, line ${current.line}` : ""}` : null,
     task: activeTask ? { title: activeTask.title, passed: activeTask.passed, hints_seen: hints[activeTask.id] ?? [] } : null,
@@ -1007,6 +1241,7 @@ function LabWorkspace() {
     revealHint(activeTask.id);
   }
 
+  if (noSuchLab) return <NotFoundPage what="lab" />;
   if (!reading && status === "starting" && tabs.length === 0 && tree.length === 0) {
     return (
       <div className="center-screen">
@@ -1112,6 +1347,7 @@ function LabWorkspace() {
                   stepIndex={step}
                   design={designs[step]}
                   onDesignGraded={(attempt) => {
+                    if (chapterNow.current !== chapterId) return; // graded after they left: it is stored with that chapter
                     setDesigns((all) => ({ ...all, [step]: attempt }));
                     if (attempt.result.xp_awarded?.length) {
                       celebrate(attempt.result.xp_awarded);
@@ -1143,7 +1379,7 @@ function LabWorkspace() {
             </LessonPanel>
           ) : proLocked ? (
             <ProWall title="This chapter is in LabBox Pro" onUnlocked={() => window.location.reload()}>
-              The first lessons of chapter 1 are free in every course. Pro opens this chapter and every other one, with its tasks, checks and tutor.
+              The first scenes of every course are free. Pro opens this chapter and every other one, with its tasks, checks and tutor.
             </ProWall>
           ) : (
             lessonLost ? (
@@ -1167,7 +1403,7 @@ function LabWorkspace() {
               />
             )}
             {tutorOpen && activeTask && (
-              <TutorBox key={`${chapterId}/${activeTask.id}/${activeTask.passed}`} labId={labId} chapterId={chapterId} task={activeTask} startOpen onClose={() => setTutorOpen(false)} />
+              <TutorBox key={`${chapterId}/${activeTask.id}/${activeTask.passed === true}`} labId={labId} chapterId={chapterId} task={activeTask} startOpen onClose={() => setTutorOpen(false)} />
             )}
             {phone ? (
               <p className="phone-note" role="note">
@@ -1179,9 +1415,9 @@ function LabWorkspace() {
               <div className="footer-actions">
                 {stepBack}
                 {activeTask && !activeTask.passed
-                  ? <button className="btn btn-primary read-practice" onClick={() => setMode("action")}>Practice in Action mode</button>
+                  ? <button className={`btn read-practice ${atTask ? "btn-primary" : ""}`} onClick={() => setMode("action")}>Practice in Action mode</button>
                   : <span className="spacer" />}
-                {stepNext(!(activeTask && !activeTask.passed))}
+                {stepNext(!atTask)}
               </div>
             ) : (
             <div className="footer-actions">
@@ -1220,14 +1456,14 @@ function LabWorkspace() {
             )}
           </div>
         </aside>
-        {/* Read mode (and every phone): no editor, VS Code or terminal. */}
-        {!reading && (
+        {/* Read mode (and every phone): no editor, VS Code or terminal to see. */}
+        {(!reading || workStays) && (
         <>
-        {!lessonHidden && <Splitter direction="vertical" label="Resize lesson panel" onDrag={(d) => setLeftW((w) => clamp(Math.min(w, lessonCap) + d, 280, 900))} />}
-        <section className="work-area" aria-label="Workspace">
+        {!reading && !lessonHidden && <Splitter direction="vertical" label="Resize lesson panel" onDrag={(d) => setLeftW((w) => clamp(Math.min(w, lessonCap) + d, 280, 900))} />}
+        <section className="work-area" aria-label="Workspace" style={reading ? { display: "none" } : undefined}>
           <div className="files-and-editor">
             {useIde ? (
-              <IdePane labId={labId} onUnavailable={onIdeUnavailable} />
+              <IdePane key={ideKey} labId={labId} onUnavailable={onIdeUnavailable} />
             ) : (
             <>
             {!focus && (
@@ -1236,17 +1472,28 @@ function LabWorkspace() {
                   <FileTree
                     tree={shownTree}
                     activePath={activePath}
-                    onOpen={openFile}
+                    onOpen={(path) => { focusWish.current++; void openFile(path); }}
                     onNew={newEntry}
                     onRename={renameEntry}
                     onDelete={deleteEntry}
-                    onRefresh={refreshTree}
+                    onRefresh={() => void refreshTree()}
                   />
                 </div>
                 <Splitter direction="vertical" label="Resize file tree" onDrag={(d) => setTreeW((w) => clamp(Math.min(w, treeCap) + d, 120, 500))} />
               </>
             )}
-            <EditorPane labId={labId} tabs={tabs} activePath={activePath} onSelect={setActivePath} onClose={closeTab} onChange={onChange} onSave={save} />
+            <EditorPane labId={labId} tabs={tabs} activePath={activePath} onClose={closeTab} onChange={onChange} onSave={save}
+              onSelect={(path) => { focusWish.current++; setActivePath(path); }}
+              note={activePath && activePath in clashes && (
+                <div className="editor-note" role="alert">
+                  <p>
+                    <strong>{activePath}</strong> was {clashes[activePath] ? "changed" : "deleted"} outside this editor, by a command in the terminal or in
+                    another window. Your text below is not saved.
+                  </p>
+                  <button className="btn btn-small" onClick={() => void settleClash(activePath, true)}>Keep my text</button>
+                  <button className="btn btn-small" onClick={() => void settleClash(activePath, false)}>{clashes[activePath] ? "Show the changed file" : "Close it"}</button>
+                </div>
+              )} />
             </>
             )}
           </div>
@@ -1293,8 +1540,9 @@ function LabWorkspace() {
                   ref={(h) => { if (h) terminalRefs.current.set(n, h); }}
                   labId={labId}
                   enabled={status === "running"}
+                  starting={status === "starting"}
                   connectKey={terminalKey}
-                  onConnected={() => setStatus("running")}
+                  onConnected={() => terminalConnected(n)}
                 />
               </div>
             ))}
@@ -1315,7 +1563,7 @@ function LabWorkspace() {
             running={checking}
             open={drawerOpen}
             onClose={() => setDrawerOpen(false)}
-            onShowOutput={() => setBottomTab("output")}
+            onShowOutput={() => { setDrawerOpen(false); setBottomTab("output"); }}
           />
           {certNote && <CertificateNote labId={labId} note={certNote} onClose={() => setCertNote(null)} />}
         </section>
@@ -1340,6 +1588,7 @@ function revealLine(path: string, line: number, end?: number, tries = 0) {
     return;
   }
   const model = ed.getModel();
+  if (ed.hasTextFocus()) return; // the learner is writing: a selection now would be replaced by their next key
   if (end !== undefined && model) {
     const last = Math.min(end, model.getLineCount());
     ed.setSelection({ startLineNumber: line, startColumn: 1, endLineNumber: last, endColumn: model.getLineMaxColumn(last) });

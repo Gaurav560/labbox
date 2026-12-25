@@ -54,6 +54,6 @@ test("read first, then action, and remembered", async ({ page, request }) => {
   await page.reload();
   await expect(page.locator(".work-area")).toBeVisible({ timeout: 90_000 });
   await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Read" }).click();
-  await expect(page.locator(".work-area")).toHaveCount(0);
+  await expect(page.locator(".work-area")).toBeHidden();
   await expect(page.locator(".read-task-card")).toBeVisible();
 });

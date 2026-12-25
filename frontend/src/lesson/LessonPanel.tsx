@@ -27,9 +27,10 @@ export default function LessonPanel({ steps, current, visited, onGo, children }:
   const scrollRef = useRef<HTMLDivElement>(null);
   const count = steps.length;
 
-  // Each step starts at its top.
+  // Each step starts at its top. (In a narrow window the page scrolls, and not the lesson in it.)
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
+    scrollRef.current?.closest(".lab-body")?.scrollTo({ top: 0 });
   }, [current]);
 
   return (

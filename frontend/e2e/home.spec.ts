@@ -42,7 +42,7 @@ test("home page for visitors leads to sign up and onboarding", async ({ page }) 
   await expect(machine.locator(".ua-log li.is-cmd")).toContainText("docker start");
   await expect(machine.locator(".ua-c-plate")).toContainText("RUNNING");
   await expect(machine.getByRole("tab")).toHaveText(["LangChain", "Spring AI", "RAG", "Spring Boot", "Python", "Postgres", "Linux", "FastAPI", "Redis"]);
-  await expect(machine.locator(".ua-log li").nth(2)).toContainText("LangChain 1.5");
+  await expect(machine.locator(".ua-log li").nth(2)).toContainText("LangChain 1.7"); // the labs' own versions: backend/tests/test_site_words.py
   await expect(machine.locator(".ua-stamp")).toHaveAttribute("aria-label", "Ready");
   await expect(machine.locator(".ua-ready")).toHaveCount(0); // the Start row is off (owner, 1 December)
   await machine.getByRole("tab", { name: "Redis" }).click();
@@ -126,7 +126,14 @@ test("FAQ, privacy policy and terms are public and linked from the home page", a
   await page.locator("#faq").getByRole("link", { name: "All questions →" }).click(); // from the FAQ section above the footer
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("FAQs");
   await page.getByText("Is it free?").click();
-  await expect(page.getByText("is a paid product")).toBeVisible();
+  // One answer in one place: the FAQ names no price of its own and links to the pricing page (25 December).
+  const free = page.locator("details.faq", { hasText: "Is it free?" });
+  await expect(free).toContainText("The beginning of every course is free");
+  await expect(free.getByRole("link", { name: "pricing page" })).toHaveAttribute("href", "/pricing");
+  await expect(free).not.toContainText("₹");
+  // The API key of the Token Factory is not built yet: it says so wherever it is named.
+  await page.getByText("What is the Token Factory?").click();
+  await expect(page.locator("details.faq", { hasText: "What is the Token Factory?" })).toContainText("Coming soon.");
   await page.locator(".info-footer").getByRole("link", { name: "Privacy policy" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
   await expect(page).toHaveTitle("Privacy policy · LabBox by Telusko");
@@ -145,7 +152,7 @@ test("the AI courses' intro pages open for visitors; other courses ask them to l
   await page.goto("/courses/langchain");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("LangChain");
   await expect(page.getByRole("heading", { name: "Skill map" })).toBeVisible();
-  await expect(page.locator(".course-syllabus")).toContainText("Sign up to open its lessons");
+  await expect(page.locator(".course-syllabus")).toContainText("Sign up to open its first five scenes");
   await expect(page.locator(".course-go")).toHaveAttribute("href", "/login?signup=1&next=%2Fcourses%2Flangchain");
   await expect(page.locator(".course-syllabus a[href^='/labs/']")).toHaveCount(0); // no way into the lessons
   await expect(page.locator(".course-progress")).toHaveCount(0);
@@ -170,6 +177,46 @@ test("pricing: Pro with its prices and a buy section, Teams soon; linked from th
   await expect(buy.nth(1)).toContainText("₹7,999");
   await expect(page.locator("#get-pro").getByRole("link", { name: "Log in to get Pro" }).first()).toHaveAttribute("href", /\/login\?next=/);
   await expect(page.locator(".info-footer").getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
+  // What is free, in the words of what a learner really gets (the lines themselves: backend/tests/test_site_words.py).
+  await expect(page.locator(".info-intro")).toContainText("The first five scenes of every course are free");
+  await expect(page.locator("#get-pro").getByRole("link", { name: "What Pro includes" })).toHaveCount(0); // it led to this very page
+});
+
+test("the home page promises no API key today", async ({ page }) => {
+  await page.goto("/");
+  const tools = page.locator("#ai-tools");
+  await expect(tools.getByRole("heading", { level: 2 })).toHaveText("AI in your editor. Coming soon: an API key of your own.");
+  await expect(tools.locator(".ai2-col", { hasText: "Your own API key" }).locator(".soon-chip")).toHaveText("Coming soon");
+});
+
+test("when Jarvis cannot talk, his panel on the home page says why", async ({ page }) => {
+  // On a good launch day the button did nothing for visitor 101 of the day (25 December). No real talk begins here.
+  const reason = "Jarvis has met many visitors today. Sign up to talk with him in the labs.";
+  let open = false; // known when the page loads, or only when a talk is asked for: the same words both times
+  await page.route("**/api/jarvis/live/guest", (route) => route.fulfill({ json: { available: open, reason: open ? "" : reason, voice_limit_seconds: 120 } }));
+  await page.route("**/api/jarvis/live/guest-ticket", (route) => route.fulfill({ status: 403, json: { detail: reason } }));
+  for (open of [false, true]) {
+    await page.goto("/");
+    const jarvis = page.locator("#jarvis");
+    await expect(page.locator(".jl-orb")).toBeVisible({ timeout: 30_000 });
+    await jarvis.locator(".hj-talk").click();
+    await expect(jarvis.locator(".hj-end strong")).toHaveText(reason, { timeout: 30_000 });
+    await expect(jarvis.locator(".hj-end").getByRole("link", { name: /Sign up/ })).toHaveAttribute("href", "/login?signup=1");
+  }
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the newest line of Jarvis's sample talk is in sight, above the label", async ({ page }) => {
+    await page.goto("/");
+    const jarvis = page.locator("#jarvis");
+    await jarvis.locator(".hj-panel").scrollIntoViewIfNeeded();
+    await expect(jarvis.locator(".hj-line")).toHaveCount(4, { timeout: 30_000 });
+    await page.waitForTimeout(600); // it has slid in
+    const line = (await jarvis.locator(".hj-line").last().boundingBox())!, label = (await jarvis.locator(".hj-tap").boundingBox())!;
+    expect(line.y + line.height).toBeLessThanOrEqual(label.y);
+  });
 });
 
 test("coming soon is hidden for now: no section, no links, and its page goes home", async ({ page }) => {

@@ -20,8 +20,9 @@ export type Mirror = {
   muted: boolean;
   guestDone: boolean;
   note: string;
+  refused: string; // why no talk began (many visitors today, the day's budget, too many tries): the server's own words
 };
-let mirror: Mirror = { active: false, state: "idle", label: "", lines: [], audio: null, used: "", muted: false, guestDone: false, note: "" };
+let mirror: Mirror = { active: false, state: "idle", label: "", lines: [], audio: null, used: "", muted: false, guestDone: false, note: "", refused: "" };
 const listeners = new Set<(m: Mirror) => void>();
 export function publishMirror(m: Mirror): void {
   mirror = m;

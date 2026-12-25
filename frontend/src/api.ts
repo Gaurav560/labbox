@@ -36,7 +36,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, again = method === "GET"): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, again = method === "GET", keepalive = false): Promise<T> {
   await moved;
   const headers: Record<string, string> = {};
   if (method !== "GET" && method !== "HEAD") headers["X-CSRF-Token"] = cookie("labbox_csrf");
@@ -49,17 +49,19 @@ async function request<T>(method: string, path: string, body?: unknown, again = 
   let res: Response;
   for (let i = 0; ; i++) {
     try {
-      res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await fetch(path, { method, headers, keepalive, body: body === undefined ? undefined : JSON.stringify(body) });
       if (i >= waits.length || (res.status !== 502 && res.status !== 504)) break;
     } catch {
       if (i >= waits.length) throw new ApiError(0, "Cannot reach the server");
     }
     await new Promise((r) => setTimeout(r, waits[i]));
   }
-  // An expired login sends you to the login page, except the start-up "who am I" check
-  // (public pages like the home page must still load).
+  // An expired login sends you to the login page and, signed in again, back to where you were; except the start-up "who am
+  // I" check (public pages like the home page must still load). An answer that comes when the login page is open already
+  // changes nothing.
   if (res.status === 401 && !path.startsWith("/api/auth/") && path !== "/api/me") {
-    window.location.assign("/login");
+    const { pathname, search, hash } = window.location;
+    if (pathname !== "/login") window.location.assign(`/login?next=${encodeURIComponent(pathname + search + hash)}`);
     throw new ApiError(401, "Session expired, please log in again");
   }
   const data = await res.json().catch(() => null);
@@ -297,18 +299,19 @@ export const api = {
     request<PredictState>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/predict`, { step, choice }),
   /** The file a chapter is about, or (with step) the file that lesson step talks about. */
   chapterFocus: (labId: string, chapterId: string, ide: boolean, step?: number) =>
-    request<{ path: string | null; line: number; end_line: number | null }>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/focus`, step === undefined ? { ide } : { ide, step }),
+    request<{ path: string | null; line: number; end_line: number | null }>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/focus`, step === undefined ? { ide } : { ide, step }, true),
   stepCode: (labId: string, chapterId: string, step: number) =>
     request<StepCode>("GET", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/steps/${step}/code`),
   chapterSetup: (labId: string, chapterId: string) =>
     request<SetupResult>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/setup`, undefined, true),
   /** origin and login: the preview's own address and its one-minute sign-in link (empty: the app's address). */
   machineActive: (labId: string) => request<void>("POST", `/api/labs/${q(labId)}/active`),
-  previewTicket: (labId: string) => request<{ ports: PreviewPort[]; origin?: string; login?: string }>("POST", `/api/labs/${q(labId)}/preview/ticket`),
+  previewTicket: (labId: string) => request<{ ports: PreviewPort[]; origin?: string; login?: string }>("POST", `/api/labs/${q(labId)}/preview/ticket`, undefined, true),
   hint: (labId: string, chapterId: string, taskId: string) =>
     request<HintResponse>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/tasks/${q(taskId)}/hint`),
   next: (labId?: string) => request<NextStep>("GET", labId ? `/api/me/next?lab=${q(labId)}` : "/api/me/next"),
-  openIde: (labId: string) => request<{ available: boolean; ready: boolean; url: string; login?: string }>("POST", `/api/labs/${q(labId)}/ide`),
+  /** started: VS Code did not run in the machine and was started by this call (a frame that was open must load anew). */
+  openIde: (labId: string) => request<{ available: boolean; ready: boolean; url: string; login?: string; started?: boolean }>("POST", `/api/labs/${q(labId)}/ide`, undefined, true),
   aiConfig: () => request<{ completion: boolean }>("GET", "/api/ai/config"),
   complete: (labId: string, path: string, prefix: string, suffix: string) =>
     request<{ text: string }>("POST", `/api/labs/${q(labId)}/complete`, { path, prefix, suffix }),
@@ -327,8 +330,10 @@ export const api = {
   tree: (labId: string) => request<FileNode[]>("GET", `/api/labs/${q(labId)}/files`),
   readFile: (labId: string, path: string) => request<{ path: string; content: string; version?: string | null }>("GET", `/api/labs/${q(labId)}/files/content?path=${q(path)}`),
   /** base: the version this text was made from; 409 when the file on disk is another one now. Without it the file is replaced. */
-  writeFile: (labId: string, path: string, content: string, base?: string | null) =>
-    request<{ saved: boolean; bytes: number; version?: string | null }>("PUT", `/api/labs/${q(labId)}/files/content`, { path, content, base }),
+  /** base: the state of the file that the text was typed on (409 when it is another one now), so asking again is safe.
+   * leaving: the page is being closed; this request goes on without it (at most 64 kB, the browser's limit). */
+  writeFile: (labId: string, path: string, content: string, base?: string | null, leaving = false) =>
+    request<{ saved: boolean; bytes: number; version?: string | null }>("PUT", `/api/labs/${q(labId)}/files/content`, { path, content, base }, !leaving, leaving),
   newEntry: (labId: string, path: string, type: "file" | "dir") => request<{ created: boolean }>("POST", `/api/labs/${q(labId)}/files/new`, { path, type }),
   rename: (labId: string, from: string, to: string) => request<{ renamed: boolean }>("POST", `/api/labs/${q(labId)}/files/rename`, { from, to }),
   deleteEntry: (labId: string, path: string) => request<{ deleted: boolean }>("DELETE", `/api/labs/${q(labId)}/files?path=${q(path)}`),
@@ -450,7 +455,7 @@ export const challengesApi = { today: () => request<ChallengesToday>("GET", "/ap
 
 export interface QuizTopic { id: string; title: string; kind: "mixed" | "track" | "lab"; questions: number }
 export interface QuizState { code: string; topic: string; public: boolean; host: boolean; phase: "waiting" | "question" | "reveal" | "done";
-  starts_in: number | null; index: number; total: number; seconds_left: number; question: { text: string; options: string[]; course: string } | null;
+  starts_in: number | null; index: number; total: number; seconds_left: number; question_seconds?: number; question: { text: string; options: string[]; course: string } | null;
   my_choice: number | null; answer: number | null; explain: string; right_now: number;
   players: { nickname: string; score: number; me: boolean; right: number }[]; xp: number }
 
@@ -458,10 +463,11 @@ export const quizApi = {
   topics: () => request<QuizTopic[]>("GET", "/api/quiz/topics"),
   quick: (topic: string, nickname?: string) => request<{ code: string }>("POST", "/api/quiz/quick", { topic, nickname }),
   create: (topic: string, nickname?: string) => request<{ code: string }>("POST", "/api/quiz/rooms", { topic, nickname }),
-  join: (code: string, nickname?: string) => request<{ code: string }>("POST", `/api/quiz/rooms/${q(code.trim())}/join`, { nickname }),
-  start: (code: string) => request<{ code: string }>("POST", `/api/quiz/rooms/${q(code)}/start`),
+  // To join, start or answer twice does nothing more, so a request that got lost is sent again.
+  join: (code: string, nickname?: string) => request<{ code: string }>("POST", `/api/quiz/rooms/${q(code.trim())}/join`, { nickname }, true),
+  start: (code: string) => request<{ code: string }>("POST", `/api/quiz/rooms/${q(code)}/start`, undefined, true),
   state: (code: string) => request<QuizState>("GET", `/api/quiz/rooms/${q(code)}`),
-  answer: (code: string, index: number, choice: number) => request<{ ok: boolean }>("POST", `/api/quiz/rooms/${q(code)}/answer`, { index, choice }),
+  answer: (code: string, index: number, choice: number) => request<{ ok: boolean }>("POST", `/api/quiz/rooms/${q(code)}/answer`, { index, choice }, true),
 };
 
 export const boards = {

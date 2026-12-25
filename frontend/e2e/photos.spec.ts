@@ -3,7 +3,7 @@
    fails is tried again by itself. Reading mode (phone width) starts no machine, so this test needs none. */
 import { expect, test } from "@playwright/test";
 
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 test("a lesson photo whose first load fails still appears", async ({ page, request }) => {
   const signup = await request.post("/api/auth/signup", { data: { username: `photo${Date.now()}`, password: "secret123" } });

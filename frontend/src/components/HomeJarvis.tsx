@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { END_EVENT, MUTE_EVENT, START_EVENT, subscribeMirror, type Mirror } from "./jarvisEvents";
 import JarvisVisual from "./JarvisVisual";
@@ -36,6 +36,9 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
     const t = window.setTimeout(() => setShown((n) => (n >= SAMPLE.length + 2 ? 0 : n + 1)), shown === 0 ? 700 : 2200);
     return () => window.clearTimeout(t);
   }, [shown, still]);
+  // The panel keeps its size, so with four lines (or a long answer) the newest one is brought into sight.
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [shown, live?.lines]);
   const last = SAMPLE[Math.min(shown, SAMPLE.length) - 1];
   const state = shown === 0 ? "idle" : last?.who === "jarvis" ? "speaking" : "listening";
   return (
@@ -55,7 +58,8 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
       </div>
       {live ? (
         <div className={`hj-panel is-live is-${live.state}`} aria-label="Talking with Jarvis" aria-live="polite">
-          <div className="hj-top"><b>JARVIS</b><span className={live.guestDone ? "" : "hj-live-tag"}>{live.guestDone ? "Time used" : <><i />Live · {live.label}</>}</span></div>
+          <div className="hj-top"><b>JARVIS</b><span className={live.guestDone || live.refused ? "" : "hj-live-tag"}>
+            {live.guestDone ? "Time used" : live.refused ? "Not now" : <><i />Live · {live.label}</>}</span></div>
           <div className="hj-orb"><JarvisVisual audio={live.audio} state={live.state} /></div>
           {live.guestDone ? (
             <div className="hj-end">
@@ -63,13 +67,20 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
               <p>Sign up to keep talking: he sits beside every lab, knows your code and points at the line that matters. Without an account, come back tomorrow for two more minutes.</p>
               <Link className="h-btn h-btn-primary" to="/login?signup=1">Sign up with Google or GitHub →</Link>
             </div>
+          ) : live.refused ? (
+            <div className="hj-end">
+              <strong>{live.refused}</strong>
+              <p>{signedIn ? "Your labs work without him." : "The labs work without him: sign up and start one."}</p>
+              {signedIn ? <Link className="h-btn h-btn-primary" to="/labs">Your labs →</Link>
+                : <Link className="h-btn h-btn-primary" to="/login?signup=1">Sign up with Google or GitHub →</Link>}
+            </div>
           ) : (
-            <div className="hj-log">
+            <div className="hj-log" ref={log}>
               {live.lines.length === 0 && <p className="hj-hint">{live.note || (live.state === "connecting" ? "Waking Jarvis up..." : "Say hello. He is listening.")}</p>}
               {live.lines.map((m) => <p key={m.id} className={`hj-line is-${m.who}`}><span>{m.who === "you" ? "You" : "Jarvis"}</span>{m.text}</p>)}
             </div>
           )}
-          {!live.guestDone && (
+          {!live.guestDone && !live.refused && (
             <div className="hj-bar">
               <button type="button" className="hj-btn" onClick={() => window.dispatchEvent(new CustomEvent(MUTE_EVENT))}>{live.muted ? "Unmute" : "Mute"}</button>
               <span className="hj-used">{live.used}</span>
@@ -81,7 +92,7 @@ export default function HomeJarvis({ signedIn }: { signedIn: boolean }) {
         <button type="button" className="hj-panel is-sample" onClick={talk} aria-label="Talk to Jarvis now (a sample conversation plays until you start)">
           <div className="hj-top"><b>JARVIS</b><span className="hj-sample-tag">Sample conversation</span></div>
           <div className="hj-orb"><JarvisVisual audio={null} state={state} /></div>
-          <div className="hj-log" aria-hidden="true">
+          <div className="hj-log" aria-hidden="true" ref={log}>
             {SAMPLE.slice(0, Math.min(shown, SAMPLE.length)).map((m, i) => (
               <p key={i} className={`hj-line is-${m.who}`}><span>{m.who === "you" ? "You" : "Jarvis"}</span>{m.text}</p>
             ))}
