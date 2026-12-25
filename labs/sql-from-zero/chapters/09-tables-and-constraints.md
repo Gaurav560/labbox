@@ -266,6 +266,8 @@ The usual slips, and what Check says:
 - **`stars > 1 AND stars < 5`** leaves out 1 and 5 themselves: `A review with 1 star was refused`.
 - **No default for the time:** `created_at should fill itself in`. And `current_date`, the default of `joined_on`, is a day
   without a time: every review would seem to be written at midnight.
+- **`now()` in quotes:** `DEFAULT 'now()'` is a text, and Postgres works it out only once, when it makes the table. Then every
+  review gets that same moment.
 - **`syntax error at or near ")"`**: there is a comma after the last column.
 
 Press **Check**: it tries a few good reviews and two bad ones, and takes them all back at once, so your table stays empty.

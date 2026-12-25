@@ -1,0 +1,203 @@
+{
+ "lab": "git-without-fear",
+ "tasks": [
+  {
+   "chapter": "why-version-control",
+   "task": "first_repo",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "An empty folder made with mkdir .git passed; now it is named."
+  },
+  {
+   "chapter": "why-version-control",
+   "task": "first_commit",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Empty files passed; now they are named. A message such as 'update' still passes, now with a wish. The message for no commits names the folder."
+  },
+  {
+   "chapter": "01-commit-branch-merge",
+   "task": "commit_hours",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Staged but not committed was told to git add. A git commit -am before the rules exist in Git was not explained: the lesson's own question before the task is about it."
+  },
+  {
+   "chapter": "01-commit-branch-merge",
+   "task": "stage_part",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "The private line in an older commit passed when it was taken out and written again. Staged only, and only the notes committed, get their own message; notes.txt still staged gets a remark."
+  },
+  {
+   "chapter": "history",
+   "task": "find_author",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "The word NAME itself is told that it only holds the place."
+  },
+  {
+   "chapter": "history",
+   "task": "find_commit",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Two hashes in the file get their own message."
+  },
+  {
+   "chapter": "merge-conflicts",
+   "task": "resolve_conflict",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "A cherry-pick passed as a merge. Now the branch has to be in main (a rebase and a fast-forward still count). The praise mentions a merge commit only if there is one."
+  },
+  {
+   "chapter": "merge-conflicts",
+   "task": "combine_both",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Meera's line typed by hand passed when the message was the same as hers, and a cherry-pick passed. Now the branch has to be in main."
+  },
+  {
+   "chapter": "stash-and-clean",
+   "task": "stash_work",
+   "right_tried": 15,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Another misspelling of the word is named. A README that lost its other words passed; refused now."
+  },
+  {
+   "chapter": "stash-and-clean",
+   "task": "clean_untracked",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "An empty ideas.md made after everything was deleted passed, and so did a deleted trails.md. Both refused now."
+  },
+  {
+   "chapter": "remotes",
+   "task": "pull_changes",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "On another branch, or on none, the message only said git pull; now it says git switch main first. Ravi's commit in main without his trail (a conflict resolved with one side) is refused."
+  },
+  {
+   "chapter": "remotes",
+   "task": "push_work",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "A single > was blamed on a conflict; now it is explained, and named in the lesson. A refused push gets the reason. A vague message gets a wish."
+  },
+  {
+   "chapter": "rebase",
+   "task": "rebase_branch",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "After a merge into main, the advice git rebase main led in a circle; now main goes back first."
+  },
+  {
+   "chapter": "rebase",
+   "task": "squash_commits",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "After the soft reset, with the commit still missing, Check said to begin the chapter again; now it asks for the commit. 'Squash three commits into one' passed as a clear message. A squash on main itself gets a way back."
+  },
+  {
+   "chapter": "inside-git",
+   "task": "tree_hash",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "The tree of the commit before is named."
+  },
+  {
+   "chapter": "inside-git",
+   "task": "blob_hash",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "The sha1sum of the file alone is explained."
+  },
+  {
+   "chapter": "capstone",
+   "task": "capstone_clean",
+   "right_tried": 15,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "An empty commit 'Remove credentials' passed, although the task wants the clean commit and nothing else; now Check says how to drop it. A vague message gets a wish."
+  },
+  {
+   "chapter": "capstone",
+   "task": "capstone_release",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The tags 2.0 and V2.0, and a maps page deleted after the merge, are named."
+  }
+ ]
+}

@@ -37,6 +37,11 @@ SALES = "FROM bookings b JOIN trips t ON t.id = b.trip_id JOIN buses bu ON bu.id
 SOLD = ("WITH sold AS (SELECT t.id, bu.seats, COUNT(b.id) AS confirmed FROM trips t JOIN buses bu ON bu.id = t.bus_id "
         "LEFT JOIN bookings b ON b.trip_id = t.id {only} GROUP BY t.id, bu.seats) SELECT COUNT(*) FROM sold WHERE {full}")
 CONFIRMED = "AND b.status = 'confirmed'"
+# The six tables' own column names: a learner's column with one of them is that column, and not a name of the learner's own.
+COLUMNS = set("id name state from_city_id to_city_id distance_km operator kind seats route_id bus_id departs_at fare_paise phone email city_id "
+              "trip_id passenger_id seat_no status booked_at amount_paise".split())
+# What Postgres calls a column that has no name of its own.
+NAMELESS = {"?column?", "count", "sum", "avg", "min", "max", "round", "coalesce", "case", "date", "date_trunc"}
 REPORT = ("WITH t AS (SELECT route_id, COUNT(*) AS trips FROM trips t WHERE {november} GROUP BY route_id), "
           "b AS (SELECT t.route_id, COUNT(*) AS bookings, SUM(b.amount_paise) AS revenue FROM bookings b "
           "JOIN trips t ON t.id = b.trip_id WHERE {status} AND {november} GROUP BY t.route_id) "
@@ -44,6 +49,10 @@ REPORT = ("WITH t AS (SELECT route_id, COUNT(*) AS trips FROM trips t WHERE {nov
           "JOIN cities f ON f.id = r.from_city_id JOIN cities c ON c.id = r.to_city_id JOIN t ON t.route_id = r.id "
           "LEFT JOIN b ON b.route_id = r.id ORDER BY 6 DESC, r.id")
 NOVEMBER = "t.departs_at >= '2026-11-01' AND t.departs_at < '2026-12-01'"
+REPORT_LEFT = ("SELECT r.id, f.name, c.name, COUNT({trips}), COUNT({bookings}), COALESCE(SUM(b.amount_paise), 0) FROM routes r "
+               "JOIN cities f ON f.id = r.from_city_id JOIN cities c ON c.id = r.to_city_id JOIN trips t ON t.route_id = r.id "
+               "LEFT JOIN bookings b ON b.trip_id = t.id AND b.status = 'confirmed' WHERE " + NOVEMBER
+               + " GROUP BY r.id, f.name, c.name ORDER BY 6 DESC, r.id")
 ONE_JOIN_REPORT = ("SELECT r.id, f.name, c.name, COUNT({count}), COUNT(b.id), SUM(b.amount_paise) FROM routes r "
                    "JOIN cities f ON f.id = r.from_city_id JOIN cities c ON c.id = r.to_city_id "
                    "JOIN trips t ON t.route_id = r.id JOIN bookings b ON b.trip_id = t.id "
@@ -51,6 +60,7 @@ ONE_JOIN_REPORT = ("SELECT r.id, f.name, c.name, COUNT({count}), COUNT(b.id), SU
 BEST = ("SELECT p.name, COUNT(*), SUM(b.amount_paise), {rank} OVER (ORDER BY SUM(b.amount_paise) DESC) FROM bookings b "
         "JOIN passengers p ON p.id = b.passenger_id {where} GROUP BY {by} ORDER BY 3 DESC{tie} LIMIT 5")
 PAID_TOO = "The money of cancelled bookings is in these totals. Add up only the bookings whose status is 'confirmed'."
+BEST_FIVE = BEST.format(rank="RANK()", where="WHERE b.status = 'confirmed'", by="p.id, p.name", tie=", p.id")
 SAME_SPEND = ("Two passengers spent exactly the same, so they share a rank. ROW_NUMBER gives them different numbers; RANK "
               "gives them the same one.")
 NOT_COUNTED = ("{was} is right today, but it does not come from counting: with one more %s for a moment, the answer should be "
@@ -94,10 +104,18 @@ NEW_BOOKING = ("INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status
                "VALUES (99999001, 99999001, 1, 1, 'confirmed', '2026-10-20 10:00', 33000)")
 NEW_PASSENGER = "INSERT INTO passengers (id, name, phone, email, city_id) VALUES (99001, 'Test', '9800000000', NULL, 1)"
 
+
+def free_seat(number, status):
+    """One more booking, on a trip that nobody has booked."""
+    return ("INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise) "
+            f"SELECT {99999000 + number}, {FREE_TRIP}, 1, {number}, '{status}', now(), 33000")
+
+
 QUERIES = {
     # chapter 1: why databases exist
     "count_cities": Q("01-why-databases/q1.sql", "SELECT COUNT(*) FROM cities",
-        wrong=[("SELECT COUNT(*) FROM routes", "16 is the number of routes. The cities are in the table called cities.")],
+        wrong=[("SELECT COUNT(*) FROM routes", "16 is the number of routes. The cities are in the table called cities."),
+               ("SELECT COUNT(*) FROM bookings", "That is the number of bookings, the example of the lesson. The cities are in the table called cities.")],
         probes=[("INSERT INTO cities (id, name, state) VALUES (99001, 'Test city', 'Test')", NOT_COUNTED % "city")]),
     "first_trips": Q("01-why-databases/q2.sql", "SELECT id, departs_at FROM trips ORDER BY id LIMIT 5", True,
         wrong=[("SELECT id, departs_at FROM trips ORDER BY id DESC LIMIT 5",
@@ -106,7 +124,10 @@ QUERIES = {
                 "These five are the first by the time they leave. The task wants the five lowest ids: sort by id."),
                ("SELECT id, departs_at FROM trips ORDER BY departs_at, id LIMIT 5",
                 "These five are the first by the time they leave. The task wants the five lowest ids: sort by id."),
-               ("SELECT id, departs_at FROM trips", "That is every trip. Keep only the first five, with LIMIT.")]),
+               ("SELECT id, departs_at FROM trips", "That is every trip. Keep only the first five, with LIMIT.")],
+        probes=[("UPDATE trips SET departs_at = departs_at + interval '5 minutes' WHERE id = 2",
+                 "Right today, but the rows do not come from the table: we let trip 2 leave five minutes later for a moment, and your list did not "
+                 "follow. Let SELECT read them from trips.")]),
     # chapter 2: asking for rows
     "q_paid_coffee": Q("02-asking-for-rows/q1.sql",
         "SELECT seat_no, passenger_id FROM bookings WHERE trip_id = 42 AND status = 'confirmed' ORDER BY seat_no", True,
@@ -117,14 +138,18 @@ QUERIES = {
                ("SELECT seat_no, passenger_id FROM bookings WHERE status = 'confirmed'",
                 "These are the confirmed seats of every trip. The customer asks about trip 42 only."),
                ("SELECT seat_no, passenger_id FROM bookings WHERE trip_id = 42 OR status = 'confirmed'",
-                "OR keeps a row when one of the two conditions is true. Both must be true here: use AND.")]),
+                "OR keeps a row when one of the two conditions is true. Both must be true here: use AND."),
+               ("SELECT seat_no, passenger_id FROM bookings WHERE trip_id = 7 AND status = 'confirmed'",
+                "These are the seats of trip 7, the trip of the worked example. The customer asks about trip 42.")],
+        probes=[("UPDATE bookings SET status = 'cancelled' WHERE trip_id = 42 AND seat_no = 2",
+                 "Right today, but your query does not look the seats up by trip and status: with seat 2 given back for a moment, your list did not "
+                 "follow. Let WHERE find the rows.")]),
     "q_count_refunds": Q("02-asking-for-rows/q2.sql", "SELECT COUNT(*) FROM bookings WHERE status = 'cancelled'",
         names=["cancelled"],
         wrong=[("SELECT COUNT(*) FROM bookings", "That counts every booking. Count only those whose status is 'cancelled'."),
                ("SELECT COUNT(*) FROM bookings WHERE status = 'confirmed'",
                 "That counts the confirmed bookings. The report needs the cancelled ones.")],
-        probes=[("INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise) "
-                 f"SELECT 99999001, {FREE_TRIP}, 1, 1, 'cancelled', now(), 33000", NOT_COUNTED % "cancelled booking")]),
+        probes=[([free_seat(1, "cancelled"), free_seat(2, "confirmed")], NOT_COUNTED % "cancelled booking and one more confirmed one")]),
     # chapter 3: sorting and shaping
     "longest_routes": Q("03-sorting-and-shaping/q1.sql",
         "SELECT id, distance_km FROM routes ORDER BY distance_km DESC, id LIMIT 3", True,
@@ -155,7 +180,16 @@ QUERIES = {
         wrong=[("SELECT id, departs_at FROM trips WHERE departs_at >= '2026-11-15 21:00'",
                 "That is every trip from 21:00 on 15 November on, the following days too. Say where the 15th ends as well."),
                ("SELECT id, departs_at FROM trips WHERE departs_at >= '2026-11-15' AND departs_at < '2026-11-16'",
-                "That is the whole of 15 November. The task wants only the trips that leave at 21:00 or later.")],
+                "That is the whole of 15 November. The task wants only the trips that leave at 21:00 or later."),
+               ("SELECT id, departs_at FROM trips WHERE departs_at >= '2026-11-15 09:00' AND departs_at < '2026-11-16'",
+                "Your list begins at 9 in the morning. 9 in the evening is 21:00 on a 24-hour clock."),
+               ("SELECT id, departs_at FROM trips WHERE departs_at >= '2026-11-15 22:00' AND departs_at < '2026-11-16'",
+                "The three trips at 21:30 are missing. The hour of every moment from 21:00 to 21:59 is 21, so it has to be 21 or more, and not more "
+                "than 21."),
+               ("SELECT id, departs_at FROM trips WHERE departs_at >= '2026-11-15 21:00' AND departs_at < '2026-11-15 22:00'",
+                "These are only the trips from 21:00 to 21:59. Later buses of that day belong in the list, too."),
+               ("SELECT id, departs_at FROM trips WHERE extract(hour FROM departs_at) >= 21",
+                "These are the night trips of the whole month. The task wants only those of 15 November.")],
         empty="No trip matches. A text with only a date, '2026-11-15', means exactly midnight. A stretch of time needs two limits: "
               "from when, and until when.",
         probes=[(new_trip("2026-11-15 21:00"),
@@ -175,8 +209,15 @@ QUERIES = {
                 "and these passengers have none, so it says 0. Count the rows instead, with COUNT(*).",
                 r"count\s*\(\s*(\w+\.)?email\s*\).*\bis\s+null\b"),
                ("SELECT COUNT(*) FROM passengers WHERE email = ''",
-                "No passenger has an empty text as email. A missing email is NULL, and NULL has its own test: IS NULL.")],
-        probes=[(NEW_PASSENGER, NOT_COUNTED % "passenger without an email")]),
+                "'NULL' in quotes is a text of four letters, and no passenger has that as email. A missing email is NULL, without quotes, and it has "
+                "its own test: IS NULL.", r"'\s*null\s*'"),
+               ("SELECT COUNT(*) FROM passengers WHERE email = ''",
+                "No passenger has an empty text as email. A missing email is NULL, and NULL has its own test: IS NULL.", r"''"),
+               ("SELECT COUNT(*) FROM passengers WHERE email = ''",
+                "Your query counts nobody. A missing email is NULL, and a comparison with NULL is never true, also with a NOT in front of it. NULL "
+                "has its own test: IS NULL.")],
+        probes=[("INSERT INTO passengers (id, name, phone, email, city_id) VALUES (99002, 'Test', '9800000000', NULL, 1), "
+                 "(99003, 'Test', '9800000001', 'test@example.com', 1)", NOT_COUNTED % "passenger without an email and one more with an email")]),
     # chapter 5: joins
     "route_names": Q("05-joins/q1.sql",
         "SELECT r.id, f.name, t.name FROM routes r JOIN cities f ON f.id = r.from_city_id "
@@ -225,7 +266,22 @@ QUERIES = {
                 "That is one row for each bus. Finance wants one row for each operator: group by the operator alone."),
                (f"SELECT bu.operator, COUNT(*) {SALES} WHERE b.status = 'confirmed' GROUP BY bu.operator",
                 "That is the number of bookings. Revenue is money: add up amount_paise with SUM."),
-               (f"SELECT bu.operator, SUM(t.fare_paise) {SALES} WHERE b.status = 'confirmed' GROUP BY bu.operator", FARE_ADDED)],
+               (f"SELECT bu.operator, SUM(t.fare_paise) {SALES} WHERE b.status = 'confirmed' GROUP BY bu.operator", FARE_ADDED),
+               (f"SELECT bu.operator, SUM(b.amount_paise) / 100 {SALES} WHERE b.status = 'confirmed' GROUP BY bu.operator",
+                "These are rupees. The column is called revenue_paise, and finance wants paise: leave the division out."),
+               (f"SELECT bu.operator, AVG(b.amount_paise) {SALES} WHERE b.status = 'confirmed' GROUP BY bu.operator",
+                "That is what one booking brings on average. Revenue is all the money together: add it up with SUM."),
+               ("SELECT bu.operator, SUM(b.amount_paise) FROM bookings b CROSS JOIN buses bu WHERE b.status = 'confirmed' GROUP BY bu.operator",
+                "Every bus was given the money of every trip, so these totals are far too big. Look at the ON of buses: it has to compare the bus's "
+                "id with the bus_id of the trip."),
+               ("SELECT bu.operator, SUM(b.amount_paise) FROM bookings b JOIN trips t ON t.id = b.id JOIN buses bu ON bu.id = t.bus_id "
+                "WHERE b.status = 'confirmed' GROUP BY bu.operator",
+                "Your ON compares the trip's id with the booking's own id. Those two numbers have nothing to do with each other. A booking names its "
+                "trip in trip_id."),
+               ("SELECT bu.operator, SUM(b.amount_paise) FROM bookings b JOIN trips t ON t.id = b.trip_id JOIN buses bu ON bu.id = t.id "
+                "WHERE b.status = 'confirmed' GROUP BY bu.operator",
+                "Your ON compares the bus's id with the trip's own id. Those two numbers have nothing to do with each other. A trip names its bus in "
+                "bus_id.")],
         probes=[WRONG_KEY, *paid_more()]),
     "q_top_item": Q("06-totals/q2.sql",
         "SELECT t.route_id, COUNT(*) FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' "
@@ -238,7 +294,18 @@ QUERIES = {
                ("SELECT t.route_id, COUNT(*) FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' GROUP BY t.route_id",
                 "That is every route with its count. Keep only the top one: sort by the count, then LIMIT."),
                ("SELECT t.route_id, COUNT(*) FROM trips t GROUP BY t.route_id ORDER BY 2 DESC LIMIT 1",
-                "That counts trips. Busiest means the most confirmed bookings, so the bookings have to be joined in.")],
+                "That counts trips. Busiest means the most confirmed bookings, so the bookings have to be joined in."),
+               ("SELECT t.route_id, SUM(b.amount_paise) FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' "
+                "GROUP BY t.route_id ORDER BY 2 DESC LIMIT 1",
+                "That is the route that earned the most money. Busiest means the most confirmed bookings: count them."),
+               ("SELECT t.route_id, COUNT(*) FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' "
+                "GROUP BY t.route_id ORDER BY 1 DESC LIMIT 1",
+                "Your list is sorted by the route's number, so its first row is only the route with the highest number. Sort by the count, the "
+                "largest first.", r"order\s+by"),
+               ("SELECT t.route_id, COUNT(*) FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.status = 'confirmed' "
+                "GROUP BY t.route_id ORDER BY 1 LIMIT 1",
+                "Your list is sorted by the route's number, so its first row is only the route with the lowest number. Sort by the count, the "
+                "largest first.", r"order\s+by")],
         probes=[by_bus("The task asks for the busiest route: group by route_id, not by bus_id."),
                 ("UPDATE bookings SET status = 'cancelled' WHERE trip_id IN (SELECT id FROM trips WHERE route_id = 8)",
                  "Route {was} is right today, but your query does not find it by counting: with all bookings of route {was} cancelled for a "
@@ -317,6 +384,17 @@ QUERIES = {
                (ONE_JOIN_REPORT.format(count="DISTINCT t.id"),
                 "Trips that nobody booked are missing from your trips column: the inner join with bookings drops them. Count "
                 "the trips in a step of their own."),
+               (REPORT_LEFT.format(trips="*", bookings="b.id"),
+                "The trips column counts bookings: after the join there is one row for each booking, not for each trip. Count "
+                "the trips in a step of their own."),
+               (REPORT_LEFT.format(trips="DISTINCT t.id", bookings="*"),
+                "Your bookings column counts rows, and a trip that nobody booked has a row too, with NULLs on the side of the booking. COUNT(b.id) "
+                "counts only the bookings that are there."),
+               (REPORT.format(november=NOVEMBER, status="b.status = 'confirmed'").replace("f.name, c.name", "c.name, f.name"),
+                "The two cities are swapped: route 16 starts in Bengaluru and goes to Pune. from_city_id is where a route starts."),
+               (REPORT.format(november=NOVEMBER.replace("12-01", "11-30"), status="b.status = 'confirmed'"),
+                "The trips of 30 November are missing. A text with only a date, '2026-11-30', means the first moment of that day, midnight. November "
+                "goes on until December begins: departs_at < '2026-12-01'."),
                (REPORT.format(november="true", status="b.status = 'confirmed'"),
                 "Trips outside November are in your report. Trip 481, for example, leaves on 1 December."),
                (REPORT.format(november=NOVEMBER, status="true"),
@@ -330,18 +408,53 @@ QUERIES = {
                 ([new_trip("2026-10-31 09:00"), NEW_BOOKING],
                  "Right for today's trips, but a trip on 31 October would be counted too. The report is about November only: "
                  "departs_at needs a lower limit as well as an upper one, in both steps."),
+                ([new_trip("2026-12-01 00:00"), NEW_BOOKING],
+                 "Right for today's trips, but a bus that leaves at midnight, 00:00 on 1 December, would be counted too. That is the next month: the "
+                 "range must stop just before it, with < and not with <= or BETWEEN, in both steps."),
+                ([new_trip("2025-11-20 09:00"), NEW_BOOKING],
+                 "Right for today's trips, but a trip in November 2025 would be counted too. Compare with complete dates, the year too, in both steps."),
                 (["INSERT INTO routes (id, from_city_id, to_city_id, distance_km) VALUES (99001, 1, 8, 1200)",
                   new_trip("2026-11-20 09:00", route=99001)],
                  "Right for today's routes, but a route that ran in November without a single confirmed booking must be in the "
-                 "report too, with 0 bookings and 0 revenue. LEFT JOIN keeps such a route, and COALESCE turns its NULLs into 0.")]),
+                 "report too, with 0 bookings and 0 revenue. LEFT JOIN keeps such a route, and COALESCE turns its NULLs into 0."),
+                ("INSERT INTO routes (id, from_city_id, to_city_id, distance_km) VALUES (99001, 1, 8, 1200)",
+                 "Right for today's routes, but a route that ran no trip at all in November would stand in your report too. The report has one row "
+                 "for every route that ran: keep only the routes that your step with the trips knows, with a plain JOIN."),
+                (["INSERT INTO routes (id, from_city_id, to_city_id, distance_km) SELECT 99010 - n, 1, 8, 1200 FROM generate_series(1, 8) AS n",
+                  "INSERT INTO trips (id, route_id, bus_id, departs_at, fare_paise) SELECT 99999000 + n, 99010 - n, 1, '2026-11-20 09:00', 33000 "
+                  "FROM generate_series(1, 8) AS n"],
+                 "Right today, but only by luck: when two routes earn the same, your ORDER BY does not say which one comes first. Add the second "
+                 "rule from the task: the lower route id first.")]),
     "top_passengers": Q("14-capstone/q2.sql", BEST.format(rank="RANK()", where="WHERE b.status = 'confirmed'", by="p.id, p.name", tie=", p.id"),
         True, ["name", "trips", "spent_paise", "rank"],
         wrong=[(BEST.format(rank="RANK()", where="WHERE b.status = 'confirmed'", by="p.name", tie=""),
                 "Different passengers can have the same name, and your groups put them together. Group by the passenger's id as well."),
                (BEST.format(rank="RANK()", where="", by="p.id, p.name", tie=", p.id"), PAID_TOO),
+               (BEST.format(rank="ROW_NUMBER()", where="WHERE b.status = 'confirmed'", by="p.id, p.name", tie=", p.id"),
+                "Two passengers spent exactly the same, so they share a rank. Your RANK gives them two different ones, because its OVER has a second "
+                "rule, and with that no two rows are equal any more. Inside the OVER, sort by the spend alone. The id belongs in the last ORDER BY.",
+                r"^(?!.*row_number).*\brank\s*\("),
                (BEST.format(rank="ROW_NUMBER()", where="WHERE b.status = 'confirmed'", by="p.id, p.name", tie=", p.id"), SAME_SPEND),
-               (BEST.format(rank="ROW_NUMBER()", where="WHERE b.status = 'confirmed'", by="p.id, p.name", tie=""), SAME_SPEND)],
+               (BEST.format(rank="ROW_NUMBER()", where="WHERE b.status = 'confirmed'", by="p.id, p.name", tie=""), SAME_SPEND),
+               (BEST_FIVE.replace(" LIMIT 5", ""), "That is every customer. Keep only the first five, with LIMIT."),
+               (BEST_FIVE.replace("COUNT(*)", "COUNT(DISTINCT b.trip_id)"),
+                "The column trips has their confirmed bookings. COUNT(DISTINCT trip_id) counts a trip only once, although a passenger may have "
+                "booked two seats on it."),
+               (BEST_FIVE.replace("SUM(b.amount_paise) DESC", "COUNT(*) DESC").replace("ORDER BY 3", "ORDER BY 2"),
+                "These are the customers with the most trips. The task asks who spent the most money."),
+               (BEST_FIVE.replace(" DESC", ""),
+                "These are the customers who spent the least: without DESC, ORDER BY starts with the smallest."),
+               (BEST_FIVE.replace("ORDER BY 3 DESC", "ORDER BY 3"),
+                "These are the customers who spent the least. The last ORDER BY needs a DESC, too."),
+               (BEST_FIVE.replace("(ORDER BY SUM(b.amount_paise) DESC)", "(ORDER BY SUM(b.amount_paise))"),
+                "Rank 1 has to go to the customer who spent the most. Inside the OVER, sort the spend from the largest down.")],
         probes=[*paid_more(" AND passenger_id = 1219"),
+                ("INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise) WITH spent AS (SELECT passenger_id, "
+                 "SUM(amount_paise) AS total FROM bookings WHERE status = 'confirmed' GROUP BY passenger_id ORDER BY 2 DESC, 1 LIMIT 2) "
+                 f"SELECT 99999001, {FREE_TRIP}, (SELECT passenger_id FROM spent ORDER BY total LIMIT 1), 1, 'confirmed', '2026-10-20 10:00', "
+                 "(SELECT MAX(total) - MIN(total) FROM spent)",
+                 "Right today, but only by luck. DENSE_RANK leaves no gap: with two customers in first place, it calls the next one 2nd. Two are "
+                 "ahead of that one, so RANK says 3rd, and the task asks for RANK().", r"dense_rank"),
                 ("INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise) "
                  f"SELECT 99999001, {FREE_TRIP}, 1, 1, 'confirmed', '2026-10-20 10:00', "
                  "(SELECT SUM(amount_paise) FROM bookings WHERE passenger_id = 899 AND status = 'confirmed') "
@@ -360,6 +473,7 @@ ADVICE = [
     (r'syntax error at or near "SELECT"', "A query inside another query needs brackets around it: (SELECT ...). And if this is a second query of "
                                           "its own, keep only the one that answers the task."),
     (r"unterminated quoted string", "A single quote is opened and never closed."),
+    (r'syntax error at or near "(EMPTY|BLANK|MISSING)"', "SQL has no such word. A value that is missing is NULL, and the test for it is IS NULL."),
     (r"must appear in the GROUP BY clause", "After GROUP BY there is one row for each group. Every column must be one that you group by, or stand "
                                             "inside a function such as SUM or COUNT. That goes for the inside of OVER, too."),
     (r"aggregate functions are not allowed in WHERE", "A condition on a count or a sum belongs in HAVING (chapter 6)."),
@@ -418,10 +532,22 @@ def statements(sql):
 
 def main_query(sql):
     """The query without its texts and without everything in brackets: an ORDER BY inside OVER (...) is not the result's."""
-    sql = re.sub(r"'(?:[^']|'')*'", "''", sql)
+    sql = re.sub(r"'(?:[^']|'')*'", "''", sql).strip()
+    while sql.startswith("(") and closing(sql) == len(sql) - 1:  # the whole query stands in brackets: they belong to nobody
+        sql = sql[1:-1].strip()
     while re.search(r"\([^()]*\)", sql):
         sql = re.sub(r"\([^()]*\)", " ", sql)
     return " ".join(sql.lower().split())
+
+
+def closing(sql):
+    """Where the bracket that opens the text is closed again."""
+    depth = 0
+    for i, sign in enumerate(sql):
+        depth += (sign == "(") - (sign == ")")
+        if not depth:
+            return i
+    return None
 
 
 def run_line(file):
@@ -481,8 +607,16 @@ def short(rows):
     return json.dumps([list(r) for r in rows[:3]], default=str) + (" ..." if len(rows) > 3 else "")
 
 
+def count_of(rows):
+    return f"{len(rows)} row{'' if len(rows) == 1 else 's'}"
+
+
 def sizes(want, got):
-    return (short(want), short(got)) if len(want) == len(got) else (f"{len(want)} rows", f"{len(got)} rows")
+    """What stands under the message: the number of rows, or the rows from the first different one on."""
+    if len(want) != len(got):
+        return count_of(want), count_of(got)
+    first = next((i for i, (a, b) in enumerate(zip(want, got)) if a != b), 0)
+    return short(want[first:]), short(got[first:])
 
 
 def broken(e):
@@ -493,8 +627,35 @@ def broken(e):
 
 # ---------- query tasks ----------
 
+def asked_for(q, cols):
+    """The names of the task's columns, from its reference query; None for a column that may have any name."""
+    return [name or (None if col in NAMELESS else col) for name, col in zip(q.names or [None] * len(cols), cols)]
+
+
+def task_order(cols, asked, got, want):
+    """Where each column of the task stands in the learner's answer, when it is another order; None when nothing has to move. No task says
+    in which order its columns come, so SELECT departs_at, id is as right as SELECT id, departs_at. The names tell which one is which."""
+    mine = [c.lower() for c in cols]
+    known = [a if mine.count(a) == 1 else None for a in asked]
+    others = [i for i, c in enumerate(mine) if c not in known]
+    if len(others) == known.count(None) < 2:
+        order = [mine.index(a) if a else others[0] for a in known]
+    elif len(mine) == 2 and got != want and [r[::-1] for r in got] == want:  # two names of the learner's own: the values tell
+        order = [1, 0]
+    else:
+        return None
+    return order if order != sorted(order) else None
+
+
+def arranged(rows, order):
+    return [tuple(row[i] for i in order) for row in rows] if order else rows
+
+
 def slip(body, msg):
     """Mistakes that show in the query's own text, where Postgres's message points somewhere else. None: no such mistake."""
+    if body.count("'") % 2:
+        return ("A text in single quotes has no end here. Count the single quotes: every text and every date needs one in front of it and one "
+                "behind it.")
     plain = re.sub(r"'(?:[^']|'')*'", "''", body)  # without the texts in single quotes
     named = re.search(r"\bas\s+'([^']*)'", body, re.I)
     if named and "syntax error" in msg:
@@ -503,6 +664,11 @@ def slip(body, msg):
     if day:
         return (f"A date needs single quotes around it: '{day.group(0)}'. Without them Postgres reads {day.group(0)} as a calculation with "
                 "two minus signs.")
+    if "syntax error" in msg and re.search(r"\bcount\s*\*", plain, re.I):
+        return "COUNT needs round brackets around the star: COUNT(*)."
+    where = re.search(r"\bwhere\b(.*?)(?:\bgroup by\b|\border by\b|\bhaving\b|\blimit\b|$)", main_query(body))
+    if "syntax error" in msg and where and "," in where.group(1):
+        return "Two conditions in a WHERE are joined with AND or with OR, and never with a comma."
     joins = len(re.findall(r"\bjoin\b", plain, re.I)) - len(re.findall(r"\b(?:cross|natural(?:\s+\w+)*)\s+join\b", plain, re.I))
     ons = len(re.findall(r"\bon\b|\busing\s*\(", plain, re.I))
     if "syntax error" in msg and joins > ons:
@@ -515,10 +681,16 @@ def query_error(file, body, e):
     hint = (getattr(getattr(e, "diag", None), "message_hint", None) or "").strip()
     word = re.search(r'column "([^".]+)" does not exist', msg)
     name = re.escape(word.group(1)) if word else ""
-    if word and re.search(rf'(?:\bas|\))\s+"?{name}"?\s*(?:,|\bfrom\b)', body, re.I):  # a name from the query's own SELECT
+
+    def behind(signs):
+        return re.search(rf'(?:{signs})\s*"?{name}\b', body, re.I)
+    # Behind = stands a text without its quotes, also when the query has a column of that name: status = cancelled, and AS cancelled.
+    if word and not hint and behind(r"(?<![<>])=|<>|!=|\bi?like|\bin\s*\([^()]*?"):
+        hint = f"If you meant the text {word.group(1)}, put it in single quotes: '{word.group(1)}'."
+    elif word and re.search(rf'(?:\bas|\))\s+"?{name}"?\s*(?:,|\bfrom\b)', body, re.I):  # a name from the query's own SELECT
         hint = (f"{word.group(1)} is the name that your query gives to a column of its answer. The last ORDER BY knows it, when it stands there alone. "
                 "WHERE, HAVING and the inside of OVER do not know it yet: write the calculation out again there.")
-    elif word and not hint and re.search(rf'(?:[=<>]|\bi?like|\bin\s*\([^()]*?)\s*"?{name}\b', body, re.I):  # behind a comparison: a text
+    elif word and not hint and behind(r"[<>]"):
         hint = f"If you meant the text {word.group(1)}, put it in single quotes: '{word.group(1)}'."
     elif word and not hint:
         hint = "No table in this query has a column with that name. In psql, \\d and the name of a table list its columns."
@@ -540,13 +712,21 @@ def check_query(conn, task, q):
         return report(task, False, f"{file} holds psql's prompt (safar=#) too. Keep only the query itself in the file.")
     if any(s.startswith("\\") for s in found):
         return report(task, False, f"{file} holds a psql command that starts with \\. Keep only the query itself in the file.")
+    terminal = re.match(r"(psql|cd|cat|ls|git)\b", found[0])
+    if terminal:
+        return report(task, False, f"{file} holds a command for the terminal, {terminal.group(1)}. Such a command is typed at the $ prompt. Keep "
+                      "only the query itself in the file.")
     if len(found) > 1:
+        rest = next((s for s in found[1:] if re.match(r"(from|where|and|or|join|group\s+by|having|order\s+by|limit|fetch)\b", s, re.I)), None)
+        if rest:  # a ; in the middle of the query
+            return report(task, False, f"{file}: a ; ends the query, and one of yours stands too early. {' '.join(rest.split()[:2])} comes after it, "
+                          "and belongs to the query, too. Keep only the ; at the very end.")
         cut = any(re.match(r"with\b", s, re.I) and "select" not in main_query(s) for s in found)  # a ; between WITH and its main query
         return report(task, False, f"{file} should hold one query, and it has {len(found)}. "
                       + ("A WITH and the main query under it are one query: no ; stands between them." if cut else "Keep the one that answers the task."))
     body = found[0]
     try:
-        _, want = ask(conn, q.ref)
+        ref_cols, want = ask(conn, q.ref)
     except psycopg.errors.LockNotAvailable:
         raise
     except psycopg.Error as e:
@@ -555,27 +735,46 @@ def check_query(conn, task, q):
         cols, got = ask(conn, body)
     except (psycopg.Error, ValueError) as e:
         return report(task, False, query_error(file, body, e))
+    asked = asked_for(q, ref_cols)
     if len(cols) != len(want[0]):
-        return report(task, False, f"{file} returns {len(cols)} column(s); the answer has {len(want[0])}.",
+        names = "" if None in asked else f": {', '.join(asked[:-1])} and {asked[-1]}" if len(asked) > 1 else f": {asked[0]}"
+        return report(task, False, f"{file} returns {len(cols)} column(s); the answer has {len(want[0])}{names}.{comma(body, cols, asked)}",
                       f"{len(want[0])} column(s)", f"{len(cols)} column(s): {', '.join(cols)}")
+    order = task_order(cols, asked, got, want)
+    if order:
+        cols, got = [cols[i] for i in order], arranged(got, order)
     if (got if q.ordered else by_value(got)) != (want if q.ordered else by_value(want)):
-        return report(task, False, *explain(conn, q, body, want, got, cols))
+        return report(task, False, *explain(conn, q, body, want, got, cols, asked))
     if q.names and any(n and n != c.lower() for n, c in zip(q.names, cols)):
         names = ", ".join(n for n in q.names if n)
-        what = (f"The number is right. Only its name is missing: write AS {names} after it." if len(cols) == 1 else
+        what = (f"The number is right. Only its name is missing: write AS {names} after it." if len(cols) == 1 and cols[0] in NAMELESS else
+                f"The number is right, but its column is called {cols[0]}. The task asks for the name {names}." if len(cols) == 1 else
                 f"Every value is right. Only the names of the columns are not: the task asks for {names}. AS gives a column its name.")
         return report(task, False, what, ", ".join(n or c for n, c in zip(q.names, cols)), ", ".join(cols))
     if q.ordered and len(want) > 1 and "order by" not in main_query(body):
         return report(task, False, f"{file} gives the right rows, but only by luck: the result has no ORDER BY, and without one "
                       "Postgres may return rows in any order. Add the ORDER BY the task asks for.")
-    luck = second_look(conn, q, body, want)
+    luck = second_look(conn, q, body, want, order)
     if luck:
         return report(task, False, *luck)
     report(task, True, f"{len(got)} rows, all correct." if len(want) > 1 else "Correct.")
 
 
-def shown(value):
-    return "NULL" if value is None else value
+def comma(body, cols, asked):
+    """Two columns without a comma between them are one column with a new name: SELECT id departs_at."""
+    head = re.split(r"\bfrom\b", main_query(body))[0]
+    for name in (a for a in asked if a and len(cols) < len(asked)):
+        pair = re.search(rf"(?<![\w.])(?!select\b|distinct\b|as\b)([\w.]+)\s+{name}\b", head)
+        if pair:
+            return (f" Is a comma missing between {pair.group(1)} and {name}? Without it, {name} is only a new name for the first of the two.")
+    return ""
+
+
+def shown(value, other=None):
+    """A value as a message names it. A text that stands where a number should be keeps its quotes: 1 and '1' look different then."""
+    if value is None:
+        return "NULL"
+    return f"the text '{value}'" if isinstance(value, str) and isinstance(other, (int, float)) else value
 
 
 def no_rows(file, body):
@@ -597,7 +796,7 @@ def about_order(body, want, got):
             "other way.")
 
 
-def explain(conn, q, body, want, got, cols):
+def explain(conn, q, body, want, got, cols, asked):
     """(message, expected, actual) for a wrong answer: the usual mistakes by name, everything else by its first difference."""
     if re.search(r"(=|<>|!=)\s*null\b", body, re.I):
         return (f"{q.file} compares with NULL using = or <>, which is never true. Use IS NULL or IS NOT NULL.", *sizes(want, got))
@@ -619,9 +818,14 @@ def explain(conn, q, body, want, got, cols):
                 return message, *sizes(want, got)
     if not got:
         return q.empty or no_rows(q.file, body), *sizes(want, got)
+    odd = [c for c in cols if c in COLUMNS and c not in asked]
+    lost = [a for a in asked if a in COLUMNS and a not in [c.lower() for c in cols]]
+    if odd and lost and not (odd == ["id"] and re.search(r"\bjoin\b", body, re.I)):  # behind a join, id may well be the one the task means
+        return (f"{q.file} returns {' and '.join(odd)}, and the task asks for {' and '.join(lost)}.",
+                ", ".join(a or "a number" for a in asked), ", ".join(cols))
     if len(got) > MAX_ROWS:
         return (f"{q.file} returns more than {MAX_ROWS} rows; the answer has {len(want)}. Does every join have its ON?",
-                f"{len(want)} rows", f"more than {MAX_ROWS} rows")
+                count_of(want), f"more than {MAX_ROWS} rows")
     if len(got) != len(want):
         joins = re.search(r"\bjoin\b|\bfrom\s+\w+(\s+\w+)?\s*,", body, re.I) and len(got) > 10 * len(want)
         if len(want) == len(want[0]) == 1:  # every task with one number counts something
@@ -630,10 +834,17 @@ def explain(conn, q, body, want, got, cols):
         ask_about = ("Does every join have the right ON, and does a WHERE keep only the rows you want?" if joins else
                      "Which rows are too many, or missing?")
         return (f"{q.file} returns {len(got)} row(s); the answer has {len(want)}. {ask_about}",
-                f"{len(want)} rows", f"{len(got)} rows")
+                count_of(want), count_of(got))
     if len(want[0]) > 1 and all(by_value(a) == by_value(b) for a, b in zip(got, want)):
-        return "The values are right, but the columns stand in another order than the task asks for.", short(want), short(got)
+        first = next(i for i, (a, b) in enumerate(zip(zip(*got), zip(*want))) if a != b)
+        return (f"The values are right, but they stand under the wrong names: your column {cols[first]} has what belongs in another one.",
+                short(want), short(got))
+    if q.ordered and len(want) == 1 and "order by" not in main_query(body) and re.search(r"\b(limit|fetch)\b", main_query(body)):
+        return ("Your query keeps the first row, but it has no ORDER BY, so nothing says which row comes first. Sort by the count, the largest "
+                "first, and then keep one.", short(want), short(got))
     if len(want) == 1 and len(want[0]) == 1:
+        if not re.search(r"\bfrom\b", body, re.I):
+            return f"{q.file} has no FROM, so your query reads no table at all, and there is nothing to count.", short(want), short(got)
         if got[0][0] == 0 and re.search(r"'[^']+'", body):
             return (f"{q.file} answers 0: no row passes its conditions. A text must match letter for letter, so 'Cancelled' and 'canceled' "
                     "are not 'cancelled'.", short(want), short(got))
@@ -643,11 +854,13 @@ def explain(conn, q, body, want, got, cols):
     first = next(i for i, (a, b) in enumerate(zip(got, want)) if a != b)
     column = next(i for i, (a, b) in enumerate(zip(got[first], want[first])) if a != b)
     name = cols[column] if len(set(cols)) == len(cols) and cols[column] != "?column?" else f"column {column + 1}"
-    return (f"Row {first + 1} of {q.file} is different: {name} should be {shown(want[first][column])}, and yours is {shown(got[first][column])}.",
+    here, there = want[first][column], got[first][column]
+    text = " Leave out what turns the number into a text: a text is sorted letter by letter, 1, 10, 11." if str(here) == str(there) else ""
+    return (f"Row {first + 1} of {q.file} is different: {name} should be {shown(here, there)}, and yours is {shown(there, here)}.{text}",
             short(want[first:]), short(got[first:]))
 
 
-def second_look(conn, q, body, today):
+def second_look(conn, q, body, today, order=None):
     """The query must stay right when the data changes a little. (message, expected, actual) when it does not."""
     for changes, message, *pattern in q.probes:
         if pattern and not re.search(pattern[0], body, re.I):
@@ -655,7 +868,7 @@ def second_look(conn, q, body, today):
         changes = [changes] if isinstance(changes, str) else changes
         try:
             _, want = ask(conn, q.ref, changes)
-            _, got = ask(conn, body, changes)
+            got = arranged(ask(conn, body, changes)[1], order)
         except psycopg.Error:
             continue  # the learner's own changes are in the way (an id that is taken, say): today's answer has to do
         if (got if q.ordered else by_value(got)) != (want if q.ordered else by_value(want)):
@@ -722,14 +935,22 @@ def points_at(conn, table, column):
                "AND c.conkey = ARRAY[a.attnum] WHERE c.conrelid = %s::regclass AND c.contype = 'f' AND a.attname = %s", table, column)
 
 
+def fixed_default(conn, table, column):
+    """The default of a column when it is one value for ever, such as 1, or the moment at which the table was made; else None."""
+    text = one(conn, "SELECT column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = %s AND column_name = %s",
+               table, column) or ""
+    worked_out = re.search(r"\(|\b(CURRENT_|LOCAL)", re.sub(r"\(\d\)|'(?:[^']|'')*'", "", text), re.I)
+    return None if worked_out else text
+
+
 def open_elsewhere(conn):
     """Another psql has said BEGIN, and neither COMMIT nor ROLLBACK since."""
     return one(conn, "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() "
                "AND state LIKE 'idle in transaction%'") > 0
 
 
-def not_yet(conn, file, what):
-    """Why a change is not in the database: nothing written, still open, never committed, or not run."""
+def not_yet(conn, file, what, answer=""):
+    """Why a change is not in the database: nothing written, still open, never committed, or not run. `answer`: what psql should say."""
     found = statements(read(file))
     first = {s.split()[0].upper() for s in found}
     if open_elsewhere(conn):
@@ -737,9 +958,17 @@ def not_yet(conn, file, what):
                  "changes, or ROLLBACK; to drop them.")
     if not found:
         return f"{what} Write the SQL in {file}, below the comment lines, then run it: {run_line(file)}"
+    if any(re.match(r"(?:begin|start\s+transaction)\b.*\b(?:update|insert|delete|create|alter)\b", s, re.I | re.S) for s in found):
+        return (f"{what} In {file} no ; stands behind BEGIN, so psql reads BEGIN and the line below it as one command, and refuses it. Write BEGIN; "
+                "and run the file again.")
+    if "ROLLBACK" in first and not first & {"COMMIT", "END"}:
+        return (f"{what} {file} ends with ROLLBACK, and that throws every change away. (The worked example does it on purpose.) Write COMMIT; in its "
+                "place, and run it again.")
     if first & {"BEGIN", "START"} and not first & {"COMMIT", "END"}:
         return (f"{what} {file} says BEGIN but never COMMIT, so Postgres threw its changes away when psql closed. Add COMMIT; at the "
                 "end and run it again.")
+    if answer:
+        return f"{what} {file} has SQL in it: run it, and read what psql answers. {answer} The command: {run_line(file)}"
     return f"{what} {file} has SQL in it: run it, and read what psql answers: {run_line(file)}"
 
 
@@ -750,6 +979,10 @@ def reviews_table(conn):
     t, file = "reviews_table", "09-tables-and-constraints/reviews.sql"
     cols = columns(conn, "reviews")
     if not cols:
+        other = one(conn, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE '%%review%%' LIMIT 1")
+        if other:
+            return report(t, False, f"There is a table called {other}, and the task asks for the name reviews. ALTER TABLE {other} RENAME TO "
+                          "reviews; in psql gives it that name. Correct your file, too.", "reviews", other)
         return report(t, False, not_yet(conn, file, "There is no table called reviews yet."))
     again = " To make the table again: run DROP TABLE reviews; in psql, correct your file, and run it."
     want = ["id", "booking_id", "stars", "comment", "created_at"]
@@ -761,15 +994,23 @@ def reviews_table(conn):
         return report(t, False, "id should be the primary key of reviews." + again, "PRIMARY KEY on id", pk or "no primary key")
     if not cols["id"].filled_in:
         return report(t, False, "The database should fill in the id by itself: GENERATED ALWAYS AS IDENTITY." + again, "filled in", "must be given")
-    for c in ("booking_id", "stars"):
+    if fixed_default(conn, "reviews", "id"):
+        return report(t, False, "Every review would get the same id, because its default is one fixed value. The database should count on by itself: "
+                      "GENERATED ALWAYS AS IDENTITY." + again, "GENERATED ALWAYS AS IDENTITY", f"DEFAULT {fixed_default(conn, 'reviews', 'id')}")
+    for c in ("id", "booking_id", "stars"):
         if cols[c].type not in WHOLE:
             return report(t, False, f"{c} should hold whole numbers, so its type is integer." + again, "integer", cols[c].type)
+    if cols["comment"].type not in ("text", "character varying", "character"):
+        return report(t, False, "comment should hold a text, so its type is text." + again, "text", cols["comment"].type)
     fk = points_at(conn, "reviews", "booking_id")
     if fk != "bookings":
         return report(t, False, "booking_id should be a foreign key to bookings, so a review can only be about a real booking." + again,
                       "REFERENCES bookings(id)", fk or "no foreign key")
-    for c in ("booking_id", "stars"):
-        if cols[c].empty_ok:
+    # The trial rows bring their own id, so Check does not use up the ids of the learner's table.
+    booking = one(conn, "SELECT id FROM bookings b WHERE NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) ORDER BY id LIMIT 1")
+    trial = "INSERT INTO reviews (id, booking_id, stars) OVERRIDING SYSTEM VALUE VALUES (-1, %s, %s)"
+    for c, row in (("booking_id", (None, 4)), ("stars", (booking, None))):
+        if cols[c].empty_ok and refused(conn, trial, *row) is None:  # a CHECK (stars IS NOT NULL) keeps NULL out just as well
             return report(t, False, f"{c} may be left empty now, and a review always has one: make it NOT NULL." + again,
                           "NOT NULL", "may be empty")
     if not cols["comment"].empty_ok:
@@ -778,12 +1019,14 @@ def reviews_table(conn):
         return report(t, False, "created_at should hold a day and a time: use the type timestamp." + again, "timestamp", cols["created_at"].type)
     if not cols["created_at"].filled_in:
         return report(t, False, "created_at should fill itself in: give it a DEFAULT (now())." + again, "DEFAULT now()", "no default")
+    frozen = fixed_default(conn, "reviews", "created_at")
+    if frozen:
+        return report(t, False, "Every review would get the same time, because the default is one fixed moment. That happens to now() in quotes, "
+                      "too: then it is a text, and Postgres works it out only once, when it makes the table. Write DEFAULT now(), without quotes."
+                      + again, "DEFAULT now()", f"DEFAULT {frozen}")
     if cols["created_at"].empty_ok:
         return report(t, False, "created_at fills itself in, but somebody could still store NULL there: make it NOT NULL too." + again,
                       "NOT NULL", "may be empty")
-    # The trial rows bring their own id, so Check does not use up the ids of the learner's table.
-    booking = one(conn, "SELECT id FROM bookings b WHERE NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) ORDER BY id LIMIT 1")
-    trial = "INSERT INTO reviews (id, booking_id, stars) OVERRIDING SYSTEM VALUE VALUES (-1, %s, %s)"
     error = refused(conn, trial, booking, 4)
     if error is not None:
         return report(t, False, f"A normal review (booking {booking}, 4 stars) was refused: {first_line(error)}." + again, "accepted", "refused")
@@ -810,18 +1053,29 @@ def one_seat_one_booking(conn):
         cur.execute("SELECT trip_id, seat_no, (SELECT MIN(p.id) FROM passengers p WHERE p.id <> b.passenger_id) FROM bookings b "
                     "WHERE status = 'confirmed' ORDER BY trip_id = 42 DESC, trip_id, seat_no LIMIT 1")
         seat = cur.fetchone()
+        # And one on another trip: the rule has to hold for every trip.
+        cur.execute("SELECT trip_id, seat_no, (SELECT MIN(p.id) FROM passengers p WHERE p.id <> b.passenger_id) FROM bookings b "
+                    "WHERE status = 'confirmed' ORDER BY trip_id = 42, trip_id DESC, seat_no DESC LIMIT 1")
+        elsewhere = cur.fetchone()
         # Every rule of this kind on bookings: its columns, its words, and how it is taken out.
         cur.execute("SELECT array_agg(a.attname::text ORDER BY a.attname), COALESCE(MIN(pg_get_constraintdef(con.oid)), MIN(pg_get_indexdef(c.oid))), "
                     "CASE WHEN MIN(con.conname) IS NULL THEN 'DROP INDEX ' || quote_ident(c.relname) "
                     "ELSE 'ALTER TABLE bookings DROP CONSTRAINT ' || quote_ident(MIN(con.conname)) END "
                     "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) "
-                    "LEFT JOIN pg_constraint con ON con.conindid = c.oid AND con.contype = 'u' "
-                    "WHERE i.indrelid = 'bookings'::regclass AND i.indisunique AND NOT i.indisprimary GROUP BY c.oid, c.relname ORDER BY c.oid")
+                    "LEFT JOIN pg_constraint con ON con.conindid = c.oid AND con.contype IN ('u', 'x') "
+                    "WHERE i.indrelid = 'bookings'::regclass AND (i.indisunique OR i.indisexclusion) AND NOT i.indisprimary GROUP BY c.oid, "
+                    "c.relname ORDER BY c.oid")
         rules = cur.fetchall()
+        # An index on the two columns that is not UNIQUE: it finds a seat quickly, and it refuses nothing.
+        cur.execute("SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE i.indrelid = 'bookings'::regclass AND NOT "
+                    "i.indisunique AND NOT i.indisexclusion AND 2 <= (SELECT COUNT(*) FROM pg_attribute a WHERE a.attrelid = i.indrelid AND a.attnum "
+                    "= ANY(i.indkey) AND a.attname IN ('trip_id', 'seat_no'))")
+        plain_index = cur.fetchone()
     if seat is None:
         return report(t, False, f"There is no confirmed booking left to try the rule on. Put the data back with {RESTORE}.")
-    error = refused(conn, "INSERT INTO bookings (id, trip_id, seat_no, passenger_id, status, booked_at, amount_paise) "
-                    "VALUES (99999001, %s, %s, %s, 'confirmed', now(), 100)", *seat)
+    sell = ("INSERT INTO bookings (id, trip_id, seat_no, passenger_id, status, booked_at, amount_paise) "
+            "VALUES (99999001, %s, %s, %s, 'confirmed', now(), 100)")
+    error = refused(conn, sell, *seat)
     pair = [r for r in rules if r[0] == ["seat_no", "trip_id"]]
     if error is None:
         accepted = f"A second booking for trip {seat[0]}, seat {seat[1]}, by another passenger, was accepted"
@@ -829,14 +1083,26 @@ def one_seat_one_booking(conn):
             return report(t, False, f"{accepted}, although bookings has the rule {rules[0][1]}. The rule has to be about trip_id and seat_no, and "
                           f"about nothing else. Take yours out with {rules[0][2]}; in psql, correct your file and run it again.",
                           "UNIQUE (trip_id, seat_no)", rules[0][1])
-        return report(t, False, not_yet(conn, file, f"{accepted}: the rule is not there yet."), "refused", "accepted")
-    if error.sqlstate != "23505":
+        if pair:
+            return report(t, False, f"{accepted}. Your rule is there, but its WHERE leaves the confirmed bookings out: {pair[0][1]}. Take it out "
+                          f"with {pair[0][2]}; in psql, correct your file and run it again.", "refused", "accepted")
+        if plain_index:
+            return report(t, False, f"{accepted}. You have an index on these columns, {plain_index[0]}, but it is not UNIQUE: it makes a search "
+                          f"faster, and it refuses nothing. Take it out with DROP INDEX {plain_index[0]}; in psql, put the word UNIQUE into your "
+                          "file, and run it again.", "refused", "accepted")
+        return report(t, False, not_yet(conn, file, f"{accepted}: the rule is not there yet.", "After an ERROR, nothing has changed."),
+                      "refused", "accepted")
+    if error.sqlstate not in ("23505", "23P01"):  # 23P01: an EXCLUDE constraint, the big brother of UNIQUE
         return report(t, False, f"The second booking was refused, but not by a UNIQUE rule: {first_line(error)}.")
     if not pair:
         more = ", ".join(c for c in rules[0][0] if c not in ("trip_id", "seat_no"))
         return report(t, False, f"The second booking was refused, but your rule looks at {more} too: {rules[0][1]}. The task wants a rule about "
                       f"trip_id and seat_no, and about nothing else. Take yours out with {rules[0][2]}; in psql, correct your file and run it "
                       "again.", "UNIQUE (trip_id, seat_no)", rules[0][1])
+    if elsewhere and refused(conn, sell, *elsewhere) is None:
+        return report(t, False, f"Seat {seat[1]} of trip {seat[0]} is safe now, but a second booking for trip {elsewhere[0]}, seat {elsewhere[1]}, "
+                      f"was accepted. Your rule holds only for some of the trips: {pair[0][1]}. Take it out with {pair[0][2]}; in psql, correct your "
+                      "file and run it again.", "refused on every trip", f"accepted on trip {elsewhere[0]}")
     report(t, True, "Two bookings can never take the same seat on the same trip: the database itself refuses.")
 
 
@@ -846,7 +1112,14 @@ def add_trip(conn):
         cur.execute("SELECT route_id, bus_id, departs_at::text, fare_paise FROM trips WHERE id = 481")
         row = cur.fetchone()
     if row is None:
-        return report(t, False, not_yet(conn, file, "There is no trip 481 yet."))
+        other = one(conn, "SELECT id FROM trips WHERE departs_at = '2026-12-01 09:00' ORDER BY id DESC LIMIT 1")
+        if other and other <= 480:
+            return report(t, False, f"You changed trip {other} itself, and that trip of November is lost now. A new trip is a new row, and INSERT "
+                          f"adds one. {RESTORE} puts the old data back.", "a new trip 481", f"trip {other} changed")
+        if other:
+            return report(t, False, f"There is a new trip with the id {other}, and the task asks for the id 481. Take it out with DELETE FROM trips "
+                          f"WHERE id = {other}; in psql, correct your file and run it again.", "481", str(other))
+        return report(t, False, not_yet(conn, file, "There is no trip 481 yet.", "It must be INSERT 0 1. After an ERROR, nothing is stored."))
     want = (1, 1, "2026-12-01 09:00:00", 33000)
     if row != want:
         name = next(n for n, a, b in zip(("route_id", "bus_id", "departs_at", "fare_paise"), row, want) if a != b)
@@ -867,17 +1140,32 @@ def raise_fares(conn):
         cur.execute("SELECT departs_at >= '2026-11-20', array_agg(DISTINCT fare_paise ORDER BY fare_paise) FROM trips WHERE route_id = 7 GROUP BY 1")
         fares = dict(cur.fetchall())
         # Other routes must not have had the 10% rise. Compared with each route's fare as the course starts (the lesson's
-        # own examples change route 13, which is fine): only a fare that went up by exactly 10% counts.
-        cur.execute("SELECT COUNT(*) FROM trips t JOIN (VALUES " + ", ".join(f"({r}, {f})" for r, f in ORIGINAL_FARES.items())
-                    + ") AS o(route_id, fare) ON o.route_id = t.route_id WHERE t.route_id <> 7 AND t.fare_paise = o.fare * 110 / 100")
-        others = cur.fetchone()[0]
+        # own examples change route 13, which is fine): only a fare that went up by exactly 10% counts, or that got the rise of
+        # route 7 as a typed number (6490 more, or 71390).
+        cur.execute("SELECT COUNT(*), COUNT(*) FILTER (WHERE t.fare_paise = o.fare * 110 / 100) FROM trips t JOIN (VALUES "
+                    + ", ".join(f"({r}, {f})" for r, f in ORIGINAL_FARES.items())
+                    + ") AS o(route_id, fare) ON o.route_id = t.route_id WHERE t.route_id <> 7 "
+                    "AND t.fare_paise IN (o.fare * 110 / 100, o.fare + 6490, 71390)")
+        others, tenth = cur.fetchone()
+        how = "went up by 10%" if tenth == others else "got a new fare"
+        cur.execute("SELECT COUNT(*) FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE t.route_id = 7 AND b.amount_paise = 71390 "
+                    "AND b.booked_at < '2026-12-01'")  # Safar's own bookings: one that the learner makes now pays the new fare, rightly
+        paid = cur.fetchone()[0]
     late, early = fares.get(True, []), fares.get(False, [])
     if not late or not early:
         return report(t, False, f"Route 7 has no trips any more. Put the data back with {RESTORE}.")
     if late == early == [64900]:
         if others:
-            return report(t, False, f"{others} trip(s) on other routes went up by 10%, and route 7 did not." + back, "route 7 only", "other routes")
-        return report(t, False, not_yet(conn, file, "Route 7's fares from 20 November are still 64900 paise."), "71390", "64900")
+            return report(t, False, f"{others} trip(s) on other routes {how}, and route 7 did not." + back, "route 7 only", "other routes")
+        cut = re.search(r"\(\s*(\d+)\s*/\s*(\d+)\s*\)|=\s*(\d+)\s*/\s*(\d+)\s*\*", " ".join(statements(read(file))))
+        if cut:
+            a, b = [int(n) for n in cut.groups() if n]
+            if b and a % b:
+                return report(t, False, f"Route 7's fares from 20 November are still 64900 paise, also if psql said UPDATE 11. Your file works out "
+                              f"{a} / {b} first, and with whole numbers that is {a // b} (chapter 3). So the rise is lost before it reaches the "
+                              "fare. Multiply the fare by 110 first, and divide by 100 after that.", "71390", "64900")
+        return report(t, False, not_yet(conn, file, "Route 7's fares from 20 November are still 64900 paise.",
+                                        "It must be UPDATE 11. Another number means that the WHERE finds other trips."), "71390", "64900")
     if early != [64900]:
         return report(t, False, "Fares before 20 November changed too. Only trips from 20 November should go up." + back,
                       "64900 before the 20th", ", ".join(map(str, early)))
@@ -889,7 +1177,11 @@ def raise_fares(conn):
     if late != [71390]:
         return report(t, False, "Route 7's fares from 20 November should be 10% higher than 64900." + back, "71390", ", ".join(map(str, late)))
     if others:
-        return report(t, False, f"{others} trip(s) on other routes went up by 10% too. Did the UPDATE's WHERE miss the route?" + back)
+        return report(t, False, f"{others} trip(s) on other routes {how} too. Did the UPDATE's WHERE miss the route?" + back)
+    if paid:
+        return report(t, False, f"The new fares are right. But {paid} bookings of route 7 went up too, and those passengers have paid already: a new "
+                      "fare is for seats that are sold from now on. Change only the table trips." + back,
+                      "bookings as they were", f"{paid} bookings changed")
     sql = " ".join(statements(read(file)))
     if re.search(r"\bbus_id\s*=\s*7\b", sql, re.I) and "route_id" not in sql.lower():
         return report(t, False, "The fares are right now, but only by luck: your file looks for bus_id = 7, and today bus 7 runs route 7 on every "
@@ -916,21 +1208,43 @@ def move_booking(conn):
         return report(t, False, "You moved booking 936 itself to another trip, so nothing shows any more that a seat on trip 42 was given "
                       "back. Keep 936 where it was, cancelled, and add a new booking for trip 74." + back)
     if old[1] == "confirmed" and not new:
-        return report(t, False, not_yet(conn, file, "Booking 936 is still confirmed on trip 42, and nothing is booked on trip 74 yet."))
+        return report(t, False, not_yet(conn, file, "Booking 936 is still confirmed on trip 42, and nothing is booked on trip 74 yet.",
+                                        "The last line must be COMMIT."))
     if old[1] == "confirmed":
-        return report(t, False, "Trip 74 has the new booking, but booking 936 is still confirmed: the passenger now holds two seats." + back,
+        glued = next((s for s in statements(read(file)) if re.match(r"begin\s+(update|insert)\b", s, re.I)), None)
+        return report(t, False, "Trip 74 has the new booking, but booking 936 is still confirmed: the passenger now holds two seats."
+                      + (" In your file no ; stands behind BEGIN, so psql read BEGIN and the first change as one command, and refused both. Put "
+                         "the ; there." if glued else "") + back,
                       "936 cancelled", "936 confirmed")
     if old[1] != "cancelled":
         return report(t, False, f"Booking 936 has the status '{old[1]}'. {SPELLING}" + back, "cancelled", old[1])
     if not new:
-        return report(t, False, "Booking 936 was cancelled, but no booking was made on trip 74: the passenger has no seat now." + back,
-                      "a booking on trip 74", "none")
+        there = one(conn, "SELECT trip_id FROM bookings WHERE id = 12006")
+        return report(t, False, (f"Booking 936 was cancelled, but the new booking is on trip {there}, and the task asks for trip 74." if there else
+                                 "Booking 936 was cancelled, but no booking was made on trip 74: the passenger has no seat now.") + back,
+                      "a booking on trip 74", f"a booking on trip {there}" if there else "none")
     if len(new) != 1 or new[0][1:4] != (398, 1, "confirmed"):
         return report(t, False, "Trip 74 should have one confirmed booking: passenger 398, seat 1." + back, "[398, seat 1, confirmed]",
                       json.dumps([list(r[1:4]) for r in new]))
+    left = one(conn, "SELECT COUNT(*) FROM bookings WHERE trip_id = 42 AND id <> 936 AND status = 'confirmed'")
+    if left < 30:  # 34 at the start; the lesson's own examples may cost one or two of them
+        return report(t, False, f"The other passengers of trip 42 lost their seats too: only {left} of 34 bookings beside 936 are still confirmed. "
+                      "The WHERE of the UPDATE has to name this one booking: id = 936." + back, "34 other confirmed bookings", str(left))
+    if new[0][0] != 12006:
+        return report(t, False, f"The new booking has the id {new[0][0]}, and the task asks for 12006. Correct the id in your file." + back, "12006",
+                      str(new[0][0]))
     fare = one(conn, "SELECT fare_paise FROM trips WHERE id = 74")
     if new[0][4] != fare:
-        return report(t, False, "The new booking's amount should be trip 74's fare." + back, str(fare), str(new[0][4]))
+        return report(t, False, "The new booking's amount should be trip 74's fare. Let the database copy it: take the values of the INSERT from a "
+                      "SELECT on trip 74, as the worked example does with trip 5." + back, str(fare), str(new[0][4]))
+    made = one(conn, "SELECT booked_at::date::text FROM bookings WHERE trip_id = 74 AND booked_at < '2026-11-20'")  # older than this course
+    if made:
+        return report(t, False, f"The new booking says that it was made on {made}. The task asks for the time now, and now() gives it. (booked_at of "
+                      "booking 936 is the time of the old one.)" + back, "now()", made)
+    if re.search(r"(?<!\d)113600(?!\d)", " ".join(statements(read(file)))):
+        return report(t, False, "The amount is right, but your file has it typed in, and one day such a number is typed wrong. Let the database copy "
+                      "it: take the values of the INSERT from a SELECT on trip 74, as the worked example does with trip 5. The booking itself is "
+                      "good as it is, so correct the file and press Check. You need not run it again.", "fare_paise, copied from trip 74", "113600, typed")
     # Both rows carry the number of the transaction that wrote them (the hidden column xmin). A SAVEPOINT gets a number of
     # its own, so a file that uses one is believed.
     if one(conn, "SELECT COUNT(DISTINCT xmin::text) FROM bookings WHERE id = 936 OR trip_id = 74") != 1 and "savepoint" not in read(file).lower():
@@ -951,7 +1265,13 @@ def refund_trip(conn):
         return report(t, False, f"{45 - total} of trip 100's 45 bookings were deleted. Cancel them instead, so the refunds stay on record." + back,
                       "45 bookings, all cancelled", f"{total} bookings")
     if confirmed == 38:
-        return report(t, False, not_yet(conn, file, "Trip 100 still has its 38 confirmed bookings."), "0", "38")
+        sql = " ".join(statements(read(file)))
+        if re.search(r"(?<![\w.])(?:\w+\.)?id\s*=\s*100\b", sql, re.I) and not re.search(r"\btrip_id\b", sql, re.I):
+            return report(t, False, "Trip 100 still has its 38 confirmed bookings. Your file looks for id = 100, and in the table bookings that is "
+                          "the booking with the number 100, one seat on another trip. A booking names its trip in trip_id." + back,
+                          "trip_id = 100", "id = 100")
+        return report(t, False, not_yet(conn, file, "Trip 100 still has its 38 confirmed bookings.",
+                                        "It must be UPDATE 38. Another number means that the WHERE finds other bookings."), "0", "38")
     if confirmed:
         return report(t, False, f"Trip 100 still has {confirmed} confirmed booking(s).", "0", str(confirmed))
     other = [s for s in now if s != "cancelled"]
@@ -959,6 +1279,10 @@ def refund_trip(conn):
         return report(t, False, f"{now[other[0]]} booking(s) on trip 100 have the status '{other[0]}'. {SPELLING}" + back, "cancelled", other[0])
     if one(conn, "SELECT COUNT(*) FROM bookings WHERE trip_id <> 100 AND status = 'confirmed'") < 10000:
         return report(t, False, "Bookings on other trips were cancelled too. Only trip 100 was called off." + back)
+    changed = one(conn, "SELECT COUNT(*) FROM bookings b JOIN trips t ON t.id = b.trip_id WHERE b.trip_id = 100 AND b.amount_paise <> t.fare_paise")
+    if changed:
+        return report(t, False, f"The amount of {changed} booking(s) on trip 100 has changed. The refunds need to know what was paid, so change only "
+                      "the status." + back, "amounts as they were", f"{changed} changed")
     report(t, True, "All 45 bookings of trip 100 are cancelled and still on record, and the other trips keep theirs.")
 
 
@@ -1005,7 +1329,11 @@ def no_index(conn, file, what, idx):
         if made:
             return (f"{what} Your index {name} is there, but on {made}. Take it out with DROP INDEX {name}; in psql, correct your file, and "
                     f"run it again: {run_line(file)}")
-    return not_yet(conn, file, what + has_now(idx))
+        elsewhere = one(conn, "SELECT tablename FROM pg_indexes WHERE schemaname = 'public' AND indexname = %s", name.lower())
+        if elsewhere:
+            return (f"{what} Your index {name} is there, but on the table {elsewhere}. The searches stand in the table searches. Take the index out "
+                    f"with DROP INDEX {name}; in psql, correct your file, and run it again: {run_line(file)}")
+    return not_yet(conn, file, what + has_now(idx), "It must be CREATE INDEX. After an ERROR, there is no index.")
 
 
 def index_passenger(conn):
@@ -1018,8 +1346,11 @@ def index_passenger(conn):
         return report(t, False, no_index(conn, file, "No index on searches starts with passenger_id yet.", idx),
                       "an index on (passenger_id)", listed(idx))
     if not in_plan(conn, good, "SELECT * FROM searches WHERE passenger_id = 1042"):
-        return report(t, False, f"{good[0]} is there, but Postgres does not use it for a passenger's searches. Run ANALYZE searches; in psql, "
-                      "then press Check again.")
+        kind = one(conn, "SELECT substring(indexdef FROM 'USING ([a-z]+)') FROM pg_indexes WHERE tablename = 'searches' AND indexname = %s", good[0])
+        return report(t, False, f"{good[0]} is there, but Postgres does not use it for a passenger's searches. "
+                      + ("Run ANALYZE searches; in psql, then press Check again." if kind == "btree" else
+                         f"It is an index of another kind, {kind}, and that kind does not fit this question. Take it out with DROP INDEX {good[0]}; "
+                         "in psql, leave the word USING out of your file, and run it again."))
     report(t, True, "One passenger's 1,000 searches now come through the index, instead of from all two million rows.")
 
 
@@ -1037,6 +1368,14 @@ def index_trip_search(conn):
                    f"with DROP INDEX {', '.join(single)}; in psql, correct your file, and run it again." if len(single) > 1
                    else no_index(conn, file, what, idx))
         return report(t, False, message, "one index on all three columns", listed(idx))
+    last = [n for n in good if idx[n][2] == "travel_date"]
+    if not last:
+        return report(t, False, f"{good[0]} ({', '.join(idx[good[0]])}) is right for the search for one day. But the managers ask for a whole week "
+                      "as well, and the searches of one week do not stand side by side in it. The rule of the last step: first the columns with =, "
+                      f"then the one with the range. So travel_date belongs at the end. Take the index out with DROP INDEX "
+                      f"{good[0]}; in psql, correct your file, and run it again: {run_line(file)}",
+                      "travel_date as the last of the three", ", ".join(idx[good[0]]))
+    good = last
     if not in_plan(conn, good, "SELECT * FROM searches WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20'"):
         return report(t, False, f"{good[0]} is there, but Postgres does not use it for the trip search. Run ANALYZE searches; in psql, then "
                       "press Check again.")

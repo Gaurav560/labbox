@@ -597,6 +597,174 @@
    "where": "chapters/11-transactions.md, a question",
    "was": "Other databases undo only the statement that failed.",
    "now": "Inside a transaction in Postgres, the third of five statements fails."
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, check_query (every query task)",
+   "was": "the same columns in another order (SELECT departs_at, id) were refused, although no task says in which order they come",
+   "now": "Check finds each column by its name; two columns with names of the learner's own are matched by their values. Names that say the wrong thing are still refused, and the message names the column",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, main_query",
+   "was": "a query that stands in brackets as a whole was refused: the ORDER BY inside was not seen",
+   "now": "the outer brackets do not count",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, query_error, seen in q_count_refunds",
+   "was": "WHERE status = cancelled (no quotes) beside AS cancelled was told that cancelled is a name of the query's own column, and to write the calculation out again; the lesson says that Check reminds of the quotes. The round before had brought this in",
+   "now": "a word behind =, <>, LIKE or IN is a text without its quotes; the other advice stays for < and > and for names in HAVING and OVER",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, slip, check_query, explain",
+   "was": "a ; before ORDER BY: 'keep the one that answers the task'; a comma for AND, COUNT *, a missing closing quote, psql in the file, a missing comma between two columns, no FROM: no reason or a wrong one ('a date needs single quotes' for a date that has them)",
+   "now": "each has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, explain",
+   "was": "SELECT id, seat_no: 'id should be 1, and yours is 936'; seats sorted as text: 'should be 1, and yours is 1'; the rows under the message were often the same on both sides",
+   "now": "the message names the column that was not asked for and the one that is missing; a text keeps its quotes; the rows are shown from the first different one on",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, first_trips, q_paid_coffee",
+   "was": "rows typed with VALUES passed",
+   "now": "one trip leaves later, one seat is given back, for a moment, and the list has to follow",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, q_count_refunds, missing_emails",
+   "was": "COUNT(*) minus a typed number passed",
+   "now": "Check adds a row of the other kind, too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, night_trips, missing_emails, q_revenue_by_outlet, q_top_item, q_paid_coffee, count_cities",
+   "was": "usual slips were answered with a count of rows or with the first different row",
+   "now": "named: 9 in the morning, from 22:00, only the hour 21, every night of the month; 'NULL' in quotes, NOT before a comparison; an ON that is always true, id = id, rupees, AVG; LIMIT without ORDER BY, sorted by the route's number, the money; trip 7 and the bookings of the examples",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, night_trips hint 3, missing_emails hint 3, top_passengers hint 2",
+   "was": "each held the finished line of the solution",
+   "now": "described in words",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, reviews_table; chapters/09",
+   "was": "DEFAULT 'now()' passed: every review gets the moment at which the table was made",
+   "now": "refused with the reason; the slip is named in the lesson",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, reviews_table",
+   "was": "a comment of type integer and an id with DEFAULT 1 passed",
+   "now": "refused with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, reviews_table",
+   "was": "CHECK (stars IS NOT NULL AND ...) was refused with 'stars may be left empty now', which was untrue; an id of type uuid: 'a normal review was refused'; a table called review: 'run your file'",
+   "now": "Check tries a row with NULL; the type of the id is named; the RENAME is given",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, one_seat_one_booking",
+   "was": "a unique index for trip 42 only passed; EXCLUDE was refused; an index that is not UNIQUE, or only for the cancelled bookings: 'the rule is not there yet, run your file'",
+   "now": "a second seat on another trip is tried; EXCLUDE is right; the two indexes are named, with the way to take them out",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, add_trip",
+   "was": "the new trip under another id, or trip 1 changed in place: 'run your file'",
+   "now": "named, with the way back",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, raise_fares; chapters/10",
+   "was": "passed: the bookings of route 7 raised as well; 71390, or 6490 more, typed for every route",
+   "now": "refused; the first is a slip in the lesson now",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, raise_fares; chapters/10",
+   "was": "fare_paise * (110 / 100) runs as UPDATE 11 and changes nothing, and Check said: run your file",
+   "now": "the message works the division out: with whole numbers it is 1; a slip in the lesson",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, move_booking; chapters/11",
+   "was": "passed: WHERE trip_id = 42, or no WHERE, which takes the seat from everybody; another id than 12006; the booking time of the old booking; the right amount typed, which the task forbids",
+   "now": "each refused with its reason; for the typed amount only the file has to be corrected; the first and the last are slips in the lesson",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, not_yet",
+   "was": "a file that ends in ROLLBACK, as the worked example does, was told to add COMMIT at the end; BEGIN without its ; gave no reason",
+   "now": "both are named; and where psql must answer UPDATE 38, UPDATE 11 or INSERT 0 1, the message says so",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, refund_trip; chapters/11",
+   "was": "the amounts set to 0 passed; WHERE id = 100: 'run your file'",
+   "now": "refused, because the refunds need the amounts; the message explains id and trip_id, and the lesson names the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, index_trip_search; chapters/12",
+   "was": "an index with the date first or in the middle passed, although the task asks which column belongs at the end",
+   "now": "the task says it plainly, and Check asks for travel_date at the end, with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, index_passenger, index_trip_search",
+   "was": "an index on another table, or of another kind (BRIN): 'run your file', 'run ANALYZE'",
+   "now": "named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, monthly_report; chapters/14",
+   "was": "passed: no route id in ORDER BY; routes that did not run in November; extract(month) = 11 without the year; <= '2026-12-01'",
+   "now": "Check tries each for a moment (eight routes that earned 0, a route without a trip, a trip in November 2025, midnight on 1 December); the lesson names them",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, monthly_report",
+   "was": "one big LEFT JOIN with COUNT(*), the two cities swapped, until the 30th at midnight: only the first different row",
+   "now": "named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, top_passengers",
+   "was": "DENSE_RANK passed, because the tie is on the last places; RANK with the id inside OVER was told to use RANK; no LIMIT was asked about its joins",
+   "now": "a tie in first place is tried; the other two have their own reasons, and so have most trips first, the smallest first and COUNT(DISTINCT trip_id)",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -637,6 +805,16 @@
    "where": "lab.yaml, chapter types-and-null, hint 3 of night_trips and of missing_emails",
    "what": "Both hold the finished WHERE of the solution.",
    "why": "Not one of my chapters."
+  },
+  {
+   "where": "Check of q_count_refunds",
+   "what": "The name \"Cancelled\" with a capital, in double quotes, passes.",
+   "why": "On purpose: SQL itself does not look at capitals in names, and a refusal would teach nothing."
+  },
+  {
+   "where": "Check of reviews_table",
+   "what": "An extra UNIQUE on booking_id (one review for each booking) passes.",
+   "why": "The task does not forbid it, and it is a sensible rule."
   }
  ],
  "report_was_wrong": [
@@ -774,5 +952,11 @@
    "cmds": "15 commands of my five chapters: none fails, none differs. The 74 SQL blocks of the five lessons, sent to one psql session in their order, print exactly what the lessons show; no SQL block was changed",
    "answers_tried_by_hand": "Part 1: 10 of 10 tasks passed at the first try from the lesson alone; then for every task 3 to 8 different right answers and 6 to 15 wrong ones. After the repairs, against the changed checks: 20 right answers accepted, 60 wrong ones refused, each with a message about its own mistake. The ways out that the messages give (rename the column, run the file again after CASCADE, correct only the file with the typed names) were followed and end in a PASS"
   }
+ },
+ "tests_round_4": {
+  "validate": "sql-from-zero: 1 of 1 labs valid (strict)",
+  "test_lab": "all 14 chapters, because Check's general functions changed: starter fails every task, solution passes every task (28 of 28)",
+  "cmds": "15 commands of the five chapters whose lesson changed: none fails. One line differs, route 4 in the capstone's report (585 bookings, not 623): in that run the commands of chapter 11 had cancelled trip 100 before, and the lesson says so",
+  "answers_tried_by_hand": "214 right answers and 344 wrong ones for 18 tasks, each against the old check and against the repaired one. After the repairs every right answer passes and every wrong one is refused. I read every message as a learner: those that led to another cause are repaired; a few rare slips still get only the number of rows or the first different line. 9 ways out that the new messages give were followed with exactly their commands and end in a PASS. For the other chapters (3, 5, 7, 8) the answers of the round before gave the same verdicts as with the old check, and the same columns in another order now pass there as well."
  }
 }

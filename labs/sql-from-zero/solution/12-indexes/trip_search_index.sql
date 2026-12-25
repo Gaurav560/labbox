@@ -1,5 +1,5 @@
--- trip_search_index (task index_trip_search): make the search for one route and one date fast, with one index
---   on the table searches.
+-- trip_search_index (task index_trip_search): make the search for one route and one date fast, and also the
+--   search for one route and a whole week, with one index on the table searches.
 -- Run it in the terminal, at the $ prompt:
 --   cd /workspace/12-indexes && psql -f trip_search_index.sql
 

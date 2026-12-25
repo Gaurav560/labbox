@@ -574,7 +574,7 @@ In `12-indexes/trip_search_index.sql`, create **one** index that makes this quer
 
 And in which order? All three conditions use `=`, so for this question every order is fine. But the managers ask it for a
 whole week as well, `travel_date BETWEEN '2026-11-20' AND '2026-11-26'`. Which column does the rule of the last step put at
-the end, then? A good name for the index is `searches_trip_idx`.
+the end, then? Put it there: your index should be right for both questions. A good name for it is `searches_trip_idx`.
 
 ```bash run
 cd /workspace/12-indexes && psql -f trip_search_index.sql
@@ -613,6 +613,8 @@ The usual slips:
   13 to 20 ms. Check says `One index per column is not the same: the search needs all three together, in one index`.
 - **Two of the three columns.** Then Postgres has to fetch rows and throw them away again. With `searches_arrival_idx`, it
   read 5,556 rows and threw away 4,763. Check says `No index starts with from_city_id, to_city_id and travel_date yet`.
+- **The date first, or in the middle.** For one day the index is just as fast, so the plan above looks right. But the searches of a
+  whole week do not stand side by side in it, and Check asks you to put the date at the end.
 
 `DROP INDEX name;` removes an index that you do not want to keep.
 

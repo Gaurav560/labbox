@@ -311,6 +311,10 @@ The usual slips:
 - **No condition on the route:** `UPDATE 176` or more, and Check says how many trips on other routes went up by 10% too.
 - **No date:** every trip of route 7 goes up, and Check says `Fares before 20 November changed too`.
 - **Two runs:** the fares are 78,529 paise, 10% up twice.
+- **The division first:** with `fare_paise * (110 / 100)`, psql says `UPDATE 11`, and no fare has changed. In whole numbers, 110 / 100
+  is 1.
+- **The bookings raised, too:** those passengers have paid already. A new fare is for the seats that are sold from now on, so change only
+  `trips`.
 - **`bus_id = 7` instead of `route_id = 7`:** it finds the same trips today, because bus 7 runs only this route. The
   announcement is about the route, and Check asks for that word in your file.
 - **`BEGIN` in the file, but no `COMMIT`:** psql says `UPDATE 11`, and the fares are still the old ones. The change was

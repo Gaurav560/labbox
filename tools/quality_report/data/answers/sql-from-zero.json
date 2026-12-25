@@ -1,0 +1,203 @@
+{
+ "lab": "sql-from-zero",
+ "tasks": [
+  {
+   "chapter": "why-databases",
+   "task": "count_cities",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "COUNT * without brackets and a semicolon in the middle now name the slip. A command for the terminal in the file is named, a query without FROM too."
+  },
+  {
+   "chapter": "why-databases",
+   "task": "first_trips",
+   "right_tried": 14,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "The columns may come in another order. Five typed rows passed before; now one trip leaves five minutes later for a moment, and the list has to follow. A query that stands in brackets as a whole is right."
+  },
+  {
+   "chapter": "01-select-and-where",
+   "task": "q_paid_coffee",
+   "right_tried": 14,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The columns may come in another order. Messages for a semicolon before ORDER BY, a comma for AND, a column that was not asked for, seats sorted as text, a missing comma, the trip of the example."
+  },
+  {
+   "chapter": "01-select-and-where",
+   "task": "q_count_refunds",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "status = cancelled without quotes was told that cancelled is a column name of the query (since the round before): now it is told about the quotes, as the lesson says. COUNT(*) - 10464 passed; now Check adds a confirmed booking as well. (The name \"Cancelled\" with a capital still passes, on purpose.)"
+  },
+  {
+   "chapter": "types-and-null",
+   "task": "night_trips",
+   "right_tried": 15,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Hint 3 was the finished WHERE; now words. The columns may come in another order. A missing closing quote is named, and so are 9 in the morning, only the hour 21, from 22:00, and every night of the month."
+  },
+  {
+   "chapter": "types-and-null",
+   "task": "missing_emails",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Hint 3 was the finished WHERE; now words. COUNT(*) - 1715 passed; now Check adds a passenger with an email as well. Own messages for 'NULL' in quotes and for a NOT in front of a comparison."
+  },
+  {
+   "chapter": "02-group-by",
+   "task": "q_revenue_by_outlet",
+   "right_tried": 13,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The columns may come in another order. Own messages for an ON that is always true, for id = id, for rupees and for AVG."
+  },
+  {
+   "chapter": "02-group-by",
+   "task": "q_top_item",
+   "right_tried": 11,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "The columns may come in another order. Own messages for LIMIT without ORDER BY, sorted by the route's number, the money, the busiest trip."
+  },
+  {
+   "chapter": "tables-and-constraints",
+   "task": "reviews_table",
+   "right_tried": 14,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 34,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "DEFAULT 'now()' in quotes (one frozen moment for every review) passed, and so did a comment of type integer and an id with DEFAULT 1; refused now, and the first is named in the lesson. NOT NULL inside the CHECK was refused with an untrue message; now Check tries a row. A table called review gets the RENAME."
+  },
+  {
+   "chapter": "tables-and-constraints",
+   "task": "one_seat_one_booking",
+   "right_tried": 11,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "A unique index for trip 42 only passed; now a second seat on another trip is tried. EXCLUDE is right too. An index that is not UNIQUE, or only for the cancelled bookings, is named instead of 'run it'."
+  },
+  {
+   "chapter": "changing-data",
+   "task": "add_trip",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Another id, and an old trip changed in place, are named instead of 'run it'."
+  },
+  {
+   "chapter": "changing-data",
+   "task": "raise_fares",
+   "right_tried": 14,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Passed before: the bookings raised as well, and 71390 or 6490 more typed for every route. (110 / 100) in brackets was told to run the file; now it is told that this is 1. Both are slips in the lesson now."
+  },
+  {
+   "chapter": "transactions",
+   "task": "move_booking",
+   "right_tried": 15,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Passed before: every passenger of trip 42 (or of Safar) cancelled, another id, the old booking's time, the right amount typed. ROLLBACK at the end was told to add COMMIT; BEGIN without its semicolon and a digit swap (trip 47) are named."
+  },
+  {
+   "chapter": "transactions",
+   "task": "refund_trip",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Amounts set to 0 passed. WHERE id = 100, ROLLBACK and another trip are named instead of 'run it'."
+  },
+  {
+   "chapter": "indexes",
+   "task": "index_passenger",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "An index on another table, and one of another kind, are named."
+  },
+  {
+   "chapter": "indexes",
+   "task": "index_trip_search",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "The date first or in the middle passed, although the lesson asks which column belongs at the end. Now the task says it plainly, and Check asks for the date at the end."
+  },
+  {
+   "chapter": "capstone",
+   "task": "monthly_report",
+   "right_tried": 11,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "The columns may come in another order. Passed before: no route id in ORDER BY, routes that did not run, November of any year, midnight on 1 December. Check tries each for a moment, and the lesson names them. Own messages for the LEFT JOIN variants of one big join, for the cities swapped and for the 30th left out."
+  },
+  {
+   "chapter": "capstone",
+   "task": "top_passengers",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "The columns may come in another order. DENSE_RANK passed; now a tie in first place is tried. RANK with the id inside OVER was told to use RANK. No LIMIT was asked about its joins. Hint 2 held the line with RANK() OVER; now words."
+  }
+ ]
+}

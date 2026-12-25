@@ -209,9 +209,14 @@ The usual slips:
 - **Adding up `fare_paise`.** It is close at hand, in `trips`. But it is the price of the trip, and the report asks for what
   was paid (chapter 13). Today the two are equal for every booking, so Check lets one passenger pay more for a moment.
 - **Only one limit for the date, or a limit in only one of the steps.** To find out, Check puts a trip on 31 October and one
-  on 5 December on sale for a moment, runs your query, and takes them back.
+  on 5 December on sale for a moment, runs your query, and takes them back. Then it tries midnight on 1 December, which `<=` and
+  `BETWEEN` let in, and a trip in November of another year.
 - **An inner join to the sales.** Every route sold seats this November, so you cannot see this mistake yet. Check adds a
   route that ran and sold nothing, only for a moment, and it has to stand in your report with 0 and 0.
+- **A `LEFT JOIN` to the trips as well.** Then a route that did not run in November would be in the report, with no trips. The report
+  has one row for every route that ran.
+- **No route id in the `ORDER BY`.** No two routes earned the same this November, so you cannot see this one either. Check adds a few
+  routes that earned 0, and then the id has to decide.
 
 Press **Check**.
 :::

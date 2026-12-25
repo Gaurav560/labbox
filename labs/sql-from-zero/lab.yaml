@@ -151,7 +151,8 @@ chapters:
     hints:
     - Trips leaving from 21:00 on 15 November until the end of that day.
     - 'Compare departs_at with timestamps written as text: ''2026-11-15 21:00''.'
-    - departs_at >= '2026-11-15 21:00' AND departs_at < '2026-11-16', sorted by departs_at and then id.
+    - Two conditions on departs_at, joined with AND. The first moment that counts belongs in the list, the first moment of
+      the next day does not any more. Then sort by the time, and by the id for equal times.
     examples:
     - call: psql -f q1.sql
       gives: id, departs_at
@@ -162,7 +163,8 @@ chapters:
     hints:
     - A missing email is NULL. Count the passengers where it is missing.
     - = NULL is never true. NULL has its own test.
-    - WHERE email IS NULL, and COUNT(*).
+    - Count the rows, and let WHERE keep only the passengers whose email is missing. The test for that stands behind the
+      column, has two words, and no equal sign.
     examples:
     - call: psql -f q2.sql
       gives: one number, not 0
@@ -453,7 +455,8 @@ chapters:
     xp: 20
     hints:
     - Confirmed spend per passenger, with a rank beside it, and only five rows.
-    - GROUP BY the passenger's id and name; RANK() OVER (ORDER BY SUM(amount_paise) DESC).
+    - One group for each passenger, by id and name. As in chapter 8, RANK() can stand beside the totals of the groups, and
+      its OVER sorts by the total itself.
     - Sort by the spend from largest, then by the passenger's id, and keep five rows.
     examples:
     - call: psql -f q2.sql

@@ -239,11 +239,14 @@ You are done when psql prints `BEGIN`, `UPDATE 1`, `INSERT 0 1` and `COMMIT`. If
 The usual slips:
 
 - **No `COMMIT` at the end.** psql prints `UPDATE 1` and `INSERT 0 1`, and it looks finished. But when psql closes,
-  Postgres throws both changes away.
+  Postgres throws both changes away. The same happens with the `ROLLBACK` of the worked example.
+- **`WHERE trip_id = 42` in the `UPDATE`.** Then every passenger of trip 42 loses their seat: psql says `UPDATE 40`, and you wanted
+  `UPDATE 1`.
 - **No `BEGIN` and `COMMIT` at all.** The tables look the same afterwards, but these were two separate steps, and a crash
   between them would have cost the passenger their seat. Postgres notes for every row which transaction wrote it, and Check
   compares the two.
-- **A typed amount**, such as 33000: Check says that it should be trip 74's fare, 113,600 paise.
+- **A typed amount**, such as 33000: Check says that it should be trip 74's fare, 113,600 paise. If you type the right number, Check
+  still asks for the `SELECT`: a number that is copied is never mistyped.
 - **Running a finished file a second time.** Booking 12006 exists now, so the `INSERT` fails, and the `COMMIT` answers
   `ROLLBACK`: a failed transaction cannot be committed. The second run changed nothing, which is exactly the protection
   this chapter is about.
@@ -294,6 +297,8 @@ The usual slips:
 
 - **`UPDATE 45`:** the `WHERE` names only the trip, so the 7 old cancellations were written again as well. The result is the
   same this time. But the count did not match, and that is the moment to look twice.
+- **`WHERE id = 100`:** psql says `UPDATE 1`. That is the booking with the number 100, one seat on another trip. A booking names its
+  trip in `trip_id`.
 - **No `COMMIT`.** psql says `UPDATE 38`, and trip 100 still has its 38 confirmed bookings.
 - **`DELETE` instead of `UPDATE`.** The refunds need the rows, and Check says how many bookings were deleted. This is the
   way back (it puts all of Safar's tables back as they were on the first day, so run `move_booking.sql` again too):
