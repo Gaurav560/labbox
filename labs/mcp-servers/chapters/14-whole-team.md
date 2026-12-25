@@ -38,8 +38,8 @@ answers that say where they come from. That is what you build now.
 
 :::step{type=concept title="The assistant's connection, moved to HTTP" file="14-whole-team/src/main/resources/application.properties" line="10-15"}
 Your folder has two projects again: `opsdesk/` (the server as chapter 13 left it, door locked) and the assistant around it,
-from chapter 10. (The button that you tried at the end of that chapter is not here: since chapter 12, Opsdesk offers no
-rollback.) This time you run Opsdesk yourself, once, for everybody. Stop what still runs in your tabs with **Ctrl+C**:
+from chapter 10. (The button that you tried at the end of that chapter is not here: this assistant only reads, and you will see
+in a moment what takes care of that.) This time you run Opsdesk yourself, once, for everybody. Stop what still runs in your tabs with **Ctrl+C**:
 the Opsdesk of chapter 13 (port 8080) and, if it is still there, the assistant of chapter 10 (port 8090). Then start the
 shared Opsdesk in the first tab, and leave it running for the whole chapter:
 
@@ -111,8 +111,7 @@ Caused by: java.lang.IllegalStateException: A McpToolFilter bean is defined, but
 ```
 
 That is careful. The old type of filter never sees the tools of a 2026 connection, so `acknowledge_incident` and `rollback_deploy`
-would go to the model, unfiltered. A 2026 connection has a filter
-type of its own, `McpModernToolFilter`, from the package `org.springframework.ai.mcp.modern.client`. It works like the one you
+would go to the model, unfiltered. A 2026 connection has a filter type of its own, `McpModernToolFilter`, from the package `org.springframework.ai.mcp.modern.client`. It works like the one you
 know: here is the connection, here is the tool, true or false? This is the filter of an assistant with several servers, which may
 use everything, but from the server `finance` only the tools about invoices:
 
@@ -274,6 +273,7 @@ trust the names under an answer when three things hold:
 
 - **They belong to this answer.** Two engineers may ask at the same time. Neither may read the other's sources.
 - **None is missing.** "There is no incident INC-1234" comes to the model as an error, and it is a fact from Opsdesk all the same.
+  (In a wrapper, `call` of the real tool then ends with an exception.)
 - **The engineer knows them.** The model sees `opsdesk_search_incidents`, because the client puts the name of the connection in front.
   In Opsdesk, the tool is called `search_incidents`.
 
