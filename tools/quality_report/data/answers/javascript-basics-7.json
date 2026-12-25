@@ -1,0 +1,38 @@
+{
+ "lab": "javascript-basics",
+ "tasks": [
+  {
+   "chapter": "09-array-methods",
+   "task": "top_artists",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 38,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 11,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "12-async",
+   "task": "fetch_all",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  },
+  {
+   "chapter": "files-and-cli",
+   "task": "playlist_cli",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}

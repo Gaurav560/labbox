@@ -35,6 +35,8 @@ PASS = {
     "safe_sum": "Robust: good values added, bad ones reported, nothing crashes.",
     "save_lines": "The file holds exactly your lines. Opening with 'w' and a with block is the safe way to write files.",
     "read_totals": "You read a messy real file without crashing, quoted commas and all. That is a real-world skill.",
+    "money_left": "Two files, one in JSON and one in CSV, and together they give an answer that neither of them has alone. Nobody showed you the "
+                  "way: you found it.",
     "summary_top": "Your program runs from the command line and prints a clean answer. You built a real tool.",
     "summary_errors": "A friendly message, the right exit code, and silence on import: this is how professional tools behave.",
     "fix_budget": "Found and fixed all three bugs in someone else's code: the crash, the boundary and the wrong value given back.",
@@ -1139,6 +1141,153 @@ def files() -> None:
         except CRASH as e:
             traceback.print_exc()
             report("save_lines", False, f"save_lines raised {python_says(e)} {save_crash_tip(e, fn)}".strip())
+
+    _money_left()
+
+
+# What stands in the month, in words and in rows; the budgets; and what was really spent.
+LEFT = [
+    ("food 120, food 80 and travel 40.5", ["food,120", "food,80", "travel,40.5"], {"food": 500, "travel": 100}, {"food": 200.0, "travel": 40.5}),
+    ("food 120 and nothing for gifts", ["food,120"], {"gifts": 300, "food": 500}, {"food": 120.0}),
+    ("rent 9000 and food 120", ["rent,9000", "food,120"], {"food": 500}, {"rent": 9000.0, "food": 120.0}),
+    ("food 450 and food 170.25", ["food,450", "food,170.25"], {"food": 500}, {"food": 620.25}),
+    ("fun 60, two rows that do not count (fun abc, and fun without an amount) and fun 30", ["fun,60", "fun,abc", "fun,", "fun,30"], {"fun": 200},
+     {"fun": 90.0}),
+    ("fun 99.95", ["fun,99.95"], {"fun": 100}, {"fun": 99.95}),
+    ("nothing but the header line", [], {"food": 500, "fun": 200}, {}),
+]
+
+
+def _base_tip(mod, month: str, spent: dict) -> str:
+    """money_left.py asks the learner's read_totals, and that one gives a wrong answer for this month: says so. Otherwise an empty text."""
+    with open(mod.__file__, encoding="utf-8") as f:
+        calls = [n.func for n in ast.walk(ast.parse(f.read())) if isinstance(n, ast.Call)]
+    theirs = getattr(mod, "read_totals", None) or getattr(sys.modules.get("file_tools"), "read_totals", None)
+    if not callable(theirs) or not any("read_totals" in (getattr(c, "id", ""), getattr(c, "attr", "")) for c in calls):
+        return ""
+    try:
+        got = theirs(month)
+        what = "" if got == spent else f"gives {got!r}"
+    except CRASH as e:
+        what = f"stops with {type(e).__name__}"
+    return f"Your money_left asks read_totals for the spending, and for this month read_totals {what}. Make its task pass first." if what else ""
+
+
+def _left_tip(fn, budgets: dict, spent: dict, got, expected: dict) -> str:
+    """money_left gave the wrong answer: which of the known slips is it?"""
+    if got is None:
+        return none_tip(fn)
+    if isinstance(got, (int, float)):
+        return "That is one number for everything. The task wants a dictionary: every category that has a budget, with what is left of it."
+    if not isinstance(got, dict):
+        return not_called(got) or text_tip(got, expected) or "The task wants a dictionary: every category that has a budget, with what is left of it."
+    odd = [c for c, v in got.items() if not isinstance(v, (int, float))]
+    idle = [c for c in got if c in budgets and c not in spent and got[c] != budgets[c]]
+    if idle:
+        return f"Nobody spent anything on {idle[0]!r}, so its whole budget is still there."
+    if odd and expected.get(odd[0], 0) < 0:
+        return "When more was spent than the budget allows, the answer is a number as well, only below zero."
+    if odd:
+        return ("The amounts are texts, as their quotes show. Give back the numbers, without str(...) or an f-string." if isinstance(got[odd[0]], str)
+                else "Behind every category stands one number: what is left of its budget.")
+    if got == {"food": -262.5, "travel": 69.5, "fun": -250.0, "gifts": 500}:
+        return "That is the answer for budgets.json and expenses.csv. Open the two files whose paths the function was given."
+    strange, lost = [c for c in got if c not in budgets], [c for c in budgets if c not in got]
+    if strange:
+        return f"Nobody set a budget for {strange[0]!r}, so it does not belong in the answer. Go through the budgets, and not through what was spent."
+    if lost and (early_return(fn) or starts_again(fn)):
+        return early_return(fn) or starts_again(fn)
+    if lost:
+        return (f"{lost[0]!r} has a budget, so it belongs in the answer." if lost[0] in spent else
+                f"Nobody spent anything on {lost[0]!r}, so its whole budget is still there, and it belongs in the answer too.")
+    if any(expected[c] < 0 <= got[c] for c in got):
+        return "More was spent than the budget allows. Then the answer is below zero, so that you see how much too much it was."
+    if got == {c: -v for c, v in expected.items()}:
+        return "The numbers are right, and their sign is turned round. What is left is the budget minus the spending."
+    if got == {c: spent.get(c, 0) for c in budgets}:
+        return "That is what was spent. What is left is the budget minus that."
+    if {c: round(v, 2) for c, v in got.items()} == expected:
+        return thrown_away(fn) or "Taking away leaves tiny leftovers behind, just as adding does (chapter 3). Round what is left to 2 decimals."
+    if got == budgets:
+        return thrown_away(fn) or "Those are the budgets just as they stand in the file: nothing was taken away from them yet."
+    if all(abs(got[c] - expected[c]) < 1 for c in got):
+        return "That is rounded too much" + (", because int(...) cuts off everything behind the point" if called(fn, "int") else "") + (
+            ". round(..., 2) keeps two decimals.")
+    if got == {"fun": 140}:
+        return f"The reading stopped at the first row without a number, so the 30 below it is lost. {stopped_early(fn)}"
+    if got == {"fun": -10}:
+        return ("The two rows without a number took away the 60 of the row before them, once more each. pass only goes on to the next line of the same "
+                "lap. continue leaves the whole row.")
+    if got.get("food") == 420 and "travel" in got:
+        return "Only the last food row was taken away. Every row of a category counts, so add them up, or take one after the other away."
+    if got.get("food") == 498:
+        return "That takes away how many rows there are, and not how much they cost."
+    if got.get("food") == 259.5:
+        return "All the spending was taken away from every budget. Each budget is there for its own category only."
+    return ""
+
+
+def _left_crash(fn, e: BaseException, budgets: dict, spent: dict) -> str:
+    """What to do about an error that money_left stops with."""
+    said, paths = str(e), fn.__code__.co_varnames[:fn.__code__.co_argcount]
+    given = {name for name in ("loads", "load", "DictReader", "reader") for c in called(fn, name) if c.args and getattr(c.args[0], "id", "") in paths}
+    if "money_left()" in said and "argument" in said:
+        return "The function gets two paths, first the one of the budgets and then the one of the month: money_left(budgets_path, month_path)."
+    if "has no attribute 'read'" in said:
+        return "json.load reads from an open file, and here it got only the name of one. Open the file first, and give it the name that stands behind as."
+    if isinstance(e, json.JSONDecodeError):
+        return ("json.loads reads a text that holds JSON, and here it got the name of the file. json.load, without the s, reads from the open file."
+                if "loads" in given else "What was read there is no JSON. The first path belongs to the budgets, a JSON file, and the second one to the "
+                "month, a CSV file.")
+    if isinstance(e, KeyError) and e.args[0] in budgets:
+        return (f"{e.args[0]!r} has a budget, and this month nobody spent anything on it. So there is nothing to look up, and the whole budget is left. "
+                "get with a second value gives you an answer for that (chapter 9).")
+    if isinstance(e, KeyError) and e.args[0] in spent:
+        return f"There is spending for {e.args[0]!r}, and no budget. Such a category does not belong in the answer, so go through the budgets."
+    if isinstance(e, KeyError) and given & {"DictReader", "reader"}:
+        return ("DictReader was given the name of the file, and so it reads the letters of that name. It needs the open file: the name that stands "
+                "behind as in your with line.")
+    if "NoneType" in said and "operand" in said and any(len(c.args) == 1 for c in called(fn, "get")):
+        return ("get gives None for a category that nobody spent anything on, and None cannot be taken away from a number. Give get a second value: "
+                "the amount that was spent then.")
+    if isinstance(e, FileNotFoundError):
+        return (f"In quotes, {e.filename} is only a text. Without quotes it is the path that the function was given." if e.filename in paths else
+                "Open the two paths that the function was given, and no others.")
+    if type(e) is NameError and e.name == "read_totals":
+        return "read_totals stands in file_tools.py. A line at the top of money_left.py has to bring it in, as split_bill.py does with to_number in chapter 14."
+    return _month_crash(fn, "", e)
+
+
+def _money_left() -> None:
+    mod, err = load("15-files", "money_left")
+    fn, err = get_func(mod, err, "money_left")
+    if fn is None:
+        report("money_left", False, err)
+        return
+    month = where = ""
+    spent = budgets = {}
+    try:
+        for n, (inside, rows, budgets, spent) in enumerate(LEFT):
+            month = tmp_file(f"april{n}.csv", "\n".join(["date,category,amount", *(f"2026-04-0{i},{row}" for i, row in enumerate(rows, 1)), ""]))
+            where = f"with the budgets {budgets!r} and a month with {inside}, money_left"
+            expected = {c: round(budget - spent.get(c, 0), 2) for c, budget in budgets.items()}
+            got = fn(tmp_file(f"limits{n}.json", json.dumps(budgets, indent=2)), month)
+            got = dict(got) if isinstance(got, dict) else got  # a Counter or a defaultdict is a dictionary as well
+            if got != expected:
+                why = _base_tip(mod, month, spent) or _left_tip(fn, budgets, spent, got, expected)
+                report("money_left", False, f"Not yet: {where} gave {got!r}, but it should be {expected!r}. {why}".strip(), repr(expected), repr(got))
+                return
+    except CRASH as e:
+        traceback.print_exc()
+        why = _base_tip(mod, month, spent) or _left_crash(fn, e, budgets, spent)
+        report("money_left", False, f"{where[0].upper()}{where[1:]} raised {python_says(e)} {why}")
+        return
+    broad = broad_except(fn)
+    more = (f" One thing could be better. {broad_tip(broad, 'except (TypeError, ValueError):')}" if broad else
+            " One thing could be better: split(\",\") cuts a category such as \"snacks, jelly\" in two. The csv module knows what the quotes mean."
+            if any(getattr(a, "value", "") == "," for c in called(fn, "split") for a in c.args) else
+            " And you let your own read_totals do half of the work: that is how programs grow." if called(fn, "read_totals") else "")
+    report("money_left", True, PASS["money_left"] + more)
 
 
 # ---------- chapter 19: a command-line program ----------

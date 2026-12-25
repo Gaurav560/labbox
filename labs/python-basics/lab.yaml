@@ -8,7 +8,7 @@ track: languages
 ide: false  # Lite editor only (owner, 2 December: no VS Code in the language labs)
 tags: [python, beginner]
 level: beginner
-estimated_minutes: 905
+estimated_minutes: 915
 cover_scene: "A calm desk with a laptop showing a few lines of Python, a notebook with marks and prices, soft morning light."
 cover: cover.svg
 cover_credit: { by: "Logos: python", source: "devicon (MIT)" }
@@ -464,7 +464,7 @@ chapters:
   - id: 11-files
     title: Files
     file: chapters/15-files.md
-    minutes: 50
+    minutes: 60
     folder: 15-files
     folder_was: [14-files]
     tasks:
@@ -483,14 +483,26 @@ chapters:
       - id: read_totals
         title: "file_tools.py: totals per category from a CSV file"
         hints:
-          - "Open the file with a with block and read it with csv.DictReader, which uses the header row for the keys."
-          - "A broken row has a missing or non-numeric amount: put the conversion in try and skip the row on ValueError or TypeError."
-          - "Add each good amount to its category, like total_by_category in chapter 9, and round the totals to 2 decimals."
+          - "Follow one row with a finger, 2026-03-03,food,210.5. What has to happen to it until its amount is in your dictionary? Write down the steps. Then follow line 24, the one with abc: at which step does it have to leave?"
+          - "csv.DictReader hands you every row as a dictionary, and it knows what the quotes mean. Is the amount a number? float(...) finds out. It stops with a ValueError for an empty text and for abc, and with a TypeError for a row that is cut short, because the amount is None there. Chapter 14 shows how to live with both."
+          - "Three parts. Try to make a number of the amount. When that fails, leave this one lap of the loop with the word from chapter 5, so the next row gets its turn. When it works, add the number to the total of its category so far, as in total_by_category in chapter 9. Round when everything is added up."
         examples:
         - call: "read_totals(\"expenses.csv\")[\"rent\"]"
           gives: "18000.0"
         - call: "read_totals(\"expenses.csv\")[\"shopping\"]"
           gives: "4095.0"
+      - id: money_left
+        title: "money_left.py: what is left of each budget"
+        hints:
+          - "Take a pencil first. How do you find out by hand that 69.50 is left for travel? What do you look up in which file, and what do you do with the two numbers?"
+          - "Both files can become a dictionary. For the budgets, look at the end of save_json.py. For the month, you have written a function today that gives you exactly what you need. It stands in file_tools.py, and a file in the same folder can bring it in, as split_bill.py did with to_number in chapter 14."
+          - "Now you hold two dictionaries: the budgets, and what was spent. Go through the budgets, because they alone decide what belongs in the answer. From each one, take away what was spent on this category. Was nothing spent on it? get with a second value has an answer for that (chapter 9). Round what is left."
+        examples:
+        - call: "money_left(\"budgets.json\", \"expenses.csv\")[\"travel\"]"
+          gives: "69.5"
+        - call: "money_left(\"budgets.json\", \"expenses.csv\")[\"gifts\"]"
+          gives: "500"
+          note: "nobody has spent anything on gifts"
   - id: classes
     title: Classes and objects
     file: chapters/16-classes.md
@@ -588,9 +600,9 @@ chapters:
       - id: summary_top
         title: "summary.py: print the top categories"
         hints:
-          - "argparse.ArgumentParser gives you a parser, as in convert.py. Each argument gets an add_argument line of its own: path without dashes, --top with two of them, a type and a default."
-          - "Get the totals with read_totals from file_tools, then sort the items by amount, biggest first."
-          - "Print each of the first top items as category: amount, with two decimals."
+          - "What does somebody type after the name of the program? One word that must be there, and one number that may be missing. Which of the two add_argument lines in convert.py is made for which of them, and what does each one say about its value?"
+          - "read_totals gives you a dictionary, and a dictionary has no first two things. Its items() are pairs, a category and its amount. In chapter 12 you met such pairs, a place and its votes, and the worked example put them in order and kept the first two."
+          - "Three parts. The arguments: path without dashes, and --top with two of them, a whole number as its type, and 3 as its default. Then the pairs, sorted by their amount, the biggest first, and cut off after as many as args says. Then a loop that prints each pair: the category, a colon, a space, and the amount with two decimals (chapter 3)."
         examples:
         - call: "python3 summary.py expenses.csv --top 2"
           gives: "rent: 18000.00"

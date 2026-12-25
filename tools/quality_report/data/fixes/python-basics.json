@@ -1279,6 +1279,24 @@
    "was": "a crash without a tip ended with 'Run it in the terminal to see the line'; =+, a sum or a sorted(...) that nobody keeps, items used as positions, a method called like a function, a forgotten import, True in small letters, else if, => and { had no reason",
    "now": "the line itself with its number, and a reason for each of these slips",
    "kind": "other"
+  },
+  {
+   "where": "chapter 15, new task money_left",
+   "was": "Every task of the files chapter came with its tools, steps and slips spelled out, so nobody had to find the way alone.",
+   "now": "A third task states only the result: from budgets.json and expenses.csv, what is left of each budget. The way stands in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 15, read_totals",
+   "was": "The text named the tools and the steps.",
+   "now": "The text is a table of what stands in the file and what belongs in the answer; the way moved into the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 19, summary_top",
+   "was": "The text named the functions to call.",
+   "now": "The text is a table of what people type and what the program prints; the way moved into the hints.",
+   "round": 4
   }
  ],
  "round2": [
@@ -1678,5 +1696,8 @@
   "test_lab": "✓ python-basics: starter fails every task, solution passes every task (all 20 chapters, at the end)",
   "cmds": "03-decisions, 05-strings, 06-lists, 07-dictionaries, 09-functions-in-depth, 11-files, modules-and-packages: 45 commands; shown output lines matched 78/78 = 100%; two differences are meant so (help() in bold letters, a receipt picked by chance)",
   "answers_tried_by_hand": "147 right and 683 wrong answers for 22 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task; validate strict; all earlier answers of round 4 (2,723 in both courses) judged as before; by hand on a learner's machine"
  }
 }

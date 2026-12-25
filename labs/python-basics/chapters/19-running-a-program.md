@@ -117,23 +117,35 @@ same.
 :::
 
 :::step{type=task task=summary_top title="Your turn: the top categories"}
-`summary.py` already imports what it needs, including your chapter 15 `read_totals` (a finished copy is in this folder
-as `file_tools.py`). It does nothing else yet, so running it prints nothing. Write the program:
+Now the tool from the beginning of this chapter. When `summary.py` is finished, anybody can ask Pocket where the money
+goes, without reading a line of your code:
 
-1. Read the arguments with `argparse`: a positional `path`, and an option `--top`, a whole number that is 3 by default.
-2. Get the totals with `read_totals(path)`.
-3. Print the top categories, biggest first, one per line as `category: amount` with two decimals.
+| What people type | What the program prints |
+|---|---|
+| `python3 summary.py expenses.csv --top 2` | the 2 categories with the highest totals |
+| `python3 summary.py expenses.csv` | the top 3, because nobody has said another number |
+| `python3 summary.py expenses.csv --top 10` | every category, when there are fewer than 10 |
+| `python3 summary.py expenses.csv --top two` | no category, only the two lines further down |
+
+Each category gets a line of its own, the highest total first, and nothing else is printed. For the second row of the
+table, the whole output is exactly this:
+
+```text
+rent: 18000.00
+shopping: 4095.00
+fun: 3250.00
+```
+
+Three things are in `summary.py` already: `argparse`, `sys` (you need it for the next task) and `read_totals` from
+chapter 15. (A finished copy of it is in this folder, as `file_tools.py`.) The rest of the file is empty, and how you
+fill it is up to you. Try the rows of the table one after the other, beginning with the first:
 
 ```bash run
 cd /workspace/19-running-a-program && python3 summary.py expenses.csv --top 2
 ```
 
-It must print exactly `rent: 18000.00` and `shopping: 4095.00`. Without `--top` it prints three lines, and the third is
-`fun: 3250.00`. You have every piece already. `totals.items()` gives you `(category, amount)` pairs, and in chapter 12's
-worked example you sorted the `(place, count)` pairs of a vote and kept the first two with a slice. This is the same job;
-only the number to keep comes from `args` now.
-
-"A whole number" is a job for `type=int`. Then argparse refuses a word by itself:
+With `--top 10`, the last line is `: 350.00`. That is chapter 15's row with no category, still here, and the capstone
+deals with it. And a word in the place of the number is refused, just as `convert.py` refused `many` a moment ago:
 
 ```bash run
 cd /workspace/19-running-a-program && python3 summary.py expenses.csv --top two
@@ -144,15 +156,10 @@ usage: summary.py [-h] [--top TOP] path
 summary.py: error: argument --top: invalid int value: 'two'
 ```
 
-Check tries that one too. If you like, give both arguments a line of `help=`, and look at your own help page with
-`python3 summary.py --help`. Then press **Check**.
+(The program ends with exit code 2 then, like `convert.py`. The next step explains that number.) When all four rows of
+the table work, press **Check**. It asks about another file, with other amounts in it.
 
-The usual slips: leaving out `type=int`, so `args.top` is the text `"2"`, and the slice fails with
-`TypeError: slice indices must be integers or None or have an __index__ method` (we tried it); sorting the
-categories by name instead of by amount; or printing `18000.0` without `:.2f`.
-
-Try `--top 10` too: the last line is `: 350.00`, chapter 15's row with no category, still here. The capstone
-deals with it.
+Curious? Your own program has a help page now, too: `python3 summary.py --help`.
 :::
 
 :::step{type=concept title="Exit codes, and errors that do not scare people"}

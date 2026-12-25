@@ -12,7 +12,8 @@ Inside a hard drive: the shiny disk keeps your files as tiny magnetic patterns, 
 
 :::mission
 Write `save_lines`, which saves lines of text to a file, and `read_totals`, which reads a real CSV file of
-expenses, survives its messy rows, and adds up each category.
+expenses, survives its messy rows, and adds up each category. Then answer the question that every money app
+gets, and find the way to it yourself: how much may I still spend?
 :::
 :::
 
@@ -187,41 +188,57 @@ cd /workspace/15-files && python3 -c "import csv; rows = list(csv.DictReader(ope
 44 rows, each a dictionary of text values. (The file has 46 lines: the header, 44 rows, and one empty line,
 which `DictReader` skips by itself.) Now scroll through the file in the editor and look closely: real data is
 never perfect. Find the row where the amount is **empty** (line 16), and the one where it says **abc** (line 24).
-Your next function must survive both, exactly like `safe_sum` in chapter 14.
+Your next function must survive both.
 :::
 
 :::step{type=task task=read_totals title="Your turn: totals from a real file"}
-In `file_tools.py`, make `read_totals(path)` read a CSV file with the columns `date,category,amount` and give back
-a dictionary of the total amount per category, each rounded to 2 decimals.
+Where did the money go in March? In `file_tools.py`, make `read_totals(path)` find out. It reads a CSV file with the
+columns `date,category,amount`, and gives back a dictionary: every category with its total, rounded to 2 decimals. For
+this month, `read_totals("expenses.csv")["rent"]` is `18000.0`, and `["shopping"]` is `4095.0`.
 
-- Use `csv.DictReader`, so quoted values with commas work.
-- Skip any row whose amount is missing or not a number, and go on with the next one. You have the tools for that: put
-  the conversion under `try` (chapter 14), and under `except` leave the row with `continue` (chapter 5). A category with
-  nothing but such rows is not in the answer at all.
-- A refund, such as `-50`, is a number like any other (chapter 5), and so is `0`: it is added up with the rest.
-- With the month in `expenses.csv`: `read_totals("expenses.csv")["rent"]` is `18000.0`, and `["shopping"]` is
-  `4095.0`. A file with only the header line gives `{}`.
+A real file is never tidy, and your function has to live with that:
+
+| In the file | In the answer |
+|---|---|
+| an amount that is empty or not a number (lines 16 and 24) | this row does not count, and every row below it still does |
+| a row that is cut short: `2026-03-20,food` | it does not count either |
+| a category with nothing but such rows | it is not there at all |
+| a refund, such as `-50`, or an amount of `0` | it is added up like any other number |
+| a category with a comma in it, in quotes: `"snacks, jelly"` | it is one category, `snacks, jelly` |
+| nothing but the header line | `{}` |
+
+That is all your function has to do. How it does it is up to you this time.
 
 ```bash run
 cd /workspace/15-files && python3 -c "from file_tools import read_totals; print(read_totals('expenses.csv'))"
 ```
 
-Then press **Check**.
-
 In your answer you will also see a strange category, `'': 350.0`. Line 32 of the file, `2026-03-15,,350`, has an
 amount but **no category**, so its category is the empty string. For this task that is fine: the row is added up
-under `''`, and the check does not mind. Deciding what a program *should* do with a row like that is part of the
-capstone in chapter 20.
+under `''`. Deciding what a program *should* do with a row like that is part of the capstone in chapter 20.
 
-The usual slips: splitting lines by hand (the check also reads a file where the category is `"snacks, jelly"`, in
-quotes); one `try` around the whole loop, or `break` instead of `continue`, so that the reading ends at the first bad
-row and everything below it is lost; and forgetting to round. Totals of decimals pick up chapter 3's tiny leftovers: we
-added 0.1, 0.2 and 0.3 and got `0.6000000000000001`.
+No row of this month is cut short. So make a small file that has one, and ask your function about it. (Everything
+before the word `END` goes into the file.)
 
-Which errors to catch? In this file both bad amounts are text (`""` and `"abc"`), so `float(...)` raises
-`ValueError`. A row cut short, like `2026-03-20,food` with no amount column at all, gives `None` for the amount,
-and `float(None)` raises a different one: `TypeError: float() argument must be a string or a real number, not
-'NoneType'`. One line catches both: `except (TypeError, ValueError):` (chapter 14).
+```bash run
+cd /workspace/15-files && cat > short.csv <<'END'
+date,category,amount
+2026-03-19,food,80
+2026-03-20,food
+2026-03-21,fun,0.1
+2026-03-22,fun,0.2
+END
+```
+
+```bash run
+cd /workspace/15-files && python3 -c "from file_tools import read_totals; print(read_totals('short.csv'))"
+```
+
+```text
+{'food': 80.0, 'fun': 0.3}
+```
+
+When it says the same for you, press **Check**. It brings files of its own.
 :::
 
 :::step{type=try title="JSON: save a whole dictionary, and get it back" file="15-files/save_json.py" line="4-20"}
@@ -308,6 +325,51 @@ Now you: add a third expense to `pocket` in the program, run it again, and look 
 
 When do you take which? CSV for one table, which people can open in a spreadsheet. JSON for data with a shape of its own,
 and whenever programs talk to each other: in chapter 19 a web server will answer you in JSON.
+:::
+
+:::step{type=task task=money_left title="Your turn: how much may I still spend?"}
+Every money app gets this question sooner or later. Two files in this chapter's folder know the answer together.
+`budgets.json` is new. It holds the limits that you have set yourself for March:
+
+```json
+{
+  "food": 2000,
+  "travel": 1000,
+  "fun": 3000,
+  "gifts": 500
+}
+```
+
+And `expenses.csv` knows what you have really spent. Only nobody has looked into both of them yet.
+
+That is your job now. Open `money_left.py` and write `money_left(budgets_path, month_path)`. It gets the paths of two
+such files. It gives back a dictionary: every category that has a budget, with the amount that is left of it, rounded
+to 2 decimals. For the two files above, that is:
+
+```text
+{'food': -262.5, 'travel': 69.5, 'fun': -250.0, 'gifts': 500}
+```
+
+So ₹69.50 are left for travel, and food has cost ₹262.50 too much.
+
+| In the two files | In the answer |
+|---|---|
+| more spent than the budget (food, fun) | a number below zero |
+| a budget, and nothing spent on it (gifts) | the whole budget |
+| money spent, but no budget for it (rent, bills) | not there at all |
+| a row whose amount is missing or not a number | it does not count, as in `read_totals` |
+| a month with nothing but the header line | every budget is still whole |
+
+This time you choose the way. Nobody tells you which tool to take or where to begin, and there is more than one good
+answer. You have learned everything that it takes.
+
+```bash run
+cd /workspace/15-files && python3 -c "from money_left import money_left; print(money_left('budgets.json', 'expenses.csv'))"
+```
+
+It prints `None` until you have written the function. The order of the categories does not matter, and `500.0` is as
+good as `500`. When your numbers are the ones above, press **Check**. It brings two files of its own, with other
+amounts in them.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -411,6 +473,7 @@ You can now:
 - Read CSV files properly with `csv.DictReader`, getting each row as a dictionary of text values.
 - Survive messy real data by skipping rows that are not valid.
 - Save dictionaries and lists as JSON with `json.dump`, and read them back with `json.load`.
+- Find your own way from two files to one answer.
 
 :::photo{src="/lesson-images/python/py-14-sketch.webp" alt="Sketchnote: Files. Variables vanish when a program ends; a file on disk keeps its data until you change it. Flow: with open(path, newline), csv.DictReader(f), each row a dictionary, float of the amount, skip rows that fail. Remember: w empties the file first, a adds to the end; write() adds no new line, write the newline yourself; with closes the file, even after an error; amounts arrive as text, convert them with float()." ai="true"}
 One page of notes for this chapter.

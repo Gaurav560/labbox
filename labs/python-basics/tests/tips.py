@@ -132,10 +132,14 @@ def syntax_tip(e: SyntaxError) -> str:
 def stopped(path: str, e: BaseException) -> str:
     """The file stopped before its functions could be tried, often at a try-out line of the learner's own. Which line, what
     Python says, and what to do about it."""
-    name = os.path.basename(path)
-    frame = next((f for f in traceback.extract_tb(e.__traceback__) if f.filename == path), None)
+    name, frames = os.path.basename(path), traceback.extract_tb(e.__traceback__)
+    frame = next((f for f in frames if f.filename == path), None)
     if frame is None:
         return f"{name} stops before your code could be tried. Python says: {python_says(e)} Run python3 {name} in the terminal to see where."
+    # It may stop while it brings in another file of the learner's. Then the line to look at stands in that one, not at the import.
+    inner = next((f for f in frames if f.name == "<module>" and f.filename != path and f.filename.startswith(W)), None)
+    if inner:
+        frame, name = inner, f"{name} brings in {os.path.basename(inner.filename)}, and that file"
     where = f"line {frame.lineno}, {frame.line}"
     if isinstance(e, NeverEnds):
         return (f"{name} never comes to an end, so your functions could not be tried yet. {e} If you added it to try something out, "
