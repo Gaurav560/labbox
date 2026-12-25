@@ -496,6 +496,17 @@ def trimmed(text: str) -> list[str]:
     return [line.rstrip() for line in text.rstrip().splitlines()]
 
 
+def left_over(out: str) -> str:
+    """The remark for an output that looks right on the screen and is still not quite the text, or an empty text."""
+    at = next((n for n, line in enumerate(out.split("\n"), 1) if line.strip() and line != line.rstrip()), 0)
+    if at:
+        return f" One thing to tidy up: line {at} ends with a space. Nobody sees it on the screen, but another program that reads the output does."
+    if not out.endswith("\n"):
+        return (" One thing to tidy up: `print!` leaves the last line open, so the terminal goes on right behind your text. `println!` ends the "
+                "line.")
+    return "" if out == out.rstrip() + "\n" else " One thing to tidy up: your program prints an empty line at the very end."
+
+
 # A program that only prints the finished text is not the repaired one: run it once more with other numbers.
 # task: ([(name, its number in the learner's program, the new number)], what it must print then, why it is not right yet)
 AGAIN = {
@@ -519,7 +530,7 @@ def run_mode(cid, folder, tasks, work, pkg):
             continue
         want = open(f"{T}/{cid}/{task}.out").read()
         p = run(task)
-        got, lines = trimmed(p.stdout), trimmed(want)
+        got, lines, tidy = trimmed(p.stdout), trimmed(want), left_over(p.stdout)
         more = [line for line in got if line not in lines]
         joined = p.stdout.replace("\n", "") == want.replace("\n", "")
         if p.returncode != 0 and "could not compile" in p.stderr:
@@ -533,16 +544,13 @@ def run_mode(cid, folder, tasks, work, pkg):
         elif not p.stdout.strip():
             result(task, False, "the program runs, but it prints nothing. Rust starts in `main`: is there a println! in it, and do its "
                                 "lines stand without // in front?", want.strip(), "")
-        elif joined and (len(got) < len(lines) or p.stdout + "\n" == want):
+        elif joined and len(got) < len(lines):
             result(task, False, "the text is right, but a line does not end where it should. `println!` ends its line, and `print!` does "
                                 "not.", want.strip(), p.stdout.strip())
-        elif p.stdout != want and trimmed(p.stdout) == trimmed(want):
-            result(task, False, "the text is right, but there is a space too many or an empty line at the end of what "
-                                "the program prints. Look inside the quotes.", want.strip(), p.stdout.strip())
         elif more and [line for line in got if line in lines] == lines:
             result(task, False, f"the right lines are there, but your program also prints {repr(more[0]) if more[0].strip() else 'an empty line'}. "
                                 "Remove what prints it.", want.strip(), p.stdout.strip())
-        elif p.stdout != want:
+        elif got != lines:
             result(task, False, messages["wrong"], want.strip(), p.stdout.strip())
         elif task in AGAIN:
             numbers, want2, why = AGAIN[task]
@@ -553,14 +561,14 @@ def run_mode(cid, folder, tasks, work, pkg):
             with open(src, "w") as f:
                 f.write(code)
             p = run(task)
-            passed = not lost and p.stdout == want2
+            passed = not lost and trimmed(p.stdout) == trimmed(want2)
             if lost:
                 why = (f"the text is right. Check also runs your program with two other numbers, and it does not find the line {' or '.join(lost)} "
                        "for that. Keep both numbers where they were, and let the program calculate the capacity from them.")
-            result(task, passed, messages["passed"] if passed else why, want2.strip() if not passed and not lost else None,
+            result(task, passed, messages["passed"] + tidy if passed else why, want2.strip() if not passed and not lost else None,
                    p.stdout.strip() if not passed and not lost else None)
         else:
-            result(task, True, messages["passed"])
+            result(task, True, messages["passed"] + tidy)
 
 
 # For "own" chapters: the learner's test function for each task, and the bugs it must catch. Each bug is one small change

@@ -768,16 +768,20 @@ def functions_in_depth() -> None:
             elif given is mine and mine == ["mint"]:
                 report("add_item", False, "add_item(\"jelly\", basket) gave back the basket without the jelly. The append stands inside the if, so "
                        "it runs only when no basket was given. It belongs behind the if, in line with it.", "['mint', 'jelly']", repr(mine))
-            elif given is not mine or mine != ["mint", "jelly"]:
+            elif mine != ["mint", "jelly"]:
                 report("add_item", False, 'add_item("jelly", basket) should add to the basket it was given and return that same '
                        f"basket, but the caller's basket is still {mine!r}: the jelly went into another list, a copy or a new one. Make a new "
                        "list only when no basket was given.", "['mint', 'jelly']", repr(mine))
+            elif given != mine:
+                report("add_item", False, 'add_item("jelly", basket) put the jelly into the basket, and that is right. But it gave back '
+                       f"{given!r}, and the task wants the whole basket back.", "['mint', 'jelly']", repr(given))
             elif own_empty != ["mint"]:
                 report("add_item", False, 'A caller passed a basket that was still empty, add_item("mint", basket), and it stayed '
                        f"{own_empty!r}: the mint went into a new list. `if not basket` is true for an empty list as well. Ask exactly "
                        "whether nothing was given: `if basket is None`.", "['mint']", repr(own_empty))
             else:
-                report("add_item", True, "ok")
+                report("add_item", True, "ok" if given is mine else PASS["add_item"] + " One small thing: when a basket is given, your function gives "
+                       "back a copy of it. The copy is not needed: the jelly is in the basket itself, so give that one back.")
         except CRASH as e:
             traceback.print_exc()
             quoted = any(getattr(c, "value", "") == "None" for n in nodes(fn, ast.Compare) for c in n.comparators)

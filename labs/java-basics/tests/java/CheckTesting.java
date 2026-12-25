@@ -95,13 +95,15 @@ public class CheckTesting {
             }
         }
         String mine = Files.readString(tests.resolve("FinesTest.java"));
-        if (!Slips.has(mine, "(?m)^\\s*package\\s+shelf\\s*;")) throw L.no("FinesTest.java has to begin with the line package shelf; as Fines.java does. Then the test knows Fines without an import.");
+        boolean atHome = Slips.has(mine, "(?m)^\\s*package\\s+shelf\\s*;");
         L.Ran r = L.start(tests, 45, command);
         if (r.code() != 0) {
             String said = (r.out() + r.err()).replace(L.folder + "/", "");
             L.echo(said);
+            if (!atHome && !Slips.has(mine, "\\bshelf\\.(Fines\\b|\\*)")) throw L.no("FinesTest.java has to begin with the line package shelf; as Fines.java does. Then the test knows Fines without an import.");
             throw L.no(L.compileMessage("FinesTest.java", said) + " The whole message is in Output." + L.theLine(said));
         }
+        if (!atHome) L.note = "One tip: a test usually lives in the package of the class that it tests. With package shelf; as its first line, FinesTest.java knows Fines without an import.";
         return out;
     }
 

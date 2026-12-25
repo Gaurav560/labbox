@@ -268,8 +268,8 @@ The crate root names its modules; pub opens items at the border, and pub use giv
 
 :::step{type=task task=re_export title="Your turn: a short path" file="12-modules/src/lib.rs" line="1-5"}
 Give `farm_summary` a second, shorter path. Users of the library should be able to write `ch12_modules::farm_summary`,
-without knowing about `report.rs`. The function stays in its file, and the long path keeps working. The place for your
-line is `lib.rs`, the front door of this library.
+without knowing about `report.rs`. The function stays in its file, with no copy of it in another one, and the long path
+keeps working. The place for your line is `lib.rs`, the front door of this library.
 
 There is a small program that uses the short path:
 

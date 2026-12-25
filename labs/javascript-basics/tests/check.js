@@ -29,6 +29,14 @@ function same(got, want) {
   return keysOf(got).length === keys.length && keys.every((key) => has(got, key) && same(got[key], want[key]));
 }
 
+/** got without the properties that want does not have. Their names go into more. */
+function asked(got, want, more) {
+  if (Array.isArray(got) && Array.isArray(want)) return got.map((x, i) => asked(x, want[i], more));
+  if (kind(got) !== "Object" || kind(want) !== "Object") return got;
+  keysOf(got).filter((key) => !has(want, key)).forEach((key) => more.add(key));
+  return Object.fromEntries(keysOf(want).filter((key) => has(got, key)).map((key) => [key, asked(got[key], want[key], more)]));
+}
+
 // ---------- showing values, and what is different ----------
 
 const name = (key) => (/^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key));
@@ -156,7 +164,8 @@ const PASS = {
 
 const print = (r) => console.log("@@RESULT " + JSON.stringify(r));
 let send = print; // while one task is checked, its result waits until the very end: see checkOne
-const pass = (task) => send({ task, passed: true, message: PASS[task] });
+/** remark: something small that is left to tidy up. The answer is right all the same. */
+const pass = (task, remark = "") => send({ task, passed: true, message: `${PASS[task]} ${remark}`.trim() });
 /** expected and got are the texts of the two boxes under the message. Gives back false, so a check can say: return fail(...). */
 function fail(task, message, expected, got) {
   send({ task, passed: false, message: `Not yet: ${message.trim()}`, ...(expected === undefined ? {} : { expected: String(expected), actual: String(got) }) });
@@ -419,8 +428,9 @@ function ownNoise(file) {
  *   tip    help for a wrong answer in this case: a text, or a function that gets the wrong answer
  *   call   how the message names the call, when the arguments alone do not say enough (a file, for example)
  *   crash  help when the function throws here (without it, a tip that is a text is shown)
- * A silent slip in the function's own text comes before all of them: it is the cause. */
-function cases(task, mod, fn, list) {
+ * A silent slip in the function's own text comes before all of them: it is the cause.
+ * more: a Set, for a task whose answer may hold a property that nobody asked for. Their names go into it. */
+function cases(task, mod, fn, list, more) {
   if (typeof mod[fn] !== "function") return notExported(task, fn);
   const { file } = TASKS[task], slip = silentSlip(mod[fn]) || tooEarly(mod[fn]);
   for (const [args, want, tip = "", call = `${fn}(${args.map((x) => show(x)).join(", ")})`, crash = typeof tip === "string" ? tip : ""] of list) {
@@ -433,7 +443,7 @@ function cases(task, mod, fn, list) {
       const noQuotes = lost && list.some(([, right]) => right === lost) ? `Without quotes, ${lost} is a name, and nothing has that name. It is a text, so it stands in quotes.` : "";
       return fail(task, `${call} stopped with ${thrown(e, file)}. ${slip || owned || noQuotes || errorTip(e, file) || crash}`);
     }
-    if (same(got, want)) continue;
+    if (same(got, want) || (more && same(asked(got, want, more), want))) continue;
     const short = show(got, want).length <= 60 && show(want).length <= 60;
     const what = !short && isObject(got) && kind(got) === kind(want) ? `${call} is not right yet: ${difference(got, want)}.` : `${call} ${isBut(got, want, "gave")}.`;
     return fail(task, `${what} ${slip || (got === undefined && lostReturn(mod[fn])) || leftOver(mod[fn], got) || (typeof tip === "function" ? tip(got) : tip) || anyTip(got, want)}`, box(want), box(got, want));
@@ -448,17 +458,26 @@ function node(args, cwd) {
 }
 const firstError = (err) => (err.split("\n").find((l) => /^[A-Za-z]*Error\b/.test(l)) ?? err.trim().split("\n")[0]).trim();
 
+/** What a person sees of an output. Nobody sees spaces at the end of a line, or empty lines at the very end. */
+const seen = (out) => out.split("\n").map((line) => line.trimEnd()).join("\n").trimEnd();
+
+/** The remark for an output that looks right and still holds spaces or empty lines that nobody sees, or "". */
+function unseen(out) {
+  const got = out.replace(/\n$/, "").split("\n"), at = got.findIndex((line) => line.trim() && line !== line.trimEnd());
+  return at !== -1 ? `One thing to tidy up: line ${at + 1} ends with a space. Nobody sees it on the screen, but another program that reads your output does.`
+    : got.join("\n") !== seen(out) ? "One thing to tidy up: your program prints an empty line at the very end." : "";
+}
+
 /** The first line that a program printed differently, in words. */
 function lineDifference(out, want) {
-  const got = out.replace(/\n$/, "").split("\n");
+  const got = seen(out).split("\n");
   const need = want.split("\n");
   const i = need.findIndex((line, n) => got[n] !== line);
   if (got.length < need.length && got.some((line) => need.filter((l) => line.includes(l)).length > 1)) return "two sentences stand on one line. Each console.log makes a line of its own, so every sentence gets its own console.log.";
-  if (i === -1 && got.slice(need.length).every((line) => !line.trim())) return "there is an empty line at the end that should not be there.";
   if (i === -1 || got[i] === undefined) return `it printed ${many(got.length, "line")}, but it should print ${need.length}.`;
   if (got.length === need.length && need.every((line) => got.includes(line))) return "the lines are right, but in another order. Node runs a file from top to bottom.";
   const letters = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const why = got[i].trim() === need[i] ? " There is a space too many at the start or the end."
+  const why = got[i].trim() === need[i] ? " There is a space too many in front."
     : got[i].toLowerCase() === need[i].toLowerCase() ? " Only capital and small letters differ."
     : letters(got[i]) === letters(need[i]) ? " The words are right: compare the spaces, commas and full stops." : "";
   return `line ${i + 1} is ${got[i] === "" ? "empty" : show(got[i])}, but it should be ${show(need[i])}.${why}`;
@@ -488,8 +507,8 @@ function prints(task, file, want, nothing, first = false) {
   if (r.code !== 0) return fail(task, [`node ${short} stops with ${firstError(r.err)}${lineIn(short, r.err)}.`, first && firstProgramTip(firstError(r.err), source), "Fix that one mistake, run it again, and read what it says next."].filter(Boolean).join(" "));
   if (r.out.trim() === "" && first && /\bfunction\b[^]*console\.log|=>[^]*console\.log/.test(source.replace(/\/\/.*/g, ""))) return fail(task, `node ${short} printed nothing. Your console.log lines stand inside a function, and a function runs only when something calls it. This program needs none: write both lines at the very left.`, want, "(nothing)");
   if (r.out.trim() === "") return fail(task, nothing, want, "(nothing)");
-  if (r.out.replace(/\n$/, "") !== want) return fail(task, `node ${short} runs, and ${lineDifference(r.out, want)}`, want, r.out.replace(/\n$/, ""));
-  return true;
+  if (seen(r.out) !== want) return fail(task, `node ${short} runs, and ${lineDifference(r.out, want)}`, want, r.out.replace(/\n$/, ""));
+  pass(task, unseen(r.out));
 }
 
 let folder;
@@ -518,12 +537,12 @@ const onRows = (fn, rows) => `${fn}, on a file with ${rows.length ? `the ${rows.
 const TASKS = {
   // Chapter 1
   hello_mixtape: { chapter: "hello-js", run(task) {
-    if (prints(task, "01-hello-js/mixtape.js", "Hello! I am Mixtape.\nI will play your songs.",
-      "node mixtape.js printed nothing yet. It needs a console.log for each of the two lines.", true)) pass(task);
+    prints(task, "01-hello-js/mixtape.js", "Hello! I am Mixtape.\nI will play your songs.",
+      "node mixtape.js printed nothing yet. It needs a console.log for each of the two lines.", true);
   } },
   fix_first_errors: { chapter: "hello-js", run(task) {
-    if (prints(task, "01-hello-js/fixme.js", "Mixtape is starting...\nReady to play your songs.\nSongs in the playlist: 12",
-      "node fixme.js prints nothing now. Only the two mistakes needed a fix: keep the three console.log lines.")) pass(task);
+    prints(task, "01-hello-js/fixme.js", "Mixtape is starting...\nReady to play your songs.\nSongs in the playlist: 12",
+      "node fixme.js prints nothing now. Only the two mistakes needed a fix: keep the three console.log lines.");
   } },
 
   // Chapter 2
@@ -849,7 +868,6 @@ const TASKS = {
       if (got.price === item.price) return "The price is still the old one. When you write ...item and a new price in one object, the last one wins: ...item goes first.";
       if (lost) return `The field ${lost} is lost. An item can have any fields, so keep every other field: start the new object with ...item.`;
       if (typeof got.price === "string") return "toFixed gives back text. Keep the price a number: Math.round, as in chapter 3.";
-      if (extra) return `The item has a new field, ${extra}, that was not there before. Only the price is different in the new one.`;
       const exact = (item.price * (100 - percent)) / 100, near = (x) => Math.abs(got.price - x) < 0.0001;
       if (near((item.price * percent) / 100)) return `${show(got.price)} is the discount itself. The new price is what remains of the ${item.price}.`;
       if (near(item.price - percent)) return "Here the percent was taken away as if it were rupees. 10 percent off means: 90 of every 100 stay.";
@@ -863,13 +881,14 @@ const TASKS = {
     };
     const list = [[{ name: "jelly", price: 20 }, 10, { name: "jelly", price: 18 }], [{ name: "bag", price: 999, stock: 3 }, 50, { name: "bag", price: 499.5, stock: 3 }], [{ name: "pen", price: 19.99 }, 10, { name: "pen", price: 17.99 }],
       [{ name: "cup", price: 9.95 }, 15, { name: "cup", price: 8.46 }]];
-    if (!cases(task, m, "withDiscount", list.map(([item, percent, want]) => [[item, percent], want, tip(item, percent)]))) return;
+    const more = new Set();
+    if (!cases(task, m, "withDiscount", list.map(([item, percent, want]) => [[item, percent], want, tip(item, percent)]), more)) return;
     const item = { name: "jelly", price: 20 };
     m.withDiscount(item, 10);
     const alias = /\b(?:const|let|var) (\w+) = item;/.exec(code)?.[1];
     const how = alias ? `${alias} = item makes no copy, only a second name for the same object. ` : /assign\( *item\b/.test(code) ? "Object.assign writes into its first object, and that is the item itself. " : "";
     if (item.price !== 20) return fail(task, `the answer is right, but withDiscount changed the item it was given. ${how}Build a new object that starts with ...item, and leave the old one alone.`, "after the call, item.price is still 20", `after the call, item.price is ${show(item.price)}`);
-    pass(task);
+    pass(task, more.size ? `One thing to tidy up: the new item also holds ${[...more].map(name).join(" and ")}, and the old one does not. The task asks only for a lower price.` : "");
   } },
 
   // Chapter 10
@@ -1140,11 +1159,14 @@ const TASKS = {
       : got.total === 10 && same(got.bad, ["x"]) ? "The loop stopped at the first bad value. Put it into the list, and go on with the next one."
       : got.total === 0 && got.bad.length === 4 ? "Every value comes in as text, the good ones too: \"10\", with quotes. Turn it into a number first, then ask whether that worked."
       : got.bad.includes("2.5") ? "\"2.5\" is a number too: decimals count like any other." : "");
+    const more = new Set();
     if (cases(task, m, "safeSum", [[[["10", "x", "2.5", ""]], { total: 12.5, bad: ["x", ""] }, tip], [[["1", "2"]], { total: 3, bad: [] }, tip],
       [[["x", "5", "x"]], { total: 5, bad: ["x", "x"] }, "\"x\" came in twice, so it stands in the list twice."],
       [[["3 songs", "4"]], { total: 4, bad: ["3 songs"] }, "\"3 songs\" is not a number. parseFloat stops reading at the first sign it cannot use; Number() looks at the whole text."],
       [[["0", "-3", "5"]], { total: 2, bad: [] }, (got) => (!Array.isArray(got?.bad) ? tip(got) : got.bad.includes("-3") ? "Numbers below 0 are numbers too: -3 belongs in the total."
-        : got.bad.includes("0") ? "0 is a number too. !n is true for 0 as well as for NaN, so ask Number.isNaN(n) instead." : tip(got))], [[[]], { total: 0, bad: [] }, tip]])) pass(task);
+        : got.bad.includes("0") ? "0 is a number too. !n is true for 0 as well as for NaN, so ask Number.isNaN(n) instead." : tip(got))], [[[]], { total: 0, bad: [] }, tip]], more)) {
+      pass(task, more.size ? `One thing to tidy up: your object also holds ${[...more].map(name).join(" and ")}. The task asks for total and bad.` : "");
+    }
   } },
 
   // Chapter 15
@@ -1339,16 +1361,16 @@ const TASKS = {
       between(",90", "A row with no title is not a song: skip it."), between("Delta,-5", "A song cannot last -5 seconds, and a whole number is written with digits only: skip that row."),
       between("Zeta,", "The row Zeta has no seconds, but Number(\"\") is 0, so it slipped through. Ask for at least one digit."), between("Eta,12.5", "12.5 is not a whole number: skip that row."),
       between("Theta", "The row Theta has no seconds at all: skip it.", "The row Theta has no comma, so its seconds are undefined, and undefined has no methods. ?? \"\" gives you an empty text to work with.")];
-    const zero = ["Alpha,100", "Iota,0", "Gamma,215"];
+    const zero = ["Alpha,100", "Iota,0", "Gamma,215"], more = new Set();
     if (!cases(task, m, "readPlaylist", [...list.map(({ rows, tip, crash }, i) => [[csvFile(`mix${i + 1}.csv`, "title,seconds", rows)], good, tip, onRows("readPlaylist", rows), crash]),
       [[csvFile("zero.csv", "title,seconds", zero)], [good[0], { title: "Iota", seconds: 0 }, good[1]], "0 is a whole number too, so the row Iota stays. Questions such as !n and n > 0 send it away.", onRows("readPlaylist", zero)],
       [[windows], good, "On Windows, every line ends with one more invisible sign, \\r, and it stands right behind the seconds. trim() takes it off.", "readPlaylist, on a file from Windows with two songs, Alpha (100) and Gamma (215),"],
-      [[open], good, "This file ends right behind its last song, without a line break. Its last piece is a song, so do not cut it off: where the last piece is empty, it falls out by itself, because it has no title.", "readPlaylist, on a file that ends right behind its second song, with no new line there,"]])) return;
+      [[open], good, "This file ends right behind its last song, without a line break. Its last piece is a song, so do not cut it off: where the last piece is empty, it falls out by itself, because it has no title.", "readPlaylist, on a file that ends right behind its second song, with no new line there,"]], more)) return;
     let got;
     try {
       got = m.readPlaylist("missing.csv");
     } catch {
-      return pass(task);
+      return pass(task, more.size ? `One thing to tidy up: your songs also hold ${[...more].map(name).join(" and ")}. The task asks for title and seconds.` : "");
     }
     fail(task, `a missing file should throw, but readPlaylist("missing.csv") gave ${show(got)}. readFileSync throws for you: do not catch its error inside readPlaylist.`, "throws an error (ENOENT)", `gives back ${show(got)}`);
   } },
@@ -1361,13 +1383,17 @@ const TASKS = {
     // The longest song in the middle and a total with seconds below ten, so that "the last song" and "5:5" are found out.
     const mix = csvFile("mix.csv", "title,seconds", ["Alpha,60", "Gamma,215", "Beta,30"]);
     const empty = csvFile("empty.csv", "title,seconds", []);
+    let left = "";
     for (const [file, what, want] of [[mix, "a playlist of Alpha (60 s), Gamma (215 s) and Beta (30 s)", "3 songs, 5:05 in all\nLongest: Gamma"], [empty, "a playlist with no songs, only the header", "0 songs, 0:00 in all"]]) {
       const r = node([cli, file]);
       if (r.slow) return fail(task, `for ${what}, node cli.js did not finish. Is there a loop that never ends?`);
-      if (r.code === 0 && r.out.replace(/\n$/, "") === want) continue;
+      if (r.code === 0 && seen(r.out) === want) {
+        left ||= unseen(r.out);
+        continue;
+      }
       const noise = ownNoise("17-files-and-cli/library.js");
       if (noise) return fail(task, `cli.js loads library.js first, and ${noise}`);
-      if (r.code !== 0 && !crashed(r) && r.out.replace(/\n$/, "") === want) return fail(task, `for ${what}, node cli.js printed the right lines, but then it ended with exit code ${r.code}, and only 0 means success. The other codes are for a missing file and for no file name.`, "exit code 0", `exit code ${r.code}`);
+      if (r.code !== 0 && !crashed(r) && seen(r.out) === want) return fail(task, `for ${what}, node cli.js printed the right lines, but then it ended with exit code ${r.code}, and only 0 means success. The other codes are for a missing file and for no file name.`, "exit code 0", `exit code ${r.code}`);
       if (r.code !== 0) return fail(task, `for ${what}, node cli.js stopped with exit code ${r.code}: ${(firstError(r.err) || "no message").replace(/\.$/, "")}${lineIn("cli.js", r.err)}.${crashed(r) ? (file === empty ? " With no songs there is no longest one: look for it only when there are songs." : "")
         : /file not found/i.test(r.err) ? " The file is there, so your program opened another one. Read the file whose name the user typed: process.argv[2]."
         : " A file name was typed. The first word of the user is process.argv[2]."}`);
@@ -1409,7 +1435,7 @@ const TASKS = {
     fs.mkdirSync("songs");
     const wrong = node([cli, "songs"]);
     if (wrong.code === 0 || /file not found/i.test(wrong.err + wrong.out)) return fail(task, `with a folder in place of a file, node cli.js ${wrong.code === 0 ? "ends with exit code 0, as if all were well" : "says \"File not found\", but the folder is there"}. That error has another code, EISDIR. Say "File not found" only when error.code is "ENOENT", and throw every other error again.`);
-    pass(task);
+    pass(task, left);
   } },
 
   // Chapter 18

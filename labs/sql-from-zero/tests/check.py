@@ -861,14 +861,18 @@ def query_error(file, body, e):
 
 
 def check_query(conn, task, q):
-    file, text = q.file, read(q.file)
+    file, text, left = q.file, read(q.file), ""
     found = statements(text)
     if not found or found == ["SELECT 1"]:
         return report(task, False, f"{file} has no query yet. Write it below the comment lines, then run it: {run_line(file)}")
     if re.search(r"^\s*safar[-=*!'(\"]*#", text, re.M):
         return report(task, False, f"{file} holds psql's prompt (safar=#) too. Keep only the query itself in the file.")
-    if any(s.startswith("\\") for s in found):
-        return report(task, False, f"{file} holds a psql command that starts with \\. Keep only the query itself in the file.")
+    aside = re.findall(r"^[ \t]*(\\[^\n]*?)[ \t;]*$", COMMENT.sub("", text), re.M)  # commands of psql itself, such as \d routes
+    if aside:
+        found = statements(re.sub(r"^[ \t]*\\[^\n]*$", "", text, flags=re.M))
+        left = f" One thing to tidy up: {aside[0]} is a command of psql, and not SQL. You can take it out of the file."
+        if not found:
+            return report(task, False, f"{file} holds only {aside[0]}, a command of psql, and no query yet. Write the query below the comment lines.")
     terminal = re.match(r"(psql|cd|cat|ls|git)\b", found[0])
     if terminal:
         return report(task, False, f"{file} holds a command for the terminal, {terminal.group(1)}. Such a command is typed at the $ prompt. Keep "
@@ -878,45 +882,60 @@ def check_query(conn, task, q):
         if rest:  # a ; in the middle of the query
             return report(task, False, f"{file}: a ; ends the query, and one of yours stands too early. {' '.join(rest.split()[:2])} comes after it, "
                           "and belongs to the query, too. Keep only the ; at the very end.")
-        cut = any(re.match(r"with\b", s, re.I) and "select" not in main_query(s) for s in found)  # a ; between WITH and its main query
-        return report(task, False, f"{file} should hold one query, and it has {len(found)}. "
-                      + ("A WITH and the main query under it are one query: no ; stands between them." if cut else "Keep the one that answers the task."))
-    body = found[0]
+        about = None
+        for n in range(len(found), max(0, len(found) - 6), -1):  # the last ones first: a first look at the data stands above the answer
+            passed, message, *boxes = judged(conn, q, found[n - 1])
+            if passed:
+                where = "The last one is the answer" if n == len(found) else f"Number {n} is the answer"
+                return report(task, True, f"{message} One thing to tidy up: {file} holds {len(found)} queries, and the task needs only one. {where}.")
+            about = about or (message, *boxes)
+        if any(re.match(r"with\b", s, re.I) and "select" not in main_query(s) for s in found):  # a ; between WITH and its main query
+            return report(task, False, f"{file} should hold one query, and it has {len(found)}. A WITH and the main query under it are one query: no ; "
+                          "stands between them.")
+        message, *boxes = about
+        return report(task, False, f"{message} (The file holds {len(found)} queries, and none of them is the answer yet. This is about the last one.)", *boxes)
+    passed, message, *boxes = judged(conn, q, found[0])
+    report(task, passed, message + (left if passed else ""), *boxes)
+
+
+def judged(conn, q, body):
+    """(passed, message) for one query, and behind them what was expected and what came, where that helps."""
+    file = q.file
     try:
         ref_cols, want = ask(conn, q.ref)
     except psycopg.errors.LockNotAvailable:
         raise
     except psycopg.Error as e:
-        return report(task, False, broken(e))
+        return False, broken(e)
     try:
         cols, got = ask(conn, body)
     except (psycopg.Error, ValueError) as e:
-        return report(task, False, query_error(file, body, e))
+        return False, query_error(file, body, e)
     asked = asked_for(q, ref_cols)
     if len(cols) != len(want[0]):
         names = "" if None in asked else f": {', '.join(asked[:-1])} and {asked[-1]}" if len(asked) > 1 else f": {asked[0]}"
         if len(want) == len(want[0]) == 1:  # every task with one number counts something
             names += ". The task asks for one number, a count, and nothing beside it"
-        return report(task, False, f"{file} returns {len(cols)} column(s); the answer has {len(want[0])}{names}.{comma(body, cols, asked)}",
-                      f"{len(want[0])} column(s)", f"{len(cols)} column(s): {', '.join(cols)}")
+        return (False, f"{file} returns {len(cols)} column(s); the answer has {len(want[0])}{names}.{comma(body, cols, asked)}",
+                f"{len(want[0])} column(s)", f"{len(cols)} column(s): {', '.join(cols)}")
     order = task_order(cols, asked, got, want)
     if order:
         cols, got = [cols[i] for i in order], arranged(got, order)
     if (got if q.ordered else by_value(got)) != (want if q.ordered else by_value(want)):
-        return report(task, False, *explain(conn, q, body, want, got, cols, asked))
+        return False, *explain(conn, q, body, want, got, cols, asked)
     if q.names and any(n and n != c.lower() for n, c in zip(q.names, cols)):
         names = ", ".join(n for n in q.names if n)
         what = (f"The number is right. Only its name is missing: write AS {names} after it." if len(cols) == 1 and cols[0] in NAMELESS else
                 f"The number is right, but its column is called {cols[0]}. The task asks for the name {names}." if len(cols) == 1 else
                 f"Every value is right. Only the names of the columns are not: the task asks for {names}. AS gives a column its name.")
-        return report(task, False, what, ", ".join(n or c for n, c in zip(q.names, cols)), ", ".join(cols))
+        return False, what, ", ".join(n or c for n, c in zip(q.names, cols)), ", ".join(cols)
     if q.ordered and len(want) > 1 and "order by" not in main_query(body):
-        return report(task, False, f"{file} gives the right rows, but only by luck: the result has no ORDER BY, and without one "
-                      "Postgres may return rows in any order. Add the ORDER BY the task asks for.")
+        return (False, f"{file} gives the right rows, but only by luck: the result has no ORDER BY, and without one "
+                "Postgres may return rows in any order. Add the ORDER BY the task asks for.")
     luck = second_look(conn, q, body, want, order)
     if luck:
-        return report(task, False, *luck)
-    report(task, True, f"{len(got)} rows, all correct." if len(want) > 1 else "Correct.")
+        return False, *luck
+    return True, f"{len(got)} rows, all correct." if len(want) > 1 else "Correct."
 
 
 def comma(body, cols, asked):
@@ -1065,6 +1084,8 @@ def refused(conn, sql, *args):
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(sql, args or None)
+                # A rule that is DEFERRABLE INITIALLY DEFERRED waits for the COMMIT, and here nothing is ever committed.
+                cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
             raise _Rollback()
     except _Rollback:
         return None
@@ -1275,7 +1296,9 @@ def one_seat_one_booking(conn):
         return report(t, False, f"Seat {seat[1]} of trip {seat[0]} is safe now, but a second booking for trip {elsewhere[0]}, seat {elsewhere[1]}, "
                       f"was accepted. Your rule holds only for some of the trips: {pair[0][1]}. Take it out with {pair[0][2]}; in psql, correct your "
                       "file and run it again.", "refused on every trip", f"accepted on trip {elsewhere[0]}")
-    report(t, True, "Two bookings can never take the same seat on the same trip: the database itself refuses.")
+    late = "INITIALLY DEFERRED" in pair[0][1]
+    report(t, True, "Two bookings can never take the same seat on the same trip: the database itself refuses." + (
+           " One thing to know: with INITIALLY DEFERRED your rule waits for the COMMIT. Without those words it speaks at once, at the INSERT." if late else ""))
 
 
 def add_trip(conn):

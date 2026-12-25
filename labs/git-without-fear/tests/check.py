@@ -10,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 WS = Path("/check/workspace")
@@ -649,6 +650,14 @@ def ignored(repo, path):
     return ok and source == ".gitignore" and not rest.partition(":")[2].startswith("!")
 
 
+def rules_alone(rules):
+    """A repository with nothing in it but this .gitignore. So the committed rules can be asked, whatever the folder holds by now."""
+    place = tempfile.mkdtemp()
+    subprocess.run(["git", "init", "-q", place], capture_output=True, timeout=10)
+    Path(place, ".gitignore").write_text(rules)
+    return place
+
+
 def pattern_slip(rules, name):
     """Why a line of .gitignore that looks right does not ignore this name; "" if there is no such line."""
     lines = [line.strip() for line in rules.splitlines() if name in line and not line.startswith("#")]
@@ -703,14 +712,16 @@ def undo_secret():
     if committed is None:
         return report("undo_secret", False, "There is no .gitignore in the commit, so secrets.env can be added again by accident. Write "
                       "its name into .gitignore, stage that file, and amend once more.")
-    if committed != here:
+    rules = rules_alone(committed)
+    good = [ignored(place, "secrets.env") and not ignored(place, "visapur.md") for place in (rules, r)]  # in the commit, in the folder
+    if good == [False, True]:
         return report("undo_secret", False, "Your .gitignore has a change that is not in the commit yet. Stage it, and amend once more.",
                       (here or "no file").strip(), committed.strip())
-    if not ignored(r, "secrets.env"):
+    if not ignored(rules, "secrets.env"):
         return report("undo_secret", False, "The .gitignore in the commit does not ignore secrets.env." + (
                       pattern_slip(committed, "secrets.env") or " Write the file's name on a line of its own.")
                       + " Then stage .gitignore, and amend once more.", "secrets.env", committed.strip())
-    if ignored(r, "visapur.md"):
+    if ignored(rules, "visapur.md"):
         return report("undo_secret", False, "Your .gitignore ignores too much: Git would not see a new page either, such as visapur.md, and nobody "
                       "would notice. Name only the secret file, and amend once more.", "secrets.env", committed.strip())
     if not holds(show(r, MAIN, "README.md"), "Ask Asha for the maps API settings."):
@@ -726,7 +737,9 @@ def undo_secret():
                       f"alone. This takes it out of the commit again, and leaves the file as it is: git restore --staged --source={FIRST_NOTES} "
                       "notes.md, and then git commit --amend --no-edit.",
                       ".gitignore and README.md", ", ".join(git(r, "diff", "--name-only", FIRST_NOTES, MAIN)[1].split()))
-    report("undo_secret", True, "On your branch the secret never happened, and .gitignore keeps it out.")
+    report("undo_secret", True, "On your branch the secret never happened, and .gitignore keeps it out." + ("" if committed == here else
+           " One thing to tidy up: the .gitignore in your folder is not the committed one any more. Commit your change, or take it back with "
+           "git restore .gitignore."))
 
 
 def discard_changes():

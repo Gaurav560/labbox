@@ -171,8 +171,8 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return "That is the total of the amounts. The average is the total divided by how many there are."
     if task == "average" and isinstance(got, tuple):
         return "The bracket of round closes too early. The 2 belongs inside it, behind a comma."
-    if task == "average" and type(got) is int and called(fn, "mean"):
-        return "statistics.mean keeps whole amounts whole. The task wants a float, always: fmean gives one, and so does a division with /."
+    if task == "average" and type(got) is int and called(fn, "int"):
+        return "int cuts off everything behind the point. The task wants two decimals, and round(..., 2) keeps them."
     if task == "average" and in_loop(fn, ast.Return):
         return early_return(fn)
     if task == "average" and isinstance(got, float) and got == round(expected, 1) != expected:
@@ -478,22 +478,31 @@ def shown(value) -> str:
     return "WEEK" if value == WEEK else repr(value)
 
 
+def same_number(got, expected) -> bool:
+    """100 and 100.0: one number in two forms. True and 1 are not: a question of yes or no wants True or False."""
+    return got == expected and {type(got), type(expected)} == {int, float}
+
+
 def run_cases(task: str, fn, err, cases, ok: str = "ok") -> None:
     """cases: (args, expected) pairs. Reports the first one that goes wrong. ok: another message for a pass."""
     if fn is None:
         report(task, False, err)
         return
-    call = fn.__name__
+    call, form = fn.__name__, ""
     try:
         for args, expected in cases:
             call = f"{fn.__name__}({', '.join(shown(a) for a in args)})"
             got = fn(*args)
-            if got != expected or type(got) is not type(expected):
+            if same_number(got, expected):
+                kinds = {int: "a whole number (an int)", float: "a number with a decimal point (a float)"}
+                form = form or (f" One small thing: {call} gives {got!r}, and the task shows {expected!r}. It is the same number in another form: "
+                                f"{got!r} is {kinds[type(got)]}, and {expected!r} is {kinds[type(expected)]}.")
+            elif got != expected or type(got) is not type(expected):
                 msg = f"Not yet: {call} gave {got!r}, but it should be {expected!r}."
                 tip = advice(task, args, got, expected, fn)
                 report(task, False, f"{msg} {tip}" if tip else msg, repr(expected), repr(got))
                 return
-        report(task, True, ok)
+        report(task, True, (PASS[task] if ok == "ok" else ok) + form)
     except CRASH as e:
         traceback.print_exc()
         report(task, False, f"{call} raised {python_says(e)} {crash_tip(task, args, e, fn)}")

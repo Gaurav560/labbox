@@ -154,7 +154,7 @@ stands in `result`. In an empty list that is 0, never more than 1, so that test 
 
 :::step{type=task task=remove_duplicates title="Your turn: each item once"}
 Open `lists.py` and make `remove_duplicates(items)` give back a new list with each item once, in the order
-they first appeared.
+they first appeared. The list it was given stays as it was.
 
 `remove_duplicates([3, 1, 3, 2, 1])` gives `[3, 1, 2]`, and `remove_duplicates(["rice", "cookie", "rice"])` gives
 `["rice", "cookie"]`.
