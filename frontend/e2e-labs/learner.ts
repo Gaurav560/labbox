@@ -127,9 +127,16 @@ export async function doTasks(page: Page, me: Learner, lab: string, folder: stri
 
 /** Press Check and read its answer, like "2 of 2". */
 export async function pressCheck(page: Page): Promise<string> {
-  await page.locator(".footer-actions").getByRole("button", { name: "Check" }).click();
-  const title = page.locator(".drawer-title");
-  await expect(title).toHaveText(/\d+ of \d+ passed|coming up/, { timeout: 420_000 });
+  const title = page.locator(".drawer-title").filter({ hasText: /\d+ of \d+ passed|coming up/ });
+  // This computer's own hiccup: when Docker adds a network, Chrome drops what is on its way. The page says so, and a learner presses again.
+  const lost = page.locator(".toast").filter({ hasText: /Check did not run: LabBox could not be reached/ });
+  for (let n = 0; n < 4; n++) {
+    await page.locator(".footer-actions").getByRole("button", { name: "Check" }).click();
+    await expect(title.or(lost).first()).toBeVisible({ timeout: 420_000 });
+    if (await title.count()) break;
+    await expect(lost).toHaveCount(0, { timeout: 30_000 });
+  }
+  await expect(title).toBeVisible();
   return (await title.innerText()).match(/\d+ of \d+/)?.[0] ?? "0 of 0";
 }
 

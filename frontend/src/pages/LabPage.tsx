@@ -1118,7 +1118,9 @@ function LabWorkspace() {
       }
     } catch (e) {
       setDrawerOpen(false);
-      toast(e instanceof ApiError && e.status === 429 ? "A check is already running" : `Check failed: ${errMsg(e)}`);
+      // "Check failed" sounded like a verdict on their code.
+      toast(e instanceof ApiError && e.status === 429 ? "A check is already running"
+        : `Check did not run: ${e instanceof ApiError && !e.status ? "LabBox could not be reached. Look at your internet connection, then press Check again." : errMsg(e)}`);
     } finally {
       if (latest()) setChecking(false);
     }
