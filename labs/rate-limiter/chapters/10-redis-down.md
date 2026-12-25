@@ -356,6 +356,77 @@ After the launch the counting goes on, because partners change. For Pinpoint, th
 The limiters that you met on the way have this mode too: `limit_req_dry_run on` in nginx, and `shadow_mode` in Envoy's `ratelimit`.
 :::
 
+:::step{type=try title="On your own: a flood in the silent minutes" file="10-redis-down/app.py" line="69-89"}
+Last night, Redis was silent for ten minutes. No partner lost a lookup, because Pinpoint fails open. But in the same minutes, one
+partner's script ran wild. Play it again, with three partners at once, for 5 seconds. (`one` sends the lookups of one partner, with
+`one_key.js` from chapter 7. The bank is a pro partner, and it was here a moment before.)
+
+```bash run
+one() { k6 run --quiet -e KEY=$1 -e RATE=$2 /workspace/07-global-limit/one_key.js 2>&1 | grep -E "answered|http_req_d|ERRO" | sed "s/^ */$1  /"; }
+redis-cli SET plan:bank pro EX 600
+for i in $(seq 10); do curl -s -o /dev/null -H "X-API-Key: bank" http://lb:8080/pin/411001; done
+redis-cli CLIENT PAUSE 9000 ALL
+( one script 100 & one shop 2 & one bank 20 & wait ) | sort
+```
+
+This is Pinpoint today:
+
+```text
+OK
+OK
+bank  answered_200...................: 100    19.30516/s
+bank  http_req_duration..............: med=226.18ms p(95)=312.62ms
+script  answered_200...................: 500    95.094144/s
+script  http_req_duration..............: med=226.32ms p(95)=306.72ms
+shop  answered_200...................: 11     2.097449/s
+shop  http_req_duration..............: med=225.8ms  p(95)=299.68ms
+```
+
+All 500 lookups of the script reached the database, at ten times the speed that its plan allows. And every single lookup waited 0.2 seconds
+for a Redis that said nothing.
+
+So the team wishes for a second line of defence. While Redis is silent, each copy of Pinpoint keeps the limits by itself, as well as it
+can. This time there is no Check and no TODO. What a copy keeps in its memory, and when it counts alone, is your design.
+
+| While Redis is silent | What must come out |
+|---|---|
+| `script`, a free key, sends 100 lookups a second | about 70 of its 500 get through. The others hear 429, with a `Retry-After` |
+| `shop`, a free key, sends 2 a second | every one is answered |
+| `bank`, a pro key, sends 20 a second | every one is answered: it pays for 30 |
+| a free key asks for 10 PIN codes in one request (`/pin/bulk`) | 200, as on every other day |
+| how long it takes | the median is back at about 20 ms |
+
+When Redis answers again, everything is as before. Restart both copies, and run the block above once more. With our version:
+
+```text
+OK
+OK
+bank  answered_200...................: 101    20.073368/s
+bank  http_req_duration..............: med=23.62ms p(95)=39.2ms
+script  answered_200...................: 66     13.080658/s
+script  answered_429...................: 435    86.213426/s
+script  http_req_duration..............: med=3.12ms p(95)=29.93ms
+shop  answered_200...................: 11     2.183401/s
+shop  http_req_duration..............: med=24.55ms p(95)=120.44ms
+```
+
+And this is the list of 10. It should say `HTTP/1.1 200 OK`:
+
+```bash
+redis-cli CLIENT PAUSE 3000 ALL; curl -si -H "X-API-Key: list$RANDOM" -H "Content-Type: application/json" -d '{"pins": ["411001","560001","110001","600001","700001","400001","500001","302001","380001","226001"]}' http://lb:8080/pin/bulk | head -1
+```
+
+| You see | Look here |
+|---|---|
+| about 115 lookups of `script` get through | each of the two copies allows the whole limit (chapter 5) |
+| `bank` has a line `answered_429` | its plan stands in Redis, too. Who has seen it last? |
+| the list of 10 gets 429, however often you try | a bucket for 5 tokens never holds 10 (chapter 4) |
+| the median stays above 200 ms | every lookup still asks the silent Redis first. The step about "Release It!" has an idea |
+
+Chapters 4, 5 and 7 have the pieces. Take as long as you like, tomorrow too. One way to do it is further down, in "Go deeper: running a
+limiter in production".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A payment API's rate limiter cannot reach Redis. Its endpoints: "check a balance" and "send money". Which should fail
@@ -384,10 +455,84 @@ partner would wait. It should be far above normal, so that it hardly ever fires 
 :::
 
 :::step{type=deep-dive title="Go deeper: running a limiter in production"}
-What real teams add around a limiter like Pinpoint's:
+**One way to build the second line.** Look here after your own try. Yours may look different and be just as good. This goes to the end of
+`limiter.py` (with `import time` at its top):
 
-- **A local fallback.** Each server keeps chapter 4's in-memory token bucket as a second line: used only while Redis is
-  away, with the limit divided by the number of servers. Not exact, but a flood is still stopped.
+```python
+# ---------- the second line: while Redis is silent, every copy counts alone ----------
+COPIES = 2                                     # each copy sees about half of the lookups
+silent_until = 0.0                             # 0.0: Redis answers. Otherwise: when to ask it again
+_plans: dict[str, str] = {}                    # {key: its plan}, for keys that are not free
+_buckets: dict[str, tuple[float, float]] = {}  # {name: (tokens, when they were counted)}
+
+
+async def redis_is_silent() -> bool:
+    """Every 2 seconds, one lookup asks a silent Redis again. The others do not wait for it."""
+    global silent_until
+    if silent_until and time.time() > silent_until:
+        silent_until = time.time() + 2
+        try:
+            await r.ping()
+            silent_until = 0.0
+            _buckets.clear()
+        except redis.RedisError:
+            pass
+    return silent_until > 0
+
+
+def take_here(key: str, cost: int) -> float:
+    """take(), in this copy's own memory: whole bursts, and this copy's share of the averages."""
+    now, wait, tokens = time.time(), 0.0, {}
+    for name, limit in ((f"bucket:{key}", PLANS[_plans.get(key, "free")]), ("bucket:all", EVERYONE)):
+        rate = limit["rate"] / COPIES
+        left, then = _buckets.get(name, (limit["capacity"], now))
+        tokens[name] = min(limit["capacity"], left + (now - then) * rate)
+        wait = max(wait, (cost - tokens[name]) / rate)
+    for name, left in tokens.items():
+        _buckets[name] = (left if wait else left - cost, now)  # both buckets pay, or none
+    return wait
+```
+
+`plan_of()` remembers the plans, instead of its one line:
+
+```python
+    plan = await r.get(f"plan:{key}")
+    if plan:
+        _plans[key] = plan  # remembered, for the time when Redis is silent
+    else:
+        _plans.pop(key, None)
+    return plan or "free"
+```
+
+And `guard()` in `app.py` decides who counts:
+
+```python
+async def guard(key: str, cost: int, response: Response) -> None:
+    """The limits for one request. While Redis is silent, this copy counts alone."""
+    if not await limiter.redis_is_silent():
+        try:
+            return await limits(key, cost, response)
+        except redis.RedisError as e:
+            if not limiter.silent_until:  # one line in the log for each silence
+                log.warning("Redis is silent, this copy counts alone. First lookup: %s, %s", key, e)
+            limiter.silent_until = time.time() + 2
+    wait = limiter.take_here(key, cost)
+    if wait:
+        raise too_many("Too many requests a second.", wait)
+```
+
+- **The rate is divided, the bucket is not.** Each copy sees about half of the lookups, so it allows half of the average. But a list of 10
+  goes to one copy, and has to fit into its bucket. The price is a burst of up to 20 in place of 10.
+- **Everyone's bucket comes along** (chapter 7), because the second line is there for the database. Of the 401 lookups of `partners.js`, 347
+  got through; with Redis it is 299. There is no `await` in `take_here()`, so no other lookup can come in between (chapter 6).
+- **Only one lookup asks again.** This is the circuit breaker. In a version where every lookup asked, the median stayed at 208 ms, and the log
+  got a line for each of them. Now it gets one for each silence.
+- **Only the plans that are not free are remembered.** Otherwise, somebody who sends a new key with every lookup could fill the memory.
+- **What it leaves alone.** In these minutes nothing counts against the daily quota, and sign-in codes still fail closed. A few free lookups
+  cost little. A few thousand messages do not.
+
+What else real teams add around a limiter like Pinpoint's:
+
 - **One more try, sometimes.** With a single try, one lost packet is enough for a warning in the log. Some teams allow a second try
   at once, and accept that a stuck Redis then costs 0.4 seconds a call instead of 0.2. (Older versions of redis-py did not try again by
   themselves, so much advice on the web speaks of the two timeouts only.)
