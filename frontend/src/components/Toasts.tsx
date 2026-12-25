@@ -19,9 +19,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div className="toasts">
+      {/* Screen readers read a message out when there is a pause, an error at once. */}
+      <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.kind}`} onClick={() => dismiss(t.id)}>
+          <div key={t.id} role={t.kind === "error" ? "alert" : undefined} className={`toast toast-${t.kind}`} onClick={() => dismiss(t.id)}>
             {t.message}
           </div>
         ))}

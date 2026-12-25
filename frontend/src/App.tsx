@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom";
 import { useAuth } from "./auth";
 import HomePage from "./pages/HomePage";
@@ -15,9 +15,12 @@ import LeaderboardPage from "./pages/LeaderboardPage";
 import QuizPage from "./pages/QuizPage";
 import ChallengesPage from "./pages/ChallengesPage";
 import LoginPage from "./pages/LoginPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import { SHOW_UPCOMING } from "./components/Upcoming";
+import { SITE } from "./site";
 import ActiveTime from "./components/ActiveTime";
+import LessonBar from "./components/LessonBar";
 
 // A page's code is loaded when first needed. If that fails (Chrome drops downloads when the network
 // changes, or a deploy replaced the files), try again, then reload the page once (at most every 30 s).
@@ -49,10 +52,23 @@ const LabPage = lazyPage(() => import("./pages/LabPage"));
 const CoursePage = lazyPage(() => import("./pages/CoursePage"));
 const AdminPage = lazyPage(() => import("./pages/AdminPage")); // only admins ever load it
 
+/** Until the server has said who is signed in. It may be away for a moment (a release, no network): auth.tsx asks again. */
+function Waiting() {
+  const { noAnswer } = useAuth();
+  return (
+    <div className="center-screen">
+      <div role="status">
+        Loading...
+        {noAnswer && <p className="muted small-text">LabBox cannot be reached right now. This page tries again every few seconds.</p>}
+      </div>
+    </div>
+  );
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const { pathname, search } = useLocation();
-  if (loading) return <div className="center-screen">Loading...</div>;
+  if (loading) return <Waiting />;
   // Logged out: log in first, then come back here (as on Ukiyo; a shared quiz room link survives the login).
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
   return <>{children}</>;
@@ -61,7 +77,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 /** Waits for the sign-in check, then shows the page signed in or not (the AI courses' intro pages are public). */
 function AuthReady({ children }: { children: ReactNode }) {
   const { loading } = useAuth();
-  if (loading) return <div className="center-screen">Loading...</div>;
+  if (loading) return <Waiting />;
   return <>{children}</>;
 }
 
@@ -84,19 +100,35 @@ function ScrollToTop() {
   return null;
 }
 
+// The browser tab's name for the pages that do not set one themselves, so that two tabs can be told apart (25 December).
+const TITLES: Record<string, string> = { "/labs": "Your labs", "/login": "Log in", "/welcome": "Welcome", "/admin": "Admin" };
+
+/** It stands before the routes, so its effect runs before the page's own, which may know better (a course's name). A page that
+ * says nothing gets the site's name, never the name of the page before it. */
+function PageTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = TITLES[pathname] ? `${TITLES[pathname]} | ${SITE.full}` : `${SITE.full}: learn tech by doing`;
+  }, [pathname]);
+  return null;
+}
+
 const JarvisLive = lazy(() => import("./components/JarvisLive")); // Jarvis on every signed-in page (specs/jarvis.md)
 
 export default function App() {
   return (
     <>
     <ScrollToTop />
+    <PageTitle />
     <Suspense fallback={null}><JarvisLive /></Suspense>
     <ActiveTime />
+    <LessonBar />
     <Routes>
       <Route path="/" element={<HomeOrDashboard />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/faq" element={<FaqPage />} />
       <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/contact" element={<Navigate to="/faq" replace />} />{/* people type it; the FAQ says where to write */}
       <Route path="/coming-soon" element={SHOW_UPCOMING ? <ComingSoonPage /> : <Navigate to="/" replace />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
@@ -134,7 +166,7 @@ export default function App() {
         path="/admin"
         element={<RequireAuth><Suspense fallback={<div className="center-screen">Loading...</div>}><AdminPage /></Suspense></RequireAuth>}
       />
-      <Route path="*" element={<Navigate to="/labs" replace />} />
+      <Route path="*" element={<AuthReady><NotFoundPage /></AuthReady>} />
     </Routes>
     </>
   );
@@ -142,9 +174,9 @@ export default function App() {
 
 /** Signed-in learners land on their dashboard; the marketing page stays at /?home for everyone. */
 function HomeOrDashboard() {
-  const { user, loading } = useAuth();
+  const { user, loading, noAnswer } = useAuth();
   const { search } = useLocation();
-  if (loading) return null;
+  if (loading) return noAnswer ? <Waiting /> : null;
   if (user && !new URLSearchParams(search).has("home")) return <Navigate to="/labs" replace />;
   return <HomePage />;
 }

@@ -1,19 +1,24 @@
 /* My certificates (owner, 27 November): every certificate the learner earned, newest first. Same file on both
    designs. */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type Certificate } from "../api";
 import { imageUrl, issuedOn } from "../certificate";
 import Logo from "../components/Logo";
+import Lost, { whyLost } from "../components/Lost";
 import ThemeButton from "../components/ThemeButton";
 
 export default function CertificatesPage() {
   const [certs, setCerts] = useState<Certificate[] | null>(null);
+  const [lost, setLost] = useState("");
 
+  const load = useCallback(() => {
+    api.certificates().then((c) => { setCerts(c); setLost(""); }).catch((e) => setLost(whyLost(e) ?? e.message));
+  }, []);
   useEffect(() => {
     document.title = "My certificates | LabBox by Telusko";
-    api.certificates().then(setCerts).catch(() => setCerts([]));
-  }, []);
+    load();
+  }, [load]);
 
   return (
     <div className="cert-page">
@@ -26,6 +31,7 @@ export default function CertificatesPage() {
       </header>
       <main className="cert-main">
         <h1 className="cert-list-title">My certificates</h1>
+        {lost && <Lost what="Your certificates" why={lost} onAgain={load} />}
         {certs && certs.length === 0 && (
           <p className="muted">
             None yet. Pass 80% of a lab's tasks and its certificate is yours, with a link to share on LinkedIn and X.

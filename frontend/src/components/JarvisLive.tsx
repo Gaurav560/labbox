@@ -516,6 +516,7 @@ function Live() {
   // "Sir or Ma'am?" once, before his first greeting (owner, 2 December: "Jarvis asking the first time an account logs in:
   // sir or ma'am? only once"). Until it is answered (or dismissed) he does not greet, so the greeting uses the answer.
   const askAddress = !!st && !st.preferences.address && !st.preferences.address_asked;
+  const onLabPage = /^\/labs\/[^/]+/.test(here); // there the card would lie on the terminal: the question waits for the dashboard
   const askingRef = useRef(askAddress);
   askingRef.current = askAddress;
   connectRef.current = connect;
@@ -783,7 +784,7 @@ function Live() {
           Click anywhere to hear Jarvis
         </button>
       )}
-      {!open && askAddress && <AskAddress name={firstName(me?.display_name)} onAnswer={setPrefs} />}
+      {!open && askAddress && !onLabPage && <AskAddress name={firstName(me?.display_name)} onAnswer={setPrefs} />}
       {!open && bubble && (
         <button type="button" className="jl-bubble" aria-live="polite" onClick={() => { setOpen(true); setBubble(""); }}>{bubble}</button>
       )}
@@ -810,7 +811,7 @@ function AskAddress({ name, onAnswer }: { name: string; onAnswer: (p: { address?
   const [value, setValue] = useState(name);
   return (
     <div className="jl-ask" role="dialog" aria-label="How should Jarvis address you?">
-      <p><b>Jarvis here.</b> Before we begin: how should I address you?</p>
+      <p><b>I am Jarvis,</b> your voice assistant in the labs. Before we begin: how should I address you?</p>
       {typing ? (
         <form className="jl-ask-row" onSubmit={(e) => { e.preventDefault(); const v = value.trim(); if (v) onAnswer({ address: v }); }}>
           <input aria-label="Your first name" maxLength={40} value={value} autoFocus placeholder="Your first name" onChange={(e) => setValue(e.target.value)} />

@@ -175,8 +175,8 @@ GUEST_NOTE = """Who you are talking to: a visitor on LabBox's home page, with no
 know nothing about them and cannot see their screen or open anything for them. Be warm and brief: answer what they ask,
 tell them what LabBox is when it helps (hands-on AI labs, each on a real machine in the browser: the Forward Deployed
 Engineer course, AI security, Spring AI, evals, LangChain, RAG and more; you, Jarvis, beside every lab; an AI code
-assistant; API keys from LabBox's own Token Factory), and when it fits, that signing up with Google or GitHub opens
-the labs. Never claim they have progress, labs or history."""
+assistant), and when it fits, that signing up with Google or GitHub opens the first scenes of every course, and Pro the
+rest. Never claim they have progress, labs or history."""
 
 OPENER_TASK = """They have just opened you to talk. You speak first, like a person who is glad to see them: greet them
 (as stated above) and ask how they are or how their day is going, in your own words, varied every time. One or two short
@@ -1464,7 +1464,7 @@ class LiveSession:
         if not lab:
             return "LabBox (no lab open)"
         ch = next((c for c in lab.chapters if c.id == self.page.get("chapter")), None)
-        out = lab.title + (f", chapter {jarvis._chapter_number(lab, ch.id)} \"{ch.title}\"" if ch else "")
+        out = lab.title + (f", chapter {lab.chapter_number(ch.id)} \"{ch.title}\"" if ch else "")
         step = self.page.get("step")
         return out + (f", step {step + 1}" if isinstance(step, int) else "")
 

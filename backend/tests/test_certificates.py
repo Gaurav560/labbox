@@ -172,3 +172,33 @@ def test_the_qr_holds_the_public_address(monkeypatch):
         monkeypatch.setenv("PUBLIC_URL", "")
         get_settings.cache_clear()
     assert certificates.public_base("http://localhost:8000") == "http://localhost:8000"
+
+
+def test_one_date_everywhere_the_day_in_india(api):
+    """Finished at 00:47 on 25 December in India: the picture and LinkedIn's card said 24 December, the page the 25th, and
+    /verify called a certificate with another date altered."""
+    from datetime import datetime
+
+    from app.models import Certificate
+
+    assert certificates.issued_day(datetime(2026, 12, 24, 18, 29)) == "24 December 2026"  # 23:59 in India
+    assert certificates.issued_day(datetime(2026, 12, 24, 18, 30)) == "25 December 2026"  # midnight in India
+    assert certificates.issued_day(datetime(2026, 12, 31, 20, 0)) == "1 January 2027"  # the stamp's year too
+    h, uid = signup(api, "cert")
+    pass_tasks(uid, LAB, needed(LAB))
+    cid = api.post(f"/api/labs/{LAB}/certificate", json={"name": "Asha Verma"}, headers=h).json()["id"]
+    with Session(engine) as s:
+        cert = s.get(Certificate, cid)
+        cert.issued_at = datetime(2026, 12, 24, 19, 17)
+        s.add(cert)
+        s.commit()
+        s.refresh(cert)
+        assert "on real machines, 25 December 2026." in certificates.share_page(cert, "https://labbox.example.org")
+        drawn: list[str] = []
+        real = certificates._render
+        certificates._render = lambda *a: drawn.append(a[6]) or b""  # what the picture is told to write
+        try:
+            certificates.image(cert, "https://labbox.example.org")
+        finally:
+            certificates._render = real
+        assert drawn == ["25 December 2026"]

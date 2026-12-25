@@ -1,4 +1,5 @@
 import type { Task } from "../api";
+import CodeText from "./CodeText";
 
 const RUNGS = ["Nudge", "Direction", "Almost there"];
 
@@ -19,7 +20,7 @@ export default function HintLadder({ task, hints, busy, onReveal }: Props) {
           {hints.map((h, i) => (
             <li key={i}>
               <span className="hint-rung">{RUNGS[i] ?? `Hint ${i + 1}`}</span>
-              {h}
+              <CodeText text={h} />
             </li>
           ))}
         </ol>

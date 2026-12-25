@@ -79,7 +79,7 @@ export const FAQS: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Is it free?",
-    a: <p>Yes, while we are in early access every lab is free. If that changes, we will say so clearly before you are asked to pay for anything.</p>,
+    a: <p>The beginning of every course is free; the rest is in Pro. The <Link to="/pricing">pricing page</Link> says exactly what is free, what Pro includes and what it costs.</p>,
   },
   {
     q: "What do I need to know before I start?",
@@ -128,8 +128,9 @@ export function FaqPage() {
 }
 
 /*
- * Pricing (owner, 27 November: "plans, no prices yet"; UI only). Free is what every account has today; Pro and Teams
- * are planned, so they carry no price and no buy button. Every line on Free must stay true of the app as it is.
+ * Pricing (owner, 27 November: "plans, no prices yet"). Free is what every account has; Pro has its prices and a buy
+ * button since 9 December; Teams is planned. Every line on Free and Pro must stay true of the app as it is
+ * (backend/tests/test_site_words.py compares the lines with the code and the labs).
  */
 type Plan = { id: string; name: string; price: string; note: string; lines: string[]; cta: ReactNode; soon?: boolean; off?: boolean };
 
@@ -139,11 +140,9 @@ export function PricingPage() {
     {
       id: "free", name: "Free", price: "₹0", note: "Every account",
       lines: [
-        "The first five lessons of chapter 1 in every course, with their tasks and checks",
+        "The first five scenes of every course (a scene is one screen of a lesson)",
         "A Linux lab machine in your browser, with an editor and a terminal",
-        "Real models through the LabBox gateway, with a daily allowance",
-        "A certificate with its own link for every lab you finish",
-        "Meet Jarvis: one free 3-minute voice conversation",
+        "Real models through the LabBox gateway in every AI lab, with a daily allowance",
       ],
       cta: user ? <Link className="btn btn-primary" to="/labs">Your labs →</Link> : <Link className="btn btn-primary" to="/login?signup=1">Start free →</Link>,
     },
@@ -151,10 +150,10 @@ export function PricingPage() {
       id: "pro", name: "Pro", price: "₹4,999", note: "6 months, GST included; or ₹7,999 for 12 months",
       lines: [
         "Everything in Free",
-        "Jarvis, your personal voice guide: he knows your labs, your code and where you are stuck, and you talk with him out loud, every day",
-        "Every lab open at once, no 3-lab limit",
-        "A larger daily allowance for the tutor and the model gateway",
-        "Every Premium Read",
+        "Every course in full: all chapters, tasks, checks and the tutor",
+        "Jarvis, your personal voice guide: he knows your labs, your code and where you are stuck, and you talk with him out loud, up to 20 minutes a day",
+        "Custom labs: two a month, built for you in Python or JavaScript",
+        "A certificate with its own link for every lab you finish",
       ],
       cta: <a className="btn btn-primary" href="#get-pro">Get Pro →</a>,
     },
@@ -170,7 +169,7 @@ export function PricingPage() {
     },
   ];
   return (
-    <InfoLayout wide title="Pricing" intro={<p>The first five lessons of chapter 1 in every course are free. Pro opens everything. Prices include GST.</p>}>
+    <InfoLayout wide title="Pricing" intro={<p>The first five scenes of every course are free. Pro opens everything. Prices include GST.</p>}>
       <div className="pricing">
         {plans.map((p) => (
           <section key={p.id} className={`plan ${p.soon ? "is-soon" : "is-now"} ${p.off ? "is-off" : ""}`} aria-labelledby={`plan-${p.id}`}>
@@ -212,8 +211,8 @@ export function ComingSoonPage() {
 }
 
 const PRICING_FAQS: { q: string; a: ReactNode }[] = [
-  { q: "Is LabBox free?", a: <p>The first five lessons of chapter 1 in every course are free, with their tasks and checks, so you can try any course. Everything else is in Pro.</p> },
-  { q: "What happens when my Pro ends?", a: <p>Your labs, tasks, streak and certificates stay with your account. Chapters past the free lessons lock again until you buy Pro again; nothing renews or charges by itself.</p> },
+  { q: "Is LabBox free?", a: <p>The first five scenes of every course are free, so you can see how it teaches. A scene is one screen of a lesson. Everything else is in Pro.</p> },
+  { q: "What happens when my Pro ends?", a: <p>Your labs, tasks, streak and certificates stay with your account. Everything past the free scenes locks again until you buy Pro again; nothing renews or charges by itself.</p> },
   { q: "How much does Pro cost?", a: <p>₹4,999 for 6 months or ₹7,999 for 12 months, GST included. You pay once through Razorpay (UPI, cards, net banking); nothing renews by itself, and buying again adds the months to what you have left.</p> },
   { q: "Can I get a refund?", a: <p>Yes, within 7 days of the purchase date: 93% of what you paid comes back in 5 to 7 working days. See the <Link to="/refund-policy">refund and cancellation policy</Link>.</p> },
   { q: "Do I get a GST invoice?", a: <p>Yes. Every purchase has a tax invoice from {SITE.company} (GSTIN 27AAHCT3749F1Z4) under Purchases in your profile menu; add your GSTIN at checkout to claim input tax credit.</p> },
@@ -231,7 +230,7 @@ export function RefundPage() {
         <li>A refund returns 93% of the amount you paid; a 7% refund charge covers payment and processing costs, the same as on Telusko's other courses.</li>
         <li>Refunds reach your bank account, card or UPI in 5 to 7 working days after we approve them.</li>
         <li>After 7 days from the purchase date, Pro cannot be refunded.</li>
-        <li>When a refund is made, the Pro months it paid for end, and chapters past the free lessons lock again. Your progress, XP and certificates stay with your account.</li>
+        <li>When a refund is made, the Pro months it paid for end, and everything past the free scenes locks again. Your progress, XP and certificates stay with your account.</li>
       </ul>
       <h2>Cancellation</h2>
       <ul>
@@ -251,13 +250,12 @@ export function PrivacyPage() {
 
       <h2>What we collect</h2>
       <ul>
-        <li><strong>Your account:</strong> your username and your password. Passwords are stored only as a one-way hash (bcrypt); we never see or store the password itself.</li>
+        <li><strong>Your account:</strong> you sign in with Google or GitHub; there is no LabBox password. From them we receive your name, your email address (only if they have verified it) and an account number, and from GitHub your user name there; nothing else. We use the email to keep your account recoverable and never post anything anywhere on your behalf.</li>
         <li><strong>Your learning activity:</strong> which steps and tasks you have done, your check results, your answers to questions, XP, streaks, levels, the goal you pick at sign up and your time zone (so a streak day matches your day).</li>
-        <li><strong>If you sign in with Google or GitHub:</strong> we receive your name, your email address (only if they have verified it) and an account number, nothing else. We use the email to keep your account recoverable and never post anything anywhere on your behalf.</li>
         <li><strong>Your certificates:</strong> when you claim a certificate for a lab you finished, the full name you type, the lab, the date and your task count appear on a public page that anyone with its link can open (that is what makes it shareable on LinkedIn or X). You can hide any certificate on its page at any time.</li>
         <li><strong>Your lab files:</strong> the files in your lab workspace and the output of what you run in your lab machine.</li>
         <li><strong>Technical data:</strong> our servers keep standard logs of requests, which include your IP address, the time and the page or action requested. We use them to keep the service running and secure.</li>
-        <li><strong>Your browser:</strong> we keep you signed in with a secure cookie that scripts on the page cannot read, and small preferences (theme, panel sizes) in your browser's local storage. The Preview tab and VS Code use one more cookie that only works for your own lab machine.</li>
+        <li><strong>Your browser:</strong> we keep you signed in with a secure cookie that scripts on the page cannot read, and small preferences (theme, panel sizes) and text you typed that is not saved yet in your browser's local storage. The Preview tab and VS Code use one more cookie that only works for your own lab machine.</li>
         <li><strong>Leaderboards and quiz battles:</strong> your XP, places and solves are ranked on the leaderboards; your name appears there only if you switch "Show my name" on, otherwise you are shown as "A learner". In a quiz battle, the other players see the name you choose for it and your score.</li>
       </ul>
 
@@ -275,7 +273,7 @@ export function PrivacyPage() {
       <p>To run your labs, check your work, save your progress, show your XP and streaks, keep the service secure, and fix problems.</p>
 
       <h2>How we protect it</h2>
-      <p>Each lab runs in its own isolated container with limits on memory and processes, and without open internet access: a lab reaches only the package registry it needs (such as PyPI or npm) and our AI gateway. Passwords are hashed. Access to our servers is restricted.</p>
+      <p>Each lab runs in its own isolated container with limits on memory and processes, and without open internet access: a lab reaches only the package registry it needs (such as PyPI or npm) and our AI gateway. We never see your Google or GitHub password. Access to our servers is restricted.</p>
 
       <h2>How long we keep it</h2>
       <p>We keep your account, progress and lab files for as long as your account exists. Lab machines are stopped when you are away; your files are kept so you can carry on. Server logs are kept only as long as we need them to run and secure the service.</p>
@@ -302,7 +300,7 @@ export function TermsPage() {
 
       <h2>Your account</h2>
       <ul>
-        <li>Keep your password to yourself. You are responsible for what happens under your account.</li>
+        <li>Let nobody else use the Google or GitHub account you sign in with. You are responsible for what happens under your LabBox account.</li>
         <li>One account per person, please.</li>
       </ul>
 

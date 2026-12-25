@@ -11,7 +11,7 @@ import json
 import time
 from pathlib import Path
 
-from .. import billing, containers, ide, limits, progress, services, shared, slots
+from .. import billing, challenges, containers, ide, limits, progress, services, shared, slots
 from ..focus import chapter_focus, step_file, task_focus
 from ..auth import get_current_user
 from ..checker import task_states
@@ -49,6 +49,7 @@ class LabSummary(LabInfo):
     chapter_count: int
     progress: Progress
     access: slots.Access = "open"  # locked: only the course page opens (app/slots.py)
+    listed: bool = True  # false: an old short lab this learner worked in; the dashboard shows it but does not count it
 
 
 class TaskOut(BaseModel):
@@ -86,6 +87,7 @@ def chapter_topics(lab, chapter_id: str) -> list[TopicOut]:
 
 class ChapterOut(BaseModel):
     id: str
+    number: int  # what every page calls it (labs.chapter_number): a course that opens with a chapter 0 counts from 0
     title: str
     tasks: list[TaskOut]
     minutes: int | None = None
@@ -159,8 +161,8 @@ def list_labs(user: User = Depends(get_current_user), session: Session = Depends
     out = []
     for lab in all_labs():
         states = task_states(session, user.id, lab)
-        if not lab.listed and not any(states.values()):
-            continue  # an unlisted lab stays only for learners who already passed a task in it
+        if not lab.listed and (lab.id == challenges.LAB or not any(states.values())):
+            continue  # an unlisted lab stays only for learners who already passed a task in it; challenges have their own page
         out.append(
             LabSummary(
                 **_info(lab),
@@ -171,6 +173,7 @@ def list_labs(user: User = Depends(get_current_user), session: Session = Depends
                 chapter_count=len(lab.chapters),
                 progress=Progress(passed_tasks=sum(states.values()), total_tasks=lab.task_count),
                 access=access.get(lab.id, "open"),
+                listed=lab.listed,
             )
         )
     return out
@@ -208,6 +211,7 @@ def lab_detail(lab_id: str, user: User = Depends(get_current_user), session: Ses
         chapters=[
             ChapterOut(
                 id=c.id,
+                number=lab.chapter_number(c.id),
                 title=c.title,
                 minutes=c.minutes,
                 part=c.part,
@@ -499,6 +503,7 @@ def public_course(lab_id: str) -> LabDetail:
         chapters=[
             ChapterOut(
                 id=c.id,
+                number=lab.chapter_number(c.id),
                 title=c.title,
                 minutes=c.minutes,
                 part=c.part,

@@ -76,7 +76,7 @@ def _chapter(lab_id: str, chapter_id: str | None) -> str:
     if not lab or not chapter_id:
         return chapter_id or ""
     ch = next((c for c in lab.chapters if c.id == chapter_id), None)
-    return f"chapter {jarvis._chapter_number(lab, chapter_id)} \"{ch.title}\"" if ch else chapter_id
+    return f"chapter {lab.chapter_number(chapter_id)} \"{ch.title}\"" if ch else chapter_id
 
 
 def _task_titles(lab_id: str) -> dict[str, str]:
@@ -292,7 +292,7 @@ def lab_history(session: Session, user: User, zone: ZoneInfo, lab: str | None = 
         else:
             continue  # not opened: left out, the lab's chapter list is in get_progress
         mins = _minutes(moments.get(ch.id, []))
-        lines.append(f"\nChapter {jarvis._chapter_number(cfg, ch.id)} \"{ch.title}\": {state}" + (f", about {_duration(mins)}" if mins > 1 else ""))
+        lines.append(f"\nChapter {cfg.chapter_number(ch.id)} \"{ch.title}\": {state}" + (f", about {_duration(mins)}" if mins > 1 else ""))
         for t in ch.tasks:
             tp = tasks.get(t.id)
             n_fail, last = fails.get(t.id, [0, ""])

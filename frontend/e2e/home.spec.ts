@@ -103,7 +103,11 @@ test("FAQ, privacy policy and terms are public and linked from the home page", a
   await page.locator("#faq").getByRole("link", { name: "All questions →" }).click(); // from the FAQ section above the footer
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("FAQs");
   await page.getByText("Is it free?").click();
-  await expect(page.getByText("every lab is free")).toBeVisible();
+  // One answer in one place: the FAQ names no price of its own and links to the pricing page (25 December).
+  const free = page.locator("details.faq", { hasText: "Is it free?" });
+  await expect(free).toContainText("The beginning of every course is free");
+  await expect(free.getByRole("link", { name: "pricing page" })).toHaveAttribute("href", "/pricing");
+  await expect(free).not.toContainText("₹");
   await page.locator(".info-footer").getByRole("link", { name: "Privacy policy" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
   await expect(page).toHaveTitle("Privacy policy · LabBox by Telusko");
@@ -122,7 +126,7 @@ test("the AI courses' intro pages open for visitors; other courses ask them to l
   await page.goto("/courses/langchain");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("LangChain");
   await expect(page.getByRole("heading", { name: "Skill map" })).toBeVisible();
-  await expect(page.locator(".course-syllabus")).toContainText("Sign up free to open its lessons");
+  await expect(page.locator(".course-syllabus")).toContainText("Sign up free to open its first five scenes");
   await expect(page.locator(".course-go")).toHaveAttribute("href", "/login?signup=1&next=%2Fcourses%2Flangchain");
   await expect(page.locator(".course-syllabus a[href^='/labs/']")).toHaveCount(0); // no way into the lessons
   await expect(page.locator(".course-progress")).toHaveCount(0);
@@ -146,6 +150,9 @@ test("pricing: Free, Pro with its prices and a buy section, Teams soon; linked f
   await expect(buy.nth(1)).toContainText("₹7,999");
   await expect(page.locator("#get-pro").getByRole("link", { name: "Log in to get Pro" }).first()).toHaveAttribute("href", /\/login\?next=/);
   await expect(page.locator(".info-footer").getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
+  // What is free, in the words of what a learner really gets (the lines themselves: backend/tests/test_site_words.py).
+  await expect(page.locator(".info-intro")).toContainText("The first five scenes of every course are free");
+  await expect(page.locator("#get-pro").getByRole("link", { name: "What Pro includes" })).toHaveCount(0); // it led to this very page
 });
 
 test("coming soon is hidden for now: no section, no links, and its page goes home", async ({ page }) => {

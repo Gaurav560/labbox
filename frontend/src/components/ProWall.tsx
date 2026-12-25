@@ -1,4 +1,4 @@
-/* The Pro card (owner, 9 December): where the free lessons end, and on a chapter that needs Pro. Two plans with GST
+/* The Pro card (owner, 9 December): where the free scenes end, and on a chapter that needs Pro. Two plans with GST
    included, one button each; a visitor is sent to log in first. Same file on both designs. */
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -57,7 +57,7 @@ export default function ProWall({ title, children, onUnlocked }: { title?: strin
   const next = encodeURIComponent(where.pathname + where.search);
   return (
     <section className="prowall" aria-label="LabBox Pro">
-      <h3>{title ?? "The free lessons end here"}</h3>
+      <h3>{title ?? "The free scenes end here"}</h3>
       <p className="prowall-lead">{children ?? <>Pro opens every lab: all chapters, tasks, checks and the tutor, on a real machine. One plan, every course.</>}</p>
       {user && (
         <fieldset className="prowall-buyer">
@@ -93,7 +93,7 @@ export default function ProWall({ title, children, onUnlocked }: { title?: strin
         ))}
       </div>
       {error && <p className="error">{error}</p>}
-      <p className="prowall-fine">Paid securely through Razorpay (UPI, cards, net banking). Prices include GST; your invoice is under Purchases. <Link to="/pricing">What Pro includes</Link> · <Link to="/refund-policy">Refunds</Link></p>
+      <p className="prowall-fine">Paid securely through Razorpay (UPI, cards, net banking). Prices include GST; your invoice is under Purchases. {where.pathname !== "/pricing" && <><Link to="/pricing">What Pro includes</Link> · </>}<Link to="/refund-policy">Refunds</Link></p>
     </section>
   );
 }

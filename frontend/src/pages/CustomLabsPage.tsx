@@ -67,6 +67,8 @@ export default function CustomLabsPage() {
     return (
       <InfoLayout title="Custom labs">
         <p>Tell LabBox what you want to learn, answer a few questions, and it builds a lab just for you: lessons, tasks and real checks on your own machine.</p>
+        {/* The limits stand before the prices, not after the purchase. */}
+        <p>A custom lab is in {Object.values(mine.languages).join(" or ")}. Pro includes {mine.monthly} of them a month.</p>
         <ProWall title="Custom labs are part of Pro" />
       </InfoLayout>
     );

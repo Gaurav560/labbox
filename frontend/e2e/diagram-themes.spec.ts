@@ -41,6 +41,8 @@ async function appearance(figure: Locator) {
   });
 }
 
+test.use({ hasTouch: true }); // so that the narrow window below is a phone, and not a laptop at 200% zoom
+
 test("technical diagrams keep their geometry and readable arrows when the lesson theme changes", async ({ page, request }) => {
   const errors: string[] = [];
 
@@ -73,7 +75,7 @@ test("technical diagrams keep their geometry and readable arrows when the lesson
     for (const width of [1500, 390]) {
       await page.setViewportSize({ width, height: 800 });
       // Let the layout settle first: under 760 px the page switches to the phone reading mode (no editor).
-      await expect(page.locator(".work-area")).toHaveCount(width < 760 ? 0 : 1);
+      await expect(page.locator(".work-area:visible")).toHaveCount(width < 760 ? 0 : 1);
       await expect(figure).toBeVisible();
       const before = await appearance(figure);
       const root = page.locator("html");

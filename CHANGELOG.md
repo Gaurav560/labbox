@@ -52,6 +52,18 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   become today's, the machine is rebuilt from the new image with their own files, a database of an older Postgres starts
   anew (the old files are kept for two weeks). What a learner changed is never replaced. A release fetches new database
   images before it goes live.
+- **What a learner types in the Lite editor is never lost** (25 December; an independent review of the pages' code proved five ways to
+  lose it, most of them also on the live site): a save that fails is tried again until it works; text that could not be saved waits in the
+  browser and comes back with the file, also after a reload, a closed tab or an expired login; the last word before a reload is saved. When a
+  command or another window changed the file meanwhile, a line above the text asks which one to keep, and nothing is thrown away before the
+  learner has chosen (the question was a browser window before, and Chrome answers those by itself when another tab is in front).
+  `frontend/src/drafts.ts`, `e2e/unsaved-text.spec.ts`.
+- **VS Code comes back with the machine.** After Stop and Start, and after Reset lab, it went on taking text and saved none of it. It is started
+  and loaded again now, also when its pass has run out after two hours; one lost request no longer opens the other editor without a word.
+- **The lab page:** Check never judges an old file when the last change could not be saved. The results of a Check make room for the terminal and
+  the output that the page points to. Programs in the terminal go on when the learner looks something up in Read mode. The address names the
+  chapter and the scene, so a reload stays there. A hint is scrolled into view (its button seemed dead, and it costs XP). The last scene leads to
+  the next chapter. In Read mode the big button is Continue until the scene of the task. `e2e/lab-page-details.spec.ts`.
 - **An independent review of the server code, before the release** (25 December), found three faults that would have hit learners who
   come back after it, and seven smaller ones. All are repaired, each with a test, and the reviewer's own proofs pass now:
   - One starter file closed with `chmod` (the Linux course teaches it) stopped the whole lab with a server error, at every visit, Reset lab included.
@@ -126,7 +138,33 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   asks again by itself every few seconds. A chapter that somebody only skips past no longer prepares itself: ten skipped chapters of
   Postgres made the eleventh wait for up to 40 seconds.
 - A new browser test plays an **impatient learner** in every lab: random quick clicks through chapters, scenes, modes, Check, hints,
-  questions, terminals, reloads, Stop and Reset (`npm run test:labs -- impatient.spec.ts`; the clicks come from a seed).
+  questions, terminals, reloads, Stop and Reset (`npm run test:labs -- impatient.spec.ts`; the clicks come from a seed). He types
+  words into the open file as well (25 December), and every word must be in exactly one file on the machine at the end. That found two
+  faults of the Lite editor: a grey AI suggestion stayed on its line while a shorter file came into the editor (an error in the page), and the
+  next chapter's file could open in the middle of a word, so that its second half landed in line 1 of that file. While somebody types, a file
+  that the page itself wants only gets its tab now.
+- **Quiz battles ask only questions that make sense without their lesson** (25 December). Somebody who had not read the lessons solved all
+  1,580 questions: not one answer key was wrong, 192 questions need their lesson and stay out of battles (`labs/.quiz-not-alone.json`;
+  `tools/authoring/quiz_alone.py` prints the new ones that nobody has judged yet), and 22 were reworded, most of them because a second option
+  could be defended. A question may have 60 words with its options, and there are 20 seconds to answer and 8 to read the explanation (15 and 5
+  before; the usual question has 43 words).
+- The tutor reads only files inside the learner's own folder, the rule that the rest of the server had already.
+- **A program that asked the AI model again after exactly five seconds could stop with "Server disconnected without sending a response"** (also on
+  the live site until the next release): the gateway closed an idle connection after 5 seconds, just when many clients still use it. Of 20
+  questions sent 5.05 seconds after the one before, as when somebody reads an answer and types "y", 8 ended that way; none of 200 now
+  (`llm_gateway.KEEP_OPEN_SECONDS`). The same between Caddy and the backend (a save or a Check could end with 502 in that moment; `release.sh`
+  sets `UVICORN_TIMEOUT_KEEP_ALIVE`), and between the Preview tab and a learner's own app.
+- **The other pages** (25 December): somebody walked through the whole website as a visitor and as a learner on a phone, a laptop and with the
+  keyboard only (44 findings), and somebody else read the pages' code (31). All are repaired in both designs, among them: the quiz's invitation link
+  let nobody in, and a battle ended for whoever lost the connection for five seconds; Jarvis's button lay on Continue on a phone; the website
+  promised an API key that does not exist yet, and named three different free parts (it is the first five scenes of every course); chapters had
+  another number in the menu than in the text; a wrong address says so now, also for a course or a lab that does not exist; the keyboard
+  reaches every file, and gets out of the editor and the terminal (Ctrl+M); a laptop at 200% zoom keeps its editor; a half-written question to
+  the tutor and the answers of a design review survive a Check, another scene and a reload; a server that restarts no longer sends a signed-in
+  learner to the login page. New tests: `site-details`, `keyboard`, `tutor`, `preview-pass`.
+- **A second independent reader went through all page changes of the day** and found 15 more (5 medium, none serious), each repaired with a test
+  (`e2e/lab-page-review.spec.ts`): a free learner's main button led past the end of the free part into a second paywall; Check in VS Code
+  was refused because of a question that only the Lite editor shows; Jarvis opened a course for the first time at the chapter of the course before.
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
 - Listing machines no longer fails when another learner's machine is removed at that moment.
 - A chapter whose setup takes minutes (Kubernetes) says so instead of "a few seconds".

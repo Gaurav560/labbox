@@ -176,18 +176,18 @@ def pro_error(message: str = "This part of the course is in LabBox Pro.") -> HTT
 def require_chapter(user: User, lab: LabConfig, chapter_id: str) -> str:
     access = chapter_access(user, lab, chapter_id)
     if access == "locked":
-        raise pro_error("Chapter 1's first lessons are free. The rest of this course is in LabBox Pro.")
+        raise pro_error("The first scenes of this course are free. The rest is in LabBox Pro.")
     return access
 
 
 def require_task(user: User, lab: LabConfig, chapter_id: str, task_id: str) -> None:
     if require_chapter(user, lab, chapter_id) == "preview" and task_id not in free_tasks(lab, chapter_id):
-        raise pro_error("This task comes after the free lessons. It is in LabBox Pro.")
+        raise pro_error("This task comes after the free scenes. It is in LabBox Pro.")
 
 
 def require_step(user: User, lab: LabConfig, chapter_id: str, step: int) -> None:
     if require_chapter(user, lab, chapter_id) == "preview" and step >= free_steps():
-        raise pro_error("The free lessons end here. The rest of this course is in LabBox Pro.")
+        raise pro_error("The free scenes end here. The rest of this course is in LabBox Pro.")
 
 
 # ---------- orders, verification and granting

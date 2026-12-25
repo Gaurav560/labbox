@@ -229,12 +229,6 @@ def _safe_lab(lab_id: str | None) -> LabConfig | None:
         return None
 
 
-def _chapter_number(lab: LabConfig, chapter_id: str) -> int:
-    ids = [c.id for c in lab.chapters]
-    first = 0 if lab.chapters and (lab.chapters[0].folder or lab.chapters[0].id).startswith("00") else 1
-    return ids.index(chapter_id) + first if chapter_id in ids else 0
-
-
 def goal_title(goal_id: str | None) -> str | None:
     """The onboarding goal's title ("Get a backend job"), from its id ("backend-job")."""
     if not goal_id:
@@ -322,7 +316,7 @@ def learner_context(session: Session, user: User, lab_id: str | None, chapter_id
         last = next(cp for cp in chapters if cp.lab_id == lid)
         ch = next((c for c in lab.chapters if c.id == last.chapter_id), None)
         labs_lines.append(f"- {lab.title}: {by_lab.get(lid, 0)} of {lab.task_count} tasks passed; last opened chapter "
-                          f"{_chapter_number(lab, last.chapter_id)} \"{ch.title if ch else last.chapter_id}\" on {last.updated_at:%d %b}")
+                          f"{lab.chapter_number(last.chapter_id)} \"{ch.title if ch else last.chapter_id}\" on {last.updated_at:%d %b}")
     lines.append("Labs they have started:\n" + ("\n".join(labs_lines) if labs_lines else "- none yet: they are new here."))
 
     certs = session.exec(select(Certificate).where(Certificate.user_id == user.id)).all()
@@ -345,7 +339,7 @@ def learner_context(session: Session, user: User, lab_id: str | None, chapter_id
         ch = next((c for c in lab.chapters if c.id == chapter_id), None)
         if ch:
             steps = lab.chapter_steps(ch.id)
-            here.append(f"Chapter {_chapter_number(lab, ch.id)}: \"{ch.title}\" ({len(steps)} steps).")
+            here.append(f"Chapter {lab.chapter_number(ch.id)}: \"{ch.title}\" ({len(steps)} steps).")
             if step is not None and 0 <= step < len(steps):
                 st = steps[step]
                 here.append(f"They are on step {step + 1}: a {st.type} step titled \"{st.title or ''}\".")
@@ -404,7 +398,7 @@ def run_tool(session: Session, user: User, js: JarvisSession, name: str, step: i
     """Read-only answers for Jarvis's tools. Nothing here returns the reference solution."""
     lab, steps, st = _current(session, js, step)
     if name == "get_progress":
-        others = ", ".join(f"{lab_.title} ({len(lab_.chapters)} chapters)" for lab_ in all_labs())
+        others = ", ".join(f"{lab_.title} ({len(lab_.chapters)} chapters)" for lab_ in all_labs() if lab_.listed)
         return learner_context(session, user, js.lab_id, js.chapter_id, step).split("Right now")[0] + f"\nLabs on LabBox: {others}."
     if not lab or not js.chapter_id:
         return "They are not inside a lab right now, so there is no lesson, task or code to look at."
@@ -509,6 +503,14 @@ class Welcome(BaseModel):
     detail: str = ""  # for Jarvis, when they tap Talk: why the conversation started
 
 
+def last_course_place(session: Session, user_id: int) -> ChapterProgress | None:
+    """The chapter they were last in, in a course the site lists. A day's challenge or an old short lab is never where
+    they left off, as on the dashboard's Continue card (engagement_routes.my_next)."""
+    unlisted = [lab.id for lab in all_labs() if not lab.listed]
+    return session.exec(select(ChapterProgress).where(ChapterProgress.user_id == user_id, col(ChapterProgress.lab_id).not_in(unlisted))
+                        .order_by(col(ChapterProgress.updated_at).desc()).limit(1)).first()
+
+
 def welcome(session: Session, user: User, now: datetime | None = None, force: bool = False) -> Welcome:
     """A new learner (no lab opened yet) or one back after AWAY_TO_WELCOME. The dashboard asks once per browser
     session. Text for everyone; the voice greeting is one tap away for Pro and trial learners."""
@@ -517,7 +519,7 @@ def welcome(session: Session, user: User, now: datetime | None = None, force: bo
         return Welcome(show=False)
     profile = engagement.get_profile(session, user.id)
     first = first_name(profile)
-    last = session.exec(select(ChapterProgress).where(ChapterProgress.user_id == user.id).order_by(col(ChapterProgress.updated_at).desc()).limit(1)).first()
+    last = last_course_place(session, user.id)
     if last is None:
         return Welcome(show=True, kind="new", line=f"Welcome to LabBox{', ' + first if first else ''}. Shall I help you choose your first lab?",
                        detail=("WELCOME: they are new to LabBox and have not opened a lab yet. Welcome them by name, briefly, in one "
@@ -529,7 +531,7 @@ def welcome(session: Session, user: User, now: datetime | None = None, force: bo
     if not lab:
         return Welcome(show=False)
     ch = next((c for c in lab.chapters if c.id == last.chapter_id), None)
-    num = _chapter_number(lab, last.chapter_id)
+    num = lab.chapter_number(last.chapter_id)
     days = (now - last.updated_at).days
     when = "today" if days == 0 else "yesterday" if days == 1 else f"{days} days ago"
     where = f"Chapter {num}, \"{ch.title}\"" if ch else "your last chapter"
@@ -578,7 +580,7 @@ def cheer(session: Session, user: User, lab_id: str | None, chapter_id: str | No
     chapter = next(c for c in lab.chapters if c.id == chapter_id)
     cp = session.get(ChapterProgress, (user.id, lab.id, chapter_id))
     if cp and cp.completed_at and now - cp.completed_at < (window or CHEER_WINDOW):
-        num = _chapter_number(lab, chapter_id)
+        num = lab.chapter_number(chapter_id)
         i = [c.id for c in lab.chapters].index(chapter_id)
         nxt = lab.chapters[i + 1] if i + 1 < len(lab.chapters) else None
         line = f"Chapter {num} done{', ' + first if first else ''}: every task in \"{chapter.title}\" passes."

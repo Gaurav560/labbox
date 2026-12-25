@@ -238,8 +238,8 @@ standard; the slow checkout and the three short labs folded into bigger courses 
   site-wide, so tests lift them in a fixture and put the site's settings back. A real check costs about a cent per
   half minute; keep them short and few. Browser tests can talk to him with Chrome's fake microphone and a text item
   sent on the data channel.
-- Phones (under 760 px) get a reading mode that starts no machine (`usePhone`); browser tests that
-  resize to phone width will find no editor area.
+- Phones (under 760 px and with touch) get a reading mode that starts no machine (`usePhone`); browser tests of it need
+  `hasTouch: true`. A narrow window without touch (a laptop at 200% zoom) keeps the editor, in one column.
 - **The live site runs on this laptop** (owner, 27 November; `deploy/laptop/README.md`): `/srv/labbox/prod`, backend
   :8100, Caddy :8180, Cloudflare Tunnel to `labbox.gauravships.systems`, database `labbox_prod`, Redis db 2,
   `INSTANCE=prod` (machines `lab-prod-u...`). Never point tests, browser tests or `test-accounts cleanup` at it, never

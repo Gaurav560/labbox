@@ -120,7 +120,7 @@ test("the editor follows a file that a command changes, and never replaces a new
   await expect(lines).toContainText("# from the terminal", { timeout: 15_000 });
   await expect(page.locator(".tab.active")).not.toHaveClass(/dirty/);
 
-  // Typed here while a command changed the file, before the page could see it: the page asks first.
+  // Typed here while a command changed the file, before the page could see it: the page asks, and touches neither text.
   await page.route(/\/api\/labs\/python-basics\/files$/, (route) => route.abort());
   const onDisk = async () => (await (await page.request.get(`/api/labs/python-basics/files/content?path=${path}`, { headers })).json()).content as string;
   const byCommand = (content: string) => page.request.put("/api/labs/python-basics/files/content", { headers, data: { path, content } });
@@ -130,14 +130,8 @@ test("the editor follows a file that a command changes, and never replaces a new
     await page.keyboard.type(text);
   };
   await byCommand("# merged by git\n");
-  let asked = page.waitForEvent("dialog");
-  await Promise.all([asked.then((d) => { expect(d.message()).toContain("was changed outside this editor"); return d.dismiss(); }), type("# typed")]);
-  await expect(lines).toContainText("# merged by git");
+  await type("# typed");
+  await expect(page.locator(".editor-note")).toContainText("was changed outside this editor"); // the rest: unsaved-text.spec.ts
+  await expect(lines).toContainText("# typed");
   expect(await onDisk()).toBe("# merged by git\n");
-
-  await byCommand("# merged again\n");
-  asked = page.waitForEvent("dialog");
-  await Promise.all([asked.then((d) => d.accept()), type("# mine")]);
-  await expect.poll(onDisk).toContain("# mine");
-  expect(await onDisk()).not.toContain("merged again");
 });

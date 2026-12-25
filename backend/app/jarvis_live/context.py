@@ -76,13 +76,12 @@ def _last_completed(session: Session, user_id: int) -> str | None:
     if not lab:
         return None
     ch = next((c for c in lab.chapters if c.id == cp.chapter_id), None)
-    return f"{lab.title}, chapter {jarvis._chapter_number(lab, cp.chapter_id)} \"{ch.title if ch else cp.chapter_id}\" on {cp.completed_at:%d %b}"
+    return f"{lab.title}, chapter {lab.chapter_number(cp.chapter_id)} \"{ch.title if ch else cp.chapter_id}\" on {cp.completed_at:%d %b}"
 
 
 def _left_off(session: Session, user_id: int) -> str | None:
     """The chapter they were last in, with its step, when it is not finished: what "where we left off" means."""
-    cp = session.exec(select(ChapterProgress).where(ChapterProgress.user_id == user_id)
-                      .order_by(col(ChapterProgress.updated_at).desc())).first()
+    cp = jarvis.last_course_place(session, user_id)
     if not cp or cp.completed_at:
         return None
     lab = jarvis._safe_lab(cp.lab_id)
@@ -92,7 +91,7 @@ def _left_off(session: Session, user_id: int) -> str | None:
     steps = lab.chapter_steps(ch.id)
     step = steps[cp.current_step] if 0 <= cp.current_step < len(steps) else None
     where = f", step {cp.current_step + 1} of {len(steps)}" + (f" (\"{step.title}\")" if step and step.title else "") if steps else ""
-    return f"{lab.title}, chapter {jarvis._chapter_number(lab, ch.id)} \"{ch.title}\"{where}"
+    return f"{lab.title}, chapter {lab.chapter_number(ch.id)} \"{ch.title}\"{where}"
 
 
 def _last_activity(session: Session, user_id: int) -> datetime | None:
@@ -110,7 +109,7 @@ def _on_screen(lab_id: str | None, chapter_id: str | None, step: int | None) -> 
     ch = next((c for c in lab.chapters if c.id == chapter_id), None)
     out = f"On their screen right now: {lab.title}"
     if ch:
-        out += f", chapter {jarvis._chapter_number(lab, ch.id)} \"{ch.title}\""
+        out += f", chapter {lab.chapter_number(ch.id)} \"{ch.title}\""
         steps = lab.chapter_steps(ch.id)
         if step is not None and 0 <= step < len(steps):
             out += f", step {step + 1} of {len(steps)}" + (f" (\"{steps[step].title}\")" if steps[step].title else "")

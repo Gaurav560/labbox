@@ -11,7 +11,7 @@ import Logo from "../components/Logo";
 import ProfileMenu from "../components/ProfileMenu";
 import { Copyright, SiteLinks } from "../components/SiteFooter";
 
-function clock(seconds: number): string {
+export function clock(seconds: number): string {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
   return h ? `${h} h ${m} min` : `${m}:${String(s).padStart(2, "0")}`;
 }

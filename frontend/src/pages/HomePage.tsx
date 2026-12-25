@@ -222,7 +222,7 @@ export default function HomePage() {
 
         <section className="home-final" aria-labelledby="final-title">
           <h2 id="final-title">Your first win is about three minutes away.</h2>
-          <p>Sign up, pick a goal, and you are writing code on a real machine within a minute.</p>
+          <p>Sign up, pick a lab, and you are writing code on a real machine within a minute.</p>
           {user ? (
             <Link className="h-btn h-btn-black" to="/labs">Continue learning →</Link>
           ) : (

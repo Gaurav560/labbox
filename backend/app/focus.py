@@ -73,8 +73,8 @@ def _places(lab: LabConfig, chapter: Chapter, folder: Path | None) -> tuple[list
     no folder per chapter); and how the chapter is called in a comment."""
     roots = ([folder] if folder else []) + [lab.starter_dir]
     sub = chapter.folder or chapter.id
-    number = next(i for i, c in enumerate(lab.chapters, 1) if c.id == chapter.id)
-    return roots, sub if any((r / sub).is_dir() for r in roots) else "", re.compile(rf"\bchapter\s+{number}\b", re.IGNORECASE)
+    named = re.compile(rf"\bchapter\s+{lab.chapter_number(chapter.id)}\b", re.IGNORECASE)
+    return roots, sub if any((r / sub).is_dir() for r in roots) else "", named
 
 
 def _task_place(roots: list[Path], own: str, task_id: str) -> tuple[str, int] | None:

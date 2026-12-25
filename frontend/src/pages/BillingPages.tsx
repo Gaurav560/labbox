@@ -25,7 +25,7 @@ export function PurchasesPage() {
           <p className="purchases-status">
             {me.pro
               ? <>You are on <strong>Pro</strong>{me.pro_until ? <> until <strong>{day(me.pro_until)}</strong></> : null}.</>
-              : <>You are on the free lessons. <Link to="/pricing#get-pro">Get Pro</Link> to open every course.</>}
+              : <>The first scenes of every course are free for you. <Link to="/pricing#get-pro">Get Pro</Link> to open the rest.</>}
           </p>
           {me.payments.length === 0 ? <p className="muted">No purchases yet.</p> : (
             <table className="purchases">

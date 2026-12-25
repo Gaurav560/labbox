@@ -1,11 +1,13 @@
 # Daily drills: five-minute multiple choice questions. Checked on the server.
 # kind: predict (what does this print), bug (which line is wrong), command (what does this do)
+# Every question names its language: the drill stands alone on the dashboard, and the right answer in Python can be the
+# wrong one in Java (backend/tests/test_engagement.py checks it).
 track: languages
 drills:
   - id: py-list-append
     kind: predict
     question: |
-      What does this print?
+      What does this Python code print?
       ```python
       orders = ["idli", "dosa"]
       orders.append("vada")
@@ -24,14 +26,14 @@ drills:
   - id: py-string-slice
     kind: predict
     question: |
-      What does `"cookiejar"[0:6]` give?
+      In Python, what does `"cookiejar"[0:6]` give?
     options: ['"cookie"', '"cookiej"', '"jar"']
     answer: 0
     explain: "A slice includes the start index and stops just before the end index: characters 0 to 5."
   - id: py-default-none
     kind: bug
     question: |
-      This should print the total bill, but it prints `None`. Which line is the bug?
+      This Python code should print the total bill, but it prints `None`. Which line is the bug?
       ```python
       def total(prices):        # line 1
           s = sum(prices)       # line 2
@@ -45,28 +47,28 @@ drills:
   - id: py-dict-get
     kind: predict
     question: |
-      `stock = {"samosa": 12}`. What does `stock.get("vada", 0)` give?
+      In Python, `stock = {"samosa": 12}`. What does `stock.get("vada", 0)` give?
     options: ["An error", "None", "0"]
     answer: 2
     explain: "`get` returns the default you pass (here `0`) when the key is missing, instead of raising `KeyError`."
   - id: py-range
     kind: predict
     question: |
-      How many numbers does `range(1, 5)` produce?
+      In Python, how many numbers does `range(1, 5)` produce?
     options: ["4", "5", "6"]
     answer: 0
     explain: "`range(1, 5)` is 1, 2, 3, 4. The end value is never included."
   - id: py-is-vs-eq
     kind: predict
     question: |
-      Which comparison is the safe way to check two strings have the same text?
+      In Python, which comparison is the safe way to check that two strings have the same text?
     options: ["a is b", "a == b", "a.equals(b)"]
     answer: 1
     explain: "`==` compares values. `is` checks if both names point to the very same object, which is not what you want for text."
   - id: java-string-eq
     kind: bug
     question: |
-      This sometimes says "different" for two equal names. Which line is the bug?
+      This Java code sometimes says "different" for two equal names. Which line is the bug?
       ```java
       String a = readName();          // line 1
       String b = readName();          // line 2
@@ -86,7 +88,7 @@ drills:
   - id: java-array-length
     kind: predict
     question: |
-      `int[] runs = {4, 6, 1, 0};` What is `runs.length`?
+      In Java, `int[] runs = {4, 6, 1, 0};`. What is `runs.length`?
     options: ["3", "4", "11"]
     answer: 1
     explain: "`length` is the number of items in the array, not their sum."

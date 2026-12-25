@@ -65,12 +65,6 @@ def _screen(course, chapter_id: str, step_index: int) -> dict:
     return {"track": course.track or "", "step_title": st.title, "code": lines}
 
 
-def _id_number(chapter_id: str, fallback: int) -> int:
-    """The number at the start of a chapter id ("11-reading-the-request" is 11)."""
-    head = chapter_id.split("-", 1)[0]
-    return int(head) if head.isdigit() else fallback
-
-
 FIRST_LAB = "forward-deployed-engineer"  # where a new learner with no goal starts
 
 
@@ -92,7 +86,8 @@ def my_next(lab: str | None = None, user: User = Depends(get_current_user), sess
 
     for row in rows:
         course = labs.get(row.lab_id)
-        if lab is None and access.get(row.lab_id) == "locked":
+        # The dashboard's card is for the courses: a day's challenge, or an old short lab, never takes the place of one.
+        if lab is None and (access.get(row.lab_id) == "locked" or (course and not course.listed)):
             continue
         ids = [c.id for c in course.chapters] if course else []
         if row.chapter_id not in ids:
@@ -102,18 +97,14 @@ def my_next(lab: str | None = None, user: User = Depends(get_current_user), sess
             i, step = i + 1, 0  # that chapter is done: the next one
         ch = course.chapters[i]
         total = len(course.chapter_steps(ch.id))
-        # A course with a chapter 0 numbers chapters by their ids (the menu and the folders agree); "of N" is the last.
-        zero = ids[0].startswith("00-")
         return NextOut(kind="continue", lab_id=course.id, lab_title=course.title, chapter_id=ch.id, chapter_title=ch.title,
-                       chapter_number=_id_number(ch.id, i) if zero else i + 1,
-                       chapters=_id_number(ids[-1], len(ids) - 1) if zero else len(ids),
+                       chapter_number=course.chapter_number(ch.id), chapters=course.chapter_number(ids[-1]),  # "of N": the last one's
                        step=min(step, total - 1) + 1, steps=total, **_screen_or_none(course, ch.id, step))
     if lab is not None:
         first = labs[lab]
         ch = first.chapters[0]
         return NextOut(kind="start", lab_id=first.id, lab_title=first.title, chapter_id=ch.id, chapter_title=ch.title,
-                       chapter_number=0 if ch.id.startswith("00-") else 1,
-                       chapters=_id_number(first.chapters[-1].id, len(first.chapters) - 1) if ch.id.startswith("00-") else len(first.chapters),
+                       chapter_number=first.chapter_number(ch.id), chapters=first.chapter_number(first.chapters[-1].id),
                        step=1, steps=len(first.chapter_steps(ch.id)), **_screen_or_none(first, ch.id, 0))
     # A new learner: the first lab of the goal they picked in onboarding, else the flagship AI course (owner, 2 December:
     # LabBox is AI labs first, and the Forward Deployed Engineer course leads everywhere), else the coding basics.
@@ -129,8 +120,7 @@ def my_next(lab: str | None = None, user: User = Depends(get_current_user), sess
         first, goal = unlocked[0], None  # the learner's own pick comes first
     ch = first.chapters[0]
     return NextOut(kind="start", lab_id=first.id, lab_title=first.title, chapter_id=ch.id, chapter_title=ch.title,
-                   chapter_number=0 if ch.id.startswith("00-") else 1,
-                   chapters=_id_number(first.chapters[-1].id, len(first.chapters) - 1) if ch.id.startswith("00-") else len(first.chapters),
+                   chapter_number=first.chapter_number(ch.id), chapters=first.chapter_number(first.chapters[-1].id),
                    step=1, steps=len(first.chapter_steps(ch.id)), **_screen_or_none(first, ch.id, 0),
                    reason=f"Picked for your goal: {goal.title}" if goal else
                    ("One of the labs you unlocked" if access.get(first.id) == "unlocked"
@@ -268,11 +258,8 @@ def _skill_map(session: Session, user_id: int, track: str) -> SkillMap:
             lab_id, chapter_id = ref.split("/", 1)
             lab = labs[lab_id]
             ch = lab.chapter(chapter_id)
-            ids = [c.id for c in lab.chapters]
-            i = ids.index(chapter_id)
-            number = _id_number(chapter_id, i) if ids[0].startswith("00-") else i + 1
             chapters[n.id].append(NodeChapter(lab_id=lab_id, chapter_id=chapter_id, title=ch.title, done=chapter_id in done_by_lab[lab_id],
-                                              lab_title=lab.title, number=number))
+                                              lab_title=lab.title, number=lab.chapter_number(chapter_id)))
     done = {n.id for n in t.nodes if chapters[n.id] and all(c.done for c in chapters[n.id])}
     nodes = []
     for n in t.nodes:

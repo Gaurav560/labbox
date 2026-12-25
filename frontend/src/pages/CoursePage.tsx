@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { api, type LabDetail, type NextStep, type Slots } from "../api";
+import { api, ApiError, type LabDetail, type NextStep, type Slots } from "../api";
 import { useAuth } from "../auth";
 import { inkOn, labTone, mix } from "../brand";
 import CertificateBox from "../components/CertificateBox";
 import LabCover from "../components/LabCover";
 import LockIcon from "../components/LockIcon";
+import Lost, { whyLost } from "../components/Lost";
 import MetroMap, { labLines } from "../components/MetroMap";
 import { LogoMark } from "../components/Logo";
 import { chapterNumber } from "../components/StatusBar";
 import ProfileMenu from "../components/ProfileMenu";
 import ThemeButton from "../components/ThemeButton";
 import { useToast } from "../components/Toasts";
+import { SITE } from "../site";
 import { TRACK_LABEL } from "./LabsPage";
 import { CourseBoardsSection } from "./LeaderboardPage";
+import NotFoundPage from "./NotFoundPage";
 
 /*
  * A lab's own page (owner, 22 November: a lab card opens a page for that lab first, then the lab itself). The
@@ -32,16 +35,30 @@ export default function CoursePage() {
   // Visitors see the AI courses' intro pages too (owner, 27 November); any other course asks them to log in.
   const visitor = !user;
   const [closed, setClosed] = useState(false);
+  const [unknown, setUnknown] = useState(false);  // no course has this address
+  const [lost, setLost] = useState("");  // no answer: says nothing about the course, so it is asked again
   useEffect(() => {
-    if (!reload) setLab(null);
-    if (visitor) {
-      setClosed(false);
-      api.publicCourse(labId).then(setLab).catch(() => setClosed(true));
-      return;
+    let left = false;  // another course was opened: a late answer for this one is not shown there
+    setLab((now) => (now?.id === labId ? now : null));  // asked again: what is on the page stays until the answer
+    setClosed(false);
+    setUnknown(false);
+    const arrived = (l: LabDetail) => { if (!left) { setLab(l); setLost(""); } };
+    const failed = (e: Error) => {
+      if (left) return;
+      const why = whyLost(e);
+      setLost(why ?? "");
+      if (why) return;
+      // A visitor gets a 404 for the courses behind the login too ("Log in to see this course").
+      if (e instanceof ApiError && e.status === 404 && !e.message.startsWith("Log in")) setUnknown(true);
+      else if (visitor) setClosed(true);
+      else toast(e.message);
+    };
+    (visitor ? api.publicCourse(labId) : api.lab(labId)).then(arrived).catch(failed);
+    if (!visitor) {
+      api.next(labId).then((n) => { if (!left) setNext(n); }).catch(() => {});
+      api.slots().then(setSlots).catch(() => {});
     }
-    api.lab(labId).then(setLab).catch((e) => toast(e.message));
-    api.next(labId).then(setNext).catch(() => setNext(null));
-    api.slots().then(setSlots).catch(() => setSlots(null));
+    return () => { left = true; };
   }, [labId, toast, reload, visitor]);
 
   const lines = useMemo(() => {
@@ -50,9 +67,20 @@ export default function CoursePage() {
     return labLines(lab, at >= 0 ? at : undefined);
   }, [lab, next]);
 
+  useEffect(() => {
+    if (lab) document.title = `${lab.title} | ${SITE.full}`; // so that two courses in two tabs can be told apart
+  }, [lab]);
+
   const here_ = `/courses/${labId}`;
   if (visitor && closed) return <Navigate to={`/login?next=${encodeURIComponent(here_)}`} replace />;
-  if (!lab) return <div className="course-page"><Topbar title={labId} username={user?.username ?? ""} /></div>;
+  if (unknown) return <NotFoundPage what="course" />;
+  const lostNote = lost && <Lost what={lab ? "The latest state of this course" : "This course"} why={lost} onAgain={() => setReload((n) => n + 1)} />;
+  if (!lab) return (
+    <div className="course-page">
+      <Topbar title={labId} username={user?.username ?? ""} />
+      {lostNote && <main className="course-main">{lostNote}</main>}
+    </div>
+  );
 
   const done = (c: LabDetail["chapters"][number]) => c.tasks.length > 0 && c.tasks.every((t) => t.passed);
   const doneCount = lab.chapters.filter(done).length;
@@ -70,6 +98,7 @@ export default function CoursePage() {
     <div className="course-page" style={vars}>
       <Topbar title={lab.title} username={user?.username ?? ""} />
       <main className="course-main" aria-label={lab.title}>
+        {lostNote}
         <section className="course-hero">
           <div className="course-cover">
             {lab.cover_url ? <img src={lab.cover_url} alt="" /> : (
@@ -117,6 +146,7 @@ export default function CoursePage() {
           <ul className="course-facts">
             <li><strong>{lab.chapters.length}</strong><span>chapters</span></li>
             <li><strong>{lab.progress.total_tasks}</strong><span>hands-on tasks</span></li>
+            {lab.estimated_minutes && <li><strong>{lab.estimated_minutes < 90 ? `${lab.estimated_minutes} min` : `about ${Math.round(lab.estimated_minutes / 60)} h`}</strong><span>in all</span></li>}
             {lines.length > 1 && <li><strong>{lines.length}</strong><span>parts</span></li>}
             <li><strong>A lab machine in your browser</strong><span>editor, terminal, instant checks</span></li>
           </ul>
@@ -150,7 +180,7 @@ export default function CoursePage() {
         <section className="course-syllabus" aria-label="Chapters">
           <h2>Skill map</h2>
           <p className="muted">{visitor
-            ? "What this course covers, chapter by chapter. Sign up free to open its lessons."
+            ? "What this course covers, chapter by chapter. Sign up free to open its first five scenes."
             : lab.access === "locked"
             ? "What this course covers, chapter by chapter. Unlock the lab to open its lessons."
             : "Every chapter on its line; each subtopic opens its lesson."}</p>

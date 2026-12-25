@@ -3,11 +3,12 @@
    (see certificate.ts). Same file on both designs; only CertArt (the picture beside the text) differs. */
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, ApiError, type Certificate } from "../api";
+import { api, type Certificate } from "../api";
 import { useAuth } from "../auth";
 import { issuedOn } from "../certificate";
 import CertificateSheet from "../components/CertificateSheet";
 import Logo from "../components/Logo";
+import Lost, { whyLost } from "../components/Lost";
 import ShareBar from "../components/ShareBar";
 import ThemeButton from "../components/ThemeButton";
 
@@ -16,14 +17,16 @@ export default function CertificatePage() {
   const { user } = useAuth();
   const [cert, setCert] = useState<Certificate | null>(null);
   const [missing, setMissing] = useState(false);
+  const [lost, setLost] = useState(""); // no answer: says nothing about the certificate
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let live = true;
     api.certificate(id)
-      .then((c) => { if (live) setCert(c); })
-      .catch((e) => { if (live && e instanceof ApiError) setMissing(true); });
+      .then((c) => { if (live) { setCert(c); setMissing(false); setLost(""); } })
+      .catch((e) => { if (live) { const why = whyLost(e); setLost(why ?? ""); setMissing(!why); } });
     return () => { live = false; };
-  }, [id, user?.id]);
+  }, [id, user?.id, tries]);
 
   useEffect(() => {
     if (cert) document.title = `${cert.name}: ${cert.lab_title} | LabBox by Telusko`;
@@ -39,6 +42,7 @@ export default function CertificatePage() {
         </span>
       </header>
       <main className="cert-main">
+        {lost && !cert && <Lost what="This certificate" why={lost} onAgain={() => setTries((n) => n + 1)} />}
         {missing && (
           <section className="cert-missing">
             <h1>This certificate is not available</h1>

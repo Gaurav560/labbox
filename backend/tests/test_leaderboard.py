@@ -133,6 +133,11 @@ def test_the_accuracy_board_ranks_first_try_solves_with_a_minimum(client):
     assert names.index("Gita Careful") < names.index("Hari Quick") and "Indu Few" not in names
     gita = board.rows[names.index("Gita Careful")]
     assert (gita.first_try, gita.solved, gita.accuracy) == (6, 6, 100) and board.min_solved == 5
+    # An empty board says how many tasks it takes, too: the page told learners "Pass a task and you are first" (25 December).
+    for period, least in leaderboard.MIN_SOLVED.items():
+        with Session(engine) as s:
+            empty = leaderboard.accuracy(s, period, now=datetime(2050, 1, 5, 12) if period != "all" else NOW)
+        assert empty.min_solved == least
 
 
 def test_course_boards_most_this_month_and_fastest_to_finish(client):

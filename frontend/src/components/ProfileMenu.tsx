@@ -65,56 +65,58 @@ export default function ProfileMenu({ username }: { username: string }) {
               <p className="profile-today">
                 {todayDone
                   ? "Today counts for your streak already."
-                  : `Earn ${stats.streak_min_xp - stats.today_xp} more XP today to keep your streak.`}
-                {!todayDone && stats.freeze_available ? " One streak freeze left this week." : ""}
+                  : `Earn ${stats.streak_min_xp - stats.today_xp} more XP today to ${stats.streak_current ? "keep your" : "start a"} streak.`}
+                {!todayDone && stats.streak_current > 0 && stats.freeze_available ? " One streak freeze left this week." : ""}
               </p>
             </>
           )}
           <JarvisSwitch />
-          {/* On phones the top bar's links move here (owner, 30 November: the bar was wider than an iPhone) */}
-          <Link className="profile-link profile-phone-only" to="/library" onClick={() => setOpen(false)}>Premium Reads</Link>
-          <Link className="profile-link" to="/leaderboard" onClick={() => setOpen(false)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 21V11M12 21V5M16 21v-7" />
-            </svg>
-            Leaderboard
-          </Link>
-          <Link className="profile-link" to="/quiz" onClick={() => setOpen(false)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
-            </svg>
-            Quiz battles
-          </Link>
-          <Link className="profile-link" to="/challenges" onClick={() => setOpen(false)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM5 4H3v2a4 4 0 0 0 4 4M19 4h2v2a4 4 0 0 1-4 4" />
-            </svg>
-            Challenges
-          </Link>
-          {user?.is_admin && <Link className="profile-link profile-phone-only" to="/admin" onClick={() => setOpen(false)}>Admin</Link>}
-          <Link className="profile-link" to="/certificates" onClick={() => setOpen(false)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" />
-            </svg>
-            My certificates
-          </Link>
-          <Link className="profile-link" to="/custom-labs" onClick={() => setOpen(false)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="4" />
-            </svg>
-            Custom labs
-          </Link>
-          <Link className="profile-link" to="/purchases" onClick={() => setOpen(false)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" />
-            </svg>
-            Purchases and invoices
-          </Link>
+          <nav className="profile-links" aria-label="Your pages">
+            {/* On phones the top bar's links move here (owner, 30 November: the bar was wider than an iPhone) */}
+            <Link className="profile-link profile-phone-only" to="/library" onClick={() => setOpen(false)}>Premium Reads</Link>
+            <Link className="profile-link" to="/leaderboard" onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M8 21V11M12 21V5M16 21v-7" />
+              </svg>
+              Leaderboard
+            </Link>
+            <Link className="profile-link" to="/quiz" onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+              </svg>
+              Quiz battles
+            </Link>
+            <Link className="profile-link" to="/challenges" onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM5 4H3v2a4 4 0 0 0 4 4M19 4h2v2a4 4 0 0 1-4 4" />
+              </svg>
+              Challenges
+            </Link>
+            {user?.is_admin && <Link className="profile-link profile-phone-only" to="/admin" onClick={() => setOpen(false)}>Admin</Link>}
+            <Link className="profile-link" to="/certificates" onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" />
+              </svg>
+              My certificates
+            </Link>
+            <Link className="profile-link" to="/custom-labs" onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="4" />
+              </svg>
+              Custom labs
+            </Link>
+            <Link className="profile-link" to="/purchases" onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" />
+              </svg>
+              Purchases and invoices
+            </Link>
+          </nav>
           <button className="profile-exit" onClick={() => { setOpen(false); void logout(); }}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" />
             </svg>
-            Exit
+            Exit <small>signs you out</small>
           </button>
         </div>
       )}

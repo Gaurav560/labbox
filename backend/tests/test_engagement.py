@@ -1,6 +1,7 @@
 """Engagement: levels, timezone-correct streaks with fixed clocks, the XP ledger, daily drill,
 skill map, onboarding and content validation. No Docker needed."""
 import random
+import re
 import shutil
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -230,6 +231,13 @@ def test_daily_drill(client: TestClient):
     assert again["xp_awarded"] == []
     st = client.get("/api/me/stats", headers=h).json()
     assert st["xp_total"] == 20 and st["streak_current"] == 1  # a drill alone keeps the streak
+
+
+def test_every_drill_names_its_language(client: TestClient):
+    """"Which comparison is the safe way to check two strings?" said no language: a.equals(b), right in Java, was marked
+    wrong, because the drill meant Python (25 December). A drill stands alone on the dashboard, so it says what it means."""
+    silent = [d.id for _, d in get_content().drills if not re.search(r"\b(Python|Java|JavaScript|Go|Rust|SQL|Linux)\b", d.question)]
+    assert silent == []
 
 
 def test_drill_follows_the_goal_track(client: TestClient):

@@ -56,3 +56,19 @@ test("a lab card opens the lab's page; the deck wears the lab's colour", async (
   await expect(page).toHaveURL(/\/labs$/);
   await expect(page.locator(".topbar").getByRole("link", { name: /Skill maps/ })).toHaveCount(0);
 });
+
+test("an address without a course says so, to a learner and to a visitor, with the way to the courses", async ({ page, request }) => {
+  const { token } = await (await request.post("/api/auth/signup", { data: { username: `nocourse${Date.now() % 1_000_000_000}`, password: "secret123" } })).json();
+  await page.goto("/courses/no-such-course"); // a visitor
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This course does not exist");
+  await expect(page.getByRole("link", { name: /^Home page/ })).toHaveAttribute("href", "/");
+  await page.goto("/courses/python-basics"); // a real one that asks to log in first
+  await expect(page).toHaveURL(/\/login\?next=%2Fcourses%2Fpython-basics$/);
+
+  await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
+  await page.goto("/courses/no-such-course");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This course does not exist");
+  await expect(page.getByRole("link", { name: "Home page" })).toHaveAttribute("href", "/?home");
+  await page.getByRole("article").getByRole("link", { name: "Your labs" }).click();
+  await expect(page).toHaveURL(/\/labs$/);
+});

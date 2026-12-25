@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { api, type StepCode } from "../api";
+import { usePhone } from "../usePhone";
 
 /** Read mode has no editor: under a step about a file, the lines it talks about, read-only, from the learner's own
  * files (or the starter), with the step's own lines marked. */
 export default function ReadCode({ labId, chapterId, step }: { labId: string; chapterId: string; step: number }) {
   const [code, setCode] = useState<StepCode | null>(null);
+  const phone = usePhone();  // a phone has no Action mode
   useEffect(() => {
     let live = true;
     setCode(null);
@@ -18,7 +20,7 @@ export default function ReadCode({ labId, chapterId, step }: { labId: string; ch
     <figure className="read-code" aria-label={`${code.path}, lines ${code.first_line} to ${code.first_line + code.lines.length - 1}`}>
       <figcaption className="read-code-head">
         <span className="read-code-path">{code.path}</span>
-        <span className="read-code-note">read only · open Action mode to edit</span>
+        <span className="read-code-note">read only{phone ? "" : " · open Action mode to edit"}</span>
       </figcaption>
       <pre>
         {code.lines.map((text, i) => {

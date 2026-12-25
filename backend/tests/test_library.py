@@ -56,6 +56,8 @@ def test_seed_fills_a_fresh_database_once(tmp_path: Path):
     assert counts == {"book": len(seed["books"]), "paper": len(seed["papers"]), "blog": len(seed["blogs"])}
     with db.connect() as c:
         assert c.execute(text("SELECT COUNT(*) FROM library_item WHERE image = ''")).scalar_one() == 0
+        # The GitHub Blog stood twice in every new database: once from the list, once in the place of a blog it replaced (0011).
+        assert c.execute(text("SELECT title FROM library_item GROUP BY title HAVING COUNT(*) > 1")).all() == []
     init_db(db)  # running the migrations again adds nothing
     with db.connect() as c:
         assert c.execute(text("SELECT COUNT(*) FROM library_item")).scalar_one() == sum(counts.values())

@@ -20,7 +20,7 @@ function RecipeCard() {
     [36, "Lemon rice", "name"],
     [68, "needs: rice, lemon", "inputs"],
     [96, "1. boil 2. add 3. pour", "body"],
-    [124, "gives: a plate of lemon rice", "return"],
+    [124, "gives: lemon rice", "return"],
   ];
   return (
     <Svg label="A recipe card mapped to the parts of a function: name, inputs, body and return value">

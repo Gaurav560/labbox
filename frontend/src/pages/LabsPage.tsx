@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import Jarvis from "../components/Jarvis";
 import { Link } from "react-router-dom";
 import { api, type LabDetail, type LabSummary, type NextStep, type Slots } from "../api";
@@ -11,6 +11,7 @@ import LabCover from "../components/LabCover";
 import ProfileMenu from "../components/ProfileMenu";
 import { LeagueCard, Ticker } from "../components/LeagueCard";
 import Logo from "../components/Logo";
+import Lost, { whyLost } from "../components/Lost";
 import { useToast } from "../components/Toasts";
 import ThemeButton from "../components/ThemeButton";
 import LockIcon from "../components/LockIcon";
@@ -28,22 +29,28 @@ export const TRACK_LABEL: Record<string, string> = {
   interview: "Interview",
 };
 
-// The dashboard shows labs by category, in this order (owner, 23 November). Categories without labs yet
-// show a quiet "coming soon" line; a track missing here still shows, after these.
+// The dashboard shows labs by category, in this order (owner, 23 November); a track missing here still shows, after these. A
+// category in UPCOMING shows a quiet "coming soon" line without labs: "cloud" and "aws" stood there until 25 December, and go
+// back in when a lab of theirs is being written.
 export const CATEGORY_ORDER = ["ai", "languages", "frameworks", "system-design", "databases", "devops", "cloud", "aws", "interview"];
-const UPCOMING = new Set(["cloud", "aws"]);
+const UPCOMING = new Set<string>();
 const LEVEL_ORDER: Record<string, number> = { beginner: 0, intermediate: 1, advanced: 2 };
 
-function byCategory(labs: LabSummary[]): { id: string; labs: LabSummary[] }[] {
+type Listed = LabSummary & { listed?: boolean };
+/** How many of these labs the site offers: an old short lab that only this learner still sees is shown, not counted. */
+const offered = (labs: Listed[]) => labs.filter((l) => l.listed !== false).length;
+
+function byCategory(labs: Listed[]): { id: string; labs: Listed[] }[] {
   const ids = [...CATEGORY_ORDER, ...labs.map((l) => l.track).filter((t) => !CATEGORY_ORDER.includes(t))];
   return [...new Set(ids)]
     .map((id) => ({
       id,
       labs: labs
         .filter((l) => l.track === id)
-        // Full courses first, then the short labs; beginners before advanced; then A to Z.
-        .sort((a, b) => b.chapter_count - a.chapter_count
-          || (LEVEL_ORDER[a.level ?? ""] ?? 9) - (LEVEL_ORDER[b.level ?? ""] ?? 9) || a.title.localeCompare(b.title)),
+        // From the easiest on: beginner courses first, the shorter one first, then A to Z (Docker above Kubernetes, Python
+        // above Rust). Old short labs a learner still has come last.
+        .sort((a, b) => Number(a.listed === false) - Number(b.listed === false)
+          || (LEVEL_ORDER[a.level ?? ""] ?? 9) - (LEVEL_ORDER[b.level ?? ""] ?? 9) || a.chapter_count - b.chapter_count || a.title.localeCompare(b.title)),
     }))
     .filter((g) => g.labs.length > 0 || UPCOMING.has(g.id));
 }
@@ -56,11 +63,19 @@ export default function LabsPage() {
   const [nextLab, setNextLab] = useState<LabDetail | null>(null);   // the lab of the next step (deck keys, rail)
   const [slots, setSlots] = useState<Slots | null>(null);
 
+  const [lost, setLost] = useState("");  // the labs did not arrive: said in their place, and asked again
+  const [tries, setTries] = useState(0);
+  const [arrived, setArrived] = useState(0);  // at which try: after a loss the cards above the labs ask once more too
+
   useEffect(() => {
-    api.labs().then(setLabs).catch((e) => toast(e.message));
+    api.labs().then((l) => { setLabs(l); setLost(""); setArrived(tries); }).catch((e) => {
+      const why = whyLost(e);
+      setLost(why ?? "");
+      if (!why) toast(e.message);
+    });
     api.next().then(setNext).catch(() => {});
     api.slots().then(setSlots).catch(() => {});
-  }, [toast]);
+  }, [toast, tries]);
 
   useEffect(() => {
     if (next) api.lab(next.lab_id).then(setNextLab).catch(() => setNextLab(null));
@@ -91,18 +106,20 @@ export default function LabsPage() {
       )}
       <main className="labs-main">
         {/* Level, streak and today's XP live in the profile panel (top right); the drill has the full width. */}
-        <LeagueCard />
-        <Ticker />
-        <DrillCard />
+        <Fragment key={arrived}>
+          <LeagueCard />
+          <Ticker />
+          <DrillCard />
+        </Fragment>
         <h2>Your labs</h2>
         {labs && slots?.limit != null && <SlotStrip slots={slots} labs={labs} />}
-        {!labs && <p className="muted">Loading...</p>}
+        {!labs && (lost ? <Lost what="Your labs" why={lost} onAgain={() => setTries((n) => n + 1)} /> : <p className="muted">Loading...</p>)}
         {labs && <CategoryChips groups={byCategory(labs)} />}
         {labs && byCategory(labs).map((g) => (
           <section key={g.id} id={`category-${g.id}`} className="lab-group" aria-label={TRACK_LABEL[g.id] ?? g.id}>
             <h3 className="lab-group-title">
               {TRACK_LABEL[g.id] ?? g.id}
-              <span>{g.labs.length ? `${g.labs.length} lab${g.labs.length === 1 ? "" : "s"}` : "coming soon"}</span>
+              <span>{g.labs.length ? `${offered(g.labs)} lab${offered(g.labs) === 1 ? "" : "s"}` : "coming soon"}</span>
             </h3>
             {g.labs.length ? (
               <div className="h-labs labs-tiles">
@@ -147,7 +164,7 @@ function CategoryChips({ groups }: { groups: { id: string; labs: LabSummary[] }[
       {groups.map((g) => (
         <a key={g.id} href={`#category-${g.id}`} className={g.labs.length ? "" : "is-soon"}>
           {TRACK_LABEL[g.id] ?? g.id}
-          <span>{g.labs.length || "soon"}</span>
+          <span>{offered(g.labs) || "soon"}</span>
         </a>
       ))}
     </nav>
@@ -200,7 +217,7 @@ function LabTile({ lab, limited }: { lab: LabSummary; limited: boolean }) {
       </div>
       <div className="h-lab-text">
         <strong>{lab.title}</strong>
-        <span>{TRACK_LABEL[lab.track] ?? lab.track}{lab.level ? ` · ${lab.level[0].toUpperCase()}${lab.level.slice(1)}` : ""}</span>
+        <span>{TRACK_LABEL[lab.track] ?? lab.track}{lab.level ? ` · ${lab.level[0].toUpperCase()}${lab.level.slice(1)}` : ""}{lab.estimated_minutes ? ` · about ${Math.round(lab.estimated_minutes / 60)} h` : ""}</span>
         <div className="h-lab-progress" title={`${done} of ${total} tasks`}>
           <div className="h-lab-track"><div style={{ width: `${pct}%` }} /></div>
           <span>{total && done === total ? "✓ Done" : done ? `${done} / ${total} tasks` : `${total} task${total === 1 ? "" : "s"} · ${lab.chapter_count} chapter${lab.chapter_count === 1 ? "" : "s"}`}</span>
@@ -224,7 +241,7 @@ function NextCard({ next, lab }: { next: NextStep; lab: LabDetail | null }) {
     <section className={`next-card deck-card ${cont ? "is-continue" : "is-start"}`} aria-label={cont ? "Continue where you left off" : "Start here"}
       style={deckVars(tone)}>
       <div className="next-text">
-        <div className="next-kicker">{cont ? "Continue where you left off" : "Start here"}</div>
+        <div className="next-kicker">{cont ? "Continue where you left off" : "Start here"}{!cont && lab?.level ? ` · ${lab.level}` : ""}</div>
         <h1 className="next-title"><span className="deck-initial">{title.slice(0, 1)}</span>{title.slice(1)}</h1>
         <div className="next-where">
           Chapter {next.chapter_number} of {next.chapters}: {next.chapter_title}

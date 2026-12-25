@@ -626,15 +626,6 @@ blogs:
   lab: rag-vector-databases
   practice: chapter 12, measuring retrieval
   free: true
-- title: Netflix TechBlog
-  authors: Netflix engineers
-  url: https://netflixtechblog.com/
-  topic: Systems
-  image: blog-netflix-techblog.webp
-  note: 'How Netflix streams to members all over the world: microservices, data pipelines, caching and chaos engineering.'
-  lab: redis-in-practice
-  practice: chapter 7, caching
-  free: true
 - title: Uber Engineering
   authors: Uber engineers
   url: https://www.uber.com/blog/engineering/

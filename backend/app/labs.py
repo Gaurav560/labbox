@@ -399,6 +399,14 @@ class LabConfig(_Strict):
                 return i
         return -1
 
+    def chapter_number(self, chapter_id: str) -> int:
+        """The number a chapter has everywhere a learner sees or hears one. A course that opens with a chapter 0 (its
+        first folder or file begins with "00-": Docker, Kubernetes, Spring Boot) counts from 0, so the menu, the folders
+        and "Next, chapter 1" in the lesson agree; the others count from 1. 0 for a chapter the course no longer has."""
+        first = self.chapters[0]
+        zero = any(name.startswith("00-") for name in (first.folder or first.id, Path(first.file).name))
+        return max(0, self.chapter_index(chapter_id) + (0 if zero else 1))
+
     @property
     def tests_dir(self) -> Path:
         return self.root / "tests"

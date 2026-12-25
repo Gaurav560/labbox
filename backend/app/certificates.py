@@ -17,10 +17,11 @@ import io
 import math
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from pydantic import BaseModel
@@ -286,6 +287,13 @@ def _qr_image(url: str, size: int):
     return Image.open(out).convert("RGB")
 
 
+def issued_day(at: datetime) -> str:
+    """A certificate's one date, the day in India ("25 December 2026"), as the page and /verify show it (certificate.ts). In
+    UTC, a course finished after midnight in India had the day before in its picture, so a genuine one looked altered."""
+    day = at.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Asia/Kolkata"))
+    return f"{day.day} {day:%B %Y}"
+
+
 # ---------- what LinkedIn, X and others read ----------
 
 def share_page(cert: Certificate, base: str) -> str:
@@ -296,7 +304,7 @@ def share_page(cert: Certificate, base: str) -> str:
     image = f"{base}/api/certificates/{cert.id}/image.jpg?v={_image_version(cert)}"
     title = f"{cert.name} completed {lab.title}"
     desc = (f"Certificate {cert.id} from {ISSUER}: {cert.tasks_passed} of {cert.tasks_total} hands-on tasks passed "
-            f"on real machines, {cert.issued_at:%d %B %Y}.")
+            f"on real machines, {issued_day(cert.issued_at)}.")
     app_page = f"/certificates/{cert.id}"
     return f"""<!doctype html>
 <html lang="en">
@@ -333,12 +341,12 @@ def missing_page() -> str:
 
 
 def _image_version(cert: Certificate) -> str:
-    return f"{int(cert.issued_at.timestamp())}{int(cert.name_corrected)}"
+    return f"{int(cert.issued_at.timestamp())}{int(cert.name_corrected)}i"  # i: the date in India time (25 December)
 
 
 def image(cert: Certificate, base: str) -> bytes:
     return _render(cert.id, cert.name, cert.lab_id, cert.tasks_passed, cert.tasks_total, cert.chapters_total,
-                   cert.issued_at.strftime("%d %B %Y"), verify_url(public_base(base), cert.id))
+                   issued_day(cert.issued_at), verify_url(public_base(base), cert.id))
 
 
 @lru_cache(maxsize=128)

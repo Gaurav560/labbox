@@ -1,4 +1,8 @@
-import type { CheckResponse, Metric } from "../api";
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { challengesApi, type CheckResponse, type Metric } from "../api";
+import CodeText from "../lesson/CodeText";
+import { clock } from "../pages/ChallengesPage";
 
 interface Props {
   result: CheckResponse | null;
@@ -12,6 +16,7 @@ interface Props {
 }
 
 export default function CheckDrawer({ result, running, open, onClose, onShowOutput, upcoming = {} }: Props) {
+  const challenge = useParams().labId === "challenges";
   if (!open || (!running && !result)) return null;
   const isAhead = (task: string, passed: boolean) => !passed && upcoming[task] !== undefined;
   const reached = result ? result.results.filter((r) => !isAhead(r.task, r.passed)) : [];
@@ -36,6 +41,7 @@ export default function CheckDrawer({ result, running, open, onClose, onShowOutp
           </>
         )}
         <span className="spacer" />
+        {challenge && allPass && !running && <ToTheBoard />}
         {result?.output && !running && (
           <button className="btn btn-small btn-ghost" onClick={onShowOutput}>Show output</button>
         )}
@@ -56,6 +62,12 @@ export default function CheckDrawer({ result, running, open, onClose, onShowOutp
                 <span className="sr-only">not started yet</span>
               </div>
               <p className="res-message muted">Coming up in scene {upcoming[r.task]}. Nothing to fix yet.</p>
+              {r.message && (
+                <details className="res-ahead">
+                  <summary>Already tried it? See what Check says</summary>
+                  <p className="res-message"><CodeText text={r.message} /></p>
+                </details>
+              )}
             </li>
           ) : (
             <li key={r.task} className={r.passed ? "res-pass" : "res-fail"}>
@@ -64,9 +76,9 @@ export default function CheckDrawer({ result, running, open, onClose, onShowOutp
                 <strong>{r.title || r.task}</strong>
                 <span className="sr-only">{r.passed ? "passed" : "failed"}</span>
               </div>
-              {!r.passed && <p className="res-message">{r.message}</p>}
+              {!r.passed && <p className="res-message"><CodeText text={r.message} /></p>}
               {/* Passes can teach too (Content standard): show a pass message when the check wrote one. */}
-              {r.passed && r.message && r.message !== "ok" && <p className="res-message res-good">{r.message}</p>}
+              {r.passed && r.message && r.message !== "ok" && <p className="res-message res-good"><CodeText text={r.message} /></p>}
               {!r.passed && r.expected != null && (
                 <div className="expected-got">
                   <div>
@@ -87,6 +99,23 @@ export default function CheckDrawer({ result, running, open, onClose, onShowOutp
   );
 }
 
+
+/** A solved challenge: the time it took, if it is today's or this week's (those have a board), and the way there. */
+function ToTheBoard() {
+  const chapter = useSearchParams()[0].get("chapter");
+  const [seconds, setSeconds] = useState<number | null>(null);
+  useEffect(() => {
+    challengesApi.today()
+      .then((t) => setSeconds([t.daily, t.weekly].find((c) => c.chapter_id === chapter)?.my_solve?.seconds ?? null))
+      .catch(() => {});
+  }, [chapter]);
+  return (
+    <>
+      {seconds !== null && <span className="muted">Solved in {clock(seconds)}</span>}
+      <Link className="btn btn-small btn-primary" to="/challenges">{seconds !== null ? "See the board" : "All challenges"}</Link>
+    </>
+  );
+}
 
 // Friendly names and units for the usual metric names; anything else is shown as it is.
 function describe(name: string): { label: string; unit: string; scale: number } {

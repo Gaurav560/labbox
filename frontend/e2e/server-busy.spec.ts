@@ -1,6 +1,7 @@
 /* Server busy (owner, 2 December): when the server is short of memory, a new machine does not start; the lab page
  * says so calmly, with Try again, instead of an error toast. The 503 is faked here: the check itself is tested in the
- * backend (tests/test_limits.py), and this laptop's real memory must not decide a browser test. */
+ * backend (tests/test_limits.py), and this laptop's real memory must not decide a browser test.
+ * And no answer at all (a lost connection, a server that starts again after a release): on the lab page and on the others. */
 import { expect, test } from "@playwright/test";
 
 test("a busy server: the lab page says so and Try again starts the machine", async ({ page }) => {
@@ -92,13 +93,59 @@ test("no network when a lesson loads: asked again by itself, and after that the 
   await expect(title).not.toBeEmpty({ timeout: 15_000 });
   await expect(banner).toHaveCount(0);
 
-  lost = 1000; // and a loss while the page itself opens
+  lost = 1000; // and only the lab's own details, while the page opens
   await page.reload();
   await expect(banner).toContainText("The lesson did not arrive: LabBox could not be reached", { timeout: 30_000 });
   lost = 0;
   await banner.getByRole("button", { name: "Try again" }).click();
   await expect(title).not.toBeEmpty({ timeout: 15_000 });
   await expect(banner).toHaveCount(0);
+
+  // The server starts again after a release while the page opens: every answer is a 502, "who am I" too. Nobody is signed out by
+  // that: the page waits, and the lesson comes without a click.
+  let away = true;
+  await page.route("**/api/**", (route) => (away ? route.fulfill({ status: 502, contentType: "text/html", body: "<h1>502 Bad Gateway</h1>" }) : route.fallback()));
+  await page.reload();
+  await expect(page.getByText("LabBox cannot be reached right now. This page tries again every few seconds.")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/labs\/python-basics/);
+  away = false;
+  await expect(title).not.toBeEmpty({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/labs\/python-basics/);
+});
+
+test("the other pages without an answer: they say so, come by themselves, and never call it 'none yet'", async ({ page }) => {
+  test.setTimeout(120_000);
+  const r = await page.request.post("/api/auth/signup", { data: { username: `away${Date.now() % 1_000_000_000}`, password: "secret123" } });
+  const { token } = await r.json();
+  await page.goto("/");
+  await page.evaluate((t) => localStorage.setItem("labbox.token", t), token);
+  let away = false;
+  await page.route("**/api/**", (route) => (away && !route.request().url().endsWith("/api/me") ? route.abort("internetdisconnected") : route.continue()));
+  const notes = page.locator(".lost-note"), main = page.locator("body");
+  const PAGES: { path: string; lost: string[]; never: string; then: string }[] = [
+    { path: "/labs", lost: ["Your labs did not arrive: LabBox could not be reached."], never: "Loading...", then: "Python from zero" },
+    { path: "/courses/python-basics", lost: ["This course did not arrive: LabBox could not be reached."], never: "Chapter 1", then: "Skill map" },
+    { path: "/certificates", lost: ["Your certificates did not arrive: LabBox could not be reached."], never: "None yet", then: "None yet" },
+    { path: "/certificates/ABCDEFGH", lost: ["This certificate did not arrive: LabBox could not be reached."], never: "is not available", then: "This certificate is not available" },
+    { path: "/leaderboard?tab=teams", lost: ["Your team did not arrive: LabBox could not be reached.", "This board did not arrive: LabBox could not be reached."], never: "not in a team", then: "You are not in a team" },
+    { path: "/leaderboard?tab=league", lost: ["Your league did not arrive: LabBox could not be reached."], never: "Loading your league", then: "Hello World league" },
+  ];
+  for (const [i, p] of PAGES.entries()) {
+    away = true;
+    await page.goto(p.path);
+    await expect(notes, p.path).toContainText(p.lost, { timeout: 15_000 });
+    await expect(main, p.path).not.toContainText(p.never);
+    if (!i) { // a message of the page (the daily drill did not come either): red, and read out by a screen reader
+      const message = page.locator(".toasts[aria-live=polite] .toast-error[role=alert]");
+      await expect(message.first()).toContainText("Cannot reach the server");
+      const danger = await page.evaluate(() => { const e = document.createElement("i"); e.style.color = "var(--danger)"; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; });
+      await expect(message.first()).toHaveCSS("border-top-color", danger);
+    }
+    away = false;
+    if (i % 2) await notes.first().getByRole("button", { name: "Try again" }).click(); // the others come without a click
+    await expect(main, p.path).toContainText(p.then, { timeout: 15_000 });
+    await expect(notes, p.path).toHaveCount(0, { timeout: 15_000 });
+  }
 });
 
 test("chapters that are only skipped past do not prepare themselves", async ({ page }) => {

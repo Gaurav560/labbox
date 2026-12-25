@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { api, ApiError, type DesignAttempt, type DesignQuestion, type DesignResult } from "../api";
+import { useAuth } from "../auth";
+import { dropDraft, keepDraft, readDraft } from "../drafts";
+import { useKept } from "./kept";
 import LessonMarkdown from "./LessonMarkdown";
 
 // A design review: a few short written answers, graded by the tutor model against the lab's rubric.
@@ -12,18 +15,32 @@ export default function DesignStep(p: {
   attempt: DesignAttempt | undefined;
   onGraded: (attempt: DesignAttempt) => void;
 }) {
-  const [answers, setAnswers] = useState<Record<string, string>>(() => p.attempt?.answers ?? {});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // What is written here stays in this browser until it has been graded. The scene is thrown away when another one opens, and
+  // the lesson that the questions are about is the scene before this one.
+  const place = `${p.labId}/${p.chapterId}/${p.stepIndex}`;
+  const draft = [useAuth().user?.id ?? 0, "design", place] as const;
+  const [answers, setAnswers] = useState<Record<string, string>>(() => {
+    const kept = readDraft(...draft);
+    return kept ? JSON.parse(kept.content) : p.attempt?.answers ?? {};
+  });
+  const [busy, setBusy] = useKept(`${place}/busy`, false);
+  const [error, setError] = useKept<string | null>(`${place}/error`, null);
   const result: DesignResult | undefined = p.attempt?.result;
   const byId = Object.fromEntries((result?.questions ?? []).map((q) => [q.id, q]));
   const written = p.questions.filter((q) => (answers[q.id] ?? "").trim().length >= 20).length;
+
+  const write = (question: string, text: string) => {
+    const now = { ...answers, [question]: text };
+    setAnswers(now);
+    keepDraft(...draft, JSON.stringify(now), "");
+  };
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
       const r = await api.gradeDesign(p.labId, p.chapterId, p.stepIndex, answers);
+      if (readDraft(...draft)?.content === JSON.stringify(answers)) dropDraft(...draft); // unless they wrote on meanwhile
       p.onGraded({ answers, result: r });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not grade right now. Try again in a minute.");
@@ -51,7 +68,7 @@ export default function DesignStep(p: {
             </div>
             <textarea
               value={answers[q.id] ?? ""}
-              onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+              onChange={(e) => write(q.id, e.target.value)}
               placeholder="A few sentences, in your own words."
               maxLength={2000}
               rows={4}

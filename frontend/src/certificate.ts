@@ -18,8 +18,16 @@ export function qrUrl(id: string): string {
   return `/api/certificates/${encodeURIComponent(id)}/qr.svg`;
 }
 
+/** A certificate has one date, the one in India (UTC + 5:30), wherever it is read: on its page, on /verify, in the picture
+ * and on LinkedIn (backend: certificates.issued_day). In the reader's own time zone a genuine one could look altered. */
+export function issuedDay(iso: string): { day: number; month: number; year: number } {
+  const d = new Date(new Date(iso.endsWith("Z") ? iso : `${iso}Z`).getTime() + 5.5 * 3_600_000);
+  return { day: d.getUTCDate(), month: d.getUTCMonth() + 1, year: d.getUTCFullYear() };
+}
+
 export function issuedOn(iso: string): string {
-  return new Date(iso.endsWith("Z") ? iso : `${iso}Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const { day, month, year } = issuedDay(iso);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 function shareText(c: Certificate): string {
@@ -30,13 +38,13 @@ export interface ShareLink { key: string; label: string; href: string }
 
 export function shareLinks(c: Certificate): ShareLink[] {
   const url = shareUrl(c.id);
-  const issued = new Date(c.issued_at.endsWith("Z") ? c.issued_at : `${c.issued_at}Z`);
+  const issued = issuedDay(c.issued_at);
   const enc = encodeURIComponent;
   // LinkedIn's "Add to profile" form for Licenses and certifications, filled in.
   const addToProfile =
     "https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME" +
     `&name=${enc(c.lab_title)}&organizationName=${enc(ISSUER)}` +
-    `&issueYear=${issued.getUTCFullYear()}&issueMonth=${issued.getUTCMonth() + 1}` +
+    `&issueYear=${issued.year}&issueMonth=${issued.month}` +
     `&certUrl=${enc(url)}&certId=${enc(c.id)}`;
   return [
     { key: "linkedin-profile", label: "Add to LinkedIn profile", href: addToProfile },

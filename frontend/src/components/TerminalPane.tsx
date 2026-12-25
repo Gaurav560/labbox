@@ -13,6 +13,7 @@ const RETRY_GAPS = [2, 3, 5, 8, 10, ...Array(36).fill(15)];
 interface Props {
   labId: string;
   enabled: boolean; // false while the machine is stopped
+  starting?: boolean; // it is not running yet, but starts by itself (the first start, a reset)
   connectKey: number; // bump to force a fresh connection (e.g. after reset)
   onConnected: () => void;
 }
@@ -20,11 +21,11 @@ interface Props {
 type ConnState = "connecting" | "connected" | "disconnected";
 
 export interface TerminalHandle {
-  /** Type text at the prompt without pressing Enter (the learner stays in control). */
+  /** Type text at the prompt without pressing Enter (the learner stays in control). False: no shell with a prompt yet. */
   paste: (text: string) => boolean;
 }
 
-const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ labId, enabled, connectKey, onConnected }, ref) {
+const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ labId, enabled, starting, connectKey, onConnected }, ref) {
   const { theme } = useTheme();
   const fontSize = Math.round((14 * useTextSizes().terminal) / 100);
   const fontSizeRef = useRef(fontSize);
@@ -36,6 +37,11 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
   const [state, setState] = useState<ConnState>("connecting");
   const [manualKey, setManualKey] = useState(0);
   const [retrying, setRetrying] = useState(false);
+  // The shell takes Tab to complete names, so the keyboard would never get out of the terminal. Ctrl+M (as in the editor)
+  // gives Tab back to the page, until it is pressed again or the terminal is left.
+  const [tabLeaves, setTabLeaves] = useState(false);
+  const tabLeavesRef = useRef(false);
+  tabLeavesRef.current = tabLeaves;
   const onConnectedRef = useRef(onConnected);
   onConnectedRef.current = onConnected;
 
@@ -43,10 +49,13 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
   // terminal's own buffer (no escape codes). A prompt line gives the command; error lines after it make one note per
   // command, sent shortly after the first one so the whole error comes along.
   const scan = useRef({ next: 0, command: "", noted: "", errors: [] as string[], timer: 0 });
+  // Has the shell shown its first prompt? A command that is pasted before it stands on the screen twice.
+  const prompted = useRef(false);
   const scanOutput = () => {
     const term = termRef.current;
     if (!term) return;
     const buf = term.buffer.active, s = scan.current;
+    prompted.current ||= /[$#] ?$/.test(buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? "");
     const send = () => {
       window.clearTimeout(s.timer);
       if (s.errors.length) noteToJarvis({ kind: "command", text: `In the terminal, \`${s.command}\` failed:\n${s.errors.join("\n")}` });
@@ -95,10 +104,11 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
   useImperativeHandle(ref, () => ({
     paste(text: string) {
       const term = termRef.current;
-      if (!term || wsRef.current?.readyState !== WebSocket.OPEN) return false;
+      if (!term || wsRef.current?.readyState !== WebSocket.OPEN || !prompted.current) return false;
       // xterm wraps this in bracketed paste, so even a multi-line command waits for Enter.
       term.paste(text.replace(/\n+$/, ""));
       term.focus();
+      hostRef.current?.scrollIntoView({ block: "nearest" }); // in a narrow window the terminal is further down the page
       return true;
     },
   }));
@@ -131,6 +141,15 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
     term.open(hostRef.current!);
     termRef.current = term;
     fitRef.current = fit;
+    term.textarea?.setAttribute("aria-label", "Terminal input. Ctrl+M, then Tab: leave the terminal");
+    term.textarea?.addEventListener("blur", () => setTabLeaves(false));
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.key === "Tab") return !tabLeavesRef.current; // false: not for the shell
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase() !== "m") return true;
+      if (e.type === "keydown" && !e.repeat) setTabLeaves((on) => !on);
+      e.preventDefault();
+      return false;
+    });
     // The bundled font may finish loading after xterm measured its cells: measure again.
     document.fonts?.ready.then(() => {
       if (termRef.current !== term) return;
@@ -183,6 +202,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
     let tries = 0; // reconnection attempts since the last good connection
     let retryTimer = 0;
     let pingTimer = 0;
+    let promptTimer = 0;
 
     const retryLater = () => {
       if (disposed) return;
@@ -234,6 +254,9 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
           // otherwise its last prompt stays there and the new prompt lands next to it.
           term.reset();
           scan.current.next = 0;
+          prompted.current = false;
+          window.clearTimeout(promptTimer);
+          promptTimer = window.setTimeout(() => { prompted.current = true; }, 5000); // a prompt that looks like no other
           setState("connected");
           tries = 0;
           setRetrying(false);
@@ -265,6 +288,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
     return () => {
       disposed = true;
       window.clearTimeout(retryTimer);
+      window.clearTimeout(promptTimer);
       window.clearInterval(pingTimer);
       wsRef.current?.close();
       wsRef.current = null;
@@ -275,6 +299,7 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
     <div className="terminal-pane">
       <div className="terminal-body">
         {state === "connecting" && enabled && <span className="terminal-connecting muted small">Connecting...</span>}
+        {tabLeaves && <span className="terminal-connecting muted small" role="status">Tab leaves the terminal now (Ctrl+M: Tab completes again)</span>}
         <div ref={hostRef} className="terminal-host" />
         {state === "disconnected" && (
           <div className="terminal-overlay">
@@ -283,6 +308,8 @@ const TerminalPane = forwardRef<TerminalHandle, Props>(function TerminalPane({ l
                 {retrying ? "Reconnecting..." : "Disconnected."}{" "}
                 <button className="btn btn-small" onClick={() => setManualKey((k) => k + 1)}>Reconnect</button>
               </>
+            ) : starting ? (
+              "Your machine is starting..."
             ) : (
               "Machine is stopped. Start it to use the terminal."
             )}

@@ -40,6 +40,7 @@ export async function openChapter(page: Page, lab: string, chapter: string): Pro
   await expect(page.locator(".step-card, .lesson").first()).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(400);
   await expect(page.locator(".setup-banner")).toHaveCount(0, { timeout: 420_000 });
+  await expect(page.locator(".busy-banner")).toHaveCount(0); // a chapter that could not prepare itself says so there, for as long as it stays
 }
 
 /** The chapter's solution files, saved as the editor saves them. */

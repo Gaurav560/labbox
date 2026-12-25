@@ -267,8 +267,8 @@ export default function LibraryPage() {
           <span className="lib-kicker">Hand-picked by the LabBox team</span>
           <h1 id="lib-title">Premium reads.</h1>
           <p className="lib-sub">
-            The books, research papers and engineering blogs behind every LabBox lab, hand-picked, each linked to the
-            lab where you build the idea yourself.
+            The books, research papers and engineering blogs behind every LabBox lab, hand-picked, most of them linked to
+            the lab where you build the idea yourself.
           </p>
           </div>
           {items && items.length > 0 && <p className="lib-updated">Last updated {lastUpdated(items, true)}</p>}

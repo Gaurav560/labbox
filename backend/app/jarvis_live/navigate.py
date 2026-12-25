@@ -9,7 +9,7 @@ instructions say so. Nothing is changed or deleted; it only moves their page.
 """
 from sqlmodel import Session, col, select
 
-from .. import jarvis, slots
+from .. import slots
 from ..models import ChapterProgress, User
 from . import history
 
@@ -78,7 +78,7 @@ def resolve(session: Session, user: User, args: dict, page: dict) -> tuple[dict 
         return None, (f"{cfg.title} is locked for them right now (labs open a few at a time). Tell them it can be "
                       f"unlocked from its course page; do not open it.")
     chapters = cfg.chapters
-    number = lambda c: jarvis._chapter_number(cfg, c.id)  # noqa: E731
+    number = lambda c: cfg.chapter_number(c.id)  # noqa: E731
     here = next((c for c in chapters if c.id == page.get("chapter")), None) if cfg.id == page.get("lab") else None
     ch = here
     if chapter_q:
