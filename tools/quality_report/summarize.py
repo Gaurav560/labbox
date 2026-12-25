@@ -105,6 +105,7 @@ def numbers(tests: dict, size: dict, s: Path, state: dict) -> dict:
             "R_BLIND": blind_words(blind()),
             "R_FAIR": fair_words(),
             "R_WORDS": sentence_words(),
+            "R_STEP": step_words(),
             "R_RESET": f"{len(reset)} of {n} labs",
             "R_COVERAGE": f"{sum(first) / len(first):.0f}% of the core topics before, {sum(after) / len(after):.0f}% after ({len(after)} of {n} labs checked again)" if after
             else f"{sum(first) / len(first):.0f}% of the core topics",
@@ -118,6 +119,17 @@ def fair_words() -> str:
     now = Counter("text" if "text" in c["now"] else "message" if "message" in c["now"] else "pass" for x in labs for c in x["changed"])
     return (f"{sum(x['messages_read'] for x in labs):,} messages read in {len(labs)} labs. {now['pass']} kinds of answers that work, and were refused for a small thing, pass now, most of them with a remark. "
             f"{now['text']} demands stand in the task's text now, where the learner can read them first. {now['message']} messages were reworded.") if labs else "not run yet"
+
+
+def step_words() -> str:
+    """Tasks whose text says only what must come out: new ones, and later ones that lost their steps (answers/<lab>-7.json)."""
+    tasks = [(json.loads(f.read_text())["lab"], t) for f in sorted((DATA / "answers").glob("*-7.json")) for t in json.loads(f.read_text())["tasks"]]
+    new = [(lab, t) for lab, t in tasks if t["note"].startswith("new task")]
+    if not new:
+        return "not done yet"
+    right, wrong = (sum(t[k] for _, t in new) for k in ("right_tried", "wrong_tried"))
+    return (f"{len(new)} new tasks in {len({lab for lab, _ in new})} labs, and {len(tasks) - len(new)} later tasks that no longer say how. The new ones were tried with {right} right answers of different kinds and "
+            f"{wrong} wrong ones before a learner sees them; Check judges all of them rightly.")
 
 
 def fresh_words() -> str:
