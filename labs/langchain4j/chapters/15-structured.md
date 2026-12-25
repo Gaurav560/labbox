@@ -130,7 +130,7 @@ Press **Check**.
 :::step{type=task task=classify_topic title="Your turn: classify with an enum" file="15-structured/src/main/java/com/setu/Reader.java" line="14-15"}
 Add a second method to `Reader`, for the complaints team:
 
-| | |
+| The method | Yours |
 |---|---|
 | its name | `topic` |
 | it takes | the passenger's message, a `String` |

@@ -470,7 +470,7 @@ func AskAll(ctx context.Context, vans []string, phones int, ask func(van string)
 
 `ask(van)` is one call. It comes back with the van's answer when the call is over. And this has to be true, whatever happens:
 
-| | |
+| Rule | What it means |
 |---|---|
 | **The phones** | There are never more than `phones` calls at the same moment. |
 | **No idle phone** | As long as a van is waiting, a phone that has become free makes the next call. It waits for no other phone. |

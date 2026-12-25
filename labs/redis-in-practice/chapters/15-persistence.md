@@ -247,7 +247,7 @@ while, and they start again with the log switched on. `basket-data 15` in the te
 Somebody has "made Basket's Redis faster": it writes nothing to disk any more. If it crashes now, every cart and every coin since the
 last snapshot is gone. The team has decided what it can live with:
 
-| | |
+| What | What the team wants |
 |---|---|
 | after a crash | about **one second** of writes may be lost, and not more |
 | a customer who writes | never has to wait for the disk |

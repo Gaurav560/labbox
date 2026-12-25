@@ -307,7 +307,7 @@ A real incident ends with a short write-up, so the same thing never happens agai
 and good teams write it without blame: the question is what in the **system** let this happen, not who typed
 what. Here is this one, as you would write it:
 
-| | |
+| Part | What stands there |
 |---|---|
 | **What happened** | Every few seconds, requests to Redis took several milliseconds longer than usual. |
 | **Cause** | Two O(N) commands on the single Redis thread: the dashboard's `KEYS session:*` every few seconds, and a nightly report's `HGETALL` over `analytics:raw`, a hash with 150,000 fields. |
