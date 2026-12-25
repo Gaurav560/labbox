@@ -29,7 +29,7 @@ class Ch15Check {
         R.task("extract_trip", () -> {
             Method m = Reader.class.getMethod("trip", String.class);
             if (m.getReturnType() != TripRequest.class) {
-                R.fail("extract_trip", "Reader.trip still returns " + m.getReturnType().getSimpleName() + ". Change its return type to TripRequest; LangChain4j does the rest.", "TripRequest", m.getReturnType().getSimpleName());
+                R.fail("extract_trip", "Reader.trip " + (m.getReturnType() == String.class ? "still " : "now ") + "returns " + m.getReturnType().getSimpleName() + ". Change its return type to TripRequest; LangChain4j does the rest.", "TripRequest", m.getReturnType().getSimpleName());
                 return;
             }
             FAKE.reset();
@@ -39,6 +39,16 @@ class Ch15Check {
             JsonNode schema = req.path("response_format").path("json_schema");
             if (!"TripRequest".equals(schema.path("name").asString())) {
                 R.fail("extract_trip", "The request did not carry TripRequest's JSON schema. Keep the method on the Reader interface, returning TripRequest.");
+                return;
+            }
+            String user = String.join(" ", FakeOpenAi.texts(req, "user"));
+            if (!user.contains("3 tickets Pune to Karjat on Saturday")) {
+                R.fail("extract_trip", "The request carries the schema, but not the passenger's message, so the model has nothing to read. Keep {{it}} in the prompt of the method.", "a prompt with \"3 tickets Pune to Karjat on Saturday\" in it", user);
+                return;
+            }
+            if (!user.contains("23 November 2026")) {
+                R.fail("extract_trip", "The type is right, but the prompt has changed: it no longer says which day is today, so the model would count \"Saturday\" from another date. Only the return type changes; put the @UserMessage back as it was in the starter file.",
+                        "For you, today is always Monday 23 November 2026; ...", user);
                 return;
             }
             if (!(got instanceof TripRequest t) || !"Karjat".equals(t.to()) || t.passengers() != 3) {

@@ -1,7 +1,10 @@
 package com.setu.check;
 
+import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Prints one @@RESULT line per task. Checks never fail the build: every task always gets a result. */
@@ -62,21 +65,79 @@ public final class R {
         try {
             check.run();
         } catch (Throwable t) {
-            String why = String.valueOf(t.getMessage()).lines().findFirst().orElse("");
             // FakeOpenAi says "your code never called the model" itself; everything else is an error out of the learner's code.
-            fail(task, why.startsWith("your code ") ? why : "your code stopped with " + t.getClass().getSimpleName() + ": " + why);
+            String why = firstLine(cause(t));
+            fail(task, why.startsWith("your code ") ? why : stopped(t));
         }
+    }
+
+    /** "your code stopped with NullPointerException: ... (Rules.java, line 23)": the error that says what went wrong, and where. */
+    public static String stopped(Throwable t) {
+        return "your code stopped with " + shortError(cause(t)) + place(t)
+                + (cause(t) instanceof StackOverflowError ? ". A method calls itself again and again, without an end"
+                : cause(t) instanceof UnsupportedOperationException && cause(t).getMessage() == null ? ". A list that was made with List.of(...) or toList() cannot be changed. Work on a copy: new ArrayList<>(...)"
+                : unreachable(t) ? ". The call went to an address that cannot be reached. A model that is built without the given baseUrl calls OpenAI's own address, and your lab machine has no internet" : "");
+    }
+
+    private static final Set<String> NO_WAY = Set.of("UnresolvedAddressException", "UnknownHostException", "ConnectException");
+
+    /** The call went to an address that nobody answers: another model than the one that the check gave. */
+    public static boolean unreachable(Throwable t) {
+        return NO_WAY.contains(cause(t).getClass().getSimpleName());
+    }
+
+    /** Errors that only carry another one: "Failed to invoke agent method", with the real reason inside. */
+    private static final Set<String> WRAPPERS = Set.of("AgentInvocationException", "InvocationTargetException", "UndeclaredThrowableException",
+            "CompletionException", "ExecutionException", "ExceptionInInitializerError", "BeanCreationException", "UnsatisfiedDependencyException",
+            "BeanInstantiationException", "RuntimeException");
+
+    /** The error that says what went wrong: the outer ones that only wrap it are taken off. */
+    public static Throwable cause(Throwable t) {
+        while (t.getCause() != null && t.getCause() != t
+                && (WRAPPERS.contains(t.getClass().getSimpleName()) || t.getMessage() == null || t.getMessage().equals(t.getCause().toString()))) {
+            t = t.getCause();
+        }
+        return t;
+    }
+
+    /** The line of the learner's own code that an error came from, " (Rules.java, line 23)", or nothing. */
+    static String place(Throwable t) {
+        String found = "";
+        for (int i = 0; t != null && i < 20; t = t.getCause(), i++) {
+            for (StackTraceElement e : t.getStackTrace()) {
+                if (e.getClassName().startsWith("com.setu.") && !e.getClassName().startsWith("com.setu.check.") && e.getLineNumber() > 0) {
+                    found = " (" + e.getFileName() + ", line " + e.getLineNumber() + ")";
+                    break;
+                }
+            }
+        }
+        return found;   // the innermost error's line, when it has one
     }
 
     /** The kind of an error and the first line of its message, for the "you got" line of a failure. */
     public static String shortError(Throwable t) {
-        return t.getClass().getSimpleName() + ": " + firstLine(t);
+        String line = firstLine(t);
+        return t.getClass().getSimpleName() + (line.isEmpty() ? "" : ": " + line);
     }
 
     /** The first line of an error's message, without a full stop at its end: it is quoted inside a sentence. */
     public static String firstLine(Throwable t) {
-        String line = String.valueOf(t.getMessage()).lines().findFirst().orElse("").strip();
+        if (t.getMessage() == null) return "";
+        String line = t.getMessage().lines().findFirst().orElse("").strip();
         return line.endsWith(".") && !line.endsWith("..") ? line.substring(0, line.length() - 1) : line;
+    }
+
+    /** What the code prints on the screen while it runs: a method that prints its answer in place of returning it gets a message of its own. */
+    public static String printed(Check code) throws Exception {
+        PrintStream screen = System.out;
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(bytes, true, StandardCharsets.UTF_8));
+        try {
+            code.run();
+        } finally {
+            System.setOut(screen);
+        }
+        return bytes.toString(StandardCharsets.UTF_8);
     }
 
     @FunctionalInterface

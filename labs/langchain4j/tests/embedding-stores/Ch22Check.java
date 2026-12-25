@@ -52,6 +52,10 @@ class Ch22Check {
                             card == null ? "one entry for each card, with its own title" : card.text(), title + ": " + stored.text());
                     return;
                 }
+                if (!card.type().equals(stored.metadata().getString("type"))) {
+                    R.fail("store_cards", "The entry \"" + title + "\" carries the type of another card. Put each card's own type into its metadata: card.type().", "type=" + card.type(), "type=" + stored.metadata().getString("type"));
+                    return;
+                }
                 if (dev.langchain4j.store.embedding.CosineSimilarity.between(match.embedding(), model.embed(card.text()).content()) < 0.999) {
                     R.fail("store_cards", "The entry \"" + title + "\" has the embedding of another text. Embed the card's text: the search compares questions with what the card says.",
                             "the embedding of the card's text", "the embedding of something else, perhaps the title");
@@ -91,6 +95,15 @@ class Ch22Check {
                 R.fail("search_store", "search(\"Heavy rain on the ghat\", 1) should find the Monsoon card.", "[Monsoon]", String.valueOf(Store.search(store, model, "Heavy rain on the ghat", 1)));
                 return;
             }
+            // No card is near enough: an empty list, not null, not a sentence, and not the least bad card.
+            FAKE.unrelated = "capital of france";
+            List<String> none = Store.search(store, model, "What is the capital of France?", 2);
+            FAKE.unrelated = null;
+            if (none == null || !none.isEmpty()) {
+                R.fail("search_store", "No card reaches 0.7 for \"What is the capital of France?\", so the list must be empty: " + (none == null ? "an empty list, not null, because the caller goes through it."
+                        : Cards.ALL.stream().anyMatch(c -> none.contains(c.title())) ? "a card that scores less does not belong in it." : "it holds only titles of cards, and there is none."), "[]", String.valueOf(none));
+                return;
+            }
             // Two cards score over 0.7 here, so max decides how many come back.
             List<String> one = Store.search(store, model, "refund for my luggage", 1);
             if (!List.of("Refunds").equals(one)) {
@@ -112,6 +125,11 @@ class Ch22Check {
                         : near != null && near.size() == 2 && near.contains("Bicycles") && near.contains("Day trips")
                         ? "These are the right two cards, but in the wrong order. The best one goes first: the matches already come in that order, so add each title at the end of the list."
                         : "A card that scores 0.71 is missing. A card counts from a score of 0.7.", "[Bicycles, Day trips]", String.valueOf(near));
+                return;
+            }
+            List<String> two = Store.search(three, model, "Can I take my bicycle?", 2);
+            if (!List.of("Bicycles", "Day trips").equals(two)) {
+                R.fail("search_store", "Two cards score at least 0.7 here, and max is 2, so both should come back. Give max to the request as it is.", "[Bicycles, Day trips]", String.valueOf(two));
                 return;
             }
             R.pass("search_store", "Search by meaning with a sensible threshold: the right card, and nothing that merely scored above zero.");

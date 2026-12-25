@@ -15,7 +15,7 @@ public final class Rules {
 
     // TODO (task rule_reply): answer from the rules. Capitals must not matter.
     //   a question with "refund" gets REFUND; with "luggage" or "bag" gets LUGGAGE;
-    //   with "pet" or "dog" gets PETS; anything else gets UNKNOWN.
+    //   with "pet" or "dog" gets PETS; anything else gets UNKNOWN. The first rule that matches wins.
     public static String reply(String question) {
         return UNKNOWN;
     }

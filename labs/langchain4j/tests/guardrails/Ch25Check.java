@@ -43,12 +43,17 @@ class Ch25Check {
                 R.fail("question_limit", "The long question still reached the model. A fatal input guardrail result stops the call before the model.");
                 return;
             }
+            try {
+                setu.chat("When does the Ghat Express leave?");
+            } catch (InputGuardrailException e) {
+                R.fail("question_limit", "A short question of 33 characters was refused too. Compare the length of the question's text, userMessage.singleText(), with MAX, and refuse only what is longer.", "an answer", R.shortError(e));
+                return;
+            }
             String exact = "x".repeat(QuestionLimit.class.getDeclaredField("MAX").getInt(null));
             try {
                 setu.chat(exact);
-                setu.chat("When does the Ghat Express leave?");
             } catch (InputGuardrailException e) {
-                R.fail("question_limit", "A question of exactly 300 characters, or a short one, was refused. Refuse only when the length is more than MAX (>, not >=).");
+                R.fail("question_limit", "A question of exactly 300 characters was refused. Refuse only when the length is more than MAX (>, not >=).");
                 return;
             }
             if (FAKE.chatRequests.size() != 2) {

@@ -27,7 +27,7 @@ class Ch08Check {
             try {
                 client = Sdk.client(FAKE.baseUrl(), "lab-key-8");
             } catch (RuntimeException e) {
-                R.fail("sdk_client", "The client could not be built: " + R.firstLine(e) + ". Give the builder the two parameters of the method, baseUrl and apiKey. (fromEnv() does not use them: it reads the environment, and Check's machine has no key there.)",
+                R.fail("sdk_client", "The client could not be built: " + R.shortError(R.cause(e)) + ". Give the builder the two parameters of the method, baseUrl and apiKey. (fromEnv() does not use them: it reads the environment, and Check's machine has no key there.)",
                         "a client with the address and the key from the parameters", R.shortError(e));
                 return;
             }
@@ -48,7 +48,8 @@ class Ch08Check {
             }
             String auth = FAKE.authorizations.isEmpty() ? null : FAKE.authorizations.get(FAKE.authorizations.size() - 1);
             if (!"Bearer lab-key-8".equals(auth)) {
-                R.fail("sdk_client", "The client reached the server without the right key: pass apiKey to the builder.", "Bearer lab-key-8", String.valueOf(auth));
+                R.fail("sdk_client", String.valueOf(auth).contains("lab-key-8") ? "The key arrived with something added to it. The SDK writes the word Bearer itself: give the builder apiKey as it is."
+                        : "The client reached the server without the right key: pass apiKey to the builder.", "Bearer lab-key-8", String.valueOf(auth));
                 return;
             }
             R.pass("sdk_client", "A typed client for any OpenAI-compatible server: here the gateway, in production OpenAI itself.");
@@ -61,7 +62,18 @@ class Ch08Check {
             FAKE.reset();
             FAKE.script = body -> FakeOpenAi.Reply.text("We run the Ghat Express, the Konkan Breeze and the Monsoon Mail.");
             OpenAIClient client = OpenAIOkHttpClient.builder().baseUrl(FAKE.baseUrl()).apiKey("k").build();
-            String got = Sdk.ask(client, "Which trains do you run?");
+            String got;
+            try {
+                got = Sdk.ask(client, "Which trains do you run?");
+            } catch (RuntimeException e) {
+                if (!FAKE.chatRequests.isEmpty()) throw e;
+                R.fail("sdk_ask", "The question did not go through the client that ask was given: " + R.stopped(e) + ". Use the parameter client, not a client of your own.", "a request through client", R.shortError(R.cause(e)));
+                return;
+            }
+            if (FAKE.chatRequests.size() > 1) {
+                R.fail("sdk_ask", "One question went to the model " + FAKE.chatRequests.size() + " times, and every call costs money. Call create(params) once, and keep the completion in a variable.", "1 request", FAKE.chatRequests.size() + " requests");
+                return;
+            }
             if (FAKE.chatRequests.isEmpty()) {
                 R.fail("sdk_ask", "Sdk.ask did not call the model. Build ChatCompletionCreateParams and pass them to client.chat().completions().create(...).");
                 return;
@@ -103,6 +115,20 @@ class Ch08Check {
             }
             if (!"".equals(none)) {
                 R.fail("sdk_ask", "When a message has no text, ask must return an empty text: .orElse(\"\").", "an empty text", String.valueOf(none));
+                return;
+            }
+            // Only a missing text becomes "": an error of the server must stay visible.
+            FAKE.reset();
+            FAKE.script = body -> FakeOpenAi.Reply.error(401, "Invalid lab key.");
+            String hidden;
+            try {
+                hidden = Sdk.ask(client, "Which trains do you run?");
+            } catch (RuntimeException e) {
+                hidden = null;
+            }
+            if (hidden != null) {
+                R.fail("sdk_ask", "The server refused the key (status 401), and ask returned \"" + hidden + "\", as if the model had answered. Only a message without a text becomes an empty text. Do not catch the exceptions of the SDK here: whoever calls ask must learn that something is broken.",
+                        "an exception", "\"" + hidden + "\"");
                 return;
             }
             R.pass("sdk_ask", "The same call as chapter 7, with typed builders and no JSON by hand.");

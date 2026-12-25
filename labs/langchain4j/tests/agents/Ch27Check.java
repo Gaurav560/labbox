@@ -1,6 +1,9 @@
 package com.setu.check;
 
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -12,6 +15,7 @@ import com.setu.Topic;
 import com.setu.TopicClassifier;
 
 import dev.langchain4j.agentic.AgenticServices;
+import dev.langchain4j.agentic.planner.AgentInstance;
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -21,24 +25,30 @@ import dev.langchain4j.model.chat.response.ChatResponse;
 class Ch27Check {
 
     static final FakeOpenAi FAKE = new FakeOpenAi();
+    static final String REPLY = "Sorry about the delay. Our complaints team will reply within a day.";
 
     @AfterAll
     static void stop() { FAKE.stop(); }
 
-    static ChatModel model() {
-        return Models.chatModel(FAKE.baseUrl(), "k");
-    }
+    /** The agent whose method is running now: classify or write. */
+    static volatile String asking = "?";
 
-    /** The model for the desk. It notices whether LangChain4j's workflow code runs the agents, or the learner's own code does. */
+    /**
+     * The model that the check hands out. It sees on the call stack which agent asks (the method classify or write), so the
+     * learner may word both prompts freely, and whether LangChain4j's workflow code runs the agents or the learner's own.
+     */
     static final class Spy implements ChatModel {
-        final ChatModel real;
+        final ChatModel real = Models.chatModel(FAKE.baseUrl(), "k");
+        final List<String> askers = new CopyOnWriteArrayList<>();
         volatile boolean inWorkflow;
-
-        Spy(ChatModel real) { this.real = real; }
 
         @Override
         public ChatResponse doChat(ChatRequest request) {
-            if (StackWalker.getInstance().walk(frames -> frames.anyMatch(f -> f.getClassName().startsWith("dev.langchain4j.agentic.internal.")))) inWorkflow = true;
+            List<StackWalker.StackFrame> frames = StackWalker.getInstance().walk(Stream::toList);
+            asking = frames.stream().filter(f -> f.getClassName().contains("$Proxy")).map(StackWalker.StackFrame::getMethodName)
+                    .filter(Set.of("classify", "write")::contains).findFirst().orElse("?");
+            askers.add(asking);
+            if (frames.stream().anyMatch(f -> f.getClassName().startsWith("dev.langchain4j.agentic.internal."))) inWorkflow = true;
             return real.chat(request);
         }
 
@@ -49,40 +59,69 @@ class Ch27Check {
         public Set<Capability> supportedCapabilities() { return real.supportedCapabilities(); }
     }
 
-    /** The classifier is asked "Which team...?"; the writer gets everything else. */
+    /** The model answers the classifier with COMPLAINT, and the writer with a reply. */
     static void script() {
         FAKE.reset();
-        FAKE.script = b -> b.contains("Which team should handle")
-                ? FakeOpenAi.Reply.text("COMPLAINT")
-                : FakeOpenAi.Reply.text("Sorry about the delay. Our complaints team will reply within a day.");
+        FAKE.script = b -> FakeOpenAi.Reply.text(asking.equals("classify") ? "COMPLAINT" : REPLY);
+    }
+
+    /** Two agents may not store answers of different kinds under one name: LangChain4j says so when it builds the workflow. */
+    static boolean sameKey(Throwable e) {
+        return String.valueOf(R.cause(e).getMessage()).startsWith("Conflicting types for key");
     }
 
     @Test
     void firstAgent() {
         R.task("first_agent", () -> {
             script();
-            TopicClassifier classifier = Agents.classifier(model());
+            Spy spy = new Spy();
+            TopicClassifier classifier = Agents.classifier(spy);
             if (classifier == null) {
                 R.fail("first_agent", "Agents.classifier(model) returned null. Build an agent from the TopicClassifier interface, the way the writer below it is built.");
                 return;
             }
-            Topic got = classifier.classify("The train was late again!");
+            Topic got;
+            try {
+                got = classifier.classify("The train was late again!");
+            } catch (RuntimeException e) {
+                if (!R.unreachable(e)) throw e;
+                R.fail("first_agent", "The question did not reach the model that classifier(model) was given. Hand its parameter model to the builder, not another model.",
+                        "a question to the given model", R.shortError(R.cause(e)));
+                return;
+            }
+            if (spy.askers.isEmpty()) {
+                R.fail("first_agent", "classify(...) answers, but nobody asked the model: the answer comes from your own code. Build an agent from the TopicClassifier interface, the way the writer below it is built.",
+                        "one question to the model", "none");
+                return;
+            }
             if (got != Topic.COMPLAINT) {
                 R.fail("first_agent", "The model answered COMPLAINT, so classify(...) should return Topic.COMPLAINT.", "COMPLAINT", String.valueOf(got));
                 return;
             }
-            // Join it with the (given) writer: the writer reads {{topic}}, so this works only if the classifier stores "topic".
-            DeskWorkflow pair = AgenticServices.sequenceBuilder(DeskWorkflow.class)
-                    .subAgents(Agents.classifier(model()), Agents.writer(model())).outputKey("reply").build();
-            script();
-            try {
-                pair.handle("The train was late again!");
-            } catch (RuntimeException e) {
-                R.fail("first_agent", "The classifier works alone, but the next agent could not find \"topic\" in the shared scope. Tell the classifier's builder under which name to store the answer: its output key is \"topic\".");
+            if (!String.join(" ", FakeOpenAi.texts(FAKE.chat(-1), "user")).contains("The train was late again!")) {
+                R.fail("first_agent", "The classifier asked the model, but without the passenger's message, so the model can only guess the topic. Keep {{message}} in the prompt of TopicClassifier.",
+                        "a question with \"The train was late again!\" in it", String.join(" ", FakeOpenAi.texts(FAKE.chat(-1), "user")).lines().findFirst().orElse(""));
                 return;
             }
-            if (FAKE.chatRequests.size() < 2 || !FAKE.chatRequests.get(1).contains("COMPLAINT team")) {
-                R.fail("first_agent", "The writer did not receive the topic. The classifier's output key must be \"topic\".");
+            // Join it with the (given) writer: the writer reads {{topic}}, so this works only if the classifier stores "topic".
+            script();
+            Spy both = new Spy();
+            Throwable broke = null;
+            try {
+                DeskWorkflow pair = AgenticServices.sequenceBuilder(DeskWorkflow.class)
+                        .subAgents(Agents.classifier(both), Agents.writer(both)).outputKey("reply").build();
+                pair.handle("The train was late again!");
+            } catch (RuntimeException e) {
+                broke = e;
+            }
+            if (broke != null || !both.askers.equals(List.of("classify", "write"))) {
+                String key = classifier instanceof AgentInstance a && a.outputKey() != null ? a.outputKey() : "";
+                String why = !(classifier instanceof AgentInstance)
+                        ? "but this object is a plain AI Service. A workflow needs an agent, which has a name for its answer in the shared scope: build it with AgenticServices.agentBuilder, like the writer below it."
+                        : key.isEmpty() ? "but its answer has no name in the shared scope, so the next agent cannot find it. Tell the builder: the output key is \"topic\"."
+                        : !key.equals("topic") ? "but its answer lands in the shared scope under the name \"" + key + "\". The writer looks for \"topic\"."
+                        : "but not in a workflow with the writer: " + (broke == null ? "the model was asked by " + both.askers : R.stopped(broke)) + ".";
+                R.fail("first_agent", "The classifier works alone, " + why);
                 return;
             }
             R.pass("first_agent", "An agent: an AI Service with a description, whose answer lands in the shared scope as \"topic\".");
@@ -93,12 +132,18 @@ class Ch27Check {
     void sequenceWorkflow() {
         R.task("sequence_workflow", () -> {
             DeskWorkflow desk;
-            Spy spy = new Spy(model());
+            Spy spy = new Spy();
             try {
                 desk = Agents.desk(spy);
             } catch (RuntimeException e) {
-                if (Agents.classifier(model()) != null) throw e;
-                R.fail("sequence_workflow", "The desk needs the agent from Agents.classifier(model), which still returns null: finish the task before this one (first_agent) first.");
+                if (Agents.classifier(new Spy()) == null) {
+                    R.fail("sequence_workflow", "The desk needs the agent from Agents.classifier(model), which still returns null: finish the task before this one (first_agent) first.");
+                } else if (sameKey(e)) {
+                    R.fail("sequence_workflow", "Two answers of different kinds would have one name in the scope (" + R.firstLine(R.cause(e))
+                            + "). The classifier stores a Topic as \"topic\", the writer a text as \"reply\", and the desk gives back the writer's text.");
+                } else {
+                    throw e;
+                }
                 return;
             }
             if (desk == null) {
@@ -110,17 +155,24 @@ class Ch27Check {
             try {
                 got = desk.handle("The 7:15 was 40 minutes late!");
             } catch (RuntimeException e) {
-                R.fail("sequence_workflow", "The workflow stopped: " + R.firstLine(e) + ". The writer needs the \"topic\" that the classifier stores, so the classifier must run first, and its output key must be \"topic\".");
+                String why = R.firstLine(R.cause(e));
+                R.fail("sequence_workflow", "The workflow stopped: " + why + "." + (why.contains("topic")
+                        ? " The writer needs the \"topic\" that the classifier stores. So the classifier must be in the sequence, it must run first, and its output key must be \"topic\"."
+                        : why.contains("does not have a user message") ? " DeskWorkflow has no prompt of its own: it is not one agent, it joins the two. Build it with AgenticServices.sequenceBuilder." : ""));
                 return;
             }
-            if (FAKE.chatRequests.size() != 2 || !FAKE.chatRequests.get(0).contains("Which team should handle")) {
-                R.fail("sequence_workflow", "The desk should call the classifier first, then the writer: sub-agents run in the order you give them.",
-                        "2 model calls, classifier first", FAKE.chatRequests.size() + " model calls");
+            if (!spy.askers.equals(List.of("classify", "write"))) {
+                String ran = spy.askers.isEmpty() ? "none of them" : String.join(", then ", spy.askers);
+                R.fail("sequence_workflow", spy.askers.equals(List.of("classify")) ? "Only the classifier ran, so nobody wrote a reply. The writer is the second agent of the sequence."
+                        : spy.askers.isEmpty() ? "handle(...) came back, but no agent asked the model. Give the sequence its two sub-agents, built with the model that desk was given."
+                        : "One call of handle(...) made " + spy.askers.size() + " calls to the model. It must make exactly two: the classifier, then the writer, each once.",
+                        "classify, then write", ran);
                 return;
             }
-            if (!"Sorry about the delay. Our complaints team will reply within a day.".equals(got)) {
-                R.fail("sequence_workflow", "handle(...) should return the writer's reply. Tell the sequence which value of the scope is its answer: its output key is \"reply\".",
-                        "Sorry about the delay. Our complaints team will reply within a day.", String.valueOf(got));
+            if (!REPLY.equals(got)) {
+                R.fail("sequence_workflow", got == null
+                        ? "Both agents ran, but handle(...) returned null. Tell the sequence which value of the scope is its answer: its output key is \"reply\"."
+                        : "handle(...) should return the text of the writer as it is.", REPLY, String.valueOf(got));
                 return;
             }
             if (!spy.inWorkflow) {

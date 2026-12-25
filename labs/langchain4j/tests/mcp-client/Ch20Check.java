@@ -32,10 +32,15 @@ class Ch20Check {
             Path dir = notices();
             McpClient client;
             try {
-                client = Mcp.filesystem(dir);
-            } catch (RuntimeException e) {
-                R.fail("mcp_client", "The server did not start, or never answered. Check the command: a list with the program mcp-server-filesystem and the folder (as text), each as its own element.",
-                        "a connected client", R.shortError(e));
+                client = Started.get(() -> Mcp.filesystem(dir), 80, null);
+            } catch (Exception e) {
+                Throwable why = R.cause(e);
+                boolean silent = e instanceof Started.Ended || String.valueOf(e).contains("Timeout") || String.valueOf(why).contains("Cannot run program");
+                String ran = Started.command == null ? R.shortError(why) : Started.command.replace("\"node\" \"/opt/node/bin/", "\"").replace(dir.toString(), "<the folder>");
+                R.fail("mcp_client", silent
+                        ? "The server did not start, or never answered. Check the command: a list with the program mcp-server-filesystem and the folder (as text), each as its own element."
+                        : "Mcp.filesystem did not make a client: " + R.stopped(e) + ". A client needs a transport that starts the server, and its key.",
+                        "\"mcp-server-filesystem\" \"<the folder>\"", ran.length() > 200 ? ran.substring(0, 200) + "..." : ran);
                 return;
             }
             if (client == null) {
@@ -71,6 +76,19 @@ class Ch20Check {
                 if (!notice.contains("Track work near Karjat on Sunday.")) {
                     R.fail("mcp_client", "The server started and offers " + offered + " tools, but it may not read the folder that filesystem was given. Its command needs that folder, the parameter folder as text, as a second element.",
                             "Track work near Karjat on Sunday.", notice);
+                    return;
+                }
+                String allowed;
+                try {
+                    allowed = client.executeTool(ToolExecutionRequest.builder().id("2").name("list_allowed_directories").arguments("{}").build()).resultText();
+                } catch (RuntimeException e) {
+                    allowed = "";
+                }
+                // one folder on each line; the client hands on the server's structured answer, so the line ends are still written as \\n
+                List<String> more = allowed.replace("\\n", "\n").replaceAll("[\"{}]", "").lines().map(String::strip).filter(l -> l.startsWith("/") && !l.equals(dir.toString())).toList();
+                if (!more.isEmpty()) {
+                    R.fail("mcp_client", "The server reads the notices, but it may use more than the folder that filesystem was given. It has tools that write, move and delete files, so its command names that one folder and no other.",
+                            dir.toString(), String.join(", ", more));
                     return;
                 }
             }
@@ -110,13 +128,18 @@ class Ch20Check {
                     return;
                 }
                 if (!new java.util.TreeSet<>(tools).equals(new java.util.TreeSet<>(List.of("list_directory", "read_text_file")))) {
-                    R.fail("mcp_tool_provider", (tools.size() > 2 ? "Setu was offered " + tools.size() + " tools, including ones that write, move and delete files. Keep only the two it needs, by name, on the McpToolProvider builder."
+                    R.fail("mcp_tool_provider", (tools.size() > 2 ? "Setu was offered " + tools.size() + " tools" + (tools.stream().anyMatch(t -> t.matches("(write|edit|move|copy|create|append|delete).*")) ? ", including ones that write or change files" : "")
+                            + ". Keep only the two it needs, by name, on the McpToolProvider builder."
                             : "These are not the two tools Setu needs to read notices. The filter keeps only names that the server knows, and drops every other name without an error: compare both names."),
                             "[list_directory, read_text_file]", tools.toString());
                     return;
                 }
                 if (FAKE.chatRequests.size() < 2 || !FAKE.chatRequests.get(1).contains("track-work.txt")) {
                     R.fail("mcp_tool_provider", "The model asked to list the folder, but the server's answer never came back to it.");
+                    return;
+                }
+                if (FAKE.chatRequests.size() > 2) {
+                    R.fail("mcp_tool_provider", "For one question the model was called " + FAKE.chatRequests.size() + " times. Two are enough here: one asks for the folder, one answers. Every call costs money, so ask the assistant once.", "2 calls", FAKE.chatRequests.size() + " calls");
                     return;
                 }
                 if (!"There is track work near Karjat on Sunday.".equals(got)) {

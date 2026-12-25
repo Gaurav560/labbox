@@ -54,8 +54,17 @@ class Ch29Check {
                 R.fail("tool_agent", "The agent's model was not offered the fare tool. Give RailTools to the agent's builder.", "[fare, nextDate]", offered.toString());
                 return;
             }
+            String asked = String.join(" ", FakeOpenAi.texts(FAKE.chat(0), "user"));
+            if (!asked.contains("Ratnagiri")) {
+                R.fail("tool_agent", "The agent asked its model for a fare, but did not say to which station. Keep {{destination}} in the prompt of FareAgent.", "a question with Ratnagiri in it", asked);
+                return;
+            }
             if (got != 420) {
                 R.fail("tool_agent", "The tool said 420 and the model repeated it, so fare(\"Ratnagiri\") should return 420.", "420", String.valueOf(got));
+                return;
+            }
+            if (!(agent instanceof dev.langchain4j.agentic.planner.AgentInstance)) {
+                R.fail("tool_agent", "fare(...) works, but this object is a plain AI Service. A supervisor can plan only with agents, which have a description and a name for their answer in the shared scope: build it with AgenticServices.agentBuilder, like dateAgent below it.");
                 return;
             }
             if (agent instanceof dev.langchain4j.agentic.planner.AgentInstance a && !"fare".equals(a.outputKey())) {
@@ -153,8 +162,12 @@ class Ch29Check {
                 R.fail("supervisor_agent", "The planner does not know that fares are for one adult, so it may give 2 adults the price of one. Give the house rules in CONTEXT to the supervisor as its context.");
                 return;
             }
+            if (!houseRules().matches("(?is).*(adult|person|people|passenger|travell?er|multipl).*")) {
+                R.fail("supervisor_agent", "The house rules in CONTEXT no longer say that a fare is for one adult, so the planner may give 2 adults the price of one. Put that sentence back; you may add more.");
+                return;
+            }
             if (plans[0] != 2 || FAKE.chatRequests.size() < 4) {
-                R.fail("supervisor_agent", "The planner chose the fare agent, but it did not run. Both agents must be sub-agents of the supervisor.",
+                R.fail("supervisor_agent", "The planner chose the fare agent, and then the run ended without the planner's answer. Both agents must be sub-agents of the supervisor. (If you gave it a limit for the agents' calls: two agents are needed for the family's request, one after the other.)",
                         "plan, fare agent (2 calls), plan", FAKE.chatRequests.size() + " model calls");
                 return;
             }

@@ -105,6 +105,8 @@ class Ch28Check {
                 if (!c[1].equals(got)) {
                     R.fail("conditional_route", got == null || got.equals("null")
                             ? "For a " + c[0] + " message one desk answered, but its answer is not in the scope as \"reply\". Give every desk that output key."
+                            : c[0].equals("REFUND") && "general desk".equals(got)
+                            ? "A REFUND message went to the general desk, so the condition of the refund desk does not see the topic. It stands in the scope under the name \"topic\", and it is a Topic, an enum: compare it with Topic.REFUND."
                             : "A " + c[0] + " message went to the wrong desk. Look at the condition in front of each desk. (The topic is a Topic, an enum: it is never equal to the text \"" + c[0] + "\".)", c[1], String.valueOf(got));
                     return;
                 }
@@ -169,6 +171,9 @@ class Ch28Check {
             if (!List.of("score", "edit", "score").equals(calls)) {
                 R.fail("review_loop", "Score 0.3, then an edit, then 0.9 should stop the loop. " + (List.of("score", "edit", "score", "edit").equals(calls)
                         ? "Here the editor ran once more after the 0.9. The condition must be tested after each agent, not only at the end of a round."
+                        : List.of("score").equals(calls) ? "Here the loop ended after the first score, 0.3. It may end only at 0.8 or more: look at the comparison, and at the default value that you read the score with (0.0, not a high one)."
+                        : calls.size() >= 6 && calls.contains("edit") ? "Here the loop went on after the 0.9. Its condition reads the \"score\" from the scope, so the scorer must store its number under that name."
+                        : !calls.contains("edit") ? "Here the editor never ran. The loop needs two agents: the scorer, then the editor."
                         : "The scorer goes first and the editor second, and the loop ends when the \"score\" in the scope is 0.8 or more."),
                         "[score, edit, score]", calls.toString());
                 return;

@@ -147,6 +147,9 @@ so the answer came from the facts or the tools.
 
 `setu.chat(...)` now returns a `Result<String>`, so its text is one method call further away.
 
+Write the method for a good day only. The bad days have their answers already: `refused`, at the end of the class, answers a
+message that is too long, and `ModelErrors` answers when the model fails. Both need the exception, so do not catch it.
+
 The usual slip: forgetting that several pieces can come from one file. For the guitar question of the next step the list was
 then `["luggage.txt","luggage.txt","pets.txt"]`.
 

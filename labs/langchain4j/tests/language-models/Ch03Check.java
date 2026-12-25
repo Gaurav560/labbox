@@ -12,10 +12,17 @@ import com.setu.Words;
 class Ch03Check {
 
     @Test
+    @SuppressWarnings("unchecked")
     void countWords() {
         R.task("count_words", () -> {
-            Map<String, Integer> got = Words.count("The Ghat Express, the GHAT express! Platform 2.");
+            Map<String, Integer>[] result = new Map[1];
+            String screen = R.printed(() -> result[0] = Words.count("The Ghat Express, the GHAT express! Platform 2."));
+            Map<String, Integer> got = result[0];
             String want = "{2=1, express=2, ghat=2, platform=1, the=2}";
+            if ((got == null || got.isEmpty()) && screen.contains(want)) {
+                R.fail("count_words", "Your method prints the right counts, and returns something else. Return the map: whoever calls count gets only what comes after return.", want, String.valueOf(got));
+                return;
+            }
             if (got == null || !want.equals(new java.util.TreeMap<>(got).toString())) {
                 R.fail("count_words", "Words.count is not right. Split the text with Words.split (it lower-cases and drops punctuation), then add 1 for each word.",
                         want, String.valueOf(got));
@@ -25,8 +32,10 @@ class Ch03Check {
                 R.fail("count_words", "The counts are right but not A to Z: keep them in a TreeMap.", want, got.toString());
                 return;
             }
-            if (!Words.count("").isEmpty()) {
-                R.fail("count_words", "An empty text has no words: Words.count(\"\") should be empty.", "{}", Words.count("").toString());
+            Map<String, Integer> none = Words.count("");
+            if (none == null || !none.isEmpty()) {
+                R.fail("count_words", none != null && none.containsKey("ghat") ? "The map still holds the words of the text before. Make a new map in every call of count."
+                        : "An empty text has no words: Words.count(\"\") should be an empty map.", "{}", String.valueOf(none));
                 return;
             }
             R.pass("count_words", "A bag of words: how search engines and spam filters saw text for decades.");
@@ -41,7 +50,13 @@ class Ch03Check {
                     "a train is early"));
             String[][] cases = {{"the", "ghat"}, {"ghat", "express"}, {"is", "late"}, {"a", "train"}};
             for (String[] c : cases) {
-                String got = m.next(c[0]);
+                String[] result = new String[1];
+                String screen = R.printed(() -> result[0] = m.next(c[0]));
+                String got = result[0];
+                if (got == null && screen.strip().endsWith(c[1])) {
+                    R.fail("next_word", "Your method prints the right word, " + c[1] + ", and returns null. Return the word: generate(...) can only use what comes after return.", c[1], "null");
+                    return;
+                }
                 if (!c[1].equals(got)) {
                     R.fail("next_word", "After '" + c[0] + "' the most frequent next word is '" + c[1] + "'. Look up follows.get(word) and pick the entry with the biggest count.",
                             c[1], String.valueOf(got));

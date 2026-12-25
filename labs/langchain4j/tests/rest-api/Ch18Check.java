@@ -56,11 +56,30 @@ class Ch18Check {
     @Test
     void aiServiceBean() {
         R.task("ai_service_bean", () -> {
+            if (context.getBeanNamesForType(SetuAssistant.class).length == 0) {
+                R.fail("ai_service_bean", "The app starts, but it has no SetuAssistant bean: the annotation stands on another class. Put @AiService on the interface SetuAssistant itself.");
+                return;
+            }
             SetuAssistant setu = context.getBean(SetuAssistant.class);
             FAKE.reset();
-            setu.chat("meera", "Hello");
+            setu.chat("anil", "My name is Anil.");
+            if (FAKE.chatRequests.isEmpty()) {
+                R.fail("ai_service_bean", "There is a SetuAssistant bean, but it never asked the model: it is a class of your own. Let the starter implement the interface: mark SetuAssistant with @AiService, and take your class away.",
+                        "a bean made by LangChain4j", org.springframework.aop.support.AopUtils.getTargetClass(setu).getName());
+                return;
+            }
             if (FakeOpenAi.texts(FAKE.chat(-1), "system").isEmpty()) {
                 R.fail("ai_service_bean", "The bean exists but sent no system message: keep @SystemMessage(fromResource = \"setu-system.txt\") on chat(...).");
+                return;
+            }
+            // The bean has the memory of MemoryConfig: one conversation for each passenger.
+            setu.chat("devi", "Hello");
+            List<String> devi = FakeOpenAi.texts(FAKE.chat(-1), "user");
+            setu.chat("anil", "What is my name?");
+            List<String> anil = FakeOpenAi.texts(FAKE.chat(-1), "user");
+            if (!devi.equals(List.of("Hello")) || !anil.contains("My name is Anil.")) {
+                R.fail("ai_service_bean", "The bean answers, but it does not keep one conversation for each passenger. The interface's method and its annotations, @MemoryId among them, stay as they are in the starter file.",
+                        "Devi's request without Anil's message, and Anil's second request with it", "Devi: " + devi + ", Anil: " + anil);
                 return;
             }
             R.pass("ai_service_bean", "@AiService: the starter implemented the interface, wired the model and the memory, and made it a bean.");
@@ -83,7 +102,11 @@ class Ch18Check {
                         : "Your method was called and stopped with an error.", "{\"passenger\":\"meera\",\"answer\":\"...\"}", why);
                 return;
             }
-            if (res.getStatus() == 404 || res.getStatus() == 405) {
+            if (res.getStatus() == 405) {
+                R.fail("chat_endpoint", "POST /chat answered 405: SetuController has a method for /chat, but not for POST. The website sends a body, so map your method with @PostMapping.", "200", "405");
+                return;
+            }
+            if (res.getStatus() == 404) {
                 R.fail("chat_endpoint", "POST /chat answered " + res.getStatus() + ": SetuController has no method for it yet. Add one that takes a ChatRequest from the request body, and map it to POST /chat.", "200", String.valueOf(res.getStatus()));
                 return;
             }
@@ -111,12 +134,21 @@ class Ch18Check {
                         : "The endpoint should pass the passenger's message to Setu.", "[What did I ask?]", sent.toString());
                 return;
             }
-            // Another passenger: Setu must keep the two conversations apart.
-            mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"passenger\": \"ravi\", \"message\": \"And what did I ask?\"}")).andReturn();
+            if (FAKE.chatRequests.size() != 1) {
+                R.fail("chat_endpoint", "One message of the passenger went to the model " + FAKE.chatRequests.size() + " times. Every call costs money, and the memory now holds the message twice. Call setu.chat(...) once, and keep its answer in a variable if you need it twice.",
+                        "1 call", FAKE.chatRequests.size() + " calls");
+                return;
+            }
+            // Another passenger: Setu must keep the two conversations apart, and the reply names this one.
+            String second = mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"passenger\": \"Ravi Kumar\", \"message\": \"And what did I ask?\"}")).andReturn().getResponse().getContentAsString();
             if (!FakeOpenAi.texts(FAKE.chat(-1), "user").equals(java.util.List.of("And what did I ask?"))) {
                 R.fail("chat_endpoint", "Ravi's request carried Meera's message, so both share one conversation. Give Setu the passenger from the request as the memory id.",
                         "[And what did I ask?]", FakeOpenAi.texts(FAKE.chat(-1), "user").toString());
+                return;
+            }
+            if (json(second) == null || !"Ravi Kumar".equals(json(second).path("passenger").asString())) {
+                R.fail("chat_endpoint", "The reply must name the passenger exactly as the request did.", "{\"passenger\":\"Ravi Kumar\",\"answer\":\"You asked about the Konkan Breeze.\"}", second);
                 return;
             }
             R.pass("chat_endpoint", "Setu is a web API: JSON in, JSON out, a conversation per passenger.");

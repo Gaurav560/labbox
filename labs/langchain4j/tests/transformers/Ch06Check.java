@@ -39,6 +39,8 @@ class Ch06Check {
                     if (!close(got, ref(s, t))) {
                         String hint = t != 1.0 && close(Attention.softmax(s.clone(), 1.0), ref(s, 1.0))
                                 ? "Right at temperature 1, wrong at " + t + ": divide every score by the temperature first."
+                                : got != null && got.length == s.length && java.util.stream.IntStream.range(0, s.length).allMatch(i -> Math.abs(got[i] - ref(s, t)[i]) < 0.0051)
+                                ? "Your numbers are right but rounded, and then they no longer add up to 1. Return them as they are."
                                 : "exp of each (score / temperature, minus the largest), each divided by the sum of them.";
                         R.fail("softmax_temperature", "softmax(" + Arrays.toString(s) + ", " + t + ") is wrong. " + hint,
                                 Arrays.toString(ref(s, t)), Arrays.toString(got));
@@ -51,6 +53,14 @@ class Ch06Check {
                 R.fail("softmax_temperature", "With scores 1000 and 999, Math.exp(1000) is Infinity, so the result breaks. Subtract the largest score before Math.exp.",
                         Arrays.toString(ref(new double[] {1000, 999}, 1.0)), Arrays.toString(big));
                 return;
+            }
+            for (double[] wide : new double[][] {{1000, 999}, {1000, 0, 500}}) {
+                double[] got = Attention.softmax(wide.clone(), 0.5);
+                if (!close(got, ref(wide, 0.5))) {
+                    R.fail("softmax_temperature", "softmax(" + Arrays.toString(wide) + ", 0.5) breaks. Divide first, then subtract the largest of the divided values: then no number above 0 goes into Math.exp, however large the scores are.",
+                            Arrays.toString(ref(wide, 0.5)), Arrays.toString(got));
+                    return;
+                }
             }
             double[] low = Attention.softmax(new double[] {-1000, -1001}, 1.0);
             if (!close(low, ref(new double[] {-1000, -1001}, 1.0))) {

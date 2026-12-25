@@ -60,8 +60,21 @@ class Ch14Check {
             JsonNode req = FAKE.chat(-1);
             List<String> user = FakeOpenAi.texts(req, "user");
             String want = "A passenger at Lonavala station asks: Where is the cloakroom?";
+            String sent = String.join(" ", user);
+            if (sent.contains("{station}") || sent.contains("{question}") || sent.contains("%s")) {
+                R.fail("template_service", "The model read the blanks themselves: nothing was filled in. A blank has two braces on each side, with its name between them, like the blanks of DELAY in Announcements.java.", want, user.toString());
+                return;
+            }
             if (!List.of(want).equals(user)) {
                 R.fail("template_service", "The user message should be the filled-in template. Check the @UserMessage text and the names in @V(...).", want, user.toString());
+                return;
+            }
+            if (FakeOpenAi.texts(req, "system").isEmpty()) {
+                R.fail("template_service", "The sentence is right, but Setu's instructions are gone. Keep @SystemMessage(fromResource = \"setu-system.txt\") on the method, beside your annotation.", "a system message with setu-system.txt", "none");
+                return;
+            }
+            if (StationDesk.class.getMethod("ask", String.class, String.class).isDefault()) {
+                R.fail("template_service", "The sentence is right, but your Java code joined it. Let LangChain4j do it: ask stays a method without a body, and the sentence with its two blanks stands in an annotation on it.");
                 return;
             }
             desk.ask("Ratnagiri", "Is there a waiting room?");

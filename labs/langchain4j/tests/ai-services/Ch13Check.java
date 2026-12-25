@@ -13,6 +13,7 @@ import com.setu.Desk;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.service.AiServices;
+import dev.langchain4j.service.IllegalConfigurationException;
 import tools.jackson.databind.JsonNode;
 
 class Ch13Check {
@@ -36,12 +37,22 @@ class Ch13Check {
                 R.fail("ai_service", "Desk.assistant returned null. LangChain4j's AiServices can write the class for you: give it the interface and the model, and return what it makes.");
                 return;
             }
-            if (!java.lang.reflect.Proxy.isProxyClass(setu.getClass())) {
+            boolean made = java.lang.reflect.Proxy.isProxyClass(setu.getClass())
+                    && java.lang.reflect.Proxy.getInvocationHandler(setu).getClass().getName().startsWith("dev.langchain4j.");
+            if (!made) {
                 R.fail("ai_service", "Your assistant answers, but you wrote its code yourself. Let LangChain4j make the implementation of Assistant, with AiServices.",
                         "an object made by AiServices", setu.getClass().getName());
                 return;
             }
-            String got = setu.chat("Who are you?");
+            String got;
+            try {
+                got = setu.chat("Who are you?");
+            } catch (RuntimeException e) {
+                if (!FAKE.chatRequests.isEmpty()) throw e;
+                R.fail("ai_service", "The question did not reach the model that Desk.assistant was given. Hand its parameter model to AiServices, not another model.",
+                        "a question to the given model", R.shortError(R.cause(e)));
+                return;
+            }
             if (FAKE.chatRequests.isEmpty() || !FakeOpenAi.texts(FAKE.chat(-1), "user").equals(List.of("Who are you?"))) {
                 R.fail("ai_service", "Calling chat(...) on your assistant should send the question to the model as the user message.");
                 return;
@@ -58,10 +69,20 @@ class Ch13Check {
     void systemAnnotation() {
         R.task("system_annotation", () -> {
             FAKE.reset();
-            AiServices.create(Assistant.class, model()).chat("Hello");
+            try {
+                AiServices.create(Assistant.class, model()).chat("Hello");
+            } catch (IllegalConfigurationException e) {
+                R.fail("system_annotation", "LangChain4j cannot use the annotation: " + R.firstLine(e)
+                        + ". Give fromResource the file's name alone, setu-system.txt: Maven puts everything from src/main/resources on the classpath.");
+                return;
+            }
             JsonNode req = FAKE.chat(-1);
             List<String> system = FakeOpenAi.texts(req, "system");
             String want = Files.readString(Path.of("src/main/resources/setu-system.txt")).strip();
+            if (system.isEmpty() && String.join("", FakeOpenAi.texts(req, "user")).strip().equals(want)) {
+                R.fail("system_annotation", "The text of setu-system.txt arrived as the user message, and the passenger's question is gone. @UserMessage describes the question; the instructions need the other annotation, @SystemMessage.");
+                return;
+            }
             if (system.isEmpty()) {
                 R.fail("system_annotation", "The model got no system message. Put an annotation on chat(...) in Assistant.java that takes the instructions from the file setu-system.txt. The annotation is in the package dev.langchain4j.service.");
                 return;

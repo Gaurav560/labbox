@@ -66,6 +66,10 @@ class Ch09Check {
             JsonNode req = FAKE.chat(-1);
             List<String> system = FakeOpenAi.texts(req, "system");
             List<String> user = FakeOpenAi.texts(req, "user");
+            if (FAKE.chatRequests.size() > 1) {
+                R.fail("system_message", "For one question the model was called " + FAKE.chatRequests.size() + " times. It remembers nothing from one call to the next, and every call costs money: send both messages together, in one call.", "1 call", FAKE.chatRequests.size() + " calls");
+                return;
+            }
             if (system.isEmpty()) {
                 R.fail("system_message", "The model got no system message, so it does not know it is Setu. Send SYSTEM as a system message, before the question.");
                 return;

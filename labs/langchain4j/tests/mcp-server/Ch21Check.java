@@ -29,10 +29,12 @@ class Ch21Check {
     static final String CP = System.getProperty("java.class.path");
     static final JsonMapper JSON = JsonMapper.builder().build();
     static final String GREETING = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"check\",\"version\":\"1\"}}}\n";
+    static final String CALL = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n"
+            + "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"fare\",\"arguments\":{\"destination\":\"Ratnagiri\"}}}\n";
     static final String END = "\0";
 
     /**
-     * RailMcpServer as a client meets it: Check starts it and sends the first message by hand.
+     * RailMcpServer as a client meets it: Check starts it, sends the first message by hand, and then one call of the tool fare.
      *
      * @param answer      the server's answer to it, or null when none came
      * @param other       every line on standard output that is no JSON
@@ -84,6 +86,19 @@ class Ch21Check {
                 other.add(line);
                 line = lines.poll(15, TimeUnit.SECONDS);
             }
+            if (answer != null) {   // a tool that prints does so only when it is called
+                try {
+                    in.write(CALL);
+                    in.flush();
+                } catch (IOException e) {
+                    // the server has ended: endedEarly says so
+                }
+                line = lines.poll(15, TimeUnit.SECONDS);
+                while (line != null && !line.equals(END) && (message(line) == null || message(line).path("id").asInt(0) != 2)) {
+                    if (message(line) == null) other.add(line);
+                    line = lines.poll(15, TimeUnit.SECONDS);
+                }
+            }
             endedEarly = server.waitFor(answer == null ? 0 : 700, TimeUnit.MILLISECONDS) || END.equals(line);
             try {
                 in.close();
@@ -112,6 +127,12 @@ class Ch21Check {
         }
     }
 
+    /** main that only sleeps for some seconds and then ends: a client that stays longer loses its server. A sleep in a loop, or one without an end, is fine. */
+    static boolean sleepsOnce() throws IOException {
+        String code = Files.readString(Path.of("src/main/java/com/setu/RailMcpServer.java")).replaceAll("(?s)/\\*.*?\\*/|//[^\n]*", "");
+        return code.matches("(?s).*\\bsleep\\s*\\(.*") && !code.matches("(?s).*(\\b(while|for)\\s*\\(|MAX_VALUE|ofDays|DAYS|awaitClose\\s*\\(|\\bjoin\\s*\\(|\\bawait\\s*\\().*");
+    }
+
     static String cut(String text, int length) {
         return text.length() > length ? text.substring(0, length) + "..." : text;
     }
@@ -134,6 +155,15 @@ class Ch21Check {
                 R.fail("mcp_server", t.answer() == null
                         ? "RailMcpServer ended at once, and its client got no answer. Its main must make an McpServer with RailTools, connect it to standard input and output, and then wait: when main is over, the program ends."
                         : "RailMcpServer answered the first message and then ended, although its client was still connected. When main is over, the program ends: let main wait after it has connected the server.");
+                return;
+            }
+            if (!t.other().isEmpty()) {
+                R.fail("mcp_server", "Your server answers, but it also wrote text of its own on standard output. Only MCP messages may go there: LangChain4j's client skips such a line, another client stops. Take the line out, or write it with System.err.println.",
+                        "only lines that are MCP messages", cut(t.other().getFirst(), 90));
+                return;
+            }
+            if (sleepsOnce()) {
+                R.fail("mcp_server", "Your main sleeps for a fixed time and then ends, and a client that stays longer loses its server. Let main wait until the client has gone: the transport has a method for that.");
                 return;
             }
             McpClient client;
@@ -164,9 +194,7 @@ class Ch21Check {
                         "name sahyadri-rail, version 1.0.0", "name " + info.path("name").asString("(none)") + ", version " + info.path("version").asString("(none)"));
                 return;
             }
-            String more = !t.other().isEmpty()
-                    ? " One thing to repair: your server also wrote \"" + cut(t.other().getFirst(), 60) + "\" on standard output, where only MCP messages may go. LangChain4j's client skips such a line, another client may stop there. Use System.err.println."
-                    : !t.endsWithClient() ? " One thing to know: it keeps running when its client has gone. With awaitClose() on the transport it would end too." : "";
+            String more = !t.endsWithClient() ? " One thing to know: it keeps running when its client has gone. With awaitClose() on the transport it would end too." : "";
             R.pass("mcp_server", "Your Java tools, served over MCP: any MCP client can now ask Sahyadri Rail for fares and dates." + more);
         });
     }
@@ -178,29 +206,22 @@ class Ch21Check {
     static boolean parameterIgnored() {
         return ProcessHandle.current().descendants().anyMatch(p -> {
             try {
-                String command = proc(p, "cmdline");
-                return command.contains("com.setu.RailMcpServer") && !(command + proc(p, "environ")).contains("/check/given-to-connect");
+                String command = Started.proc(p, "cmdline");
+                return command.contains("com.setu.RailMcpServer") && !(command + Started.proc(p, "environ")).contains("/check/given-to-connect");
             } catch (IOException e) {
                 return false;
             }
         });
     }
 
-    static String proc(ProcessHandle p, String file) throws IOException {
-        return Files.readString(Path.of("/proc/" + p.pid() + "/" + file), java.nio.charset.StandardCharsets.ISO_8859_1);
+    /** connect(GIVEN); its own start, com.setu.Setu, would start itself again and again, so that program is stopped. */
+    static McpClient connect(int seconds) throws Exception {
+        return Started.get(() -> RailClient.connect(GIVEN), seconds, "com.setu.Setu");
     }
 
-    /** connect(GIVEN), but not for longer than the given time: a client waits up to a minute for a server that is silent. */
-    static McpClient connect(int seconds) throws Exception {
-        CompletableFuture<McpClient> client = new CompletableFuture<>();
-        Thread.ofPlatform().daemon().start(() -> {
-            try {
-                client.complete(RailClient.connect(GIVEN));
-            } catch (Throwable e) {
-                client.completeExceptionally(e);
-            }
-        });
-        return client.get(seconds, TimeUnit.SECONDS);
+    /** The command that connect started, with short names for the long classpaths. */
+    static String command() {
+        return Started.command == null ? null : Started.command.replace(GIVEN, "<the classpath>").replace(CP, "<java.class.path>");
     }
 
     @Test
@@ -216,9 +237,19 @@ class Ch21Check {
                     R.fail("own_server_client", "RailClient.connect needs a server that answers, and RailMcpServer does not answer yet. Finish the task before this one (mcp_server) first.");
                     return;
                 }
-                String why = e instanceof TimeoutException || e.getCause() == null ? "no answer" : R.shortError(e.getCause());
-                R.fail("own_server_client", "Your server works, but the program that RailClient.connect started never answered. Look at the command: java, -cp, the classpath and com.setu.RailMcpServer, each as its own element.",
-                        "a connected client", cut(why, 160));
+                String right = "\"java\" \"-cp\" \"<the classpath>\" \"com.setu.RailMcpServer\"";
+                if (command() != null && command().contains("com.setu.Setu\"")) {
+                    R.fail("own_server_client", "RailClient.connect starts the program com.setu.Setu. That one calls connect again, which starts it again, without an end. The server is the class com.setu.RailMcpServer.", right, command());
+                    return;
+                }
+                boolean silent = e instanceof Started.Ended || e instanceof TimeoutException || String.valueOf(e.getCause()).contains("Timeout");
+                if (!silent && !String.valueOf(R.cause(e)).contains("Cannot run program")) {
+                    R.fail("own_server_client", "Your server works, but RailClient.connect did not make a client: " + R.stopped(e) + ". A client needs a transport that starts your server, and its key.");
+                    return;
+                }
+                R.fail("own_server_client", "Your server works, but " + (e instanceof Started.Ended ? "the program that RailClient.connect started ended at once." : silent ? "the program that RailClient.connect started never answered." : "the program of your command cannot be started.")
+                        + " Look at the command: java, -cp, the classpath and com.setu.RailMcpServer, each as its own element of the list.",
+                        right, command() != null ? command() : cut(R.shortError(R.cause(e)).replace(GIVEN, "<the classpath>"), 200));
                 return;
             }
             if (client == null) {
@@ -232,6 +263,10 @@ class Ch21Check {
                 } catch (IllegalStateException e) {
                     R.fail("own_server_client", "The client that connect returned is closed already. A try (...) block closes its client when the block ends. Build the client without one: Setu.java closes it when it is done.",
                             "an open client", R.shortError(e));
+                    return;
+                }
+                if (!names.contains("fare") && command() != null && !command().contains("RailMcpServer")) {
+                    R.fail("own_server_client", "Your client is connected, but to another program than your server. Start the class com.setu.RailMcpServer with java.", "\"java\" \"-cp\" \"<the classpath>\" \"com.setu.RailMcpServer\"", command());
                     return;
                 }
                 if (!names.contains("fare")) {

@@ -1,0 +1,203 @@
+{
+ "lab": "langchain4j",
+ "tasks": [
+  {
+   "chapter": "ai-basics",
+   "task": "rule_reply",
+   "right_tried": 14,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted before: any order of the rules (pets before luggage, refund last, last match wins, all texts joined); the task text did not say what happens when two rules match, now it does, with an example. Misleading before: a forgotten 'pet' was blamed on capitals; 'REFUND' in quotes and a printed answer got only the list of keywords."
+  },
+  {
+   "chapter": "ai-basics",
+   "task": "learn_threshold",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: the smallest delay with a complaint, and a loop that never tries the first delay. Sorting the given list in place got '1 gets 3 wrong; 20 gets only 4 wrong'; now it is told that delays and complaints no longer fit together. A printed answer has its own message."
+  },
+  {
+   "chapter": "neurons",
+   "task": "neuron_fire",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: a neuron without its bias. Misleading before: four other slips (last input left out, weights forgotten, plus in place of times, return inside the loop) and -1 for quiet were told 'the total is exactly 0'. Now ten calls, the sum of the failing call in the message, and a sentence for each of 14 usual slips."
+  },
+  {
+   "chapter": "neurons",
+   "task": "train_neuron",
+   "right_tried": 17,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted before: a rate that shrinks in every epoch. Before, most slips got the whole rule again, and weights that start at 1 were blamed on the order. Now the learner's weights are compared with those of 23 usual slips in five small trainings with exact numbers, and the message names the slip."
+  },
+  {
+   "chapter": "parameters",
+   "task": "steady_model",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: a model without the key, and temperature 0 beside reasoning effort medium, which the real model refuses. Without baseUrl the message was a bare UnresolvedAddressException."
+  },
+  {
+   "chapter": "parameters",
+   "task": "short_answer",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: the question before the instructions, other instructions than SYSTEM, the request sent twice (paid twice), and a new ChatResponse without its finish reason."
+  },
+  {
+   "chapter": "usage",
+   "task": "token_usage",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Refused before: the cast to OpenAiTokenUsage, which chapter 10's Effort.java shows, because the second answer of the check was built by hand; now it comes from the fake server (which reports other counts). totalTokenCount(), the lesson's usual slip, and swapped counts have their own messages."
+  },
+  {
+   "chapter": "usage",
+   "task": "answer_cost",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: a sum kept in an int and a result rounded to 6 places, because the cases gave whole numbers. A bill with only the input was asked for 'a whole-number division'. Now seven cases, and the result is compared with 16 usual slips."
+  },
+  {
+   "chapter": "ai-services",
+   "task": "ai_service",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: a java.lang.reflect.Proxy written by hand. A model of the learner's own ended in a bare UnresolvedAddressException."
+  },
+  {
+   "chapter": "ai-services",
+   "task": "system_annotation",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The file on @UserMessage got 'no system message, put an annotation on chat'; a path from the project folder got only 'resource not found'. Both have their own sentence now."
+  },
+  {
+   "chapter": "rest-api",
+   "task": "ai_service_bean",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: the interface marked, but its @MemoryId taken away. @AiService on the controller got a bare NoSuchBeanDefinitionException, and a class of one's own 'your code never called the model'."
+  },
+  {
+   "chapter": "rest-api",
+   "task": "chat_endpoint",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: a reply that changes the passenger's name. A model asked twice was told that Meera and Ravi share one conversation; a GET endpoint was told that there is no method for /chat."
+  },
+  {
+   "chapter": "mcp-server",
+   "task": "mcp_server",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Accepted before: a println before or after the start (with a remark) and one inside a tool (not seen), although the lesson says that only MCP messages may go to standard output; main that sleeps two seconds and ends. Check now also calls the tool by hand."
+  },
+  {
+   "chapter": "mcp-server",
+   "task": "own_server_client",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "No transport, another server and com.setu.Setu as the server (which starts itself again and again until the machine is full) got messages about the command or 'could not run'. Check now shows the command that connect really started, and stops when that program has ended: 3 seconds, not 65."
+  },
+  {
+   "chapter": "agents",
+   "task": "first_agent",
+   "right_tried": 8,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused before: any other wording of the classifier's or the writer's prompt, because the check knew the agents by the starter's exact words. Now the check sees on the call stack which agent asks. Accepted before: a classifier whose prompt has lost the message. A lambda, a plain AI Service and the key 'reply' were told something about the builder's output key or 'Conflicting types'."
+  },
+  {
+   "chapter": "agents",
+   "task": "sequence_workflow",
+   "right_tried": 9,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused before: the same rewording. 'Only the classifier', 'classifier twice', 'writer twice' and 'no agents' all got one sentence about the order."
+  },
+  {
+   "chapter": "capstone",
+   "task": "rules_store",
+   "right_tried": 10,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before: a rule file of one's own with square brackets, and the file's name in brackets in front of each piece (the app did not even start). Accepted before: only luggage.txt, the rule book indexed twice (every rule twice, paid twice), and files read from src/main/resources on the disk, which is what the task warns of. Lost metadata, vectors without texts and null got an error of the check itself or 'could not run'; run_checks.sh now says 'your app did not start'."
+  },
+  {
+   "chapter": "capstone",
+   "task": "answer_with_sources",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: setu.chat called twice (text and sources, paid twice), one memory for all passengers (Ravi reads Meera), an endpoint that hides the guardrail's 400 and the model's 503 behind a 200, null for an empty list. The task text now says that exceptions must pass."
+  }
+ ]
+}

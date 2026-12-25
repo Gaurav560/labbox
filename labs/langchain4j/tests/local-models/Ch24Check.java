@@ -31,6 +31,11 @@ class Ch24Check {
         FakeOllama() throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/api/chat", ex -> {
+                if (!ex.getRequestURI().getPath().equals("/api/chat")) {   // Ollama has no such page either
+                    ex.sendResponseHeaders(404, -1);
+                    ex.close();
+                    return;
+                }
                 bodies.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 byte[] out = ("{\"model\":\"qwen2.5:0.5b\",\"created_at\":\"2026-11-23T10:00:00Z\",\"message\":{\"role\":\"assistant\","
                         + "\"content\":\"A hill railway climbs mountains.\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":12,\"eval_count\":6}").getBytes(StandardCharsets.UTF_8);
@@ -107,11 +112,16 @@ class Ch24Check {
                 String want = isLong ? "large-model" : "small-model";
                 String what = m.length() < 10 ? "\"" + m + "\"" : "A message of " + m.length() + " characters";
                 String got;
+                FAKE.reset();
                 try {
                     routed.chat(m);
                     got = FAKE.chat(-1).path("model").asString();
                 } catch (RuntimeException e) {
                     R.fail("routing_model", what + " reached no model. The router must return the name of one of your two routes, simple or complex, spelled exactly as in the routes.", want, R.shortError(e));
+                    return;
+                }
+                if (FAKE.chatRequests.size() != 1) {
+                    R.fail("routing_model", what + " went to " + FAKE.chatRequests.size() + " models, and you pay for each of them. A router picks one.", "1 call", FAKE.chatRequests.size() + " calls");
                     return;
                 }
                 if (!want.equals(got)) {
@@ -120,6 +130,13 @@ class Ch24Check {
                             : "Messages of up to 120 characters should go to the small model."), want, got);
                     return;
                 }
+            }
+            // A long system message in front: only the passenger's last message decides.
+            FAKE.reset();
+            routed.chat(dev.langchain4j.data.message.SystemMessage.from("You are Setu, the help desk of Sahyadri Rail. ".repeat(6)), dev.langchain4j.data.message.UserMessage.from("Hi!"));
+            if (!"small-model".equals(FAKE.chat(-1).path("model").asString())) {
+                R.fail("routing_model", "With Setu's long instructions in front of it, \"Hi!\" went to the large model. Count only the passenger's last message, as lastLength(...) does, not all messages of the request.", "small-model", "large-model");
+                return;
             }
             if (routed instanceof dev.langchain4j.model.chat.router.RoutingChatModel r && !"complex".equals(r.defaultRoute())) {
                 R.fail("routing_model", "Both kinds of message reach the right model. But when the router cannot decide, the complex route should answer: make it the default route.",

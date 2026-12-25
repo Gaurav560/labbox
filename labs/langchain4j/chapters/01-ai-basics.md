@@ -151,7 +151,8 @@ Finish `Rules.reply(question)`:
 3. one that contains `pet` or `dog` gets `PETS`;
 4. anything else gets `UNKNOWN`.
 
-Capitals must not matter: "REFUND please" is a refund question.
+Capitals must not matter: "REFUND please" is a refund question. And the order counts, as in the example above: when two
+rules match, the first one wins. "Do I get a refund for my dog's ticket?" is a refund question.
 
 The usual slips:
 

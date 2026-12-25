@@ -30,16 +30,44 @@ class Ch16Check {
         return OpenAiStreamingChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build();
     }
 
-    /** The server answers with an error: the future must complete with it, not leave the caller waiting. */
-    static boolean failsWhenTheServerFails(java.util.function.Supplier<CompletableFuture<?>> call) throws InterruptedException {
+    /** The server answers with an error: the future must complete with that error. Returns null when it does, else what the caller sees. */
+    static String whenTheServerFails(java.util.function.Supplier<CompletableFuture<?>> call) throws InterruptedException {
         FAKE.script = b -> FakeOpenAi.Reply.error(500, "the model server is down");
         try {
-            call.get().get(5, TimeUnit.SECONDS);
-            return true;
+            return "a normal answer: " + call.get().get(5, TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException e) {
-            return false;
+            return "still waiting after 5 seconds";
+        } catch (java.util.concurrent.CancellationException e) {
+            return "a cancelled future, without the reason";
         } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
-            return true;
+            for (Throwable t = e; t != null; t = t.getCause()) if (String.valueOf(t.getMessage()).contains("the model server is down")) return null;
+            return "another error: " + R.shortError(e.getCause() == null ? e : e.getCause());
+        }
+    }
+
+    static String afterAnError(String seen) {
+        return seen.startsWith("still") ? "But when the server replies with an error, your future never completes, and the program would wait forever. In onError, give the error to the future."
+                : "But when the server replies with an error, the caller does not learn it: the future brings " + seen + ". In onError, complete the future exceptionally, with the error that arrives there.";
+    }
+
+    /** A model that says one word, and looks whether it was handed on before it says the next. */
+    static final class Halting implements StreamingChatModel {
+        final List<String> heard = new CopyOnWriteArrayList<>();
+        volatile boolean keptBack;
+
+        @Override
+        public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
+            var context = new dev.langchain4j.model.chat.response.PartialResponseContext(new dev.langchain4j.model.chat.response.StreamingHandle() {
+                @Override
+                public void cancel() { }
+
+                @Override
+                public boolean isCancelled() { return false; }
+            });
+            handler.onPartialResponse(new dev.langchain4j.model.chat.response.PartialResponse("Trains "), context);
+            keptBack = heard.isEmpty();
+            handler.onPartialResponse(new dev.langchain4j.model.chat.response.PartialResponse("slow down."), context);
+            handler.onCompleteResponse(ChatResponse.builder().aiMessage(dev.langchain4j.data.message.AiMessage.from("Trains slow down.")).build());
         }
     }
 
@@ -77,6 +105,10 @@ class Ch16Check {
             FAKE.script = b -> FakeOpenAi.Reply.text(ANSWER);
             List<String> pieces = new CopyOnWriteArrayList<>();
             CompletableFuture<ChatResponse> f = Streams.stream(model(), "Why slow?", pieces::add);
+            if (f == null) {
+                R.fail("stream_tokens", "stream returned null. Return the future that your handler fills: the caller gets it at once, and waits on it.");
+                return;
+            }
             ChatResponse r;
             try {
                 r = f.get(10, TimeUnit.SECONDS);
@@ -105,9 +137,20 @@ class Ch16Check {
                 R.fail("stream_tokens", "The answer streams well, but the model got another question than the one that was asked. Send it the parameter question.", "Why slow?", asked());
                 return;
             }
-            if (!failsWhenTheServerFails(() -> Streams.stream(model(), "Why slow?", p -> { }))) {
-                R.fail("stream_tokens", "The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. In onError, give the error to the future.",
-                        "a future that completes with the error", "still waiting after 5 seconds");
+            if (FAKE.chatRequests.size() > 1) {
+                R.fail("stream_tokens", "The answer streams well, but the model was asked " + FAKE.chatRequests.size() + " times for one question, and every call costs money. Ask once.", "1 call", FAKE.chatRequests.size() + " calls");
+                return;
+            }
+            Halting slow = new Halting();
+            Streams.stream(slow, "Why slow?", slow.heard::add).get(5, TimeUnit.SECONDS);
+            if (slow.keptBack) {
+                R.fail("stream_tokens", "All pieces reach onToken, but only when the answer is complete: the passenger waits as long as without streaming. Hand each piece on in the moment it arrives, in onPartialResponse.",
+                        "the first piece, before the second one is there", "nothing until the end");
+                return;
+            }
+            String seen = whenTheServerFails(() -> Streams.stream(model(), "Why slow?", p -> { }));
+            if (seen != null) {
+                R.fail("stream_tokens", "The answer streams well. " + afterAnError(seen), "a future that completes with the error", seen);
                 return;
             }
             if (!returnsAtOnce(() -> Streams.stream(new Silent(), "Why slow?", p -> { }))) {
@@ -147,9 +190,20 @@ class Ch16Check {
                 R.fail("token_stream", "The answer streams well, but the model got another question than the one that was asked. Give setu.chat the parameter question.", "Why slow?", asked());
                 return;
             }
-            if (!failsWhenTheServerFails(() -> Streams.ask(setu, "Why slow?", p -> { }))) {
-                R.fail("token_stream", "The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. Give the error to the future in onError.",
-                        "a future that completes with the error", "still waiting after 5 seconds");
+            if (FAKE.chatRequests.size() > 1) {
+                R.fail("token_stream", "The answer streams well, but the model was asked " + FAKE.chatRequests.size() + " times for one question, and every call costs money. Ask once.", "1 call", FAKE.chatRequests.size() + " calls");
+                return;
+            }
+            Halting slow = new Halting();
+            Streams.ask(AiServices.create(StreamingAssistant.class, slow), "Why slow?", slow.heard::add).get(5, TimeUnit.SECONDS);
+            if (slow.keptBack) {
+                R.fail("token_stream", "All pieces reach onToken, but only when the answer is complete: the passenger waits as long as without streaming. Hand each piece on in the moment it arrives, in onPartialResponse.",
+                        "the first piece, before the second one is there", "nothing until the end");
+                return;
+            }
+            String seen = whenTheServerFails(() -> Streams.ask(setu, "Why slow?", p -> { }));
+            if (seen != null) {
+                R.fail("token_stream", "The answer streams well. " + afterAnError(seen), "a future that completes with the error", seen);
                 return;
             }
             if (!returnsAtOnce(() -> Streams.ask(AiServices.create(StreamingAssistant.class, new Silent()), "Why slow?", p -> { }))) {

@@ -1878,6 +1878,279 @@
    "was": "One message for every error, which blamed the fare agent: no model for the supervisor, an agent missing among the sub-agents, the strategy SCORED.",
    "now": "One message for each, with the real cause under it.",
    "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/R.java (all chapters)",
+   "was": "An error of the learner's code gave only its class and first line; a wrapped one (agents, Spring) gave the wrapper: 'Failed to invoke agent method'.",
+   "now": "The innermost cause that says something, and the line of the learner's own file, for example '(Rules.java, line 18)'. An address that cannot be reached is explained (a model without the given baseUrl). New helpers: printed(...), cause(...), unreachable(...).",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/fake/FakeOpenAi.java",
+   "was": "Every answer reported 42 and 8 tokens, and every text had an embedding near to some rule.",
+   "now": "tokensIn, tokensOut and unrelated can be set by a check; the defaults are the old ones.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/fake/FakeOpenAi.java, embeddings",
+   "was": "The texts to embed were cut out of the request with a pattern that ended at the first ], so a learner's own card, document or rule file with a square bracket was refused in chapters 22, 23 and 30 ('Expected a single embedding, but got 0').",
+   "now": "The request is read as JSON. Tried with brackets and quotes in a card, in docs/, in the capstone's rules, and with '[luggage.txt]' in front of every piece: 7 right answers, all refused before, all accepted now.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.sh",
+   "was": "A Spring app that does not start got 'the check could not run'.",
+   "now": "'your app did not start: <the reason>', and a sentence of its own for a rulesStore that returns null.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/ai-basics/Ch01Check.java rule_reply; chapters/01-ai-basics.md; starter Rules.java (TODO); lab.yaml (example)",
+   "was": "Nothing said what happens when two rules match, and any order passed.",
+   "now": "The first rule that matches wins, with the example 'Do I get a refund for my dog's ticket?'; checked with two such questions. A forgotten 'pet' is no longer blamed on capitals; quotes around REFUND and a printed answer have their own messages.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ai-basics/Ch01Check.java learn_threshold",
+   "was": "'The smallest delay with a complaint' and a loop that skips the first delay passed; sorting the given list got '1 gets 3 examples wrong; 20 gets only 4 wrong'.",
+   "now": "Two more data sets; the message says that delays and complaints no longer fit together.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/neurons/Ch02Check.java neuron_fire",
+   "was": "A neuron WITHOUT its bias passed. Four other slips were told 'the total is exactly 0'.",
+   "now": "Ten calls. The message shows the sum of the failing call and names the slip when all ten results fit one of 14 usual slips.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/neurons/Ch02Check.java train_neuron",
+   "was": "Most slips got the whole rule again; weights that start at 1 were blamed on the order of the examples; a rate that shrinks passed.",
+   "now": "The learner's weights are compared with those of 24 usual slips in five small trainings with exact numbers, and the message names the slip.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/parameters/Ch10Check.java",
+   "was": "steady_model passed without the key and with reasoning effort medium (the real model refuses both). short_answer passed with the question before the instructions, with other instructions, with two calls for one question, and with a new response without its finish reason.",
+   "now": "Each is refused with its own sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/usage/Ch12Check.java",
+   "was": "token_usage refused the cast to OpenAiTokenUsage that chapter 10 shows. answer_cost passed with a sum kept in an int or rounded to six places; a bill with only the input was asked for a whole-number division.",
+   "now": "The second answer also comes from the fake server. Seven cases with odd numbers, compared with 16 usual slips.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/ai-services/Ch13Check.java",
+   "was": "The file on @UserMessage got 'no system message'; a wrong path only 'not found'; a hand-written Proxy passed.",
+   "now": "Own messages; only an object made by LangChain4j passes.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/rest-api/Ch18Check.java",
+   "was": "The interface marked but without its @MemoryId passed; a changed passenger name passed; a model asked twice was told that two passengers share one conversation.",
+   "now": "The bean's memory for each passenger is tried; one message is one call; 405 has its own sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/mcp-server/Ch21Check.java mcp_server",
+   "was": "Text on standard output passed with a remark, a println inside a tool was not seen, and a main that sleeps two seconds passed.",
+   "now": "All refused: the lesson says that only MCP messages may go there, and the server must live as long as its client. Check also calls the tool by hand.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/mcp-server/Ch21Check.java own_server_client",
+   "was": "Every wrong command cost 65 seconds and one general message; com.setu.Setu as the server started itself again and again until the machine was full.",
+   "now": "Check watches the program that connect starts: it stops when that program has ended (5 seconds), shows the command as it was, and ends the endless start.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/agents/Ch27Check.java",
+   "was": "Any other wording of the classifier's or the writer's prompt was refused, because the agents were known by the starter's exact words. A prompt that has lost {{message}} passed.",
+   "now": "The check sees on the call stack which agent asks (the method classify or write). Six new messages, among them for a plain AI Service, a lambda and the key 'reply'.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/Ch30Check.java rules_store",
+   "was": "Only one of five files, the rule book indexed twice, and files read from src/main/resources on the disk passed.",
+   "now": "Refused, each with the reason; also vectors without texts and pieces without their file name.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/Ch30Check.java answer_with_sources; chapters/30-capstone.md (task text)",
+   "was": "setu.chat called twice (paid twice), one memory for all passengers, a try/catch that turns 400 and 503 into 200, and null for an empty list passed.",
+   "now": "Refused. The task text says that exceptions must pass: `refused` and ModelErrors answer on a bad day.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/language-models/Ch03Check.java",
+   "was": "A map in a static field and a printed result got the general message; null for an empty text ended in an error of the check.",
+   "now": "A sentence for each.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/tokens/Ch04Check.java; common/R.java",
+   "was": "count_tokens passed for a text put into small letters first. An answer that removes messages from the given list got a bare UnsupportedOperationException.",
+   "now": "Two more texts, with capitals, spaces and a line break; the error says that such a list cannot be changed.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/embeddings/Ch05Check.java",
+   "was": "cosine passed with only the first two numbers, rounded to two places, and with an int sum: every test vector was made of whole numbers, and none longer than two told the rest apart. closest_question passed with question and answer together, or with the score behind the answer.",
+   "now": "Two more vectors (four numbers, and fractions); the answer must be the entry's value alone.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/transformers/Ch06Check.java softmax_temperature",
+   "was": "The largest score subtracted undivided, or the smallest one in its place, passed; both break with large scores at temperature 0.5.",
+   "now": "Tried with 1000, 999 and with 1000, 0, 500 at 0.5. Rounded numbers have their own sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/raw-http/Ch07Check.java send_request",
+   "was": "JSON glued together by hand, a body without the instructions, and a request sent twice passed. 'bearer' in small letters, which the real gateway takes, was refused.",
+   "now": "The question of the check has quotes, a line break and Marathi in it; model, instructions and the number of requests are looked at; own sentences for a missing space, a key in quotes and a PUT.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/openai-sdk/Ch08Check.java; chapters/08-openai-sdk.md (task text)",
+   "was": "sdk_ask passed when it asked twice, and when a catch turned every error of the server into an empty text.",
+   "now": "Both refused; the task text says that only a missing text becomes an empty one.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-app/Ch09Check.java system_message",
+   "was": "Two calls passed when the second one was right; one call for each message was told only that there is no system message.",
+   "now": "One call; the message says that a model remembers nothing between calls.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/hallucinations/Ch11Check.java honest_prompt",
+   "was": "'Never make anything up', 'Do not make things up', 'Made-up times are forbidden' and 'Never fabricate' were refused. SYSTEM thrown away, no space before the new sentence, and 'make your best guess' passed.",
+   "now": "Any of the usual words for inventing, with a word near it that forbids it; SYSTEM must stay, with a space behind it (the task asks for it).",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/hallucinations/Ch11Check.java grounded_answer",
+   "was": "The first three lines of the timetable, the heading behind it, and two calls passed.",
+   "now": "Every line of facts() must be there, below the heading.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/templates/Ch14Check.java template_service",
+   "was": "Setu's @SystemMessage lost while the sentence was put on the method, and a default method that joins the text in Java, passed.",
+   "now": "Both refused; blanks with one brace or %s have their own sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/structured/Ch15Check.java extract_trip",
+   "was": "The right return type passed while the prompt was gone, had lost its fixed day, or the blank for the message.",
+   "now": "The message and the day must be in the request.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/streaming/Ch16Check.java, both tasks",
+   "was": "An error that becomes null, a normal text or a cancelled future passed, and so did pieces kept back until the end and two calls.",
+   "now": "The future must bring the error that arrived; a model that speaks one word and waits shows whether the word was handed on.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/memory/Ch17Check.java",
+   "was": "Only Ravi had a memory of his own and all others shared one: passed. An assistant that asks twice passed too.",
+   "now": "A third passenger asks; one question is one call.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/Ch19Check.java",
+   "was": "fare's description copied onto the date tool or onto its parameter passed, so did fixed dates from the lesson's table, and an assistant that asks twice.",
+   "now": "The descriptions must speak of a date and of a day; a second clock, 30 December 2026; own sentences for null and for a limit of tool rounds.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/mcp-client/Ch20Check.java; common/Started.java (new)",
+   "was": "The server started for the whole disk, the folder above or a second folder passed, although it can write and delete there. A wrong command cost a minute.",
+   "now": "The server is asked for its allowed folders. The check stops waiting when the started program has ended, and shows its command. Read-only tools are no longer called 'ones that write'.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/embedding-stores/Ch22Check.java",
+   "was": "The type 'rule' for every card passed; null, a sentence or the least bad card when nothing reaches 0.7 passed, and max - 1 results.",
+   "now": "Every entry's type, the France question of the task's own table, and a search with max 2.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/rag/Ch23Check.java",
+   "was": "ingest_rules passed with neighbours that share 150 characters, with everything indexed twice, and with files cut off at 300 characters. rag_answer passed when the given store was ignored, when the whole rule book went along, and with two calls.",
+   "now": "Overlap, doubles and lost words are looked at; a rule that is only in the given store must arrive.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/local-models/Ch24Check.java",
+   "was": "/api/chat added to the address passed, because the stand-in answered every longer path; a router that asks both models passed.",
+   "now": "The stand-in answers 404 like Ollama; one message goes to one model; a long system message does not count.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/guardrails/Ch25Check.java question_limit",
+   "was": "A guard that refuses everything was told about > and >=.",
+   "now": "A short question is tried first.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/observability/Ch26Check.java golden_eval",
+   "was": "The MISSED line on the error stream was refused; answer.matches(...) passed, which misses every answer of two lines.",
+   "now": "Both streams are read; one answer has two lines.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/workflows/Ch28Check.java",
+   "was": "Conditions that read another name than topic, a scorer with another key, a default score of 1.0 and a loop without the editor got a sentence about something else.",
+   "now": "Each has its own.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/supervisor/Ch29Check.java",
+   "was": "tool_agent passed as a plain AI Service, and with the station lost from the prompt; supervisor_agent passed when CONTEXT no longer said that a fare is for one adult.",
+   "now": "Refused, each with the reason.",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -2085,5 +2358,17 @@
    "cmds": "25 commands; to look at 0; lost folder 0; shown output lines matched 43/47 = 91% (the rest: the model's wording, seconds, and the question y/n that waits for a person)",
    "answers_tried_by_hand": "Against the repaired checks, for all nine chapters: 36 right answers accepted of 36 (my own ones from part 1, a second and mostly a third one for each changed task, and the 4 that part 1 saw refused), 59 wrong answers refused of 59, each with a message that fits the mistake. Before the repairs, in part 1: 4 of 33 right answers were refused and 2 of 101 wrong ones accepted."
   }
+ },
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "all 30 chapters: starter 0/2 and solution 2/2 in each; 'langchain4j: starter fails every task, solution passes every task'. The last change, FakeOpenAi's embeddings read as JSON, came while this run was at chapter 21; chapters 22 to 30 ran with it, and only 22, 23 and 30 use embeddings.",
+  "cmds": "ai-basics, openai-sdk, capstone: 15 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 12/13 = 92% (the other line is the model's own wording)",
+  "answers_tried_by_hand": "list A: 18 tasks, 155 right and 311 wrong answers against the repaired checks: every right one accepted, every wrong one refused. Before the repairs 8 right ones were refused, 32 wrong ones accepted, and 56 refusals named another cause. My own answer of every chapter also went through a learner's machine and Check. All answers ran with the lab's own run_checks.sh; for speed a warm Java stood in for Maven, and the last full test and four samples ran with the real one."
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "all 30 chapters: starter 0/2 and solution 2/2 in each; 'langchain4j: starter fails every task, solution passes every task'. The last change, FakeOpenAi's embeddings read as JSON, came while this run was at chapter 21; chapters 22 to 30 ran with it, and only 22, 23 and 30 use embeddings.",
+  "cmds": "ai-basics, openai-sdk, capstone: 15 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 12/13 = 92% (the other line is the model's own wording)",
+  "answers_tried_by_hand": "list B: 42 tasks, 167 right and 430 wrong answers against the repaired checks: every right one accepted, every wrong one refused. Before the repairs 11 right ones were refused, 60 wrong ones accepted, and 28 refusals named another cause. My own answer of every chapter also went through a learner's machine and Check. All answers ran with the lab's own run_checks.sh; for speed a warm Java stood in for Maven, and the last full test and four samples ran with the real one."
  }
 }

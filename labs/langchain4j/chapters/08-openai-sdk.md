@@ -121,6 +121,8 @@ message, then the passenger's question, unchanged, as the user message. What it 
 | has a text | that text, as a plain `String` |
 | has no text | `""`, an empty text, and no exception |
 
+Only a missing text becomes `""`. An error of the server, such as a wrong key, stays an exception: an empty answer would hide it.
+
 The translator above shows the request. The way to the text is new: from the first choice go to its message, and from the message
 to its content.
 

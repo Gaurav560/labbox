@@ -67,6 +67,9 @@ chapters:
       note: capitals do not matter
     - call: Rules.reply("Can I bring two bags?")
       gives: the LUGGAGE answer
+    - call: Rules.reply("Do I get a refund for my dog's ticket?")
+      gives: the REFUND answer
+      note: the first rule that matches wins
   - id: learn_threshold
     title: learn a threshold from examples
     xp: 20

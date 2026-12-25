@@ -33,6 +33,10 @@ public final class FakeOpenAi {
     public final List<String> methods = new CopyOnWriteArrayList<>();
     public final List<String> upgrades = new CopyOnWriteArrayList<>();
     public volatile Function<String, Reply> script = body -> Reply.text("Hello from the fake model.");
+    /** The token counts that every answer reports. */
+    public volatile int tokensIn = 42, tokensOut = 8;
+    /** A text with this word gets an embedding that no other text is near to; null for none. */
+    public volatile String unrelated;
     private final HttpServer server;
 
     public FakeOpenAi() {
@@ -58,6 +62,9 @@ public final class FakeOpenAi {
         wrongPaths.clear();
         methods.clear();
         upgrades.clear();
+        tokensIn = 42;
+        tokensOut = 8;
+        unrelated = null;
         script = body -> Reply.text("Hello from the fake model.");
     }
 
@@ -139,29 +146,24 @@ public final class FakeOpenAi {
                 : "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"" + r.toolName() + "\",\"arguments\":\"" + esc(r.toolArgs()) + "\"}}]}";
         String finish = r.toolName() == null ? "stop" : "tool_calls";
         send(ex, 200, "application/json", "{\"id\":\"c1\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"ai-chat\",\"choices\":[{\"index\":0,\"message\":" + message
-                + ",\"finish_reason\":\"" + finish + "\"}],\"usage\":{\"prompt_tokens\":42,\"completion_tokens\":8,\"total_tokens\":50}}");
+                + ",\"finish_reason\":\"" + finish + "\"}],\"usage\":{\"prompt_tokens\":" + tokensIn + ",\"completion_tokens\":" + tokensOut + ",\"total_tokens\":" + (tokensIn + tokensOut) + "}}");
     }
 
     /** A tiny, predictable embedding: 8 numbers counting a few keywords, so similar texts get similar vectors. */
     static final String[] WORDS = {"refund", "luggage", "bicycle", "pet", "heavy rain", "wheelchair", "instrument", "landslide"};
 
-    private static String embeddings(String body) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"input\"\\s*:\\s*\\[(.*?)\\]", java.util.regex.Pattern.DOTALL).matcher(body);
+    private String embeddings(String body) {
+        JsonNode input = JSON.readTree(body).path("input");   // read as JSON: a learner's own text may have brackets and quotes in it
         List<String> inputs = new java.util.ArrayList<>();
-        if (m.find()) {
-            java.util.regex.Matcher s = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(m.group(1));
-            while (s.find()) inputs.add(s.group(1));
-        } else {
-            java.util.regex.Matcher one = java.util.regex.Pattern.compile("\"input\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(body);
-            if (one.find()) inputs.add(one.group(1));
-        }
+        if (input.isArray()) for (JsonNode one : input) inputs.add(one.asString(""));
+        else inputs.add(input.asString(""));
         StringBuilder data = new StringBuilder();
         for (int i = 0; i < inputs.size(); i++) {
             String t = inputs.get(i).toLowerCase();
             double[] v = new double[WORDS.length];
             double norm = 0;
             for (int k = 0; k < WORDS.length; k++) {
-                v[k] = t.contains(WORDS[k]) ? 1 : 0.01;
+                v[k] = unrelated != null && t.contains(unrelated) ? -1 : t.contains(WORDS[k]) ? 1 : 0.01;
                 norm += v[k] * v[k];
             }
             StringBuilder vec = new StringBuilder();

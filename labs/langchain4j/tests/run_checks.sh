@@ -89,8 +89,14 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
     elif grep -q "No qualifying bean of type 'com.setu.SetuAssistant'" "$log"; then
       fail_all "$missing" "the app did not start: Spring found no SetuAssistant bean to give SetuController. Annotate the SetuAssistant interface with @AiService."
     else
-      why=$(grep -E "^Caused by: " "$log" | tail -1 | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //' | cut -c1-220)
-      fail_all "$missing" "the check could not run: ${why:-see Output}."
+      why=$(grep -E "^Caused by: " "$log" | tail -1 | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //; s/[.]+$//' | cut -c1-220)
+      if grep -q "No qualifying bean of type 'dev.langchain4j.store.embedding.EmbeddingStore" "$log"; then
+        fail_all "$missing" "your app did not start: the method rulesStore gave Spring no store (null). Return the store that you have filled."
+      elif grep -q "Failed to load ApplicationContext" "$log"; then
+        fail_all "$missing" "your app did not start: ${why:-see Output}."
+      else
+        fail_all "$missing" "the check could not run: ${why:-see Output}."
+      fi
     fi
     echo "---- $chapter: the last lines of the build ----"; tail -25 "$log"
   fi

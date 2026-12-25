@@ -16,11 +16,12 @@ class Ch04Check {
     @Test
     void countTokens() {
         R.task("count_tokens", () -> {
-            for (String t : new String[] {"Lonavala", "When does the Ghat Express leave Pune?", "पुणे ते लोणावळा", "🚆"}) {
+            for (String t : new String[] {"Lonavala", "When does the Ghat Express leave Pune?", "पुणे ते लोणावळा", "🚆", "WHERE IS MY LUGGAGE", "Hello,\n  is anybody there?  "}) {
                 int want = E.estimateTokenCountInText(t);
                 int got = Tokens.count(t);
                 if (got != want) {
-                    String hint = got == t.length() ? "That is the number of Java characters; the model counts tokens. " : got == 0 ? "It returns 0. " : "";
+                    String hint = got == t.length() ? "That is the number of Java characters; the model counts tokens. " : got == 0 ? "It returns 0. "
+                            : got == E.estimateTokenCountInText(t.toLowerCase(java.util.Locale.ROOT)) || got == E.estimateTokenCountInText(t.strip()) ? "Count the text as it is: capitals, spaces and line breaks are tokens too. " : "";
                     R.fail("count_tokens", "Tokens.count(\"" + t + "\") is not what the model's tokenizer says. " + hint + "Ask ESTIMATOR to count the tokens in one text, as the example does.",
                             String.valueOf(want), String.valueOf(got));
                     return;

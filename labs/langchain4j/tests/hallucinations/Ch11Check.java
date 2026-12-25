@@ -32,12 +32,38 @@ class Ch11Check {
             "missing", "absent", "outside", "beyond", "unsure", "unknown", "uncertain", "silent", "lacks?", "lacking", "leaves? (out|open)")
             + ")\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
 
+    /** Inventing, in the words that people use for it, and a word near it that forbids it. */
+    static final String INVENT = "(invent\\w*|mak(e|es|ing) (\\w+ ){0,3}up|made[- ]up|guess\\w*|fabricat\\w*|speculat\\w*|assum\\w*|hallucinat\\w*|imagin\\w*|improvis\\w*)";
+    static final java.util.regex.Pattern FORBIDS = java.util.regex.Pattern.compile(
+            // near it, or further away in the same part of the sentence (no comma between): "Do not tell a passenger a fare that you made up"
+            "(\\b(never|not|no|nor|without|avoid|instead of|rather than|refuse|refrain|stop|forbidden|prohibited|nothing)\\b|n't\\b)(\\W+(\\w+\\W+){0,4}?| +([\\w'-]+ +){0,14}?)" + INVENT
+                    // the same without a word for it: "Never give a time or a fare that is not in the facts"
+                    + "|(\\b(never|not|no|nor)\\b|n't\\b)[^.!?\n]{0,90}(\\b(not|outside|beyond|missing from|absent from|other than|but|except)\\b|n't\\b)[^.!?\n]{0,30}\\b(facts?|timetable)\\b"
+                    + "|" + INVENT + "\\W+(\\w+\\W+){0,10}?(not|never|forbidden|prohibited|banned|nobody|wrong|worse|bad|dangerous)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** The learner's own SYSTEM, or its beginning when the constant has another name. */
+    static String system() {
+        try {
+            var field = Honest.class.getDeclaredField("SYSTEM");
+            field.setAccessible(true);
+            return plain((String) field.get(null));
+        } catch (ReflectiveOperationException e) {
+            return "You are Setu";
+        }
+    }
+
     @Test
     void honestPrompt() {
         R.task("honest_prompt", () -> {
             String s = plain(Honest.honestSystem());
-            if (s == null || !s.contains("You are Setu")) {
-                R.fail("honest_prompt", "Keep Setu's instructions: start from SYSTEM and add to it.", "SYSTEM plus a new instruction", String.valueOf(s));
+            if (s == null || !s.contains(system())) {
+                R.fail("honest_prompt", "Keep Setu's instructions as they are: start from SYSTEM and add to it.", "SYSTEM plus a new instruction", String.valueOf(s));
+                return;
+            }
+            String added = s.substring(s.indexOf(system()) + system().length());
+            if (!added.isEmpty() && !Character.isWhitespace(added.charAt(0)) && system().endsWith(".")) {
+                R.fail("honest_prompt", "Your sentence sticks to the one before it: SYSTEM ends with a full stop and no space. Begin your text with a space.",
+                        "... three short sentences. " + cut(added.strip()), "... three short sentences." + cut(added));
                 return;
             }
             if (!s.contains("I don't know")) {
@@ -45,8 +71,8 @@ class Ch11Check {
                         "... say \"I don't know\" ...", s);
                 return;
             }
-            if (!s.toLowerCase().contains("invent") && !s.toLowerCase().contains("make up") && !s.toLowerCase().contains("guess")) {
-                R.fail("honest_prompt", "Also forbid inventing: say it must never invent (or make up, or guess) times, fares or rules.");
+            if (!FORBIDS.matcher(s.replace("I don't know", "")).find()) {
+                R.fail("honest_prompt", "Also forbid inventing: say it must never invent (or make up, or guess) times, fares or rules.", "... never invent times, fares or rules ...", s);
                 return;
             }
             if (!CASE.matcher(s.replace("I don't know", "")).find()) {
@@ -62,6 +88,8 @@ class Ch11Check {
             R.pass("honest_prompt", "Permission to say I don't know is the cheapest defence against hallucinations.");
         });
     }
+
+    static String cut(String text) { return text.length() > 40 ? text.substring(0, 40) + "..." : text; }
 
     @Test
     void groundedAnswer() {
@@ -84,6 +112,12 @@ class Ch11Check {
                         "a system message containing the timetable", sys.length() > 120 ? sys.substring(0, 120) + "..." : sys);
                 return;
             }
+            List<String> lines = plain(Honest.facts()).lines().map(String::strip).filter(l -> !l.isEmpty()).toList();
+            var lost = lines.stream().filter(l -> !sys.contains(l)).findFirst();
+            if (lost.isPresent()) {
+                R.fail("grounded_answer", "Only a part of the timetable arrived, so Setu would not know the rest. Send everything that facts() returns, as it is.", "the line \"" + lost.get() + "\" too", "a system message without it");
+                return;
+            }
             if (!sys.contains("I don't know")) {
                 R.fail("grounded_answer", plain(Honest.honestSystem()).contains("I don't know")
                         ? "The timetable is there, but not your honest instructions. Begin the system message with honestSystem(), not with SYSTEM."
@@ -92,6 +126,10 @@ class Ch11Check {
             }
             if (!sys.contains("Facts:")) {
                 R.fail("grounded_answer", "The timetable is there, but the model is not told what it is. Put the heading Facts: before it, on its own line.");
+                return;
+            }
+            if (sys.indexOf("Facts:") > sys.indexOf(lines.get(0))) {
+                R.fail("grounded_answer", "The heading Facts: stands behind the timetable. It says what follows, so it belongs before it.", "Facts:, then the timetable", "the timetable, then Facts:");
                 return;
             }
             if (!java.util.regex.Pattern.compile("\\n[ \\t]*\\r?\\n[ \\t]*Facts:[ \\t]*\\r?\\n").matcher(sys).find()) {
@@ -110,6 +148,10 @@ class Ch11Check {
             }
             if (!"It reaches Karjat at 18:40.".equals(got)) {
                 R.fail("grounded_answer", "Return the answer's text: aiMessage().text().", "It reaches Karjat at 18:40.", String.valueOf(got));
+                return;
+            }
+            if (FAKE.chatRequests.size() > 1) {
+                R.fail("grounded_answer", "For one question the model was called " + FAKE.chatRequests.size() + " times, and every call costs money. Call it once, and keep the response in a variable.", "1 call", FAKE.chatRequests.size() + " calls");
                 return;
             }
             R.pass("grounded_answer", "Facts in the prompt turn a confident guess into a checkable answer. Chapter 23 finds the right facts automatically.");

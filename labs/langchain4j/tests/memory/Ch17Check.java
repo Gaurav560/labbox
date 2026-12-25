@@ -35,12 +35,16 @@ class Ch17Check {
             JsonNode req = FAKE.chat(-1);
             List<String> users = FakeOpenAi.texts(req, "user");
             if (!users.contains("My name is Meera.")) {
-                R.fail("window_memory", "The second request did not include the first message, so Setu forgot it. AiServices.create makes a service without a memory: use the builder, and give it the model and a chatMemory. One memory must serve every question, so do not make a new one inside each call.",
+                R.fail("window_memory", "The second request did not include the first message, so Setu forgot it. AiServices.create makes a service without a memory: use the builder, and give it the model and a chatMemory. One memory must serve every question, so do not make a new one inside each call. (If yours has a memory, it holds too little, or it is emptied: it should keep the last 10 messages.)",
                         "[My name is Meera., What is my name?]", users.toString());
                 return;
             }
             if (!FakeOpenAi.texts(req, "assistant").contains("Noted.")) {
                 R.fail("window_memory", "The history should include Setu's own earlier answer too: the memory keeps both sides.");
+                return;
+            }
+            if (FAKE.chatRequests.size() != 2) {
+                R.fail("window_memory", "Two questions went to the model in " + FAKE.chatRequests.size() + " calls. Every call costs money, and the memory now holds the questions twice. Ask the model once for each question.", "2 calls", FAKE.chatRequests.size() + " calls");
                 return;
             }
             for (int i = 0; i < 12; i++) setu.chat("Message " + i);
@@ -72,11 +76,18 @@ class Ch17Check {
             }
             List<String> users = FakeOpenAi.texts(FAKE.chat(-1), "user");
             if (!users.contains("I lost my umbrella.")) {
-                R.fail("memory_per_passenger", "Ravi's second question was sent without his first: give the builder a chatMemoryProvider, so each passenger has a memory.", "[I lost my umbrella., What did I lose?]", users.toString());
+                R.fail("memory_per_passenger", "Ravi's second question was sent without his first: give the builder a chatMemoryProvider, so each passenger has a memory. (If it has one: build the service once, before the first question, and not again for each question.)", "[I lost my umbrella., What did I lose?]", users.toString());
                 return;
             }
             if (users.contains("I want two seats.")) {
                 R.fail("memory_per_passenger", "Ravi's request contains Asha's message: the memories are shared. The provider must make a separate memory for each id.", "[I lost my umbrella., What did I lose?]", users.toString());
+                return;
+            }
+            // A third passenger: not only Ravi has a memory of his own.
+            desk.chat("meera", "What did I lose?");
+            users = FakeOpenAi.texts(FAKE.chat(-1), "user");
+            if (!users.equals(List.of("What did I lose?"))) {
+                R.fail("memory_per_passenger", "Ravi has a memory of his own, but Meera's first question was sent together with another passenger's message. Every id needs a memory of its own, also one that you have never seen before.", "[What did I lose?]", users.toString());
                 return;
             }
             for (int i = 0; i < 12; i++) desk.chat("ravi", "Message " + i);

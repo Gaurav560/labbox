@@ -26,6 +26,17 @@ class Ch23Check {
         return OpenAiEmbeddingModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-embed").build();
     }
 
+    /** The words of a text, so that pieces can be compared with their file however the splitter treats line ends. */
+    static List<String> words(String text) {
+        return java.util.Arrays.stream(text.split("[^\\p{L}\\p{N}]+")).filter(w -> !w.isEmpty()).toList();
+    }
+
+    /** How many characters the end of one piece shares with the beginning of the other. */
+    static int shared(String a, String b) {
+        for (int n = Math.min(a.length(), b.length()) - 1; n > 0; n--) if (a.regionMatches(a.length() - n, b, 0, n)) return n;
+        return 0;
+    }
+
     @Test
     void ingestRules() {
         R.task("ingest_rules", () -> {
@@ -54,6 +65,33 @@ class Ch23Check {
                 R.fail("ingest_rules", "Each piece should remember its file (metadata file_name): load the documents with FileSystemDocumentLoader.", "luggage.txt", String.valueOf(file));
                 return;
             }
+            var pieces = all.stream().map(m -> m.embedded()).toList();
+            long different = pieces.stream().map(p -> p.metadata().getString("file_name") + p.text()).distinct().count();
+            if (different < pieces.size()) {
+                R.fail("ingest_rules", "The same pieces are in the store more than once: the documents were indexed twice. A search then finds one rule twice, and leaves another out. Every embedding costs money too: ingest the documents once.",
+                        different + " pieces", pieces.size() + " pieces");
+                return;
+            }
+            for (Path doc : java.nio.file.Files.list(Path.of("docs")).sorted().toList()) {
+                String name = doc.getFileName().toString();
+                var mine = pieces.stream().filter(p -> name.equals(p.metadata().getString("file_name"))).map(TextSegment::text).toList();
+                var stored = mine.stream().flatMap(p -> words(p).stream()).collect(java.util.stream.Collectors.toSet());
+                // A short line is a heading: whoever leaves pieces that short out loses no rule.
+                String rules = java.nio.file.Files.readString(doc).lines().filter(l -> l.strip().length() > 30).collect(java.util.stream.Collectors.joining("\n"));
+                var lost = words(rules).stream().filter(w -> !stored.contains(w)).toList();
+                if (!lost.isEmpty()) {
+                    R.fail("ingest_rules", "A part of " + name + " is not in the store, so nobody can ever find it. Every document must be split, and every piece of it stored, not only the first.",
+                            "the whole of " + name, "missing: " + String.join(" ", lost.subList(0, Math.min(8, lost.size()))) + " ...");
+                    return;
+                }
+                for (String a : mine) for (String b : mine) {
+                    if (a != b && shared(a, b) > 30) {
+                        R.fail("ingest_rules", "Two neighbouring pieces of " + name + " share " + shared(a, b) + " characters. Up to 30 are enough to keep a sentence together; more makes the store larger, and one rule fills several places of a search.",
+                                "at most 30 characters", shared(a, b) + " characters: " + b.substring(0, Math.min(60, b.length())).replace("\n", " ") + "...");
+                        return;
+                    }
+                }
+            }
             // Another folder: the store must hold the files of the folder that the method was given.
             Path other = java.nio.file.Files.createTempDirectory("rules");
             java.nio.file.Files.writeString(other.resolve("cloakroom.txt"), "The cloakroom at Pune station is open from 6 to 22.");
@@ -77,6 +115,9 @@ class Ch23Check {
                     .documentSplitter(dev.langchain4j.data.document.splitter.DocumentSplitters.recursive(300, 30))
                     .embeddingModel(model).embeddingStore(store).build()
                     .ingest(dev.langchain4j.data.document.loader.FileSystemDocumentLoader.loadDocuments(Path.of("docs"), new dev.langchain4j.data.document.parser.TextDocumentParser()));
+            // A rule that stands in no file of docs/: it can come only from the store that assistant receives.
+            TextSegment own = TextSegment.from("A musical instrument longer than 1.5 metres needs a ticket of Rs 77.");
+            store.add(model.embed(own).content(), own);
             FAKE.reset();
             FAKE.script = b -> FakeOpenAi.Reply.text("Yes, instruments up to 1.5 metres travel free.");
             var chat = OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build();
@@ -86,6 +127,20 @@ class Ch23Check {
             if (!user.contains("Musical instruments up to 1.5 metres")) {
                 R.fail("rag_answer", "The model got the question without the rules. Build the Assistant with a content retriever (the method retriever makes one), so the closest pieces travel with the question.",
                         "the question plus the luggage rules", user.length() > 160 ? user.substring(0, 160) + "..." : user);
+                return;
+            }
+            if (!user.contains("Rs 77")) {
+                R.fail("rag_answer", "The question came with rules, but not from the store that the method was given: a rule that is only in that store is missing. Use the parameter store. To index the documents again costs money every time.",
+                        "... needs a ticket of Rs 77 ...", user.length() > 160 ? user.substring(0, 160) + "..." : user);
+                return;
+            }
+            if (user.contains("Small pets travel") && user.contains("wheelchair") && user.contains("full refund")) {
+                R.fail("rag_answer", "The whole rule book went to the model, not only the closest pieces. Every question would then pay for every rule. The method retriever picks the three pieces that fit: give it to the builder.",
+                        "the closest pieces", user.length() + " characters");
+                return;
+            }
+            if (FAKE.chatRequests.size() > 1) {
+                R.fail("rag_answer", "For one question the model was called " + FAKE.chatRequests.size() + " times, and every call costs money. Ask the assistant once.", "1 call", FAKE.chatRequests.size() + " calls");
                 return;
             }
             if (!"Yes, instruments up to 1.5 metres travel free.".equals(got)) {

@@ -66,7 +66,7 @@ class Ch26Check {
             Assistant fake = q -> {
                 asked[0]++;
                 return switch (q) {
-                    case "When does the Ghat Express leave?" -> "It leaves at 07:15.";
+                    case "When does the Ghat Express leave?" -> "It leaves at 07:15.\nHave a good journey!";   // a real answer can have two lines
                     case "Do small children pay?" -> "Children under 5 travel FREE.";
                     case "What is the fare to Karjat?" -> "The fare is Rs 400.";
                     default -> "I don't know, please ask the station office.";
@@ -74,20 +74,24 @@ class Ch26Check {
             };
             // What passRate prints is caught, so the MISSED line can be read.
             var printed = new java.io.ByteArrayOutputStream();
-            java.io.PrintStream screen = System.out;
+            java.io.PrintStream screen = System.out, errors = System.err;
             double got;
             System.setOut(new java.io.PrintStream(printed, true, java.nio.charset.StandardCharsets.UTF_8));
+            System.setErr(System.out);   // a line on the error stream is printed too
             try {
                 got = Eval.passRate(fake, golden);
             } finally {
                 System.setOut(screen);
+                System.setErr(errors);
             }
             List<String> missed = printed.toString(java.nio.charset.StandardCharsets.UTF_8).lines().map(String::strip).filter(l -> l.startsWith("MISSED")).toList();
             if (Math.abs(got - 0.75) > 1e-9) {
                 String hint = asked[0] == 0 ? "No question has reached the assistant yet. Send every question of golden to it, with assistant.chat(...)."
                         : asked[0] != golden.size() ? "Your code asked " + asked[0] + (asked[0] == 1 ? " question" : " questions") + ", but the list that it was given holds four here. Go through the whole parameter golden, ask each question once, and return only after the last one."
-                        : got == 0 && missed.size() == golden.size() ? "Your code reported all four as MISSED, also \"It leaves at 07:15.\" for 07:15. An answer is a whole sentence, so it never equals the short text. Look whether it contains that text."
+                        : got == 0 && missed.size() == golden.size() ? "Your code reported all four as MISSED, also \"It leaves at 07:15. Have a good journey!\" for 07:15. An answer is a whole sentence, so it never equals the short text. Look whether it contains that text."
                         : got == 0 ? "The share came back as 0. If you count the answers and then divide two whole numbers, Java drops everything after the point: make one of them a double first."
+                        : Math.abs(got - 0.5) < 1e-9 && missed.stream().anyMatch(l -> l.contains("Ghat Express"))
+                        ? "The answer about the Ghat Express contains 07:15, but it has two lines, and your test missed it. matches(...) looks at one line and reads the text as a pattern: contains(...) looks at the whole text."
                         : Math.abs(got - 0.5) < 1e-9
                         ? "\"Children under 5 travel FREE.\" should pass for \"Free\": lower-case both texts before contains(...)."
                         : "Ask every question, count the answers that contain mustContain (ignoring capitals), and return passed / size as a double.";
