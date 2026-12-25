@@ -1,0 +1,203 @@
+{
+ "lab": "express-api",
+ "tasks": [
+  {
+   "chapter": "welcome",
+   "task": "first_run",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "messages only: a bare number, a key called hive and a count sent as text had the reason of another fault"
+  },
+  {
+   "chapter": "welcome",
+   "task": "hello_route",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: the same fields in another order (JSON has none). Accepted before: the three apiaries typed into the route. The last hint had the line of the solution"
+  },
+  {
+   "chapter": "npm-and-packages",
+   "task": "npm_script",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "refused before: node ./server.js. Messages: script without s, a list, --watch behind the file, one dash, nodemon, fields beside scripts, a comment and single quotes now have their own reason"
+  },
+  {
+   "chapter": "npm-and-packages",
+   "task": "read_semver",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "the task card, the last hint and Check's own message all printed the finished command that the step asks the learner to type; now they point to the cors example. New reasons for --save-dev, --no-save, --save-exact, a tilde and a star"
+  },
+  {
+   "chapter": "request-and-response",
+   "task": "read_query",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "accepted before: else if between status and species, only the names sent back, a second answer behind the first (the rule ONE_ANSWER is on now). The last hint had a line of the solution"
+  },
+  {
+   "chapter": "request-and-response",
+   "task": "set_status",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: id minus one as the position, and a 404 without return that goes on to a second answer. Misleading: a missing count in splice, a missing return and an empty place were all told 'remove it from the array (splice)', which they did. The last hint had a line of the solution"
+  },
+  {
+   "chapter": "rest-design",
+   "task": "paginate",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 36,
+   "wrong_accepted_before_repair": 9,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: a 400 without details, with zod's own error or with another text; perPage 0, 51 or 100, 50 refused, page 1.5; only the ids sent back; a missing return after the 400. New reasons for sorting after slicing, a missing coerce, one item too many and perPage used as the end"
+  },
+  {
+   "chapter": "rest-design",
+   "task": "conflict_409",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 14,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: a new apiary that is never stored, stored although refused, without its village, or only its id sent back; an id from the length; the village compared, or a part of the name; a 409 without the name, with <name> or with ${...} in it; a 400 without details; a missing return"
+  },
+  {
+   "chapter": "auth",
+   "task": "login_token",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "accepted before: the email glued into the SQL (a stranger got Asha's token), always the role keeper, the password hash sent along, other error texts than the step gives, a missing return after 401 or 400. Misleading: a login that never hashes was told about DUMMY_HASH; a condition with 'and' was told to add the await it had. Check's message printed the line with sign({...}); it no longer does"
+  },
+  {
+   "chapter": "auth",
+   "task": "require_role",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: req.keeper with sub in place of id, admin written into the comparison or into the text, a 403 without the role, other error texts, a role taken from the body. A missing return after the 401 was called 'POST /hives as Ravi should answer 201, but 409'"
+  },
+  {
+   "chapter": "security",
+   "task": "helmet_cors",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: half of the dashboard's code in the new file (now it has to be readable JavaScript). Misleading: every wrong origin was answered with the finished line cors({ origin: ... }); a policy that was switched off was told to add helmet, which was there"
+  },
+  {
+   "chapter": "security",
+   "task": "rate_limit",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: other words in the 429 (twice), a limit per e-mail, skipSuccessfulRequests, a handler that calls next() after its answer. The last hint had a line of the solution"
+  },
+  {
+   "chapter": "config-logging",
+   "task": "config_env",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 8,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: env or logLevel always the same, 65535 refused, a short secret outside production, a given secret ignored outside production, only the names of the settings, zod's issues as JSON, process.exit in place of the error that the step asks for"
+  },
+  {
+   "chapter": "config-logging",
+   "task": "request_id",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: 8 and 64 characters refused, the id nowhere in req.id, the 500 without its return. Misleading: a pattern without $ was told that the id is too long; a field with another name was told that the line has no id"
+  },
+  {
+   "chapter": "performance",
+   "task": "unblock_loop",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "messages only: promisify(crypto.scryptSync) stopped Check without a word; a missing length and a name that does not exist had no reason. ONE_ANSWER stays off here"
+  },
+  {
+   "chapter": "performance",
+   "task": "etag",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing accepted or refused wrongly; 3600, 600 and private now get a reason"
+  },
+  {
+   "chapter": "capstone",
+   "task": "season_report",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 38,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: the token asked for after the year, the first day of the year lost, a total that is not rounded, other words than the step gives (twice), a missing return after the 400. Misleading: a plain JOIN was told about a WHERE; count(*) and a total sent as text had no reason"
+  },
+  {
+   "chapter": "capstone",
+   "task": "report_tests",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "every message led to the cause; the four planted bugs are found by every way of comparing the whole report"
+  }
+ ]
+}

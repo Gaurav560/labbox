@@ -1,0 +1,203 @@
+{
+ "lab": "fastapi-first-api",
+ "tasks": [
+  {
+   "chapter": "01-menu-api",
+   "task": "menu",
+   "right_tried": 14,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: the four items typed into the function by hand (Check now changes an item and asks again). Misleading: a set of dictionaries and a comma in place of the colon were told to put list(...) around FOUND.values(); json.dumps, a forgotten return and a list inside a list got no reason"
+  },
+  {
+   "chapter": "01-menu-api",
+   "task": "price",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 8,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: only item 3, always item 3, id > 4, id > len(FOUND), a list position, a 404 without a detail of one's own (twice), a parameter with another name than the step asks for. Check now asks for every item, a new one, and ids 99, 5 and 0. Misleading: a condition the wrong way round and a 404 inside the loop were told to add : int, which was there; a 404 without detail was called 'no route matches'"
+  },
+  {
+   "chapter": "http-basics",
+   "task": "health",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: one more key in the answer. Misleading: max(FOUND) got 'still said the old count', and it said 50; a count made once at the top was told not to write the number"
+  },
+  {
+   "chapter": "http-basics",
+   "task": "stations",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "refused before: a count beside the list. Accepted before, by luck: a set without sorted has the right order in one start of six; Check now adds five more stations and looks at the whole list again"
+  },
+  {
+   "chapter": "response-models",
+   "task": "public_report",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "messages only: list[...] on the route for one report, the class itself given back, a lost 404 and fields written with = had no reason, or a wrong one"
+  },
+  {
+   "chapter": "response-models",
+   "task": "report_list_public",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "messages only: [ReportPublic] was asked whether its class has BaseModel; a dictionary where the list belongs, and a list of another model, now name the cause"
+  },
+  {
+   "chapter": "forms-and-files",
+   "task": "desk_header",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: an empty key, a part of the key (in, startswith), a 401 without a detail. Misleading: a refusal given back with return was called 'accepted' although nothing was logged; Form() in place of Header(), and the name in quotes, had no reason"
+  },
+  {
+   "chapter": "forms-and-files",
+   "task": "upload_photo",
+   "right_tried": 10,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 39,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "refused before: one more key in the answer; a route that also looks at the first bytes, as the deep dive shows (the JPEG that Check sent began like a PNG). Accepted before: any image/ type (a GIF), the same with a crash, the item changed before a refusal, the name written down. Misleading: a size in kilobytes was asked whether the file is read twice"
+  },
+  {
+   "chapter": "bigger-apps",
+   "task": "reports_router",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "refused before: prefix and tag given at include_router, as the lesson itself shows; the app answers the same. Misleading: a prefix given twice was told to include the router; a wrong tag was told not to tag each route. New: a pass that names imports left over in main.py"
+  },
+  {
+   "chapter": "bigger-apps",
+   "task": "app_metadata",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "messages only: lifespan in quotes, a version that is a number, and an app made twice had no reason"
+  },
+  {
+   "chapter": "security",
+   "task": "hash_passwords",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "messages only: the method itself given back, two values from verify_and_update, an exception raised inside authenticate and the whole entry given as the hash had no reason, or a wrong one"
+  },
+  {
+   "chapter": "security",
+   "task": "login_token",
+   "right_tried": 7,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: a Token object, or a dictionary with the same two fields, when the function had no return type. The step asks only for a Token in the answer, so both pass now, and the pass message says what a return type would add. Misleading: a 401 from the route's own second comparison had no reason"
+  },
+  {
+   "chapter": "current-user",
+   "task": "current_user",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "messages only: token and key changed over, the claims or the name given back, no return, and pass in the except now name their cause"
+  },
+  {
+   "chapter": "current-user",
+   "task": "supervisor_only",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a comparison with Arjun's name in place of the role, and a role that only has the word supervisor in it. Check now has an assistant supervisor and makes Meera a supervisor. New: a guard that is right but not asked by the route is named"
+  },
+  {
+   "chapter": "middleware-and-settings",
+   "task": "timing_header",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "messages only: a fixed text was told that a second has 1000 milliseconds; a negative time, seconds times 100, the request's headers and call_next called twice had no reason"
+  },
+  {
+   "chapter": "middleware-and-settings",
+   "task": "settings_env",
+   "right_tried": 11,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: one more value in /info. Accepted before: the prefix written into every field name, and a class with another name, although the step gives both names. Misleading: a star in allow_origins, a slash at the end of the address and values in the brackets of Settings() got the message of another fault"
+  },
+  {
+   "chapter": "capstone",
+   "task": "claim_flow",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 32,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: made_by written as meera (Arjun claims now too). The numbers of items, reports and claims differ now, so ids that are changed over are seen. Misleading: a 422 of the learner's own was called FastAPI's; rowcount the wrong way round, the word and in a where, and a where without the id had no reason"
+  },
+  {
+   "chapter": "capstone",
+   "task": "collect_item",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: the item looked up by the id of the claim, because the two numbers were always equal. Misleading: a claim that was deleted was called an answer of another shape; Python's is None in the where had no reason; a route that deletes the item was told that the claim names an item that is not there"
+  }
+ ]
+}

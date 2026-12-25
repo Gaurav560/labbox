@@ -639,6 +639,202 @@
    "was": "After the change of the model, item 1 still has its old, flat shape, and nothing says why.",
    "now": "One sentence says why; the learner may change it by hand (Check accepts both).",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch1_menu",
+   "was": "The four items typed into the function by hand passed.",
+   "now": "Check changes an item in FOUND and asks again. A list made once at the top of the file still passes, because nothing in chapter 1 speaks against it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch1_price",
+   "was": "Only GET /items/3, 99 and umbrella were asked: 'if item_id == 3', 'if item_id > 4', a position in a list, always item 3, and a 404 without a message of one's own passed.",
+   "now": "Every item, a new item 50, and the ids 99, 5 and 0 are asked. The 404 needs a detail in the learner's own words, and the parameter the name that the step gives.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch1_price",
+   "was": "Every 404 for item 3 was told to add item_id: int, also when it was there; a 404 without detail was called 'no route matches this path'.",
+   "now": "Check looks whether the type is there, whether item 1 works, and whether a route of the learner ran at all. A condition the wrong way round, and a 404 inside a loop, are named.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch1_menu",
+   "was": "A set of dictionaries, and a comma where the colon belongs, were told to put list(...) around FOUND.values().",
+   "now": "Each has its own sentence. So have json.dumps, a missing return, FOUND itself and a list inside a list.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch2_health and ch2_stations",
+   "was": "One more key in the answer (a version, a count) was refused with 'nobody asked for it'.",
+   "now": "More keys are welcome, as in chapter 1, which says that APIs add them without breaking anyone.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch2_stations",
+   "was": "A set without sorted(...) was accepted in about one start of six, when its order was right by chance; after a new item only the new name was looked for.",
+   "now": "Six more stations come in, and the whole list is compared again, once each and A to Z.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch2_health",
+   "was": "max(FOUND) was told that '/health still said the old count', and it said 50.",
+   "now": "The message names the number, and what len() counts. A count that was made once, outside the function, is named too.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, expect(), for every chapter",
+   "was": "A 404 said only that no route matches.",
+   "now": "It also lists the paths that the app has, so a slip in a path or a missing slash shows at once. A 404 that a function of the learner raised is no longer called FastAPI's own.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, expect(), for every chapter",
+   "was": "A 422 that the learner's own code raised was called 'FastAPI refused the input'; return ..., 404 was told that the status stands in the decorator, which is wrong for an error.",
+   "now": "Both say what is true.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, stopped() and _what_it_means()",
+   "was": "[ReportPublic], tags in quotes, lifespan(), imports without dots, @app in a router file, a circular import, fields written with =, a function without its brackets, .role on a dictionary and a few more had only Python's words, or the reason of another fault.",
+   "now": "One plain sentence each.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch7_public_report and ch7_report_list_public",
+   "was": "list[...] on the route for one report, the class itself given back, a lost 404 and a dictionary in place of the list had no reason; -> list[ReportIn] was not told that its model has the contact.",
+   "now": "Each names its cause.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch10_desk_header",
+   "was": "An empty key, and a part of the right key ('riverside'), opened the desk; a 401 without a detail passed; 200 in place of 201 passed.",
+   "now": "Four wrong keys are tried, the 401 needs its detail, and the right key gets 201 as the step says.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch10_desk_header",
+   "was": "A refusal given back with return was told that the request 'was accepted', although nothing was logged.",
+   "now": "The message says that nothing was logged, that the status is wrong, and that an error is raised.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch10_upload_photo",
+   "was": "One more key in the answer was refused.",
+   "now": "It passes.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch10_upload_photo",
+   "was": "The JPEG that Check sends began like a PNG, so a route that looks at the first bytes of a photo, as the chapter's deep dive shows, was refused.",
+   "now": "It begins like a JPEG.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch10_upload_photo",
+   "was": "Any type that begins with image/ was let in (a GIF), also when it then crashed; a refused photo could change the item; a file name written into the code passed.",
+   "now": "A GIF gets its own test, a refused JPEG may leave neither a file nor a changed item, and the second upload is compared as a whole.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch10_upload_photo",
+   "was": "A size in kilobytes was asked whether the file was read twice.",
+   "now": "Only an empty file on the disk gets this question.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch14_reports_router",
+   "was": "A prefix and a tag that stand in include_router were refused, although the lesson itself shows this way, and the app answers the same.",
+   "now": "They pass, as long as the routes stand in reports.py.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch14_reports_router",
+   "was": "A prefix given twice was told to include the router, which it was; a wrong tag was told not to tag each route.",
+   "now": "Both name the cause. A pass also names the imports that main.py does not need any more (step 3 of the task).",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch16_login_token",
+   "was": "A Token object, or a dictionary with its two fields, was refused when the function had no return type. The step does not ask for one.",
+   "now": "It passes, and the message says what a return type would add in /docs.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch16 and ch17",
+   "was": "An exception raised in authenticate, two values from verify_and_update, the claims or the name in place of the staff member, and pass in an except had no reason.",
+   "now": "One sentence each.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch17_supervisor_only",
+   "was": "A comparison with the name arjun passed, and so did 'supervisor' in user['role'].",
+   "now": "An assistant supervisor is refused, and Meera, made a supervisor, may delete.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch19_timing_header",
+   "was": "A fixed text was told that a second has 1000 milliseconds.",
+   "now": "Check sees that a slow route and a fast one say the same. Negative times, seconds times 100, the request's headers and call_next called twice have their own words.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch19_settings_env",
+   "was": "One more value in /info was refused.",
+   "now": "It passes.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch19_settings_env",
+   "was": "Fields called lostdesk_app_name, and a class with another name than Settings, passed, although the step names both.",
+   "now": "Both are refused with the reason. Constants that nobody uses any more are named when the task passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch19_settings_env",
+   "was": "A star in allow_origins, a slash at the end of the address, and values in the brackets of Settings() got the message of another fault.",
+   "now": "Each has its own.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch21_claim_flow",
+   "was": "made_by='meera', written into the code, passed; ids that were changed over could pass, because items, reports and claims had the same numbers.",
+   "now": "Arjun claims as well, and two items stand there before the first claim, so that no two numbers agree by chance.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch21_collect_item",
+   "was": "session.get(Item, claim_id) passed, for the same reason. A claim that was deleted was called an answer of another shape. A route that deletes the item was told that the claim names an item that is not there.",
+   "now": "All three are refused with the cause. When the date is saved and the item is not returned, the message names item_id; when nothing is saved, it names session.commit(). A 409 for the first visit explains why Python's is None does not reach the database.",
+   "kind": "check too loose"
   }
  ],
  "lines": "Entries without a round are of round 1: their line numbers are those of commit 20538726. Entries of round 2 name the step or the function, because its texts moved the lines.",
@@ -667,6 +863,16 @@
    "where": "tests/check.py, ch8_created_201",
    "what": "the message for an untouched starter prints status_code=status.HTTP_201_CREATED",
    "why": "the lesson has just shown the same line with 202, and the last hint names it too; the task is one line long"
+  },
+  {
+   "where": "tests/check.py, ch21_claim_flow",
+   "what": "A route that takes the item in one step and only then reads the report passes, and with PostgreSQL it would give one report to two items.",
+   "why": "On SQLite, the lab's database, the first write locks the file, so this route is right there. Check judges what the database does."
+  },
+  {
+   "where": "tests/check.py, ch1_menu",
+   "what": "A list made once at the top of the file passes.",
+   "why": "Chapter 1 never says that the list has to be made for every request; chapter 2 does, and its check asks for it."
   }
  ],
  "report_was_wrong": [
@@ -739,5 +945,11 @@
    "cmds": "my 12 chapters, 94 commands: every one ended with exit 0, 'to look at 0'; what differs are times, dates, addresses in memory, and the order of keys that the lesson explains",
    "answers_tried_by_hand": "part 1: 24 of 24 tasks passed at the first try; 34 more right answers, two of them wrongly refused for one reason (chapter 8), and about 100 wrong ones, one of them wrongly accepted (chapter 20). Part 2: 133 answers against the repaired checks, 0 not as they should be: 31 right ones pass both tasks, 102 have a planted beginner's mistake and are refused with the messages that I read one by one. Work finished on the old starters (before December's repairs) passes today's Check in all 12 chapters."
   }
+ },
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid (strict)",
+  "test_lab": "all 21 chapters, because tests/check.py is shared: exit 0, '✓ fastapi-first-api: starter fails every task, solution passes every task'. After the last change (messages of timing_header and collect_item) middleware-and-settings and capstone once more: the same line, exit 0",
+  "cmds": "not run: no lesson and no starter file changed",
+  "answers_tried_by_hand": "The numbers for each task stand in answers_4/fastapi-first-api.json; the last run of each of the nine answer files ended with 'ALL AS IT SHOULD BE' (middleware-and-settings and capstone ran again after the last change). My own answer of every task passed in a real learner's machine with the Check button (18 of 18). The 133 answers of the round before for the other 12 chapters: '133 cases, 0 not as they should be'. The finished chapters of the live release: 16 of 18 tasks pass; the capstone's two are refused for the race that the lesson explains now, as they were before this round."
  }
 }
