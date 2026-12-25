@@ -809,6 +809,139 @@
    "was": "messages that did not name the real reason, some of them 'the check stopped with an error'",
    "now": "the reason in one more sentence",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, last hints of hello_route, read_query, set_status and rate_limit",
+   "was": "Each held a line of the solution without its semicolon.",
+   "now": "They describe the way in words.",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, read_semver: card and last hint; tests/check.js, read_semver",
+   "was": "The card, the hint and Check's own message printed npm install express@5, the command that the step asks the learner to type alone.",
+   "now": "The card shows npm ls, the hint and the message point to the cors example.",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, first_run and hello_route",
+   "was": "A bare number, a missing key and a count sent as text had the reason of another fault. The same fields in another order were refused. Three apiaries typed by hand passed.",
+   "now": "Own words for each; the order of keys does not matter; a fourth apiary comes into the array, and Check asks again.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, npm_script",
+   "was": "node ./server.js was refused.",
+   "now": "It passes. Nine slips (scripts without its s, --watch behind the file, one dash, a comment, single quotes, ...) have their own reason.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, whose404() and the message for a request without an answer",
+   "was": "'No route answered' said nothing more.",
+   "now": "It lists the routes of the app, when it has no routers. The other message adds that a return alone sends nothing.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, read_query",
+   "was": "else if between status and species, a list with the names only, and a second answer behind the first passed.",
+   "now": "Ten requests in place of six, all three keys together among them; the hives have to come back whole and unchanged. The reasons fit the slip (a filter whose result is lost, a single =, find, a missing return in an arrow).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, set_status",
+   "was": "The id minus one as the position passed. splice without its count, a missing return and delete hives[i] were all told to 'remove it from the array (splice)'.",
+   "now": "After every DELETE Check asks for all seven hives and names those that are missing or still there, with the cause.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, paginate",
+   "was": "The body of the 400 was never looked at; perPage 0, 51 and 100 and page 1.5 were let in, and 50 could be refused; items with an id only passed.",
+   "now": "All of it is checked, as the step says.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, conflict_409",
+   "was": "A new apiary could be missing from the list, be stored although it was refused, or lack its village; the village or a part of the name could be compared; the 409 could say <name> or ${name}; the 400 could have no details; the id could be the length of the list plus one.",
+   "now": "Each is refused with its own reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, login_token",
+   "was": "An e-mail glued into the SQL passed: a stranger got a token for Asha. So did always the role keeper, the password hash sent along, and other error texts than the two that the step gives.",
+   "now": "Check signs in Asha too, sends an e-mail with a quote in it, and compares the texts (capitals and a full stop do not matter).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, login_token",
+   "was": "A login that never hashes was told about DUMMY_HASH, and 'and' in place of 'or' was told to add the await that was there. The message for a wrong token printed the line that makes it.",
+   "now": "Each has its own reason, and no message shows the line.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, require_role",
+   "was": "req.keeper with sub in place of id, admin written into requireRole, a 403 without the role, and a role from the body passed.",
+   "now": "The two functions are also asked by themselves, on a small app of the check, with the role keeper. The words of the older lesson for the 403 still pass.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, helmet_cors",
+   "was": "Half of the dashboard's code in the new file passed. Every wrong origin was answered with the finished line cors({ origin: ... }).",
+   "now": "The file has to be readable JavaScript. The message names the origin that the answer has, and what is different.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, rate_limit",
+   "was": "Other words in the 429, a limit per e-mail, a limit that forgets right passwords, and a handler that goes on after its answer passed.",
+   "now": "One address tries four accounts, and then six right logins on a fresh copy; the text is compared.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, config_env",
+   "was": "env and logLevel could be constants, a secret given outside production could be ignored or too short, 65535 could be refused, the problems could be printed as JSON, and process.exit could stand in place of the error.",
+   "now": "All of it is checked, as the table and the two points below it say.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, request_id",
+   "was": "The id could be missing from req.id, 8 and 64 characters could be refused, and a 500 without its return could go on.",
+   "now": "A route of the check looks for req.id, and both ends of 8 to 64 are tried. A pattern without its $ is told so, and no longer that the id is too long.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, unblock_loop",
+   "was": "promisify(crypto.scryptSync) made Check stop without a word ('Check could not finish this task').",
+   "now": "It is told that its promise never ends, and why.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, season_report",
+   "was": "The words of the 400, the rounding of the total, a harvest on 1 January, and the order 'token first, then the year' were not looked at.",
+   "now": "All four are. A year of the check's own has a harvest on its first and on its last day, and kilograms that do not add up exactly.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, ONE_ANSWER",
+   "was": "Code that answers and goes on, because a return is missing, passed in request-and-response, rest-design, auth, security, config-logging and capstone.",
+   "now": "The rule is on for these six. It stays off in welcome and npm-and-packages (chapter 4 teaches it), and in performance: there the usual slip is a header that is set after res.json, and its own message explains that better.",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -853,6 +986,11 @@
    "where": "graceful_shutdown, no guard against a second signal",
    "what": "passes",
    "why": "My first report called this a gap and was wrong. Check already sends a second SIGTERM; with this code the login still gets its 200 and the exit code is 0."
+  },
+  {
+   "where": "tests/check.js, rate_limit",
+   "what": "A limiter without the setting limit passes.",
+   "why": "5 is the package's own default, so it does what the step asks."
   }
  ],
  "report_was_wrong": [
@@ -906,5 +1044,11 @@
    "cmds": "chapters 2 to 9: 41 commands, 'to look at 0'; chapters 11 to 20: 62 commands, 'to look at 1' (the migration that fails on purpose). What else differs is ids, times, or the finished code where the lesson shows the state before the task.",
    "answers_tried_by_hand": "After the changes: my own answers for all 24 tasks pass; 50 other right answers pass, one is refused on purpose (Allow: GET, HEAD). Of the 22 mistakes that used to pass, 21 are refused and one is harmless. 93 mistakes in all were tried again and refused, each with a message that names the reason. The finished chapters of the live release pass too (this found one rule of mine that was unfair to them; it is limited now)."
   }
+ },
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid (strict)",
+  "test_lab": "all 21 chapters, because tests/check.js is shared: exit 0, '✓ express-api: starter fails every task, solution passes every task'. After the last change (messages of first_run and etag) welcome and performance once more: the same line, exit 0",
+  "cmds": "capstone, the only chapter whose lesson changed (one sentence): all commands work; what differs are the times of the tests",
+  "answers_tried_by_hand": "The numbers for each task stand in answers_4/express-api.json; the last run of each of the nine answer files ended with 'ALL AS IT SHOULD BE' (welcome and performance ran again after the last change). My own answer of every task passed in a real learner's machine with the Check button (18 of 18). The answers of the round before for the other 12 chapters: 24 right ones tried, 0 refused. The finished chapters of the live release: 16 of 18 tasks pass; the two of the chapter auth are refused for DUMMY_HASH and for requireAuth on POST /apiaries, as they were before this round, and the messages say what to add."
  }
 }

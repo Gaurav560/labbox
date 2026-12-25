@@ -204,7 +204,11 @@ for (const name of ["write", "writeSync"]) {
   fs[name] = (fd, data, ...rest) => {
     // pino writes its lines this way: {"level":50,...,"err":{"type":"...","message":"...","stack":"..."}}
     if (fd === 1 && String(data).includes('"stack":')) {
-      try { printed = JSON.parse(String(data).trim().split("\n").at(-1)).err.stack; } catch {}
+      try {
+        printed = JSON.parse(String(data).trim().split("\n").at(-1)).err.stack;
+        const answer = answers.get(answering.getStore());
+        if (answer && !answer.byExpress) answer.after ??= { stack: printed }; // as with console.error above: this error came first
+      } catch {}
     }
     return real(fd, data, ...rest);
   };
@@ -297,7 +301,7 @@ async function call(app, method, url, body, headers = {}) {
   try {
     const res = await r;
     if (res.status === 500) await new Promise((done) => setTimeout(done, 20)); // Express prints the error just after its answer
-    return Object.assign(res, { printed, dir: loaded });
+    return Object.assign(res, { printed, dir: loaded, app });
   } catch (e) {
     if (e instanceof SyntaxError && "rawResponse" in e) {
       fail(`The answer to ${method} ${url} says that it is JSON (Content-Type: application/json), and its body is no JSON text. JSON.stringify(...) makes JSON text from an object.`, "JSON text", e.rawResponse ?? "an empty body");
@@ -310,8 +314,15 @@ async function call(app, method, url, body, headers = {}) {
 
 /** For a 404 that nobody expected. Express's own page and Hivelog's "no route for ..." mean that no route fitted. Any other
  *  404 was sent by a route that did run, and its own words say why. */
+/** The routes that stand on the app itself, as one sentence: a slip in a path or a method shows at once. Not with routers: their paths are only halves. */
+function routesOf(app) {
+  const layers = app?.router?.stack ?? [];
+  if (!layers.length || layers.some((l) => l.handle?.stack && !l.route)) return "";
+  const own = layers.filter((l) => l.route).flatMap((l) => Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${l.route.path}`));
+  return own.length && own.length <= 12 ? ` Hivelog has ${own.join(", ")}.` : "";
+}
 function whose404(res) {
-  if (/Cannot [A-Z]+ \/|"no route for /.test(res.text ?? "")) return " No route answered: it is missing, or its method or path is spelt differently.";
+  if (/Cannot [A-Z]+ \/|"no route for /.test(res.text ?? "")) return ` No route answered: it is missing, or its method or path is spelt differently.${routesOf(res.app)}`;
   return ` One of your routes ran and sent this 404 itself, ${res.text ? `with the body ${oneLine(res.text, 120)}` : "without a body"}: look for the reason inside that route.`;
 }
 function expectStatus(res, want, what) {
@@ -325,6 +336,20 @@ function expectJson(res, what, how = "use res.json(...)") {
   if (!/application\/json/.test(res.headers["content-type"] || "")) {
     fail(`${what} should answer with JSON (${how}).`, "application/json", res.headers["content-type"] || "no Content-Type");
   }
+}
+
+/** Equal in every value. The order of the keys of an object means nothing in JSON; the order of an array does. */
+const same = (a, b) => require("node:util").isDeepStrictEqual(a, b);
+/** What a JSON value is, in the words of the lessons: null, an array, an object, the text "7", the number 7. */
+const kindOf = (v) => (v === null || v === undefined ? "null" : Array.isArray(v) ? "an array" : typeof v === "object" ? "an object"
+  : `the ${typeof v === "string" ? "text" : typeof v === "number" ? "number" : "value"} ${oneLine(JSON.stringify(v), 60)}`);
+/** Fails unless the body is an object with every one of these keys. More keys are welcome. */
+function expectKeys(body, keys, what) {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    fail(`${what} should send an object with ${keys.length > 1 ? "the keys" : "the key"} ${keys.join(", ")}, and it sent ${kindOf(body)}.`, `{ ${keys.join(", ")} }`, show(body));
+  }
+  const lost = keys.find((k) => !(k in body));
+  if (lost) fail(`The JSON of ${what} has no key called ${lost}. Its keys: ${Object.keys(body).join(", ") || "none"}.`, `{ ${keys.join(", ")} }`, show(body));
 }
 
 const CHECKS = {};
@@ -348,7 +373,13 @@ chapter("welcome", "01-welcome", {
     const res = await call(app, "GET", "/health");
     expectStatus(res, 200, "GET /health");
     expectJson(res, "GET /health");
-    if (res.body.status !== "ok") fail('The JSON needs status: "ok".', '{"status":"ok","hives":7}', res.text);
+    await new Promise((r) => setTimeout(r, 20)); // Express prints the error of a second answer just after the first
+    if (late && !["status", "hives"].every((k) => k in Object(res.body))) {
+      fail("One request gets one answer, and the first res.json has sent it. What a second one should send never goes out: put both keys into one object.", '{"status":"ok","hives":7}', res.text);
+    }
+    expectKeys(res.body, ["status", "hives"], "GET /health");
+    if (res.body.status !== "ok") fail(`status should be the text "ok", in small letters, and it is ${kindOf(res.body.status)}.`, '{"status":"ok","hives":7}', res.text);
+    if (res.body.hives === "7") fail('hives arrives as the text "7", and it should be the number 7. hives.length is a number already: leave it without quotes.', '{"status":"ok","hives":7}', res.text);
     if (res.body.hives !== 7) {
       fail("hives should be the number of hives: hives.length counts them (7).", '{"status":"ok","hives":7}', res.text);
     }
@@ -366,7 +397,24 @@ chapter("welcome", "01-welcome", {
     const res = await call(await loadApp(f), "GET", "/apiaries");
     expectStatus(res, 200, "GET /apiaries");
     expectJson(res, "GET /apiaries");
-    if (show(res.body) !== show(APIARIES)) fail("GET /apiaries should send the whole apiaries array, as it is.", show(APIARIES), res.text);
+    if (!same(res.body, APIARIES)) {
+      const b = res.body;
+      fail("GET /apiaries should send the whole apiaries array, as it is." + (
+        same(b, "apiaries") ? " Yours sends only the word. The name of the array stands without quotes."
+        : same(b?.apiaries, APIARIES) ? " Yours puts the array into an object. res.json takes the array itself."
+        : same(b, APIARIES[0]) ? " Yours sends only the first apiary. One request gets one answer, so the whole array has to go out at once."
+        : Array.isArray(b) && b.length === 3 && APIARIES.every((a) => b.some((x) => same(x, a))) ? " Yours has the right apiaries in another order."
+        : !Array.isArray(b) ? ` Yours sends ${kindOf(b)}.` : ""), show(APIARIES), res.text);
+    }
+    // A copy that is typed into the route is right today: with one more apiary in the array the answer must change.
+    const { apiaries } = require(path.join(W, f, "data.js"));
+    apiaries.push({ id: 4, name: "Kas Plateau", village: "Kas" });
+    const more = await call(res.app, "GET", "/apiaries");
+    apiaries.pop();
+    if (more.body?.length !== 4) {
+      fail("The answer does not follow the array: the check added a fourth apiary to it, and GET /apiaries still sent three. Send the array that data.js gives you, not a copy of its lines.",
+        "4 apiaries", `${more.body?.length} apiaries`);
+    }
   },
 });
 
@@ -409,10 +457,15 @@ chapter("how-the-web-works", "02-how-the-web-works", {
 function readJson(folder, file) {
   const full = path.join(W, folder, file);
   if (!fs.existsSync(full)) return null;
+  const text = fs.readFileSync(full, "utf8");
   try {
-    return JSON.parse(fs.readFileSync(full, "utf8"));
+    return JSON.parse(text);
   } catch (e) {
-    fail(`${folder}/${file} is not valid JSON: ${e.message}. A missing comma or an extra one after the last item is the usual cause.`);
+    const line = text.split("\n")[Number(e.message.match(/line (\d+)/)?.[1]) - 1] ?? "";
+    fail(`${folder}/${file} is not valid JSON: ${e.message}. ` + (/after JSON at/.test(e.message) ? "Something stands behind the last curly bracket. A new field goes inside it."
+      : /^\s*\/[/*]/.test(line) ? "JSON has no comments: take that line out."
+      : /^\s*'/.test(line) ? "Names and texts stand in double quotes there, never in single ones."
+      : "A missing comma or an extra one after the last item is the usual cause."));
   }
 }
 
@@ -423,19 +476,46 @@ chapter("npm-and-packages", "03-npm-and-packages", {
     const pkg = readJson(f, "package.json");
     if (!pkg) fail(`${f}/package.json is missing.`);
     const scripts = pkg.scripts || {};
-    if (scripts.start !== "node server.js") fail('package.json needs a script "start": "node server.js".', "node server.js", scripts.start ?? "no start script");
-    if (!/^node --watch server\.js$/.test(scripts.dev || "")) fail('package.json needs a script "dev": "node --watch server.js".', "node --watch server.js", scripts.dev ?? "no dev script");
+    if (!pkg.scripts && pkg.script) fail('package.json has a field called script. npm looks for scripts, with an s at the end.', "scripts", "script");
+    if (Array.isArray(scripts)) fail("scripts is a list, in square brackets. It has to be an object, in curly ones: each script has a name, a colon and its command.", "{ ... }", show(scripts));
+    if (!pkg.scripts && (pkg.start || pkg.dev)) fail("start and dev stand beside the other fields. They belong together inside one new field, scripts, as in the notebook project.", "scripts", Object.keys(pkg).join(", "));
+    const near = (name) => { const k = Object.keys(scripts).find((x) => x !== name && x.trim().toLowerCase() === name); return k ? ` There is one called ${show(k)}: the name has to be exactly ${name}.` : ""; };
+    const plain = (s) => String(s ?? "").trim().replace(/\s+/g, " ").replace(/ \.\/server/, " server").replace(/ server$/, " server.js"); // ./server.js is the same file
+    if (plain(scripts.start) !== "node server.js") {
+      const why = /app\.js/.test(scripts.start) ? " app.js only builds the app and hands it over; server.js starts it." : /^npm run/.test(plain(scripts.start)) ? " npm run is for other scripts: here stands the command itself." : near("start");
+      fail(`package.json needs a script "start" that runs node server.js.${why}`, "node server.js", scripts.start ?? "no start script");
+    }
+    const dev = plain(scripts.dev);
+    if (dev !== "node --watch server.js") {
+      const why = /server\.js.* --?watch/.test(dev) ? " What stands behind server.js goes to Hivelog, and node never sees it: --watch belongs in front of the file."
+        : / -watch/.test(dev) ? " --watch has two dashes." : /nodemon/.test(dev) ? " nodemon is a package of its own, and it is not installed here. Node restarts by itself, with --watch."
+        : dev === "node server.js" ? " Yours starts Hivelog, but it does not watch the files: --watch is missing." : near("dev");
+      fail(`package.json needs a script "dev" that runs node --watch server.js.${why}`, "node --watch server.js", scripts.dev ?? "no dev script");
+    }
   },
   async read_semver(f) {
     const pkg = readJson(f, "package.json");
     if (!pkg) fail(`${f}/package.json is missing.`);
     const want = (pkg.dependencies || {}).express;
-    if (!want) fail("express is not in dependencies yet. Run npm install express@5 in the chapter's folder.", "^5.3.0", "missing");
-    if (!/^\^5\./.test(want)) fail("The range for express should allow any 5.x release from 5.3.0 on: ^5.3.0.", "^5.3.0", want);
+    if (!want && pkg.devDependencies?.express) {
+      fail("express stands in devDependencies: those are only for building and testing, and a server that is installed without them has no Express. Install it again without --save-dev (or -D).",
+        "express in dependencies", "express in devDependencies");
+    }
+    if (!want) {
+      const others = Object.keys(pkg.dependencies ?? {});
+      const there = fs.existsSync(path.join(W, f, "node_modules/express")) ? " It lies in node_modules, but package.json does not know it: with --no-save, npm writes nothing down."
+        : others.length ? ` There: ${others.join(", ")}.` : "";
+      fail(`express is not in dependencies yet.${there} Install it with npm install, in the chapter's folder. The cors example in the lesson shows how to ask for a major version.`, "^5.3.0", others.join(", ") || "missing");
+    }
+    if (!/^\^5\./.test(want)) {
+      const why = /^~/.test(want) ? " A tilde accepts only new patches, 5.3.x." : /^\d/.test(want) ? " Yours accepts this one version only. npm writes the ^ by itself, unless it is told --save-exact."
+        : /\*|latest|>/.test(want) ? " Yours would also accept Express 6, which may break your code." : "";
+      fail(`The range for express should allow any 5.x release from 5.3.0 on: ^5.3.0.${why}`, "^5.3.0", want);
+    }
     const lock = readJson(f, "package-lock.json");
     if (!lock) fail("There is no package-lock.json. npm install writes it: run it in the chapter's folder (not in /workspace).");
     const got = lock.packages?.["node_modules/express"]?.version;
-    if (!got || !got.startsWith("5.")) fail("package-lock.json does not record Express 5. Run npm install express@5 again.", "5.3.0", got ?? "missing");
+    if (!got || !got.startsWith("5.")) fail("package-lock.json does not record Express 5. Install express once more, in the chapter's folder.", "5.3.0", got ?? "missing");
   },
 });
 
@@ -518,16 +598,28 @@ PASS.set_status = "DELETE answers 204 with no body at all, and 404 for a hive th
 chapter("request-and-response", "05-request-and-response", {
   async read_query(f) {
     const app = await loadApp(f);
+    const ALL = "MR-01,MR-02,MR-03,BO-01,BO-02,TL-01,TL-02";
+    const THREE = "/hives?status=strong&species=Apis%20cerana&apiaryId=1";
     const cases = [
       ["/hives?status=weak", "MR-03,TL-02"],
+      ["/hives?status=queenless", "BO-02"],
       ["/hives?species=Apis%20mellifera", "MR-03,BO-01"],
       ["/hives?apiaryId=1", "MR-01,MR-02,MR-03"],
       ["/hives?apiaryId=3&status=strong", "TL-01"],
-      ["/hives", "MR-01,MR-02,MR-03,BO-01,BO-02,TL-01,TL-02"],
+      ["/hives?species=Apis%20mellifera&apiaryId=1", "MR-03"],
+      ["/hives?status=weak&species=Apis%20cerana", "TL-02"],
+      [THREE, "MR-01,MR-02"],
+      ["/hives", ALL],
       ["/hives?apiaryId=2&status=weak", ""],
     ];
+    const { hives } = require(path.join(W, f, "data.js"));
+    const records = JSON.parse(JSON.stringify(hives));
     for (const [url, want] of cases) {
       const res = await call(app, "GET", url);
+      if (!same(JSON.parse(JSON.stringify(hives)), records)) {
+        fail(`GET ${url} has changed the hives themselves, and a GET only reads. In a filter, === compares two values, and a single = writes one over the other.`, "the seven hives as they were", show(hives));
+      }
+      if (res.status === 200 && res.body?.hives) fail(`GET ${url} should send the list itself, an array, and yours is an object with the list inside it.`, want, res.text);
       if (want === "" && (res.status !== 200 || show(res.body) !== "[]")) {
         fail(`GET ${url} asks for the weak hives at apiary 2, and today there are none. "None" is a good answer to a question about a list: 200 with an empty list, [].`, "200 []", `${res.status} ${res.text}`);
       }
@@ -535,10 +627,20 @@ chapter("request-and-response", "05-request-and-response", {
       const got = names(res);
       if (got !== want) {
         let hint = "";
-        if (url.includes("apiaryId") && got === "") hint = " req.query values are text: compare with Number(apiaryId).";
-        else if (url.includes("&")) hint = " This request sends two keys, and both must count: narrow the list once for every key that was sent (three separate ifs, not else if).";
+        const all = got === "" ? names(await call(app, "GET", THREE)) : null;
+        if (all === "MR-01,MR-02") hint = " With all three keys in the request the list is right, and with this one alone it is empty. A key that was not sent is undefined, and its question must not be asked.";
+        else if (url.includes("apiaryId") && got === "") hint = " req.query values are text: compare with Number(apiaryId).";
+        else if (got === "") hint = " Yours is empty. filter keeps an element when its function gives back true, and an arrow function with curly brackets gives back nothing without a return.";
+        else if (got === ALL && !url.includes("&")) hint = url.includes("queenless") ? " For weak it was right: compare with the text that was sent, not with one word."
+          : " All seven came back. The question stands in req.query, and filter leaves the old list alone: it gives back a new one, which has to be kept.";
+        else if (got === want.split(",")[0] && want.includes(",")) {
+          hint = url.includes("apiaryId") ? " Yours has one hive only. Two slips do that: find in place of filter, and the id of the hive in place of its apiaryId."
+            : " Yours stops at the first one that fits: find does that. filter gives them all.";
+        }
+        else if (url.includes("&")) hint = " This request sends more than one key, and every one must count: one if for each key (not else if), and each filter starts from what the one before has left, not from hives.";
         fail(`GET ${url} should give the hives ${want}.${hint}`, want, got || "[]");
       }
+      if (url === "/hives" && !same(res.body, records)) fail("The hives should come back whole, with every field they have in data.js.", show(records[0]), show(res.body[0]));
     }
   },
   async set_status(f) {
@@ -546,18 +648,52 @@ chapter("request-and-response", "05-request-and-response", {
     const res = await call(app, "DELETE", "/hives/5");
     if (res.status === 404 && /Cannot DELETE/.test(res.text)) fail("There is no app.delete route for /hives/:id yet.", 204, 404);
     if (res.status === 404) {
+      const none = await call(app, "DELETE", "/hives/99");
+      if (none.status !== 404) fail(`DELETE /hives/5 answered 404, and hive 5 exists. DELETE /hives/99 answered ${none.status}, and there is no hive 99. The condition stands the wrong way round: findIndex gives -1 when nothing fits.`, 204, 404);
       fail('DELETE /hives/5 answered 404, but hive 5 exists. Your route ran and did not find it. req.params.id is the text "5", and the ids in the array are numbers: ' +
         "compare with Number(req.params.id).", 204, `404 ${res.text}`);
     }
+    if (res.status === 200) fail("DELETE /hives/5 answered 200. This route answers 204: it worked, and there is nothing to send back.", 204, `200 ${res.text}`);
     expectStatus(res, 204, "DELETE /hives/5");
     if (res.text) fail("A 204 has no body at all: end it with res.status(204).end().", "no body", res.text);
-    const gone = await call(app, "GET", "/hives/5");
-    expectStatus(gone, 404, "GET /hives/5 after deleting it");
+    /** The hives that Hivelog still has, asked for one by one. */
+    const left = async () => {
+      const ids = [];
+      for (let id = 1; id <= 7; id++) {
+        const one = await call(app, "GET", `/hives/${id}`);
+        if (one.status === 500 && hives.includes(undefined)) fail("The place of the deleted hive is empty now, and every route that walks over the array stumbles on it. delete leaves such a hole; splice closes it.", "no empty place", because(one).trim());
+        if (one.status === 200) ids.push(id);
+      }
+      return ids.join(", ");
+    };
+    const { hives } = require(path.join(W, f, "data.js"));
+    /** Fails when the array holds others than these after `did`. */
+    const expectLeft = async (want, did, why) => {
+      const have = await left();
+      if (have === want) return;
+      const numbers = have.split(", ");
+      const kept = numbers.filter((n) => !want.split(", ").includes(n));
+      const lost = want.split(", ").filter((n) => !numbers.includes(n));
+      const some = (list) => (list.length > 1 ? `the hives ${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : `hive ${list[0]}`);
+      fail(`After ${did}, ${kept.length ? `${some(kept)} ${kept.length > 1 ? "are" : "is"} still there` : ""}${kept.length && lost.length ? ", and " : ""}` +
+        `${lost.length ? `${some(lost)} ${lost.length > 1 ? "are" : "is"} gone${kept.length ? "" : " too"}` : ""}. ${why(kept, lost)}`, `hives ${want}`, `hives ${have}`);
+    };
+    const how = (kept, lost) => kept.length ? "The hive has to leave the array hives itself, at the position that findIndex gave: not a copy, and not the position with the same number as its id."
+      : "splice(position, 1) takes out one element. Without the 1, everything behind it goes as well.";
+    await expectLeft("1, 2, 3, 4, 6, 7", "DELETE /hives/5", how);
     const again = await call(app, "DELETE", "/hives/5");
+    if (again.status === 204) fail("Deleting hive 5 a second time should answer 404, but it answered 204. The hive is not there any more, so findIndex gives -1: look for exactly that number first. splice(-1, 1) takes out the last hive.", 404, 204);
     expectStatus(again, 404, "Deleting hive 5 a second time");
     if (again.body?.error !== "hive not found") fail('The 404 should say {"error":"hive not found"}.', '{"error":"hive not found"}', again.text);
+    await expectLeft("1, 2, 3, 4, 6, 7", "the second DELETE /hives/5, which was refused with 404", () => "A refused request changes nothing: after the 404 the function has to end, with return. Otherwise it goes on to the splice.");
+    expectStatus(await call(app, "DELETE", "/hives/7"), 204, "DELETE /hives/7");
+    await expectLeft("1, 2, 3, 4, 6", "DELETE /hives/7", () => "One hive was gone already, so the positions have moved: position and id are two different numbers. findIndex gives the position.");
+    expectStatus(await call(app, "DELETE", "/hives/99"), 404, "DELETE /hives/99");
+    const word = await call(app, "DELETE", "/hives/abc");
+    if (word.status !== 400) expectStatus(word, 404, "DELETE /hives/abc"); // 400 for something that is no number at all is sensible too
+    await expectLeft("1, 2, 3, 4, 6", "a DELETE for hives that do not exist", () => "A refused request changes nothing.");
     const health = await call(app, "GET", "/health");
-    if (health.body?.hives !== 6) fail("After one delete Hivelog should count 6 hives: remove it from the array (splice).", 6, health.body?.hives);
+    if (health.body?.hives !== 5) fail("After two deletes Hivelog should count 5 hives: take them out of the array itself, with splice.", 5, health.body?.hives);
   },
 });
 
@@ -812,12 +948,29 @@ chapter("errors", "09-errors", {
 });
 
 // ---------- chapter 10: designing the API ----------
+/** A 400 in the shape of chapter 8: {"error": <error>, "details": [{ path, message }, ...]}, with an entry for every one of these fields. */
+function expectDetails(res, error, fields, what) {
+  const want = `{"error":"${error}","details":[{"path":"${fields[0]}","message":"..."}${fields.length > 1 ? ", ..." : ""}]}`;
+  expectStatus(res, 400, what);
+  if (res.body?.error !== error) fail(`${what} got its 400, and the body should say {"error":"${error}","details":[...]}.`, want, res.text);
+  const list = res.body.details;
+  if (!Array.isArray(list)) {
+    fail(`${what} got its 400, and "details" should be a list that says what is wrong with which field. ${list === undefined ? "Yours has none" : "Yours is zod's own error"}: ` +
+      "details(parsed.error) from schemas.js makes the list, as in chapter 8.", want, res.text);
+  }
+  const lost = fields.find((field) => !list.some((d) => d?.path === field && d.message));
+  if (lost) fail(`The details of ${what} should have an entry for ${lost}, with its path and its message.`, want, res.text);
+}
+
 PASS.paginate = "One page at a time, newest first, with the numbers a client needs to draw page buttons: page, perPage, total and pages.";
 PASS.conflict_409 = "201 for a new apiary, 400 for a bad body, 409 for a name that is taken: three different answers a client can act on.";
 chapter("rest-design", "10-rest-design", {
   async paginate(f) {
     const app = await loadApp(f);
     const res = await call(app, "GET", "/inspections?page=2&perPage=5");
+    if (res.status === 400) {
+      fail("GET /inspections?page=2&perPage=5 answered 400, and both numbers are fine. Everything in req.query is text, and z.number() refuses a text: z.coerce.number() turns it into a number first, as HiveQuery does in schemas.js.", 200, `400 ${res.text}`);
+    }
     expectStatus(res, 200, "GET /inspections?page=2&perPage=5");
     const b = res.body || {};
     if (!Array.isArray(b.items)) fail('The answer should be an object with the page in "items": {"items":[...],"page":2,...}.', '{"items":[...],"page":2,"perPage":5,"total":24,"pages":5}', res.text);
@@ -826,12 +979,17 @@ chapter("rest-design", "10-rest-design", {
       const days = b.items.map((i) => i.date).join(",");
       const hint = ids === "6,7,8,9,10" ? " These are the oldest first: sort newest first (by date, then by id), before slicing."
         : ids === "14,13,12,11,10" ? " That is one page too far: positions count from 0, so page 2 begins at (page - 1) * perPage."
+        : ids === "10,9,8,7,6" ? " The page was cut out first and put in order afterwards. Sort the whole list, and then slice."
+        : ids === "" ? " slice takes two positions, where the page begins and where it ends, and not how many it should take."
+        : b.items.length === 6 ? " One too many came. slice stops before its second position, so (page - 1) * perPage + perPage is the end."
         : b.items.length > 5 ? ' More than 5 came. Everything in req.query is text, and 5 + "5" is "55": use the checked numbers, from parsed.data.'
         : days === "2026-11-23,2026-11-19,2026-11-19,2026-11-19,2026-11-16" ? " The dates are in order. When two inspections share a date, the higher id comes first."
         : "";
       const got = ids ? ids.replace(/,/g, ", ").replace(/, (\d+)$/, " and $1") : "nothing";
       fail(`Page 2 of 5 a page, newest first (by date, then by id), should hold inspections 19, 18, 17, 16 and 15, and yours holds ${got}.${hint}`, "19,18,17,16,15", ids || "none");
     }
+    const nineteen = require(path.join(W, f, "data.js")).inspections.find((i) => i.id === 19);
+    if (!same(b.items[0], JSON.parse(JSON.stringify(nineteen)))) fail("The items should be the inspections themselves, whole, with every field that they have in data.js.", show(nineteen), show(b.items[0]));
     const says = {
       page: "which page was asked for",
       perPage: "how many items a page the client asked for",
@@ -845,6 +1003,7 @@ chapter("rest-design", "10-rest-design", {
       fail(`For ?page=2&perPage=5, "${field}" should be the number ${want}, and it is ${got}. ${hint}`, `"${field}":${want}`, field in b ? `"${field}":${got}` : `no field "${field}"`);
     }
     const even = await call(app, "GET", "/inspections?perPage=8");
+    expectStatus(even, 200, "GET /inspections?perPage=8, which leaves page out and so means page 1,");
     if (even.body?.pages !== 3) fail(`24 inspections, 8 a page, fill exactly 3 pages, and "pages" is ${show(even.body?.pages)}: Math.ceil(total / perPage) adds no page when nothing is left over.`, 3, even.body?.pages);
     const first = require(path.join(W, f, "data.js")).inspections[0];
     if (first.id !== 1) fail("The stored list itself has changed its order: sort a copy, [...inspections], because every other route reads the same list.", "inspection 1 stays first in data.js", `inspection ${first.id} is first now`);
@@ -853,7 +1012,7 @@ chapter("rest-design", "10-rest-design", {
     const late = await call(app, "GET", "/inspections?page=5&perPage=5");
     list.pop();
     if (late.body?.total !== 25 || late.body?.items?.at(-1)?.id !== 25) {
-      fail("The check typed in one more inspection, number 25, of 1 November: the oldest of all, so it belongs at the very end of the list, and total is 25. Sort by the date itself, inside the route.",
+      fail("The check typed in one more inspection, number 25, of 1 November: the oldest of all, so it belongs at the very end of the list, and total is 25. Sort by the date itself, inside the route. (Two texts cannot be subtracted: localeCompare compares them.)",
         "total 25, the last one is 25", `total ${late.body?.total}, the last one is ${late.body?.items?.at(-1)?.id}`);
     }
     const def = await call(app, "GET", "/inspections");
@@ -861,20 +1020,53 @@ chapter("rest-design", "10-rest-design", {
     const past = await call(app, "GET", "/inspections?page=9&perPage=5");
     expectStatus(past, 200, "A page after the last one (page 9)");
     if (!Array.isArray(past.body?.items) || past.body.items.length !== 0) fail("A page after the last one has an empty items list.", "[]", JSON.stringify(past.body?.items));
-    for (const q of ["perPage=500", "page=0", "page=abc"]) {
+    const most = await call(app, "GET", "/inspections?perPage=50");
+    if (most.body?.items?.length !== 24) fail("perPage may be 1 to 50, and 50 itself is allowed. GET /inspections?perPage=50 should send all 24 inspections on one page.", "200, 24 items", `${most.status}, ${most.body?.items?.length ?? "no"} items`);
+    for (const [q, field] of [["perPage=500", "perPage"], ["perPage=51", "perPage"], ["perPage=0", "perPage"], ["page=0", "page"], ["page=1.5", "page"], ["page=abc", "page"]]) {
       const bad = await call(app, "GET", `/inspections?${q}`);
-      expectStatus(bad, 400, `GET /inspections?${q}`);
+      if (bad.status === 200) fail(`GET /inspections?${q} should answer 400: ${field === "page" ? "page is a whole number from 1" : "perPage is a whole number from 1 to 50"}.`, 400, `200, ${bad.body?.items?.length} items`);
+      expectDetails(bad, "invalid query", [field], `GET /inspections?${q}`);
     }
   },
   async conflict_409(f) {
     const app = await loadApp(f);
-    const made = await call(app, "POST", "/apiaries", { name: "Wai Riverbank", village: "Wai" });
+    const wai = { name: "Wai Riverbank", village: "Wai" };
+    const made = await call(app, "POST", "/apiaries", wai);
+    if (made.status === 404 && (await call(app, "POST", "/apiaries/apiaries", wai)).status !== 404) {
+      fail("Your route answers at /apiaries/apiaries. app.js puts /apiaries in front of every path in this file, so write only what comes after it: a slash.", "/apiaries", "/apiaries/apiaries");
+    }
     if (made.status === 404) fail("There is no POST route on the apiaries router yet.", 201, 404);
+    if (made.status === 409) fail('"Wai Riverbank" is a new name, and it got a 409. Look at the two things that you compare: toLowerCase, for one, only gives a text when it is called, with its brackets.', 201, `409 ${made.text}`);
     expectStatus(made, 201, "POST /apiaries for a new apiary");
-    if (made.body?.id !== 4 || made.headers.location !== "/apiaries/4") fail("The new apiary gets id 4 and Location: /apiaries/4.", "id 4, /apiaries/4", `${made.body?.id}, ${made.headers.location}`);
+    expectKeys(made.body, ["id", "name", "village"], "POST /apiaries");
+    if (made.body.id !== 4 || made.headers.location !== "/apiaries/4") {
+      const where = made.headers.location;
+      fail("The new apiary gets id 4 and Location: /apiaries/4." + (typeof made.body.id === "string" ? " Yours has the id as a text; the others have numbers." : made.body.id !== 4 ? " The highest id is 3, and the next one is one more."
+        : !where ? " The header Location is missing: res.location(...) sets it, as in chapter 4." : " The Location is the address of the new apiary, from the first slash on."), "id 4, /apiaries/4", `id ${show(made.body.id)}, ${where ?? "no Location"}`);
+    }
+    if (made.body.name !== wai.name || made.body.village !== wai.village) fail("The new apiary should have the name and the village that were sent.", show({ id: 4, ...wai }), made.text);
+    const stored = await call(app, "GET", "/apiaries/4");
+    if (stored.status !== 200) fail("POST /apiaries answers as if it had worked, but GET /apiaries/4 does not find the new apiary. Put it into the array apiaries too, with push.", 200, stored.status);
+    const list = async () => (await call(app, "GET", "/apiaries")).body?.map?.((a) => a?.name).join(", ");
+    for (const [name, village, why] of [["Manghar", "Manghar", "is only a part of the name Manghar Ridge, so it is another name"], ["Tapola Hilltop", "Tapola", "is a new name, only the village Tapola has an apiary already"]]) {
+      const other = await call(app, "POST", "/apiaries", { name, village });
+      if (other.status === 409) fail(`"${name}" ${why}, and it got a 409. Compare the whole names, and only the names.`, 201, `409 ${other.text}`);
+      expectStatus(other, 201, `POST /apiaries for "${name}"`);
+    }
+    const before = await list();
+    const unchanged = async (what) => {
+      const now = await list();
+      if (now !== before) fail(`${what} was refused, and all the same there is one more apiary in the list now. Look first, and push only when nothing is wrong; after a refusal the function has to end, with return.`, before, now);
+    };
     const dup = await call(app, "POST", "/apiaries", { name: "manghar ridge", village: "Manghar" });
     expectStatus(dup, 409, 'POST /apiaries for "manghar ridge" (Manghar Ridge already exists, capital letters aside)');
-    if (!/already exists/.test(dup.body?.error || "")) fail('The 409 should say {"error":"an apiary called ... already exists"}.', "an apiary called manghar ridge already exists", dup.text);
+    const says = String(dup.body?.error ?? "");
+    if (!/^an apiary called manghar ridge already exists\.?$/i.test(says)) {
+      fail('The 409 should say {"error":"an apiary called manghar ridge already exists"}, with the name that was sent.' +
+        (/<name>/.test(says) ? " Yours has the word <name> itself: put the real name in its place." : says.includes("${") ? " Yours has the ${...} itself: only a text in backticks, `...`, puts the value in its place." : ""),
+        "an apiary called manghar ridge already exists", dup.text);
+    }
+    await unchanged('"manghar ridge"');
     const loud = await call(app, "POST", "/apiaries", { name: "TAPOLA LAKESIDE", village: "Tapola" });
     if (loud.status === 201) {
       fail('POST /apiaries for "manghar ridge" got its 409, and "TAPOLA LAKESIDE" was let in as a second Tapola Lakeside. Only one of the two names you compare is in small letters: turn both sides into small letters.', 409, 201);
@@ -883,7 +1075,14 @@ chapter("rest-design", "10-rest-design", {
     const spaces = await call(app, "POST", "/apiaries", { name: "  Tapola Lakeside ", village: "Tapola" });
     expectStatus(spaces, 409, 'POST /apiaries for "  Tapola Lakeside " (the same name once it is trimmed: compare the checked name, not the one in req.body)');
     const bad = await call(app, "POST", "/apiaries", { name: "W" });
-    expectStatus(bad, 400, "POST /apiaries with a one-letter name and no village");
+    expectDetails(bad, "invalid apiary", ["name", "village"], "POST /apiaries with a one-letter name and no village");
+    await unchanged("A one-letter name without a village");
+    const { apiaries } = require(path.join(W, f, "data.js"));
+    apiaries.splice(1, 1); // one of the old ones closes: how many there are is not the highest id any more
+    const next = Math.max(...apiaries.map((a) => a.id)) + 1;
+    const late = await call(app, "POST", "/apiaries", { name: "  Kas Plateau ", village: "Kas" });
+    if (late.body?.id !== next) fail(`The check took an apiary out of the list and added a new one. The highest id there is ${next - 1}, so the new one gets ${next}: one more than the highest, and not one more than how many there are.`, `id ${next}`, `id ${late.body?.id}`);
+    if (late.body?.name !== "Kas Plateau") fail('"  Kas Plateau " was sent, and ApiaryInput trims it. Store the checked data, from parsed.data, and not what stands in req.body.', "Kas Plateau", show(late.body?.name));
   },
 });
 
@@ -1288,6 +1487,11 @@ function tokenFor(claims, secret = process.env.HIVELOG_SECRET || "dev-only-secre
   return `${payload}.${crypto.createHmac("sha256", secret).update(payload).digest("base64url")}`;
 }
 const later = () => Math.floor(Date.now() / 1000) + 3600;
+/** An error text that a task gives word for word. Capitals and a full stop at the end do not matter. */
+function expectSays(res, text, what, before = text) { // before: the words that an older version of the lesson asked for
+  const plain = (s) => String(s ?? "").trim().toLowerCase().replace(/\.$/, "");
+  if (![text, before].map(plain).includes(plain(res.body?.error))) fail(`${what} should say {"error":"${text}"}.`, `{"error":"${text}"}`, res.text || "an empty body");
+}
 
 // For workspaces from before auth/passwords.js had it: the same hash as in the starter.
 const DUMMY_HASH = "scrypt$05710507ed5c72edbb1d46afa19d19a6$abbe036ed5111db706d66364eb2e816b4bb9a8457606db2f90c55265265c9087";
@@ -1310,12 +1514,21 @@ chapter("auth", "15-auth", {
     const hashes = countHashes(); // before the app loads: auth/passwords.js takes crypto.scrypt when it is loaded
     const app = await loadApp(f);
     const wrong = await call(app, "POST", "/login", { email: "ravi@hivelog.example", password: "wrong" });
+    if (wrong.status === 404 && (await call(app, "POST", "/login/login", { email: "ravi@hivelog.example", password: "wrong" })).status !== 404) {
+      fail("Your route answers at /login/login. app.js puts /login in front of every path in this file, so write only what comes after it: a slash.", "/login", "/login/login");
+    }
     if (wrong.status === 404) fail("There is no POST route on the login router yet.", 401, 404);
     if (wrong.status === 200) {
-      fail("POST /login gave a token for a wrong password. verifyPassword gives back a promise: without await in front of it you test the promise, and a promise always counts as true.", 401, 200);
+      const waits = /await\s+verifyPassword\(|verifyPassword\([^;]*\)\s*\.then/.test(codeOf(f, "routes/login.js"));
+      fail("POST /login gave a token for a wrong password. " + (waits ? "What verifyPassword says has to decide: refuse when there is no keeper with the email, or when the password does not fit."
+        : "verifyPassword gives back a promise: without await in front of it you test the promise, and a promise always counts as true."), 401, 200);
     }
     expectStatus(wrong, 401, "POST /login with a wrong password");
     const before = hashes();
+    if (before === 0) {
+      fail("POST /login for Ravi refused the wrong password, but nothing was hashed, so the right one would be refused too. verifyPassword takes the typed password first and the stored hash second, and gives up at once " +
+        "when the second is no hash. The stored one stands in the column password_hash, in the first of the rows.", "one scrypt hash", "none");
+    }
     const nobody = await call(app, "POST", "/login", { email: "nobody@hivelog.example", password: "wrong" });
     expectStatus(nobody, 401, "POST /login with an email nobody has");
     if (hashes() === before) {
@@ -1323,15 +1536,37 @@ chapter("auth", "15-auth", {
       fail("An email nobody has is refused without hashing anything, so its 401 comes much sooner than the one for a wrong password, and a stopwatch tells which emails exist. Verify the password in both cases, " +
         (has ? "with DUMMY_HASH from auth/passwords.js when there is no keeper." : `with a hash that belongs to nobody. Add it to auth/passwords.js and export it: const DUMMY_HASH = "${DUMMY_HASH}";`));
     }
-    if (typeof wrong.body?.error !== "string") fail('The 401 should say why, as JSON: {"error":"wrong email or password"}.', '{"error":"wrong email or password"}', wrong.text || "an empty body");
-    if (wrong.body?.error !== nobody.body?.error) fail("A wrong email and a wrong password must get the same answer, or attackers can find out which emails exist.", wrong.body?.error, nobody.body?.error);
+    if (!same(wrong.body, nobody.body)) fail("A wrong email and a wrong password must get the same answer, or attackers can find out which emails exist.", wrong.text, nobody.text);
+    expectSays(wrong, "wrong email or password", "The 401");
+    for (const [body, what] of [[{ email: 42 }, "with a number as the email and no password"], [{}, "with an empty object"]]) {
+      const bad = await call(app, "POST", "/login", body);
+      expectStatus(bad, 400, `POST /login ${what}`);
+      expectSays(bad, "send an email and a password", "The 400");
+    }
     const ok = await call(app, "POST", "/login", { email: "Ravi@hivelog.example", password: "waggle-dance-7" });
+    if (ok.status === 401 && (await call(app, "POST", "/login", { email: "ravi@hivelog.example", password: "waggle-dance-7" })).status === 200) {
+      fail('Ravi can sign in with "ravi@hivelog.example", and not with "Ravi@hivelog.example". LoginInput has made the email lowercase already: take it from parsed.data, and not from req.body.', 200, 401);
+    }
+    if (ok.status === 401) fail("POST /login refused Ravi with his own password. What does the condition of your 401 say? It should be true only when there is no keeper, or when verifyPassword said no.", 200, 401);
     expectStatus(ok, 200, "POST /login for Ravi with his password (email with a capital R)");
+    if (/scrypt\$/.test(ok.text)) fail("The answer of POST /login carries the stored password hash to the client. It should have the token, and nothing from the table.", '{"token":"..."}', ok.text);
     const { verify } = await loadApp(f, "auth/tokens.js", { wantFunction: false });
-    const claims = verify(ok.body?.token);
-    if (!claims || claims.sub !== 2 || claims.role !== "keeper") fail('The token should be sign({ sub: keeper.id, role: keeper.role }): Ravi is keeper 2.', '{"sub":2,"role":"keeper",...}', JSON.stringify(claims));
-    const bad = await call(app, "POST", "/login", { email: 42 });
-    expectStatus(bad, 400, "POST /login with no password");
+    /** What the token of this answer says, or a sentence about what is wrong with it. */
+    const claimsOf = (res, sub, role, who) => {
+      if (typeof res.body?.token !== "string") fail('The answer should be an object with the token in it: {"token":"..."}.' + (typeof res.body === "string" ? " Yours is the token alone." : typeof res.body?.token === "object" ? " Yours has the claims themselves there: sign(...) makes the token out of them." : ""), '{"token":"eyJ..."}', res.text);
+      const claims = verify(res.body.token);
+      if (!claims) fail("verify in auth/tokens.js does not accept the token: only sign, from the same file, makes one that Hivelog believes.", "a signed token", res.body.token);
+      if (claims.sub !== sub) fail(`The token for ${who} should name the keeper by number, in sub, and ${who} is keeper ${sub}.` + ("sub" in claims ? "" : " Yours has no sub."), `"sub":${sub}`, JSON.stringify(claims));
+      if (claims.role !== role) fail(`The token for ${who} should hold the role from the table, and that is ${role}.` + ("role" in claims ? "" : " Yours has none: is the column in your SELECT?"), `"role":"${role}"`, JSON.stringify(claims));
+    };
+    claimsOf(ok, 2, "keeper", "Ravi");
+    const asha = await call(app, "POST", "/login", { email: "asha@hivelog.example", password: "honeycomb-42" });
+    expectStatus(asha, 200, "POST /login for Asha with her password");
+    claimsOf(asha, 1, "admin", "Asha");
+    const quote = await call(app, "POST", "/login", { email: "x' or role = 'admin", password: "honeycomb-42" });
+    if (![400, 401].includes(quote.status)) { // 400: a stricter schema has refused it before the query
+      fail(`The check sent the email  x' or role = 'admin  and got ${quote.status}: the text of a stranger became a part of your SQL${quote.status === 200 ? ", and let them in as Asha" : ""}. Put $1 into the query, and the email into the list behind it (chapter 11).`, 401, quote.status);
+    }
   },
   async require_role(f) {
     await freshDb();
@@ -1342,9 +1577,22 @@ chapter("auth", "15-auth", {
     if (anon.status === 500) fail('POST /hives with no token answered 500: requireAuth stopped with an error. When a client sends no Authorization header, req.get("authorization") is undefined, and undefined has no split. Use an empty text instead.' + because(anon), 401, 500);
     expectStatus(anon, 401, "POST /hives with no token");
     if (typeof anon.body?.error !== "string") fail('The 401 should say why, as JSON: {"error":"sign in first"}.', '{"error":"sign in first"}', anon.text || "an empty body");
+    expectSays(anon, "sign in first", "The 401");
     if (!/^bearer\b/i.test(anon.headers["www-authenticate"] ?? "")) fail("A 401 should say how to sign in: the header WWW-Authenticate: Bearer.", "Bearer", anon.headers["www-authenticate"] ?? "missing");
     const keeper = { Authorization: `Bearer ${tokenFor({ sub: 2, role: "keeper", exp: later() })}` };
     const admin = { Authorization: `Bearer ${tokenFor({ sub: 1, role: "admin", exp: later() })}` };
+    // The two functions by themselves, on a small app of the check: what do they leave in req.keeper, and is any role possible?
+    const { requireAuth, requireRole } = require(path.join(W, f, "auth/middleware.js"));
+    const probe = require("express")();
+    probe.get("/who", requireAuth, (req, res) => res.json(req.keeper ?? null));
+    probe.get("/keepers-only", requireAuth, (req, res, next) => requireRole("keeper")(req, res, next), (req, res) => res.json("in"));
+    const who = await call(probe, "GET", "/who", undefined, keeper);
+    if (who.status === 401) fail("Ravi's token is good, and requireAuth refused it. verify wants the token alone: the part behind the word Bearer and the space.", 200, 401);
+    expectStatus(who, 200, "A request with Ravi's token");
+    if (who.body?.id !== 2 || who.body?.role !== "keeper") {
+      fail("requireAuth lets Ravi go on, and the routes behind it should find him in req.keeper, as an object with id and role." +
+        (who.body === null ? " There is no req.keeper." : who.body?.sub ? " In the claims his id is called sub; here it is called id." : ""), '{"id":2,"role":"keeper"}', show(who.body));
+    }
     const made = await call(app, "POST", "/hives", hive, keeper);
     expectStatus(made, 201, "POST /hives as Ravi, a keeper");
     const stranger = await call(app, "POST", "/apiaries", { name: "Hiker was here", village: "Nowhere" });
@@ -1367,8 +1615,22 @@ chapter("auth", "15-auth", {
     const e1 = await call(app, "DELETE", `/hives/${made.body?.id}`, undefined, expired);
     expectStatus(e1, 401, "DELETE with an admin token that expired long ago");
     const asKeeper = await call(app, "DELETE", `/hives/${made.body?.id}`, undefined, keeper);
+    if (asKeeper.status === 204) fail("Ravi, a keeper, has deleted a hive. requireRole(\"admin\") lets only an admin go on: everybody whose role is another one gets 403.", 403, 204);
+    if (asKeeper.status === 401) fail("Ravi got 401 for DELETE /hives/:id. That says: we do not know who you are. Hivelog does know him, and the answer is still no: that is 403.", 403, 401);
     expectStatus(asKeeper, 403, "DELETE /hives/:id as a keeper (only admins may delete)");
-    if (typeof asKeeper.body?.error !== "string") fail('The 403 should say why, as JSON: {"error":"this needs the role admin"}.', '{"error":"this needs the role admin"}', asKeeper.text || "an empty body");
+    expectSays(asKeeper, "this needs the role admin", "The 403", "only an admin may do this");
+    const own = await call(app, "DELETE", `/hives/${made.body?.id}`, { role: "admin" }, keeper);
+    if (own.status !== 403) fail('Ravi sent {"role":"admin"} along, and Hivelog believed him. The role comes from the signed token, never from what a client writes.', 403, own.status);
+    await new Promise((r) => setTimeout(r, 60)); // time for code that goes on after its answer
+    if ((await call(app, "GET", `/hives/${made.body?.id}`)).status !== 200) {
+      fail("Ravi got his 403, and the hive is gone all the same: after the answer the code went on to next(), and so to the route. A refusal ends the function, with return in front of it.", "the hive is still there", "deleted");
+    }
+    const other = await call(probe, "GET", "/keepers-only", undefined, admin);
+    if (other.status === 403) expectSays(other, "this needs the role keeper", 'The 403 of requireRole("keeper"), when an admin calls,', "only an keeper may do this");
+    const fits = await call(probe, "GET", "/keepers-only", undefined, keeper);
+    if (other.status !== 403 || fits.status !== 200) {
+      fail(`requireRole("keeper") should let a keeper go on and refuse an admin, and it answered ${fits.status} and ${other.status}. The role to look for is the one in the brackets, role, and not always admin.`, "200 and 403", `${fits.status} and ${other.status}`);
+    }
     const asAdmin = await call(app, "DELETE", `/hives/${made.body?.id}`, undefined, admin);
     expectStatus(asAdmin, 204, "DELETE /hives/:id as Asha, an admin");
     const open = await call(app, "GET", "/hives/3");
@@ -1385,16 +1647,26 @@ chapter("security", "16-security", {
     const app = await loadApp(f);
     const res = await call(app, "GET", "/hives/3");
     expectStatus(res, 200, "GET /hives/3");
-    if (res.headers["x-powered-by"]) fail("Responses still say X-Powered-By: Express. helmet() removes it.", "no X-Powered-By", res.headers["x-powered-by"]);
-    if (!res.headers["content-security-policy"] || res.headers["x-content-type-options"] !== "nosniff") fail("The safety headers are missing: add app.use(helmet()) before the routes.", "Content-Security-Policy, X-Content-Type-Options: nosniff, ...", "missing");
+    const there = /\bhelmet\(/.test(codeOf(f, "app.js"));
+    if (res.headers["x-powered-by"]) {
+      fail("Responses still say X-Powered-By: Express. " + (there ? "helmet() is in app.js, and it only works for what comes after it: it has to stand in front of the routes." : "helmet() removes it."), "no X-Powered-By", res.headers["x-powered-by"]);
+    }
+    if (!res.headers["content-security-policy"] && res.headers["x-content-type-options"] === "nosniff") {
+      fail("helmet is at work, and its strongest header, the Content-Security-Policy, is switched off. Leave it on: it is what stops a script that an attacker smuggles into a page.", "Content-Security-Policy", "missing");
+    }
+    if (!res.headers["content-security-policy"] || res.headers["x-content-type-options"] !== "nosniff") fail("The safety headers are missing. helmet() makes a middleware that adds them, and it belongs in front of everything that answers.", "Content-Security-Policy, X-Content-Type-Options: nosniff, ...", "missing");
     const office = await call(app, "GET", "/hives/3", undefined, { Origin: "https://office.hivelog.example" });
     if (office.headers["access-control-allow-origin"] === "*") fail("Every site is allowed (Access-Control-Allow-Origin: *): cors() with no options does that. Give it the one origin.", "https://office.hivelog.example", "*");
     if (office.headers["access-control-allow-origin"] !== "https://office.hivelog.example") {
-      fail("A request from the office site should be allowed: cors({ origin: \"https://office.hivelog.example\" }).", "Access-Control-Allow-Origin: https://office.hivelog.example", office.headers["access-control-allow-origin"] ?? "missing");
+      const named = office.headers["access-control-allow-origin"];
+      fail("Pages of the office site should be allowed to read Hivelog. " + (named ? `Your answer names ${named}, and a browser compares the two letter by letter: the origin is the scheme and the host, https://office.hivelog.example, with no slash at the end.`
+        : "The answer does not name any site: a middleware of the package cors, in front of the routes, adds the header."), "Access-Control-Allow-Origin: https://office.hivelog.example", named ?? "missing");
     }
     const evil = await call(app, "GET", "/hives/3", undefined, { Origin: "https://evil.example" });
     const allow = evil.headers["access-control-allow-origin"];
-    if (allow === "*" || allow === "https://evil.example") fail("Another site must not be allowed. cors() with no options allows every site (*): give it the one origin.", "only https://office.hivelog.example", allow);
+    if (allow === "*" || allow === "https://evil.example") {
+      fail("Another site must not be allowed. " + (allow === "*" ? "cors() with no options allows every site (*): give it the one origin." : "Hivelog repeats the name of whichever site asks, so every site is let in: give cors the one origin, as a text."), "only https://office.hivelog.example", allow);
+    }
     const home = await call(app, "GET", "/");
     if (!home.headers["content-security-policy"]) {
       fail("GET /hives/3 has helmet's headers, and GET / (the dashboard, the page that needs them most) does not: express.static sends the files before helmet gets its turn. Move app.use(helmet()) above it.", "Content-Security-Policy on GET /", "missing");
@@ -1403,26 +1675,44 @@ chapter("security", "16-security", {
       fail("public/index.html still has its code inside <script>...</script>. helmet's Content-Security-Policy makes browsers refuse that, so the dashboard stays empty: move it to public/dashboard.js.", '<script src="dashboard.js"></script>', "an inline script");
     }
     if (!/<script[^>]*\ssrc\s*=\s*["']?(\.?\/)?dashboard\.js/i.test(home.text)) {
-      fail("public/index.html does not load public/dashboard.js, so nothing fills the table. Put a script tag with a src where the code was.", '<script src="dashboard.js"></script>', "no script tag for dashboard.js");
+      const odd = home.text.match(/<script[^>]*\ssrc\s*=\s*["']?([^"'\s>]+)/i)?.[1];
+      fail("public/index.html does not load public/dashboard.js, so nothing fills the table. " + (/^\/?public\//.test(odd ?? "") ? "express.static sends the files of public/ without the word public in their address: the page and dashboard.js lie next to each other."
+        : odd ? `Its script tag asks for ${odd}.` : "Put a script tag with a src where the code was, as the page with the map has one."), "a script tag that loads dashboard.js", odd ? `src="${odd}"` : "no script tag with a src");
     }
     const js = await call(app, "GET", "/dashboard.js");
+    if (js.status === 404) fail("GET /dashboard.js answers 404: there is no such file in the folder public." + (fs.existsSync(path.join(W, f, "dashboard.js")) ? " It lies next to app.js, and express.static sends only what is in public/." : ""), "public/dashboard.js", "404");
     expectStatus(js, 200, "GET /dashboard.js");
     if (/<\/?script/i.test(js.text)) fail("public/dashboard.js still has a <script> tag in it. The tags belong to the page; the file holds only the code that stood between them.", "only JavaScript", js.text.trim().slice(0, 60));
     if (!/fetch\(/.test(js.text)) fail("public/dashboard.js should hold the dashboard's code (the fetch of hives).", "the fetch(...) code", js.text.slice(0, 60));
+    try {
+      if (!/^\s*(import|export)\b/m.test(js.text)) new (require("node:vm").Script)(`(async () => {${js.text}\n})`); // only read, never run
+    } catch (e) {
+      fail(`A browser cannot read public/dashboard.js: ${dot(wordsOf(e))} Is a part of the code missing? The file holds everything that stood between the two script tags.`, "the whole code", js.text.trim().split("\n").at(-1).slice(0, 80));
+    }
   },
   async rate_limit(f) {
     await freshDb();
     const app = await loadApp(f);
+    if (/\.(use|post)\([^)]*\brateLimit\s*[,)]/.test(codeOf(f, "app.js"))) {
+      fail("rateLimit itself stands where the middleware belongs. It is the function that makes one: call it with its settings, and put what it gives back in front of the router.", "the limiter that rateLimit(...) made", "rateLimit");
+    }
     const codes = [];
+    const who = ["ravi", "asha", "meera", "ravi", "nobody", "ravi"]; // one address tries several accounts
     for (let i = 0; i < 6; i++) {
-      const r = await call(app, "POST", "/login", { email: "ravi@hivelog.example", password: `guess${i}` });
+      const r = await call(app, "POST", "/login", { email: `${who[i]}@hivelog.example`, password: `guess${i}` });
       codes.push(r.status);
       if (i === 5) {
         if (r.status !== 429) {
           const old = /app\.use\(\s*["'`]\/login["'`]\s*,\s*loginRouter\s*\)/.test(codeOf(f, "app.js")) && /rateLimit\(/.test(codeOf(f, "app.js"));
-          fail("The sixth login attempt in 15 minutes should be refused with 429." + (old ? ' app.js still has the old line app.use("/login", loginRouter): the router answers there, before the limiter is asked.' : ""), "401 401 401 401 401 429", codes.join(" "));
+          const code = codeOf(f, "app.js") + codeOf(f, "routes/login.js");
+          fail("The sixth login attempt in 15 minutes should be refused with 429." + (old ? ' app.js still has the old line app.use("/login", loginRouter): the router answers there, before the limiter is asked.'
+            : r.status !== 401 ? ` It was refused with ${r.status}. 429 is the limiter's own status: leave it as it is.`
+            : /\bq=([^5]|\d\d)|^([^5]|\d\d);/.test(r.headers["ratelimit-policy"] ?? "") ? ` Your limiter is at work, and it says so in its header: ${r.headers["ratelimit-policy"].split(";").slice(0, 3).join(";")}. The number of attempts that it lets through should be 5.`
+            : /keyGenerator/.test(code) ? " The six came from one address, for four different e-mails: this limit counts addresses, not accounts."
+            : /rateLimit\(/.test(code) ? " The limiter has to stand in front of loginRouter, and it has to be made once, when the file is loaded: one that is made for every request always counts from zero." : ""), "401 401 401 401 401 429", codes.join(" "));
         }
-        if (!/too many/.test(r.body?.error || "")) fail('The 429 should explain itself: {"error":"too many login attempts, try again in 15 minutes"}.', "too many login attempts...", r.text);
+        if (typeof r.body?.error !== "string") fail('The 429 should explain itself, as JSON: {"error":"too many login attempts, try again in 15 minutes"}. The setting message takes such an object.', '{"error":"too many login attempts, ..."}', r.text || "an empty body");
+        expectSays(r, "too many login attempts, try again in 15 minutes", "The 429");
         if (!r.headers["ratelimit-policy"] && !r.headers.ratelimit) fail('Send the standard RateLimit headers: standardHeaders: "draft-8".', "RateLimit, RateLimit-Policy", "missing");
         const seconds = Number(/\bw=(\d+)/.exec(r.headers["ratelimit-policy"] || "")?.[1] ?? 900);
         if (seconds !== 900) {
@@ -1432,7 +1722,14 @@ chapter("security", "16-security", {
     }
     if (codes.slice(0, 5).some((c) => c !== 401)) fail("The first five attempts (wrong passwords) should still reach the login route and get 401.", "401 401 401 401 401", codes.slice(0, 5).join(" "));
     const other = await call(app, "GET", "/hives/3");
+    if (other.status === 429) fail("GET /hives/3 got a 429 as well: the limiter stands in front of every route. Give app.use the path /login in front of it.", 200, 429);
     expectStatus(other, 200, "GET /hives/3 (the limit is for /login only)");
+    const again = await loadApp(f); // a fresh Hivelog, whose limiter counts from zero
+    const good = [];
+    for (let i = 0; i < 6; i++) good.push((await call(again, "POST", "/login", { email: "ravi@hivelog.example", password: "waggle-dance-7" })).status);
+    if (good.join(" ") !== "200 200 200 200 200 429") {
+      fail("Six logins with the right password, one after the other: five of them get a token, and the sixth gets 429. The limit counts attempts, right or wrong.", "200 200 200 200 200 429", good.join(" "));
+    }
   },
 });
 
@@ -1579,7 +1876,9 @@ chapter("config-logging", "18-config-logging", {
     if (!plain.ok && !/settings are wrong/.test(plain.err)) fail(stopText(errorOf(plain.err) ?? plain.line, plain.err, path.join(W, f), "the program"));
     if (!plain.ok) fail(`config.js fails with no settings at all; every setting has a default. ${plain.line}`);
     if (plain.value?.port !== 3000 || plain.value?.logLevel !== "info" || plain.value?.env !== "development") {
-      fail("With nothing set: port 3000 (a number), logLevel info, env development.", '{"env":"development","port":3000,"logLevel":"info",...}', JSON.stringify(plain.value));
+      const v = plain.value;
+      const why = !v || typeof v !== "object" ? " config.js should export the object itself, as the file did before." : "PORT" in v || "LOG_LEVEL" in v ? " The names in the object are env, port, logLevel and secret, as the file had them before." : "";
+      fail(`With nothing set: port 3000 (a number), logLevel info, env development.${why}`, '{"env":"development","port":3000,"logLevel":"info",...}', JSON.stringify(plain.value));
     }
     const port = loadConfig(f, { PORT: "8080" });
     if (port.value?.port !== 8080) fail("PORT=8080 should give the number 8080 (environment variables are text: coerce it).", 8080, port.ok ? JSON.stringify(port.value?.port) : port.line);
@@ -1587,10 +1886,20 @@ chapter("config-logging", "18-config-logging", {
     const bad = loadConfig(f, { PORT: "abc" });
     if (bad.ok) fail("PORT=abc should stop Hivelog with an error, not start on port NaN.", "an error naming PORT", JSON.stringify(bad.value));
     if (!/PORT/.test(bad.err)) fail("The error should name the setting that is wrong (PORT).", "...PORT: ...", bad.line);
+    if (bad.left) {
+      fail("config.js ends the whole program with process.exit(). Throw an error in its place, with the same message: node stops at it as well, and a test that loads config.js can catch it. Nobody can catch an exit.", "throw new Error(...)", "process.exit()");
+    }
     for (const [odd, why] of [["70000", "Ports end at 65535"], ["0", "The first port is 1"], ["80.5", "A port is a whole number"]]) {
       const p = loadConfig(f, { PORT: odd });
       if (p.ok) fail(`PORT=${odd} should be refused. ${why}: give the number its limits.`, "an error naming PORT", JSON.stringify(p.value));
     }
+    const last = loadConfig(f, { PORT: "65535" });
+    if (last.value?.port !== 65535) fail("PORT=65535 is the last port there is, and it is allowed: 1 to 65535, both ends included.", 65535, last.ok ? show(last.value?.port) : last.line);
+    const chosen = loadConfig(f, { LOG_LEVEL: "debug", NODE_ENV: "test", HIVELOG_SECRET: SECRET32 });
+    if (!chosen.ok || chosen.value?.logLevel !== "debug" || chosen.value?.env !== "test") {
+      fail("LOG_LEVEL=debug NODE_ENV=test should give logLevel debug and env test: the object holds what the environment says.", '{"env":"test","logLevel":"debug",...}', chosen.ok ? JSON.stringify({ env: chosen.value?.env, logLevel: chosen.value?.logLevel }) : chosen.line);
+    }
+    if (chosen.value.secret !== SECRET32) fail("HIVELOG_SECRET was set, and NODE_ENV=test. The secret that is given counts everywhere; the development secret only fills in when there is none.", SECRET32, show(chosen.value.secret));
     const level = loadConfig(f, { LOG_LEVEL: "loud" });
     if (level.ok) fail("LOG_LEVEL=loud should be refused: only debug, info, warn and error.", "an error", JSON.stringify(level.value));
     const stage = loadConfig(f, { NODE_ENV: "staging" });
@@ -1598,11 +1907,16 @@ chapter("config-logging", "18-config-logging", {
     const both = loadConfig(f, { PORT: "abc", LOG_LEVEL: "loud" });
     if (!/PORT/.test(both.err) || !/LOG_LEVEL/.test(both.err)) fail("With PORT=abc and LOG_LEVEL=loud the error should name both settings, so that they can be repaired in one go: list every issue, not only the first.", "...PORT: ...; LOG_LEVEL: ...", both.line);
     if (!/settings are wrong/.test(both.err)) fail("The message should begin with \"Hivelog's settings are wrong:\", so that the reader knows at once what this is about.", "Error: Hivelog's settings are wrong: PORT: ...", both.line);
+    if (!/\bPORT: +[^\s;,]/.test(both.err) || !/\bLOG_LEVEL: +[^\s;,]/.test(both.err)) {
+      fail("The message should list every problem as NAME: what is wrong, so that a person can read it: the path of an issue, a colon, and its message, as the scales did.", "PORT: ...; LOG_LEVEL: ...", both.line);
+    }
     const prod = loadConfig(f, { NODE_ENV: "production" });
     if (prod.ok) fail("In production, a missing HIVELOG_SECRET must stop Hivelog: tokens signed with the development secret could be forged by anyone who read the code.", "an error naming HIVELOG_SECRET", "it started");
     if (!/HIVELOG_SECRET/.test(prod.err)) fail("The production error should name HIVELOG_SECRET.", "HIVELOG_SECRET ...", prod.line);
     const short = loadConfig(f, { NODE_ENV: "production", HIVELOG_SECRET: "short" });
     if (short.ok) fail("HIVELOG_SECRET=short should be refused: a secret has at least 32 characters, or it can be guessed.", "an error naming HIVELOG_SECRET", "it started");
+    const weak = loadConfig(f, { HIVELOG_SECRET: "short" });
+    if (weak.ok) fail("HIVELOG_SECRET=short was accepted, because this is not production. It may be missing there, but a secret that is given has at least 32 characters everywhere.", "an error naming HIVELOG_SECRET", "it started");
     const good = loadConfig(f, { NODE_ENV: "production", HIVELOG_SECRET: SECRET32 });
     if (!good.ok || good.value?.secret !== SECRET32) fail("NODE_ENV=production with a long HIVELOG_SECRET should start, using that secret.", SECRET32, good.ok ? good.value?.secret : good.line);
   },
@@ -1611,21 +1925,31 @@ chapter("config-logging", "18-config-logging", {
     const app = await loadApp(f);
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     const a = await call(app, "GET", "/hives/3");
-    if (!uuid.test(a.headers["x-request-id"] || "")) fail("Every response should carry X-Request-Id, a new id from crypto.randomUUID().", "X-Request-Id: 3a0725a0-b86b-...", a.headers["x-request-id"] ?? "missing");
+    if (!uuid.test(a.headers["x-request-id"] || "")) fail("Every response should carry X-Request-Id, a new id from crypto.randomUUID(). Set the header before next(): when the answer has gone out, it is too late.", "X-Request-Id: 3a0725a0-b86b-...", a.headers["x-request-id"] ?? "missing");
     const b = await call(app, "GET", "/hives/3");
     if (b.headers["x-request-id"] === a.headers["x-request-id"]) fail("Each request needs its own id: make it inside the middleware, per request.", "two different ids", "the same id twice");
     const kept = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "phone-7f3a-2026" });
     if (kept.headers["x-request-id"] !== "phone-7f3a-2026") fail("An id the caller sent (8 to 64 letters, digits and dashes) should be kept and sent back.", "phone-7f3a-2026", kept.headers["x-request-id"]);
     const odd = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "drop table; <script>" });
     if (!uuid.test(odd.headers["x-request-id"] || "")) fail("An id that does not look sane must be replaced by a new one, never copied into logs and headers.", "a new uuid", odd.headers["x-request-id"]);
+    const tail = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "phone-7f3a-2026; <script>" });
+    if (!uuid.test(tail.headers["x-request-id"] || "")) fail("A good id with something behind it was kept. The pattern must fit the whole text: ^ at its start and $ at its end.", "a new uuid", tail.headers["x-request-id"]);
     const capitals = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "Phone-7F3A-2026" });
     if (capitals.headers["x-request-id"] !== "Phone-7F3A-2026") fail("The id Phone-7F3A-2026 is sane (15 letters, digits and dashes), and it was replaced. Capital letters are letters too: A-Z next to a-z.", "Phone-7F3A-2026", capitals.headers["x-request-id"]);
     for (const [id, what] of [["abc", "has only 3 characters, and a sane id has at least 8"], ["phone_7f3a_2026", "has an underscore, and a sane id has only letters, digits and dashes"], ["a".repeat(65), "has 65 characters, and a sane id has at most 64"]]) {
       const r = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": id });
       if (!uuid.test(r.headers["x-request-id"] || "")) fail(`The id ${id.length > 20 ? "aaaa..." : id} was kept. It ${what}: such an id gets a new one instead.`, "a new uuid", r.headers["x-request-id"]);
     }
-    const tail = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": "phone-7f3a-2026; <script>" });
-    if (!uuid.test(tail.headers["x-request-id"] || "")) fail("A good id with something behind it was kept. The pattern must fit the whole text: ^ at its start and $ at its end.", "a new uuid", tail.headers["x-request-id"]);
+    for (const id of ["phone-7f", "a".repeat(64)]) {
+      const r = await call(app, "GET", "/hives/3", undefined, { "X-Request-Id": id });
+      if (r.headers["x-request-id"] !== id) fail(`An id of ${id.length} characters was replaced. 8 to 64 are allowed, and both ends count.`, id, r.headers["x-request-id"]);
+    }
+    // The rest of the code finds the id in req.id: a route of the check, in front of the app's own ones, looks for it.
+    app.get("/check-id", (req, res) => res.json({ id: req.id ?? null }));
+    const stack = app.router.stack;
+    stack.splice(Math.max(1, stack.findIndex((l) => l.route)), 0, stack.pop());
+    const inside = await call(app, "GET", "/check-id", undefined, { "X-Request-Id": "phone-7f3a-2026" });
+    if (inside.body?.id !== "phone-7f3a-2026") fail("The header has the id, and req.id does not. The rest of the code, like the error handler, looks for it there: store it in req.id.", "phone-7f3a-2026", show(inside.body?.id));
     await sql("ALTER TABLE inspections RENAME TO inspections_gone");
     const crash = await call(app, "GET", "/inspections");
     await sql("ALTER TABLE inspections_gone RENAME TO inspections");
@@ -1640,7 +1964,9 @@ chapter("config-logging", "18-config-logging", {
     const about = lines.filter((l) => l.url === "/hives/3");
     if (!about.length) fail("GET /hives/3 wrote no log line with its url. Keep the req.log.info(...) that runs when the answer has been sent.", '{"reqId":"phone-7f3a-2026","method":"GET","url":"/hives/3",...}', lines.length ? JSON.stringify(lines[0]).slice(0, 160) : "no lines");
     if (about.some((l) => l.reqId !== "phone-7f3a-2026")) {
-      fail("The id is in the header, and the log line does not have it, so nobody can find the request in the log. Give req.log a logger that adds reqId to every line: log.child({ ... }).", '"reqId":"phone-7f3a-2026"', JSON.stringify(about[0]).slice(0, 200));
+      const other = Object.keys(about[0]).find((k) => about[0][k] === "phone-7f3a-2026");
+      fail(other ? `The log line has the id in a field called ${other}. Its name there is reqId, and that is what the team searches for.`
+        : "The id is in the header, and the log line does not have it, so nobody can find the request in the log. Give req.log a logger that adds reqId to every line: log.child({ ... }).", '"reqId":"phone-7f3a-2026"', JSON.stringify(about[0]).slice(0, 200));
     }
     // The line that matters most: the error, with its stack. The error handler in app.js writes it.
     const errors = lines.filter((l) => l.level >= 50);
@@ -1665,15 +1991,24 @@ chapter("performance", "19-performance", {
     const { hashPassword, verifyPassword } = await loadApp(f, "auth/passwords.js", { wantFunction: false });
     if (typeof verifyPassword !== "function") fail("auth/passwords.js no longer exports verifyPassword, which the login route needs.", "a function", typeof verifyPassword);
     let right, wrong;
+    const NEVER = Symbol("never");
+    let timer;
     try {
-      right = await verifyPassword("waggle-dance-7", RAVI_HASH);
+      right = await Promise.race([verifyPassword("waggle-dance-7", RAVI_HASH), new Promise((r) => { timer = setTimeout(r, WAIT, NEVER); })]);
+      clearTimeout(timer);
+      if (right === NEVER) {
+        fail("verifyPassword never gives an answer: it waits for a promise that nothing ends. promisify is for functions that take a callback, and scryptSync takes none. The promise version of scrypt is made at the top of the file.", "true or false", "it still waits");
+      }
       wrong = await verifyPassword("waggle-dance-8", RAVI_HASH);
       await hashPassword?.("waggle-dance-7");
     } catch (e) {
+      if (e instanceof Fail) throw e;
       const said = e.message.split("\n")[0].replace(/\.?$/, ".");
       const why = /callback/.test(said) ? "crypto.scrypt itself wants a callback. The version that gives back a promise is made with promisify at the top of the file."
         : /ArrayBuffer/.test(said) ? "The asynchronous scrypt gives back a promise. Without await in front of it, the promise itself is compared with the stored hash."
         : /byte length/.test(said) ? "The new hash must be as long as the stored one: the third argument of scrypt is expected.length."
+        : /keylen/.test(said) ? "scrypt takes three things here, as scryptSync did: the password, the salt, and how many bytes the hash should have."
+        : /is not defined/.test(said) ? "Nobody has made that name in this file. Look at the lines at its top."
         : "Run node server.js, sign in, and read the error in its log.";
       fail(`auth/passwords.js stops with an error now, so every login answers 500: ${said} ${why}`, "true or false", e.code || e.name);
     }
@@ -1709,7 +2044,9 @@ chapter("performance", "19-performance", {
     expectStatus(first, 200, "GET /apiaries");
     const cc = first.headers["cache-control"] || "";
     if (!/public/.test(cc) || !/max-age=60\b/.test(cc)) {
-      fail("GET /apiaries should say Cache-Control: public, max-age=60." + (cc ? "" : " The header has to be set in the route before res.json, which sends the headers and the body."), "public, max-age=60", cc || "no Cache-Control");
+      const age = cc.match(/max-age=(\d+)/)?.[1];
+      fail("GET /apiaries should say Cache-Control: public, max-age=60." + (!cc ? " The header has to be set in the route before res.json, which sends the headers and the body."
+        : /no-(cache|store)/.test(cc) ? " Yours says the opposite: ask again every time." : age && age !== "60" ? ` max-age counts seconds, and yours says ${age}. A minute has 60.` : !/public/.test(cc) ? " The word public lets everyone on the way keep a copy, and not only the browser." : ""), "public, max-age=60", cc || "no Cache-Control");
     }
     const etag = first.headers.etag;
     if (!etag) fail("GET /apiaries has no ETag. Send it with res.json, which lets Express compute one.", "an ETag", "none");
@@ -1945,8 +2282,13 @@ chapter("capstone", "21-capstone", {
     await seasonDb();
     const app = await loadApp(f);
     const anon = await call(app, "GET", "/reports/season?year=2026");
+    if (anon.status === 404 && (await call(app, "GET", "/reports/reports/season?year=2026")).status !== 404) {
+      fail("Your route answers at /reports/reports/season. app.js puts /reports in front of every path in this file, so write only what comes after it: /season.", "/reports/season", "/reports/reports/season");
+    }
     if (anon.status === 404) fail("There is no GET /reports/season yet. Write it in routes/reports.js (app.js already mounts the router at /reports).", 401, 404);
     if (anon.status !== 401) fail("Without a token the report should answer 401: put requireAuth before the handler.", 401, anon.status);
+    const early = await call(app, "GET", "/reports/season?year=abc");
+    if (early.status !== 401) fail(`A stranger asked for ?year=abc and got ${early.status}. The token comes first: a stranger gets 401 before Hivelog looks at anything else, so requireAuth stands in front of the route's function.`, 401, early.status);
     // Since chapter 18 the development secret comes from config.js.
     const secret = (await loadApp(f, "config.js", { wantFunction: false })).secret;
     const keeper = { Authorization: `Bearer ${tokenFor({ sub: 2, role: "keeper", exp: later() }, secret)}` };
@@ -1955,11 +2297,19 @@ chapter("capstone", "21-capstone", {
       if (bad.status === 500) fail(`?${q || "(no year)"} crashed with 500. Check req.query with a zod schema first and answer 400: year is a whole number from 2000 to 2100.${because(bad)}`, 400, 500);
       if (bad.status === 200) fail(`?${q || "(no year)"} got a report. The year is a whole number from 2000 to 2100, and everything else gets 400.`, 400, 200);
       expectStatus(bad, 400, `GET /reports/season?${q || "(no year)"}`);
-      if (bad.body?.details?.[0]?.path !== "year") fail(`The 400 for ?${q || "(no year)"} should say what is wrong with which field: details(parsed.error) from schemas.js makes the list, as in chapter 8.`, '{"error":"invalid query","details":[{"path":"year","message":"..."}]}', bad.text);
+      expectDetails(bad, "invalid query", ["year"], `GET /reports/season?${q || "(no year)"}`);
+      const message = bad.body.details[0].message;
+      if (message.trim().toLowerCase().replace(/\.$/, "") !== "a year such as 2026") {
+        fail(`The 400 for ?${q || "(no year)"} should tell the reader what would be right, in the words of the lesson: a year such as 2026. The number in the schema takes such a message for all its problems, as days did: z.coerce.number({ error: "..." }).`, "a year such as 2026", message);
+      }
     }
     for (const year of [2026, 2025]) {
       const res = await call(app, "GET", `/reports/season?year=${year}`, undefined, keeper);
       if (res.status === 400) fail(`?year=${year} was refused with 400. Everything in req.query is text ("${year}"), so the schema needs z.coerce.number(), which turns it into a number first.`, 200, 400);
+      const code = codeOf(f, "routes/reports.js");
+      if (res.status === 500 && /(?<!await\s+|return\s+)pool\s*\.query\([^;]*;/.test(code) && !/\.then\(/.test(code)) {
+        fail(`GET /reports/season?year=${year} answered 500. pool.query gives back a promise, and the rows are there only when it is done: put await in front of it.${because(res)}`, 200, 500);
+      }
       expectStatus(res, 200, `GET /reports/season?year=${year}`);
       const got = res.body?.apiaries;
       if (!Array.isArray(got)) fail('The answer should look like {"year":2026,"apiaries":[...],"totalKg":53.5}.', '{"year":...,"apiaries":[...],"totalKg":...}', res.text);
@@ -1969,7 +2319,8 @@ chapter("capstone", "21-capstone", {
       const lacking = FIELDS.filter((k) => got.length > 0 && !(k in Object(got[0])));
       if (lacking.length) fail(`Each apiary in the report needs five fields: ${FIELDS.join(", ")}. Yours has no ${lacking.join(" and no ")}. The names come from the SQL, where AS gives a column its name.`, FIELDS.join(", "), Object.keys(Object(got[0])).join(", "));
       const byName = Object.fromEntries(got.map((a) => [a?.apiary, a]));
-      const WHERE_HINT = " A WHERE on the harvest date throws away the rows where the LEFT JOIN found no harvest (a hive, or a whole apiary, with nothing that year); put the date condition in the LEFT JOIN's ON instead.";
+      const WHERE_HINT = /JOIN\s+harvests/i.test(code) && !/LEFT\s+(OUTER\s+)?JOIN\s+harvests/i.test(code) ? " A plain JOIN with the harvests drops every hive that has none that year, and with it perhaps a whole apiary. LEFT JOIN keeps them."
+        : " A WHERE on the harvest date throws away the rows where the LEFT JOIN found no harvest (a hive, or a whole apiary, with nothing that year); put the date condition in the LEFT JOIN's ON instead.";
       for (const w of want) {
         const a = byName[w.apiary];
         if (!a) {
@@ -1983,7 +2334,10 @@ chapter("capstone", "21-capstone", {
           const hint = a.hives > w.hives ? " Joining the harvests repeats a hive once per harvest; count each hive once with count(DISTINCT h.id)." : WHERE_HINT;
           fail(`${w.apiary} has ${w.hives} hives in ${year}.${hint}`, w.hives, a.hives);
         }
-        if (a.harvests !== w.harvests) fail(`${w.apiary} had ${w.harvests} harvests in ${year}. Count only that year's (from 1 January up to, not including, 1 January of the next year).`, w.harvests, a.harvests);
+        if (a.harvests !== w.harvests) {
+          fail(`${w.apiary} had ${w.harvests} harvests in ${year}. ` + (a.harvests > w.harvests && /count\(\s*\*\s*\)/i.test(code) ? "count(*) counts every row, also the empty ones of hives without a harvest. count(hv.id) counts only the rows that have one."
+            : "Count only that year's (from 1 January up to, not including, 1 January of the next year)."), w.harvests, a.harvests);
+        }
         if (a.kg !== w.kg) {
           const hint = a.kg === null && w.kg === 0 ? " The sum of no rows is NULL in SQL; coalesce turns it into 0." : "";
           fail(`${w.apiary} gave ${w.kg} kg in ${year}.${hint}`, w.kg, a.kg);
@@ -1994,7 +2348,21 @@ chapter("capstone", "21-capstone", {
       const order = got.map((a) => a.apiary).join(", ");
       if (order !== want.map((a) => a.apiary).join(", ")) fail(`Order the apiaries by kg, the most first (then by name).`, want.map((a) => a.apiary).join(", "), order);
       const total = Math.round(want.reduce((t, a) => t + a.kg, 0) * 100) / 100;
-      if (res.body.totalKg !== total) fail(`totalKg should be the sum of the apiaries' kg for ${year}.`, total, short(res.body.totalKg));
+      if (res.body.totalKg !== total) {
+        const mine = res.body.totalKg;
+        fail(`totalKg should be the sum of the apiaries' kg for ${year}.` + (mine === undefined ? " There is no totalKg in the answer." : Number(mine) === total ? " Yours is a text; toFixed, for one, gives a text. It should be a number."
+          : Math.round(total) === mine ? " Yours is rounded to whole kilograms, and it should keep two decimals." : typeof mine !== "number" ? " reduce needs the 0 to start from, behind its function. Without it, it starts with the first row itself." : ""), total, short(mine));
+      }
+    }
+    // A year of the check's own: a harvest on its first and on its last day, and kilograms that a computer cannot add up exactly.
+    await sql("INSERT INTO harvests (hive_id, harvested_on, kg) VALUES (4, '2024-01-01', 0.70), (1, '2024-06-15', 0.20), (6, '2024-12-31', 0.10)");
+    const edges = await call(app, "GET", "/reports/season?year=2024", undefined, keeper);
+    expectStatus(edges, 200, "GET /reports/season?year=2024");
+    const line = (name) => edges.body?.apiaries?.find?.((a) => a.apiary === name);
+    if (line("Bhilar Orchard")?.kg !== 0.7) fail("The check recorded a harvest on 1 January 2024 at Bhilar Orchard, and the report of 2024 does not have it. The year begins with that day: from 1 January on, so >= and not >.", 0.7, short(line("Bhilar Orchard")?.kg));
+    if (line("Tapola Lakeside")?.kg !== 0.1) fail("The check recorded a harvest on 31 December 2024 at Tapola Lakeside, and the report of 2024 does not have it. The range ends before 1 January of the next year.", 0.1, short(line("Tapola Lakeside")?.kg));
+    if (edges.body.totalKg !== 1) {
+      fail("Three small harvests, 0.7, 0.2 and 0.1 kg, are 1 kg together. A computer adds decimal numbers in binary, and a tiny remainder is left: round the total to two decimals, as the lesson does with the scales.", 1, short(edges.body.totalKg));
     }
     const empty = await call(app, "GET", "/reports/season?year=2030", undefined, keeper);
     expectStatus(empty, 200, "GET /reports/season?year=2030");
@@ -2008,7 +2376,7 @@ chapter("capstone", "21-capstone", {
 
 // ---------- run ----------
 // The chapters whose checks refuse code that goes on after its answer. Chapter 4 teaches it: one request, one response.
-const ONE_ANSWER = new Set(["01-orders-api", "middleware", "routers", "validation", "errors", "postgres", "data-layer", "static-files"]);
+const ONE_ANSWER = new Set(["01-orders-api", "request-and-response", "middleware", "routers", "validation", "errors", "rest-design", "auth", "security", "config-logging", "postgres", "data-layer", "static-files", "capstone"]);
 (async () => {
   const chapters = CHAPTER ? [CHAPTER] : Object.keys(CHECKS);
   for (const id of chapters) {
@@ -2035,7 +2403,7 @@ const ONE_ANSWER = new Set(["01-orders-api", "middleware", "routers", "validatio
           report(task, false, escapeText(escaped, dir, true));
         } else if (noAnswer) {
           report(task, false, `the request never got an answer (the check waited ${WAIT / 1000} seconds). Every path through the code must end the ` +
-            "response with res.end(...), res.send(...) or res.json(...) or, in a middleware, call next().");
+            "response with res.end(...), res.send(...) or res.json(...) or, in a middleware, call next(). (A return alone sends nothing.)");
         } else if (e instanceof Fail) report(task, false, e.message, e.expected, e.actual);
         else report(task, false, `the check stopped with an error: ${String(e.message || e).split("\n")[0]}`);
       }

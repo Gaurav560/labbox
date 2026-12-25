@@ -227,7 +227,8 @@ The usual slips, each with its own message from Check:
 - **No casts**: `"29.75"` arrives as text.
 - **`z.number()` instead of `z.coerce.number()`**: every year is refused, because everything in `req.query` is text.
 
-Press **Check**. It asks for 2026, 2025 and 2030, for wrong years, and once without a token.
+Press **Check**. It asks for 2026, 2025 and 2030, for a year with three small harvests of its own, for wrong years, and
+without a token.
 :::
 
 :::step{type=concept title="Tests that guard the report"}

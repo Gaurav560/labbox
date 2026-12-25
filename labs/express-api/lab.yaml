@@ -88,7 +88,7 @@ chapters:
         hints:
           - "There is no /apiaries route yet. It is a GET route like /health."
           - "apiaries is already loaded at the top of app.js from data.js."
-          - "res.json(apiaries) sends the whole array; Express turns it into JSON text for you."
+          - "res.json takes an array as it is, so the whole array apiaries goes into its brackets. Express turns it into JSON text for you."
         examples:
           - call: "GET /apiaries"
             gives: '[{"id":1,"name":"Manghar Ridge",...}, ...]'
@@ -139,11 +139,11 @@ chapters:
         hints:
           - "Express is not in this project's dependencies yet."
           - "npm install with a package name adds it to dependencies and writes package-lock.json, in the folder you run it in."
-          - "Run npm install express@5 inside 03-npm-and-packages; @5 asks for the newest 5.x."
+          - "The lesson asks for cors@2 to get the newest 2.x. Ask for express in the same way, with its own major version, inside 03-npm-and-packages."
         examples:
-          - call: "npm install express@5"
-            gives: "added 65 packages"
-            note: "dependencies gets ^5.3.0"
+          - call: "npm ls"
+            gives: "express@5.3.0"
+            note: "and dependencies gets ^5.3.0"
   - id: 01-orders-api
     title: Routes
     file: chapters/04-routes.md
@@ -183,7 +183,7 @@ chapters:
         hints:
           - "GET /hives ignores the query string, so every filter gives all seven hives."
           - "req.query holds the query as an object of texts; filter the list once for each key that was sent."
-          - "Start from let result = hives, narrow it with filter for status, species and Number(apiaryId), then res.json(result)."
+          - "Take the whole list into a variable first. Then one if for each of the three keys: when the key was sent, the variable becomes what filter leaves of it. The apiary needs Number(...). At the end, send the variable."
         examples:
           - call: "GET /hives?status=weak"
             gives: "MR-03 and TL-02"
@@ -194,7 +194,7 @@ chapters:
         hints:
           - "There is no app.delete route yet, so Express answers its own 404 page."
           - "findIndex gives the position of the hive, or -1 when there is none; splice removes it from the array."
-          - "Answer res.status(204).end() after removing, and a JSON 404 when the index is -1."
+          - "Look at the position first: with -1, return a 404 with the JSON error. Otherwise take the hive out, set the status 204, and end the response without a body."
         examples:
           - call: "DELETE /hives/5"
             gives: "204, no body"
@@ -389,7 +389,7 @@ chapters:
         hints:
           - "A harvest with the date 2026-02-30 still adds its honey to the hive before the insert fails."
           - "A transaction lives on one connection: borrow it with pool.connect() and send BEGIN, both statements and COMMIT on it."
-          - "ROLLBACK in catch (400 for error code 22008, otherwise throw), and client.release() in finally."
+          - ROLLBACK in catch (400 for error code 22008, otherwise throw). The connection goes back to the pool in finally, whatever happened.
         examples:
           - call: 'POST /harvests {"hiveId":4,"date":"2026-02-30","kg":6.5}'
             gives: "400, hive 4 unchanged"
@@ -498,7 +498,7 @@ chapters:
         hints:
           - "Six wrong passwords in a row all reach the login route."
           - "express-rate-limit gives rateLimit({ windowMs, limit, ... }), a middleware that counts per address."
-          - "Use 15 minutes in milliseconds, a limit of 5, standardHeaders draft-8 and a JSON message, and mount it with the router: app.use(\"/login\", loginLimit, loginRouter)."
+          - "Use 15 minutes in milliseconds, a limit of 5, standardHeaders draft-8 and a JSON message. Then change the line that mounts the login router: the limiter stands between the path and the router."
         examples:
           - call: "six wrong logins"
             gives: "401 401 401 401 401 429"
