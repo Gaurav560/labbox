@@ -568,7 +568,10 @@ def cmd_new_lab(args: argparse.Namespace) -> int:
 
 def _build(lab: LabConfig) -> bool:
     print(f"==> Building {lab.image}", flush=True)
-    return subprocess.run(["docker", "build", "-q", "-t", lab.image, str(lab.root)]).returncode == 0
+    # The fingerprint that scripts/build_lab_images.sh writes too: without it the next build or release takes this image for an old one.
+    source = subprocess.run([str(ROOT / "scripts/image_source.sh"), "lab", lab.id], capture_output=True, text=True).stdout.strip()
+    label = ["--label", f"labbox.source={source}"] if source else []
+    return subprocess.run(["docker", "build", "-q", "-t", lab.image, *label, str(lab.root)]).returncode == 0
 
 
 TERMINAL = ["bash", "-lc"]  # what a learner runs is run as their terminal would: in a login shell

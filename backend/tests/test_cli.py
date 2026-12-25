@@ -388,6 +388,22 @@ def test_a_table_needs_headings(labs_dir: Path):
     assert len(said()) == 1 and "chapters/02-methods.md:" in said()[0]
 
 
+def test_a_built_image_carries_the_fingerprint_of_its_sources(monkeypatch: pytest.MonkeyPatch):
+    """scripts/build_lab_images.sh --missing (and so a release) builds every image again whose label is another one, or none."""
+    real, calls = cli.subprocess.run, []
+
+    def run(args, **kw):
+        if args[0] != "docker":
+            return real(args, **kw)
+        calls.append(args)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(cli.subprocess, "run", run)
+    assert cli._build(cli.load_lab(LABS_DIR / "python-basics"))
+    source = real([str(ROOT / "scripts/image_source.sh"), "lab", "python-basics"], capture_output=True, text=True).stdout.strip()
+    assert len(source) == 16 and calls[0][calls[0].index("--label") + 1] == f"labbox.source={source}"
+
+
 def test_pictures_only_where_ideas_are_taught(labs_dir: Path):
     ch = labs_dir / "java-basics" / "chapters" / "02-methods.md"
     good = ch.read_text()

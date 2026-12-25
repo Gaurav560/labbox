@@ -47,7 +47,8 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - Custom labs: generated checks accept a right answer whose object properties stand in another order, or whose decimal
   number differs in the last digit.
 - Base images on current versions, each with its own tag (`images/tags`); every image carries a fingerprint of its
-  sources, and a release builds only the images that are missing (`scripts/build_lab_images.sh --missing`).
+  sources, and a release builds only the images that are missing (`scripts/build_lab_images.sh --missing`). `labbox test-lab`
+  writes the same fingerprint when it builds an image, so a release does not build that one again.
 - Learners who already started a lab get a release's new versions the next time they open it: untouched starter files
   become today's, the machine is rebuilt from the new image with their own files, a database of an older Postgres starts
   anew (the old files are kept for two weeks). What a learner changed is never replaced. A release fetches new database
