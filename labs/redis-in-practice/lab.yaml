@@ -58,7 +58,7 @@ services:
 check:
   mode: live
   command: ["bash", "/check/tests/run_checks.sh"]
-  timeout_seconds: 90
+  timeout_seconds: 150
   network: none
   mount_workspace: ro  # when the app does not answer: read app.py (never run it) and name the line that stops it
 chapters:

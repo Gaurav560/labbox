@@ -26,6 +26,9 @@ import requests
 
 APP = "http://workspace:8000"
 FILES = "/check/workspace"  # the learner's files, read-only
+WAIT, LONG = 15, 25  # seconds for one answer; LONG where the app itself waits for a while. A computer with far too much to do needs them, a right answer never does
+BEGAN = time.time()
+BUSY = "This computer is very busy right now, so the answers took too long to be judged. Press Check again in a minute."
 OOM = ("Redis is out of memory and refuses writes. That is the incident of chapter 14: finish its two tasks first. "
        "(CONFIG SET is forgotten when the servers restart after a break, so the policy may need setting again.)")
 READONLY = "The main Redis is a read-only replica at the moment, so it refuses writes. Make it a primary again: redis-cli REPLICAOF NO ONE"
@@ -87,8 +90,8 @@ def wrong_value(name, got, want):
     return f"{name} is {shown[:100]}{'...' if len(shown) > 100 else ''}, and it should be {want}.{case}"
 
 
-def difference(got, want):
-    """The first thing that is wrong in a JSON answer or in a hash, in one sentence."""
+def difference(got, want, more_ok=False):
+    """The first thing that is wrong in a JSON answer or in a hash, in one sentence. more_ok: another field beside the right ones is no mistake."""
     if got is None:
         return "The answer is empty (null): your function ends without a return."
     if not isinstance(got, dict):
@@ -104,7 +107,13 @@ def difference(got, want):
         if type(got[name]) is not type(value) or got[name] != value:
             return wrong_value(name, got[name], value)
     extra = [k for k in got if k not in want]
-    return f"There is a field too many: {', '.join(extra)}." if extra else ""
+    return f"There is a field too many: {', '.join(extra)}." if extra and not more_ok else ""
+
+
+def spare(got, want):
+    """An app may say more than it was asked for, like "cached": true. That is a word in the pass message."""
+    extra = [k for k in got if k not in want] if isinstance(got, dict) else []
+    return f" (Your answer has a field more than the task asks for, {', '.join(extra[:3])}. It does no harm.)" if extra else ""
 
 
 def names_wrong(got, want):
@@ -126,6 +135,11 @@ def names_wrong(got, want):
     return f"{', and '.join(parts)}."
 
 
+def crowded():
+    """Do many more programs want to run right now than this computer has processors? Then everything answers late, a right answer too."""
+    return os.getloadavg()[0] > 1.5 * (os.cpu_count() or 1)
+
+
 def report(task, passed, message, expected=None, actual=None):
     r = {"task": task, "passed": passed, "message": message}
     if expected is not None:
@@ -136,7 +150,7 @@ def report(task, passed, message, expected=None, actual=None):
 WANTED = {t for t in os.environ.get("LABBOX_TASKS", "").split(",") if t}
 
 try:
-    r = redis.Redis(host="redis", decode_responses=True, socket_timeout=10)
+    r = redis.Redis(host="redis", decode_responses=True, socket_timeout=WAIT)
     r.ping()
 except Exception as e:
     for t in sorted(WANTED) or ["first_keys"]:
@@ -701,7 +715,7 @@ def schedule_trouble():
     if not pairs:
         return ("The snapshot is there, but it is the last one: the schedule (CONFIG GET save) is still empty, so no other will follow by itself." + plain_set("save"),
                 "three pairs of numbers", "an empty schedule")
-    if pairs == set(SCHEDULE):
+    if pairs >= set(SCHEDULE):  # one more pair makes more snapshots, not fewer
         return None
     if {(changes, after) for after, changes in pairs} == set(SCHEDULE):
         return ("The snapshot is there, but the numbers of each pair have changed places. The seconds come first, then the changes: 1 3600 means after 1 second if there were at least 3,600 changes.",
@@ -709,9 +723,7 @@ def schedule_trouble():
     missing = next((SCHEDULE[p] for p in SCHEDULE if p not in pairs), None)
     extra = next((p for p in sorted(pairs, reverse=True) if p not in SCHEDULE), None)
     means = f"{extra[0]} {extra[1]} means after {many(extra[0], 'second')} if there {'was' if extra[1] == 1 else 'were'} at least {many(extra[1], 'change')}" if extra else ""
-    if missing:
-        return (f"The snapshot is there, but the schedule does not say yet: {missing}." + (f" ({means}.)" if extra else ""), "the three pairs of the task", text)
-    return (f"The snapshot is there, but the schedule has a pair that the task does not ask for: {means}.", "the three pairs of the task", text)
+    return (f"The snapshot is there, but the schedule does not say yet: {missing}." + (f" ({means}.)" if extra else ""), "the three pairs of the task", text)
 
 
 def fresh_snapshot():
@@ -735,7 +747,9 @@ def fresh_snapshot():
     trouble = schedule_trouble()
     if trouble:
         return report("fresh_snapshot", False, *trouble)
-    report("fresh_snapshot", True, f"A fresh snapshot is on disk, and new ones follow by themselves (save {r.config_get('save')['save']}).")
+    pairs = r.config_get("save")["save"].split()
+    report("fresh_snapshot", True, f"A fresh snapshot is on disk, and new ones follow by themselves (save {' '.join(pairs)})."
+           + (" The task asks for three pairs, and yours has more: every pair can start a snapshot, so there will be some more of them." if len(pairs) > 6 else ""))
 
 
 # ---------- chapter 16: replication and clusters ----------
@@ -751,7 +765,7 @@ def replica_sync():
         return report("replica_sync", False, f"The main Redis itself was made a replica (of {main.get('master_host')}), so it refuses writes. "
                       "Send REPLICAOF NO ONE to it (plain redis-cli), then the right command to the other server (-h replica).", "redis: a primary", "redis: a replica")
     try:
-        r2 = redis.Redis(host="replica", decode_responses=True, socket_timeout=5)
+        r2 = redis.Redis(host="replica", decode_responses=True, socket_timeout=WAIT)
         info = r2.info("replication")
     except Exception as e:
         return report("replica_sync", False, f"Could not reach the replica: {e}")
@@ -765,7 +779,7 @@ def replica_sync():
     if (host not in ("redis", address) or port != 6379) and not (info.get("master_link_status") == "up" and info.get("master_replid") == main.get("master_replid")):
         own = f" For the second server, {host} is itself: name the server that it shall copy." if host in ("replica", "localhost", "127.0.0.1") else ""
         return report("replica_sync", False, f"The second server tries to copy the wrong server.{own}", "redis, port 6379", f"{host}, port {port}")
-    for _ in range(40):  # the first copy takes a moment
+    for _ in range(60):  # the first copy takes a moment
         if info.get("master_link_status") == "up":
             break
         time.sleep(0.25)
@@ -774,11 +788,11 @@ def replica_sync():
         return report("replica_sync", False, "The replica is not connected to the main Redis yet. Wait a few seconds and press Check again.", "master_link_status:up", f"master_link_status:{info.get('master_link_status')}")
     probe = f"lab:probe:{random.randint(1, 10**9)}"
     r.set(probe, "hello", ex=30)
-    for _ in range(30):
+    for _ in range(100):
         if r2.get(probe) == "hello":
             return report("replica_sync", True, "Writes on the main Redis appear on the replica within moments.")
         time.sleep(0.1)
-    report("replica_sync", False, "A new write did not reach the replica within 3 seconds.")
+    report("replica_sync", False, "A new write did not reach the replica within 10 seconds.")
 
 
 def hash_tags():
@@ -874,7 +888,7 @@ def route(method, path):
 def running_app():
     """The title and the routes of the app on port 8000, as FastAPI lists them itself. Empty when it cannot say."""
     try:
-        about = requests.get(f"{APP}/openapi.json", timeout=10).json()
+        about = requests.get(f"{APP}/openapi.json", timeout=WAIT).json()
         return str(about["info"]["title"]), [route(m, path) for path, methods in about["paths"].items() for m in methods]
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
         return "", []
@@ -923,7 +937,7 @@ def field(resp, name):
 
 
 def call(task, method, path, may_fail=False, **kw):
-    resp = requests.request(method, f"{APP}{path}", timeout=kw.pop("timeout", 10), **kw)
+    resp = requests.request(method, f"{APP}{path}", timeout=kw.pop("timeout", WAIT), **kw)
     if resp.status_code == 500 and not may_fail:
         raise Crashed(f"{method} {path} answered 500: your code raised an error. The terminal where the app runs shows which line.")
     return resp
@@ -933,11 +947,12 @@ class Watch:
     """MONITOR: every command Redis receives while the learner's app works. Use no Redis commands of our own meanwhile."""
 
     def __enter__(self):
-        self.sock = socket.create_connection(("redis", 6379), timeout=10)
+        self.sock = socket.create_connection(("redis", 6379), timeout=WAIT)
         self.sock.sendall(b"MONITOR\r\n")
         self.lines = self.sock.makefile("rb")
         self.lines.readline()
         self.seen = []  # (from a script?, the words of the command, the first one in capitals)
+        self.at = []  # and when each of them came
         return self
 
     def __exit__(self, *_):
@@ -951,6 +966,7 @@ class Watch:
                     break
                 if words:
                     self.seen.append((" lua]" in line, [words[0].upper(), *words[1:]]))
+                    self.at.append(float(line.lstrip("+").split(" ", 1)[0]))
         finally:
             self.sock.close()
 
@@ -984,10 +1000,10 @@ class Watch:
         """The lifetimes this key was given, in milliseconds: with SET ... EX or PX, or with EXPIRE and its relatives."""
         def ms(unit, number):
             number = float(number)
-            return {"EX": number * 1000, "PX": number, "EXAT": (number - time.time()) * 1000, "PXAT": number - time.time() * 1000}[unit]
+            return {"EX": number * 1000, "PX": number, "EXAT": (number - then) * 1000, "PXAT": number - then * 1000}[unit]
 
         got = []
-        for _, w in self.seen:
+        for then, (_, w) in zip(self.at, self.seen):
             if len(w) > 2 and w[1] == key and w[0] in ("SET", "EXPIRE", "PEXPIRE", "EXPIREAT", "PEXPIREAT"):
                 options = [x.upper() for x in w]
                 if w[0] != "SET":
@@ -1063,7 +1079,7 @@ def profile_api():
         if got.status_code == 500:
             raise Crashed(f"GET /customers/{cid} answered 500: your code raised an error. The terminal where the app runs shows which line.")
         return report("profile_api", False, f"GET /customers/{cid} answered {got.status_code}, although customer {cid} exists.", "200", f"{got.status_code} {got.text[:120]}")
-    wrong = difference(body(got), want)
+    wrong = difference(body(got), want, more_ok=True)
     if wrong:
         return report("profile_api", False, f"Check stored customer {cid} (Zoya, 12 orders, silver) and asked your API for this customer. {wrong}", json.dumps(want), json.dumps(body(got)))
     if missing.status_code != 404:
@@ -1071,7 +1087,7 @@ def profile_api():
         if missing.status_code == 200 and field(missing, "status_code") == 404:
             why = " Your HTTPException came back as an ordinary answer: it must be raised, not returned."
         return report("profile_api", False, f"A customer that does not exist must get a 404, and GET /customers/{cid + 1} answered {missing.status_code}.{why}", "404", str(missing.status_code))
-    report("profile_api", True, "Profiles come straight from the hash, with the right types.")
+    report("profile_api", True, "Profiles come straight from the hash, with the right types." + spare(body(got), want))
 
 
 def sales_file():
@@ -1122,9 +1138,9 @@ def bulk_import():
     if trips > 100:
         return report("bulk_import", False, f"Redis had to read from the network about {trips} times for this import, so your app waited about {trips} times. At 0.5 ms each in production, that is {trips * 0.5 / 1000:.1f} s.",
                       "a handful of times", f"about {trips}")
-    if body(resp) != {"imported": 2000}:
-        return report("bulk_import", False, f"The rows are all in Redis, but the answer must stay as it was. {difference(body(resp), {'imported': 2000})}", '{"imported": 2000}', json.dumps(body(resp)))
-    report("bulk_import", True, f"2000 rows in {ms:.0f} ms, and Redis read from the network {many(max(trips, 1), 'time')} instead of 2000.")
+    if changed := difference(body(resp), {"imported": 2000}, more_ok=True):
+        return report("bulk_import", False, f"The rows are all in Redis, but the answer must stay as it was. {changed}", '{"imported": 2000}', json.dumps(body(resp)))
+    report("bulk_import", True, f"2000 rows in {ms:.0f} ms, and Redis read from the network {many(max(trips, 1), 'time')} instead of 2000." + spare(body(resp), {"imported": 2000}))
 
 
 # ---------- chapter 7: caching ----------
@@ -1140,6 +1156,7 @@ def price_cache():
             break
         time.sleep(0.05)
     stored, left = r.type(key), r.pttl(key)
+    since = time.monotonic() - t0
     t0 = time.monotonic()
     with Watch() as watch:
         second = call("price_cache", "GET", f"/price/{item}", may_fail=True)
@@ -1152,8 +1169,8 @@ def price_cache():
         return report("price_cache", False, f"The first call of /price/{item} worked, and the second one, which should come from Redis, answered 500: your code raised an error on a hit. "
                       "The terminal where the app runs shows which line.", json.dumps(want), "500")
     for resp, which in ((first, "first"), (second, "second")):
-        if resp.status_code != 200 or difference(body(resp), want):
-            why = f"It answered {resp.status_code}." if resp.status_code != 200 else difference(body(resp), want)
+        if resp.status_code != 200 or difference(body(resp), want, more_ok=True):
+            why = f"It answered {resp.status_code}." if resp.status_code != 200 else difference(body(resp), want, more_ok=True)
             return report("price_cache", False, f"The {which} call of /price/{item}{' (a hit)' if which == 'second' else ''} gave the wrong answer. {why}", json.dumps(want), f"{resp.status_code} {resp.text[:200]}")
     asked = watch.keys_asked()
     if cold < 1.0:
@@ -1168,7 +1185,7 @@ def price_cache():
         return report("price_cache", False, f"{key} is a {stored}, and it should be one plain value with the price: r.set(...).", "string", stored)
     if left == -1 or left > 60_500:
         return report("price_cache", False, f"{key} must expire within 60 seconds, so price changes show up.", "60 s or less", "no expiry" if left == -1 else f"{left / 1000:.0f} s")
-    if left < 60_000 - cold * 1000 - 2000:
+    if left < 60_000 - max(cold + 2, since + 0.5) * 1000:
         return report("price_cache", False, f"Right after the first call, {key} had only {left / 1000:.1f} seconds left, and the copy should live for 60. (ex counts seconds, px counts milliseconds.)",
                       "60 s", f"{left / 1000:.1f} s")
     if watch.asked_catalogue():  # counted, not timed: a busy computer can stretch any answer
@@ -1192,7 +1209,7 @@ def price_cache():
         why = (" Your code raised an error. The catalogue answers None for an item it does not have, and Redis cannot store None: look for None before you store the price."
                if bad == 500 else "")
         return report("price_cache", False, f"Prices are cached, but Basket sells no caviar, so GET /price/caviar must answer 404 every time, as before. It answered {bad}.{why}", "404", str(bad))
-    report("price_cache", True, f"First call {cold:.2f} s, second {warm * 1000:.0f} ms: about {cold / max(warm, 0.0005):,.0f} times faster.")
+    report("price_cache", True, f"First call {cold:.2f} s, second {warm * 1000:.0f} ms: about {cold / max(warm, 0.0005):,.0f} times faster." + spare(body(second), want))
 
 
 def price_invalidate():
@@ -1215,7 +1232,7 @@ def price_invalidate():
         call("price_invalidate", "PUT", f"/price/{item}", json={"price": 45})
         cold = r.ttl(key)  # a price that changes while nobody has asked for it
     finally:
-        requests.put(f"{APP}/price/{item}", json={"price": 45}, timeout=10)
+        requests.put(f"{APP}/price/{item}", json={"price": 45}, timeout=WAIT)
         r.delete(key, guard)
     got = field(after, "price") if after.status_code == 200 else after.status_code
     if got != 50:
@@ -1408,21 +1425,23 @@ def why_many(asked, took, watch, lock, key):
 def stampede_lock():
     item, lock, odd, crashed = "paneer", "lock:price:paneer", "lock:price:caviar", "lock:price:bread"
     key = f"price:{item}"
-    r.delete(key, "price:caviar", "price:bread", lock, odd, crashed)
     count = lambda: [int(r.get(k) or 0) for k in ("catalogue:calls", "stats:price:hits", "stats:price:misses")]
-    before = count()
-    took = []
 
     def ask(_):
         t0 = time.monotonic()
-        answer = call("stampede_lock", "GET", f"/price/{item}", timeout=15)
+        answer = call("stampede_lock", "GET", f"/price/{item}", timeout=LONG)
         took.append(time.monotonic() - t0)
         return answer
 
-    with Watch() as watch:
-        answers = together(30, ask)
-    left = still_there(lock)
-    asked, hits, misses = (now - then for now, then in zip(count(), before))
+    for last in (False, True):  # a computer with far too much to do can hold a right answer up for seconds: once more then
+        r.delete(key, "price:caviar", "price:bread", lock, odd, crashed)
+        before, took = count(), []
+        with Watch() as watch:
+            answers = together(30, ask)
+        left = still_there(lock)
+        asked, hits, misses = (now - then for now, then in zip(count(), before))
+        if last or not crowded() or (asked <= 2 and max(took) <= min(took) + 3):
+            break
     metric("catalogue_calls", asked, 2)
     bad = [a for a in answers if a.status_code != 200 or field(a, "price") != 90]
     if bad:
@@ -1449,6 +1468,9 @@ def stampede_lock():
     if hits + misses != 30:
         return report("stampede_lock", False, f"{many(asked, 'catalogue call')}, but the counters miss something: 30 requests came in, and they counted {many(hits, 'hit')} and {misses} miss{'es' if misses != 1 else ''}. "
                       "The winner counts a miss, and everybody who finds its answer in Redis counts a hit.", "29 hits, 1 miss", f"{many(hits, 'hit')}, {misses} miss{'es' if misses != 1 else ''}")
+    looks = sum(1 for w in watch.used("GET", "MGET", "GETEX", "EXISTS") if key in w[1:])
+    if max(took) > min(took) + 3 and looks > 30 * 5:  # they did look again and again, so this computer is slow, and not the code
+        return report("stampede_lock", False, BUSY)
     if max(took) > min(took) + 3:
         return report("stampede_lock", False, f"One catalogue call, but the last customer waited {max(took):.1f} seconds for a price that was in Redis after {min(took):.1f}. "
                       "Wait only 0.1 seconds, then look again.", "a look every 0.1 s", f"{max(took):.1f} s")
@@ -1462,14 +1484,21 @@ def stampede_lock():
 
     def alone(name):
         try:
-            answer = call("stampede_lock", "GET", f"/price/{name}", may_fail=True, timeout=15)
+            answer = call("stampede_lock", "GET", f"/price/{name}", may_fail=True, timeout=LONG)
         except requests.Timeout:
             answer = None
         return answer, name == "caviar" and still_there(odd)
 
-    (unknown, stuck), (late, _) = together(2, lambda i: alone(("caviar", "bread")[i]))
+    with Watch() as waiting:
+        (unknown, stuck), (late, _) = together(2, lambda i: alone(("caviar", "bread")[i]))
+    # The looks for bread, one every 0.1 seconds. Only a few of them within 25 seconds: this computer stood still in between, and nothing can be said about the code.
+    looks = [at for at, (_, w) in zip(waiting.at, waiting.seen) if w[0] in ("GET", "MGET", "GETEX", "EXISTS") and "price:bread" in w[1:]]
+    gaps = sorted(b - a for a, b in zip(looks, looks[1:]))
+    if None in (unknown, late) and 5 < len(looks) <= 55 and gaps[len(gaps) // 2] < 0.4:
+        r.set("price:bread", 45, ex=60)
+        return report("stampede_lock", False, BUSY)
     if unknown is None or unknown.status_code != 404:
-        got = str(unknown.status_code) if unknown is not None else "nothing within 15 seconds"
+        got = str(unknown.status_code) if unknown is not None else f"nothing within {LONG} seconds"
         return report("stampede_lock", False, f"Basket sells no caviar, so GET /price/caviar must still answer 404. It answered {got}.", "404", got)
     if stuck:
         r.delete(odd)
@@ -1478,7 +1507,7 @@ def stampede_lock():
     if late is None:
         r.set("price:bread", 45, ex=60)  # a loop without an end finds its price now, and stops
     if late is None or late.status_code != 200 or field(late, "price") != 45:
-        got = "no answer in 15 seconds" if late is None else f"{late.status_code} {late.text[:100]}"
+        got = f"no answer in {LONG} seconds" if late is None else f"{late.status_code} {late.text[:100]}"
         why = "The wait needs an end" if late is None else "The price never appears then"
         return report("stampede_lock", False, f"One catalogue call. Then Check played a winner that crashes: {crashed} was taken, and nobody stored a price. A request for bread got {got}. "
                       f"{why}: after 50 looks, the request asks the catalogue itself.", "200 and 45, some seconds late", got)
@@ -1527,7 +1556,7 @@ def jitter_ttl():
     items = ["rice", "dal", "mangoes", "eggs", "atta", "onions"]
     r.delete(*[f"price:{i}" for i in items])
     t0 = time.monotonic()
-    answers = together(len(items), lambda i: call("jitter_ttl", "GET", f"/price/{items[i]}", timeout=15))
+    answers = together(len(items), lambda i: call("jitter_ttl", "GET", f"/price/{items[i]}", timeout=LONG))
     took = time.monotonic() - t0  # 1.5 s, or 9 s when one lock is shared by all items: the first timers have run on since
     if any(a.status_code != 200 for a in answers):
         return report("jitter_ttl", False, "Not every price came back.", "200 for all six", str(sorted({a.status_code for a in answers})))
@@ -1810,10 +1839,14 @@ def booking_trouble(race, quiet, busy, broken, waves):
 
     # Somebody else holds the lock: told no at once, and hands off that lock.
     lock, key = f"lock:booking:slot:{busy}", f"booking:slot:{busy}"
-    r.set(lock, "somebody-else", px=8000)
-    start = time.monotonic()
-    refused = book(busy, "ravi").status_code
-    waited = time.monotonic() - start
+    waited = math.inf
+    for _ in range(3):  # a busy computer is late now and then; an app that waits for the lock is late every time
+        r.set(lock, "somebody-else", px=8000)
+        start = time.monotonic()
+        refused = book(busy, "ravi").status_code
+        waited = min(waited, time.monotonic() - start)
+        if waited <= 1.5 or refused != 409:
+            break
     if waited > 1.5:
         return f"Somebody else held the lock of slot {busy}, and your app let the customer wait {waited:.1f} s. The task says: told 409 at once.", "409 at once", f"{refused} after {waited:.1f} s"
     if refused != 409 or r.exists(key):
@@ -1926,7 +1959,7 @@ def scan_not_keys():
     def ask(want):
         """The endpoint once: its answer, how often it used which command, and what is wrong with the number."""
         before = stats()
-        resp = call("scan_not_keys", "GET", "/sessions/active", timeout=20)
+        resp = call("scan_not_keys", "GET", "/sessions/active", timeout=LONG)
         after = stats()
         got = body(resp)
         trouble = difference({"active": got["active"]} if isinstance(got, dict) and "active" in got else got, {"active": want})
@@ -1978,18 +2011,31 @@ APP_TASKS = [profile_api, bulk_import, price_cache, price_invalidate, hit_counte
              otp_limit, redeem_points, book_once, safe_unlock, scan_not_keys]
 
 
-def app_up():
+def app_up(task):
+    for patience in ((3, 6), (5, WAIT)):  # 6 s: a file that was saved a moment ago is still being loaded. And once more, for a very busy computer
+        try:
+            requests.get(f"{APP}/docs", timeout=patience)
+            return True
+        except requests.RequestException:
+            if not listening() or file_trouble(task):  # the reason is clear, and waiting does not help
+                return False
+    return False
+
+
+def only_slow():
+    """A request got no answer in time. Does the app still answer, and is the computer slow? Then the computer was the reason, probably."""
+    t0 = time.monotonic()
     try:
-        requests.get(f"{APP}/docs", timeout=(3, 6))  # 6 s: a file that was saved a moment ago is still being loaded
-        return True
+        requests.get(f"{APP}/docs", timeout=5)
     except requests.RequestException:
         return False
+    return crowded() or time.monotonic() - t0 > 0.5
 
 
 def listening():
     """uvicorn --reload keeps the port open while app.py cannot be loaded: a request then waits for ever."""
     try:
-        socket.create_connection(("workspace", 8000), timeout=2).close()
+        socket.create_connection(("workspace", 8000), timeout=5).close()
         return True
     except OSError:
         return False
@@ -2057,23 +2103,30 @@ def why_down(task):
 
 def guarded(check):
     """A Redis that refuses writes (chapter 14's incident, chapter 16's slip) must not break every other check."""
-    try:
-        check()
-    except redis.exceptions.ReadOnlyError:
-        report(check.__name__, False, READONLY)
-    except redis.exceptions.ResponseError as e:
-        if "OOM" in str(e) and r.config_get("maxmemory")["maxmemory"] == "1":  # a Check that was stopped inside lock_after_an_error()
-            r.config_set("maxmemory", "64mb")
-            return report(check.__name__, False, "The last Check was stopped in the middle and left Redis without room for writes. That is repaired now: press Check once more.")
-        report(check.__name__, False, OOM if "OOM" in str(e) else f"Redis answered an error: {e}")
-    except Crashed as e:
-        report(check.__name__, False, str(e))
-    except requests.Timeout:
-        report(check.__name__, False, "Your app did not answer in time. Does a loop in it wait for something that never comes?")
-    except requests.RequestException as e:
-        report(check.__name__, False, f"Calling your app failed: {e}")
-    except Exception as e:  # every task gets a result line, whatever the answer looked like
-        report(check.__name__, False, f"Check could not make sense of what it found ({type(e).__name__}: {e}). Compare your result with the examples of the task, then press Check again.")
+    for once_more in (True, False):  # every check cleans up behind itself, so it can begin again
+        try:
+            check()
+        except redis.exceptions.ReadOnlyError:
+            report(check.__name__, False, READONLY)
+        except redis.exceptions.ResponseError as e:
+            if "OOM" in str(e) and r.config_get("maxmemory")["maxmemory"] == "1":  # a Check that was stopped inside lock_after_an_error()
+                r.config_set("maxmemory", "64mb")
+                return report(check.__name__, False, "The last Check was stopped in the middle and left Redis without room for writes. That is repaired now: press Check once more.")
+            report(check.__name__, False, OOM if "OOM" in str(e) else f"Redis answered an error: {e}")
+        except Crashed as e:
+            report(check.__name__, False, str(e))
+        except requests.Timeout:
+            if once_more and time.time() - BEGAN < 45 and only_slow():
+                continue
+            maybe = "This computer is very busy right now, and that can be the whole reason: press Check again in a minute. If that does not help: " if crowded() else ""
+            report(check.__name__, False, f"Your app did not answer in time. {maybe}Does a loop in it wait for something that never comes?")
+        except requests.RequestException as e:
+            report(check.__name__, False, f"Calling your app failed: {e}")
+        except redis.exceptions.TimeoutError as e:
+            report(check.__name__, False, f"Redis did not answer in time ({e}). {BUSY if crowded() else 'Wait a few seconds and press Check again.'}")
+        except Exception as e:  # every task gets a result line, whatever the answer looked like
+            report(check.__name__, False, f"Check could not make sense of what it found ({type(e).__name__}: {e}). Compare your result with the examples of the task, then press Check again.")
+        return
 
 
 for check in REDIS_TASKS:
@@ -2081,7 +2134,7 @@ for check in REDIS_TASKS:
         guarded(check)
 wanted_app = [c for c in APP_TASKS if not WANTED or c.__name__ in WANTED]
 if wanted_app:
-    if app_up():
+    if app_up(wanted_app[0].__name__):
         for check in wanted_app:
             trouble = wrong_app(check.__name__)
             if trouble:

@@ -153,8 +153,8 @@ Make `price()` in `07-caching/app.py` use cache-aside, following the worked exam
 
 1. Look in Redis first, under `price:<item>` (for example `price:rice`).
 2. On a hit, return `{"item": item, "price": ...}` with the price as an **int**.
-3. On a miss, ask `lookup_price(item)` as now (keep the 404 for unknown items), store the price under
-   `price:<item>` with a lifetime of **60 seconds**, and return it.
+3. On a miss, ask `lookup_price(item)` as now (keep the 404 for unknown items), store the price as one plain value (`SET`)
+   under `price:<item>` with a lifetime of **60 seconds**, and return it.
 
 Save the file, and uvicorn restarts the app by itself. Run the three-curl loop again: the first request should take
 1.5 s, the next two a millisecond or so. Press **Check**: it empties the cache, times a cold and a warm request, and
