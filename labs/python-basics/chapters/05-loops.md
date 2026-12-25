@@ -452,5 +452,8 @@ You can now:
 One page of notes for this chapter.
 :::
 
+**One more problem, if you like:** [The missing token](/labs/challenges?chapter=d15-missing-token), about ten minutes. It comes from LabBox's Challenges: the text says what must come out, Check tells you whether it does, and the way is all yours. (Opening it starts
+a clock, for the board of the fastest. There is no hurry: Check does not look at the time.)
+
 Next, chapter 6: finding bugs. Two of Pocket's functions run without crashing, and give wrong answers anyway.
 :::

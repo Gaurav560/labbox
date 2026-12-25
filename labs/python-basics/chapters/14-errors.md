@@ -343,5 +343,7 @@ You can now:
 One page of notes for this chapter.
 :::
 
+**More small problems, if you like**, about ten minutes each: [Seats in rows](/labs/challenges?chapter=d05-chunks) and [How long did the build take?](/labs/challenges?chapter=d19-duration). The text says only what must come out, and Check tells you whether it does.
+
 Next, chapter 15: files, so Pocket can remember things after the program ends.
 :::

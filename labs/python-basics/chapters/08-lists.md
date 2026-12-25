@@ -313,5 +313,7 @@ You can now:
 One page of notes for this chapter.
 :::
 
+**More small problems, if you like**, about ten minutes each: [The runner-up score](/labs/challenges?chapter=d04-second-best) and [Whose turn on call?](/labs/challenges?chapter=d08-rotate). The text says only what must come out, and Check tells you whether it does.
+
 Next, chapter 9: dictionaries, where you find things by name instead of by position.
 :::

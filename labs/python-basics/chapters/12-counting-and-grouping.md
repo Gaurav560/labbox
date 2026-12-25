@@ -391,5 +391,7 @@ You can now:
 - Group items into lists with `defaultdict(list)` and `append`, passing the function `list`, not a list.
 - Spot the shared-list trap: `dict.fromkeys(keys, [])` gives every key the same list.
 
+**One more problem, if you like:** [The words customers use most](/labs/challenges?chapter=d06-top-words), about twelve minutes. The text says only what must come out.
+
 Next, chapter 13: functions in depth, with defaults, any number of arguments, and that famous trap.
 :::

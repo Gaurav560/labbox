@@ -355,5 +355,7 @@ You can now:
 One page of notes for this chapter.
 :::
 
+**More small problems, if you like**, about twelve minutes each: [The longest practice streak](/labs/challenges?chapter=d16-streak) and [Booked hours](/labs/challenges?chapter=d09-merge-ranges). The text says only what must come out, and Check tells you whether it does.
+
 Next, chapter 12: counting and grouping, with two tools from the standard library that count and group in one line.
 :::

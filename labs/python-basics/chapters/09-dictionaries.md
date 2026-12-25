@@ -286,5 +286,7 @@ You can now:
 One page of notes for this chapter.
 :::
 
+**More small problems, if you like**, about ten minutes each: [Same letters, new word](/labs/challenges?chapter=d12-anagram) and [Are the brackets balanced?](/labs/challenges?chapter=d02-balanced). The text says only what must come out, and Check tells you whether it does.
+
 Next, chapter 10: tuples and sets, two small collections with special powers.
 :::

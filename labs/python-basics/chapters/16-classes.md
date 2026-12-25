@@ -351,6 +351,8 @@ You can now:
 One page of notes for this chapter.
 :::
 
+**Two larger problems, if you like**, half an hour each: [The spare parts store](/labs/challenges?chapter=w01-spares) and [The token counter](/labs/challenges?chapter=w05-token-counter). The text says only what must come out, and Check tells you whether it does.
+
 Next, chapter 17: modules and packages, so Pocket's code can live in several files, and use code other people
 wrote.
 :::

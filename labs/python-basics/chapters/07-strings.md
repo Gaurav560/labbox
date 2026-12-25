@@ -306,5 +306,8 @@ You can now:
 One page of notes for this chapter.
 :::
 
+**More small problems, if you like**, about ten minutes each: [Hide the card number](/labs/challenges?chapter=d11-mask-card), [From snake to camel](/labs/challenges?chapter=d14-camel), [A real PIN code?](/labs/challenges?chapter=d07-pin-code) and [Squeeze a telemetry line](/labs/challenges?chapter=d01-run-length). They come from LabBox's Challenges. The text says what must come out, Check tells you whether it does, and the way is all yours. (Opening one starts
+its clock, for the board of the fastest. There is no hurry: Check does not look at the time.)
+
 Next, chapter 8: lists, Pocket's favourite way to keep many things in one place.
 :::
