@@ -11,7 +11,7 @@ language: python
 track: ai
 tags: [python, ai, langgraph]
 level: intermediate
-estimated_minutes: 1085
+estimated_minutes: 1100
 cover_scene: "A calm control room of a small city water board at night, a map of pipes and a repair van outside."
 cover: cover.svg
 cover_credit: { by: "Logo: LangGraph", source: "Simple Icons (CC0)" }
@@ -263,9 +263,9 @@ chapters:
     title: try the SMS again
     xp: 15
     hints:
-    - One timeout from the SMS gateway fails the whole job.
-    - add_node accepts a retry_policy; RetryPolicy says how many attempts, how long to wait, and for which errors.
-    - Give notify_citizen a RetryPolicy with 3 attempts, half a second to start, retrying on SmsTimeout.
+    - One timeout from the SMS gateway fails the whole job. In the example with the meter, who tries the step again, the function itself or the graph around it?
+    - add_node accepts a retry_policy, and it protects only the node that it is given to. On the line above, order_parts would be tried again, and the SMS would still fail at once.
+    - The policy needs three settings, and the lesson's table of settings has their names. One is the number of attempts in all, one is the wait in seconds, and one is the error that is worth another try. The error goes in as the class itself, without quotes.
     examples:
     - call: SMS_FAILS=2 python main.py J-101
       gives: three SMS attempts, then done
@@ -334,7 +334,7 @@ chapters:
 - id: stores
   title: Long-term memory with stores
   file: chapters/12-stores.md
-  minutes: 45
+  minutes: 60
   folder: 12-stores
   tasks:
   - id: save_preference
@@ -357,6 +357,18 @@ chapters:
     examples:
     - call: a new thread from 98220
       gives: a reply in Marathi
+  - id: tanker_desk
+    title: one tanker, and then the engineer
+    xp: 25
+    hints:
+    - Go through the facts one by one and ask who needs each of them later. Who has to know which house a chat has named? Who has to know how many tankers a house has had? And what must not be kept at all, because it holds for one tanker only?
+    - What a node returns is saved when the node has ended. A node that waits for the engineer has not ended, so the citizen's new reply has to come from a node before it. And while she thinks, other chats go on.
+    - Three nodes are enough. The first looks at the house and at its number in the store, and picks the way, with the reply that belongs to it. The second only asks her. After a no it writes that reply, and after a yes it goes on to the third. The third looks up the number once more, saves one more under the house, and writes that a tanker leaves.
+    examples:
+    - call: 'chat-1, the first message for 14 Tilak Nagar'
+      gives: A tanker is on its way to 14 Tilak Nagar.
+    - call: 'chat-2, later, the same house'
+      gives: 'a question for the engineer, and nothing leaves before her yes'
 - id: agent-graph
   title: An agent graph by hand
   file: chapters/13-agent-graph.md
@@ -510,7 +522,7 @@ chapters:
     title: the reply token by token
     xp: 20
     hints:
-    - events waits for the whole reply and yields it in one piece.
+    - events waits for the whole reply and yields it in one piece. The screen needs two kinds of news. Which stream modes bring them, and can one run bring both?
     - Give stream_mode a list with custom and messages. Then a loop gets pairs of a mode and a chunk, as in the example with the pumps.
     - A custom chunk is your dictionary, so yield the text under its key. A messages chunk is a pair of a piece and its information, so yield the content only when it is not empty and the node is reply.
     examples:
@@ -526,7 +538,7 @@ chapters:
     title: steps that are saved
     xp: 20
     hints:
-    - After a crash, resuming the job books the crew and orders the parts again. LangGraph does not know what a step is yet.
+    - After a crash, resuming the job books the crew and orders the parts again. LangGraph does not know yet what a step is. How did the laboratory tell it, in the step before?
     - One line above each of the three functions makes it a task. After that, a call gives a future and not the text.
     - Mark all three functions with @task. In repair_job, take the result out of every call, also out of the SMS that is appended.
     examples:
@@ -637,8 +649,8 @@ chapters:
     title: one researcher per question
     xp: 15
     hints:
-    - fan_out returns an empty list. The plan has its questions, and nobody works on them.
-    - Look at one_per_tank in the step before. Your list is state["questions"], and your node is research.
+    - fan_out returns an empty list. The plan has its questions, and nobody works on them. On the storm night of chapter 6, how did every complaint get a run of its own?
+    - The round of the tanks starts two runs that somebody wrote down by hand. Here nobody knows the number, so go through state["questions"], and start research for each of them.
     - One Send for each question, all in one list. The second part of a Send is a small dict, and its key is the one that research reads in its second line.
     examples:
     - call: three questions

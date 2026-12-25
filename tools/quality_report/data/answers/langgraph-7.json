@@ -1,0 +1,71 @@
+{
+ "lab": "langgraph",
+ "tasks": [
+  {
+   "chapter": "stores",
+   "task": "tanker_desk",
+   "right_tried": 14,
+   "right_refused_before_repair": 10,
+   "wrong_tried": 46,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "new task. The first draft of its own check stopped with a TypeError (two parameters of one name) and so refused the first ten right answers; since that repair all pass: five nodes with routers, two nodes, dataclass and Pydantic states, get_store, the store in a closure, the house of a chat kept in the store, a subgraph, MessagesState, a class with methods, Send, a helper file of its own, one entry for all houses, one entry for each tanker. Misleading before: an endless loop was reported at 'line 1 of <string>', build_graph with one parameter, async nodes, and a question about the chat's first house."
+  },
+  {
+   "chapter": "stores",
+   "task": "save_preference",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "reworded: the text shows what the next task must find (store.get(...).value), not namespace, key and value to fill in; the example before it has another shape now. Check unchanged."
+  },
+  {
+   "chapter": "durable",
+   "task": "retry_sms",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "reworded: what the gateway does and what the job does, no table of settings. Check unchanged."
+  },
+  {
+   "chapter": "streaming",
+   "task": "stream_tokens",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "reworded: the pairs that the screen wants and four conditions, no stream modes and no steps. Check unchanged."
+  },
+  {
+   "chapter": "functional-api",
+   "task": "task_steps",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "reworded: four things that must be true after a crash and a resume, not two places to change. Check unchanged."
+  },
+  {
+   "chapter": "research-team",
+   "task": "fan_out_questions",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "reworded: how often research runs for how many questions; the example before it no longer is the same code with other names. Check unchanged."
+  }
+ ]
+}

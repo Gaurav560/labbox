@@ -161,16 +161,16 @@ in it.
 :::step{type=task task=task_steps title="Your turn: steps that are saved" file="19-functional-api/flow.py" line="14-35"}
 **The goal:** a job that crashed at the SMS carries on there. No second crew, no second order.
 
-Two places in `flow.py` have to change:
+Change `flow.py` so that all of this is true:
 
-1. `book_crew`, `order_parts` and `send_sms` become tasks;
-2. `repair_job` takes the result out of each of the three calls. It still returns the same list: three lines of text, in the
-   same order.
+- **After a crash and a resume**, `board_record.txt` has one crew, one parts order and one SMS for the job.
+- **Each of the three functions** is a step of its own, under its own name. `main.py` prints a line for every step that did real
+  work, and none for a step whose result was saved before.
+- **`repair_job` returns what it returns today**: a list with three lines of text, first the crew, then the parts, then the SMS.
+- **A timeout still stops the job** with its error. Otherwise there is nothing left to resume.
 
-**It works when** a job that crashed at the SMS has, after its resume, one crew and one parts order in `board_record.txt`.
-
-The usual slip: a call without `.result()`. The list then holds futures instead of text, and a checkpoint cannot save those.
-We tried it: `TypeError: Type is not msgpack serializable: Future`.
+If you meet `TypeError: Type is not msgpack serializable: Future`: a checkpoint can save texts and numbers, but not the thing that
+a step's call gives you.
 
 Crash a job, and resume it:
 
@@ -184,8 +184,7 @@ python main.py resume J-301
 cat board_record.txt
 ```
 
-`main.py` prints one line for each task that did real work. You should see `book_crew` and `order_parts` in the first run,
-only `send_sms` in the second, and three lines in the record.
+You should see `book_crew` and `order_parts` in the first run, only `send_sms` in the second, and three lines in the record.
 
 Press **Check**.
 :::

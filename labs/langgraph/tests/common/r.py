@@ -1,11 +1,14 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
 import ast
+import contextlib
 import dataclasses
 import inspect
 import json
+import linecache
 import os
 import re
 import sys
+import threading
 import traceback
 from types import ModuleType
 from typing import get_type_hints
@@ -158,3 +161,28 @@ def node(name) -> str:
     if name == "END":
         return "the text 'END' (without quotes, END is the name imported from langgraph.graph)"
     return "END" if name == END else repr(name)
+
+
+@contextlib.contextmanager
+def ends(name: str, seconds: int = 60):
+    """Ends an answer that never ends by itself, for example a loop without a way out: the task fails with a message that
+    names the learner's line, and the check stops here. So only the last task of a file may use it."""
+    def stop():
+        here = os.path.realpath(os.getcwd()) + os.sep
+        where = ""
+        for frame in sys._current_frames().values():
+            while frame is not None and not where:
+                path = os.path.realpath(frame.f_code.co_filename)
+                if os.path.isfile(path) and path.startswith(here) and not path.startswith(here + "_checks"):
+                    line = linecache.getline(path, frame.f_lineno).strip()
+                    where = f" It was at line {frame.f_lineno} of {path[len(here):]}: `{line[:120]}`."
+                frame = frame.f_back
+        failed(name, f"your code did not come to an end, and Check stopped it after {seconds} seconds.{where} Is there a loop without a way out?")
+        os._exit(0)
+    watch = threading.Timer(seconds, stop)
+    watch.daemon = True
+    watch.start()
+    try:
+        yield
+    finally:
+        watch.cancel()

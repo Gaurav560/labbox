@@ -173,23 +173,27 @@ One run on a time line: what the citizen sees, and when.
 :::
 
 :::step{type=task task=stream_tokens title="Your turn: the reply piece by piece" file="18-streaming/stream.py" line="51-56"}
-**The goal:** one stream for the chat screen, with the progress first and then the reply while it is written.
+**The goal:** one stream for the chat screen: first the progress, and then the reply while it is still being written.
 
-Finish `events(app, phone)`. Now it waits for the whole reply and hands it over in one piece. It is a **generator**: a function
-with `yield`. Each `yield` hands one pair to the program that called it, and then the function goes on. Run the graph once, with
-the two modes `custom` and `messages` together. (A second run would wait again, and the reply would be paid for twice.) Hand
-over these pairs as they come:
+Finish `events(app, phone)`. It is a **generator**: a function with `yield`. Each `yield` hands one pair to the program that
+called it, and then the function goes on. Today it waits for the whole reply and hands it over in one piece. For phone 98220 the
+screen wants pairs like these, each one at the moment when it is there:
 
-| What arrives | What to `yield` |
-|---|---|
-| a progress event | `"progress"` and its text |
-| a piece of text from the node `reply` | `"token"` and the piece |
-| an empty piece, or a piece from another node | nothing |
+```python
+("progress", "finding your tickets")
+("progress", "found 2, checking the crew schedule")
+("token", "T")
+("token", "-")
+("token", "447")
+```
 
-**It works when** the two progress texts come first, then many small pieces, and the pieces together are the whole reply.
+And so on, until the last piece of the reply. **It works when**
 
-The usual slip: leaving out the test for empty pieces. We counted 4 of them in one reply. A screen that counts pieces, or
-starts a new line for each, would show it.
+- the pieces together are the whole reply;
+- only the words of the node `reply` reach the screen. In a bigger graph another node may ask a model too, and those words are not
+  for the citizen;
+- no piece is empty. We counted 4 empty ones in one reply, and a screen that starts a new line for each piece would show them;
+- one call of `events` runs the graph once. A second run would wait again, and the reply would be paid for twice.
 
 ```bash run
 cd /workspace/18-streaming && python main.py

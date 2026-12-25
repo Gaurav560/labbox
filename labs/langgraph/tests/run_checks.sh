@@ -19,7 +19,7 @@ long-chats|08-long-chats|trim_history summarise_old
 durable|09-durable|retry_sms resume_job
 interrupts|10-interrupts|pause_for_engineer resume_with_decision
 time-travel|11-time-travel|find_checkpoint correct_and_rerun
-stores|12-stores|save_preference use_preference
+stores|12-stores|save_preference use_preference tanker_desk
 agent-graph|13-agent-graph|agent_node tool_loop
 reflection|14-reflection|check_claims revise_or_finish
 agentic-rag|15-agentic-rag|grade_documents rewrite_question

@@ -12,7 +12,8 @@ like folders. Nodes read and write it through the runtime.
 
 :::mission
 Save a citizen's reply language in the store when they ask for one, then read it in every new thread from the same
-phone. Then search crew notes by meaning.
+phone. Then search crew notes by meaning. At the end you design a small desk of your own, for water tankers. It needs a
+thread, a store and a question that waits for a person.
 :::
 :::
 
@@ -47,10 +48,11 @@ A Rolodex card file from the 1970s.
 
 :::step{type=concept title="A store, a namespace, a key" file="12-stores/chat.py" line="33-37"}
 A store keeps dictionaries. Each one lies under a **namespace** and a **key**. A namespace is a tuple of texts and works
-like the path of a folder. The key is the name of the file in it.
+like the path of a folder: `("streets",)` is one folder, and `("streets", "north")` would be a folder inside it. The key is the
+name of the file in the folder.
 
-Here is a graph for the crews' day. When a crew starts a job, the node writes down which street it is in, so that every
-other run can look it up:
+Here is a graph for the crews' day. When a crew starts a job, the node notes who is in that street, so that every other run can
+look it up:
 
 ```python
 @dataclass
@@ -58,7 +60,7 @@ class Crew:
     number: str
 
 def start_work(state: Job, runtime: Runtime[Crew]) -> dict:
-    runtime.store.put(("crews", runtime.context.number), "today", {"street": state["street"]})
+    runtime.store.put(("streets",), state["street"], {"crew": runtime.context.number})
     return {}
 
 graph = StateGraph(Job, context_schema=Crew)
@@ -68,13 +70,13 @@ app = graph.compile(store=store)
 app.invoke({"street": "Canal Road"}, context=Crew("2"))
 app.invoke({"street": "Station Road"}, context=Crew("5"))
 
-for item in store.search(("crews",)):
+for item in store.search(("streets",)):
     print(item.namespace, item.key, item.value)
 ```
 
 ```text
-('crews', '2') today {'street': 'Canal Road'}
-('crews', '5') today {'street': 'Station Road'}
+('streets',) Canal Road {'crew': '2'}
+('streets',) Station Road {'crew': '5'}
 ```
 
 Three things are new:
@@ -85,7 +87,8 @@ Three things are new:
 - **`context`** is information about this run that does not belong in the state: here, which crew is calling. Its form is
   declared with `context_schema`, it is passed to `invoke`, and the node reads it as `runtime.context`.
 
-`put` on the same namespace and key replaces the old value, so each crew has one street for today.
+`put` on the same namespace and key replaces the old value. When crew 7 starts in Canal Road later, crew 2 is no longer noted
+there.
 
 | | Checkpointer (thread) | Store |
 |---|---|---|
@@ -96,21 +99,24 @@ Three things are new:
 :::
 
 :::step{type=task task=save_preference title="Your turn: remember the language" file="12-stores/chat.py" line="33-37"}
-**The goal:** when a citizen asks for a language, the store remembers it under their phone number.
+**The goal:** when a citizen asks for a language, the desk still knows it in every later conversation with this phone.
 
 Finish `note_preferences`. The model has already read the message: `prefs.language` is the name of a language, or `None`
 when the citizen did not ask for one. The phone number is in the context, as `phone`.
 
-Save the fact exactly here, because the next task and `main.py` look for it in this place:
+The next task and `main.py` will look for the fact in one place. After "Reply in Marathi please" from 98220, this is what they
+have to find there:
 
-| Part | Value |
-|---|---|
-| namespace | `citizens`, then the phone number |
-| key | `profile` |
-| value | a dictionary with one key, `language` |
+```python
+store.get(("citizens", "98220"), "profile").value     # {'language': 'Marathi'}
+```
 
-**It works when** "Reply in Marathi please" from 98220 saves `{'language': 'Marathi'}`, and a message that asks for no
-language saves nothing.
+(`get` takes one entry out again, by its namespace and its key. The next step says more about it.)
+
+**It works when**
+
+- every phone that asks has an entry of its own, with its own language;
+- a message that asks for no language saves nothing, and leaves alone what was saved before.
 
 The usual slip: saving the bare text instead of a dictionary. We tried it: `ValueError: dictionary update sequence element
 #0 has length 1; 2 is required`, an unclear message for a simple cause.
@@ -130,15 +136,15 @@ Press **Check**.
 `get` finds one fact again. These lines ran right after the example of the crews:
 
 ```python
-found = store.get(("crews", "2"), "today")
+found = store.get(("streets",), "Canal Road")
 print(found)
 print(found.value)
-print(store.get(("crews", "9"), "today"))
+print(store.get(("streets",), "Dam Road"))
 ```
 
 ```text
-Item(namespace=['crews', '2'], key='today', value={'street': 'Canal Road'}, created_at='2026-12-23T21:22:17.750278+00:00', updated_at='2026-12-23T21:22:17.750279+00:00')
-{'street': 'Canal Road'}
+Item(namespace=['streets'], key='Canal Road', value={'crew': '2'}, created_at='2026-12-25T08:34:26.723082+00:00', updated_at='2026-12-25T08:34:26.723082+00:00')
+{'crew': '2'}
 None
 ```
 
@@ -283,6 +289,83 @@ chapter the thread ids are `complaint-1` to `complaint-3`, one for each complain
 :::
 :::
 
+:::step{type=task task=tanker_desk title="Your turn, your design: the second tanker" file="12-stores/tankers.py" line="4-7"}
+A main has burst, and half the town has no water for three days. The board has eleven tankers. On the first day, one house in
+Tilak Nagar got four of them: the mother wrote, then her son from his own phone, and then both once more. Each chat knew only
+itself.
+
+From tonight on there is a rule. **The first tanker for a house leaves at once. Every further one for the same house leaves
+only when the engineer has said yes**, whoever asks for it.
+
+Build the desk that keeps this rule, in `tankers.py`. This time you choose the way: the state, the nodes, the edges, and the
+place where each fact is kept. The course has shown you every piece that it needs, and no model takes part.
+
+**From outside**, the desk is used like this:
+
+```python
+app = build_graph(checkpointer, store)      # your compiled graph
+chat = {"configurable": {"thread_id": "chat-1"}}
+
+state = app.invoke({"text": "Please send a tanker.", "house": "14 Tilak Nagar"}, chat)
+state["reply"]                              # what the citizen reads
+state["__interrupt__"][0].value             # the question for the engineer, if one waits
+
+app.invoke(Command(resume={"approve": True}), chat)     # her answer, True or False
+```
+
+Every message asks for one tanker. `text` is only for people, so nothing in it has to be understood. `house` is the house that
+the citizen has picked in the app, always in the same spelling. If nothing was picked, the key `house` is missing.
+
+The citizen reads one of these four sentences:
+
+| `reply` | When |
+|---|---|
+| `A tanker is on its way to 14 Tilak Nagar.` | a tanker leaves |
+| `I am asking the engineer about 14 Tilak Nagar.` | as long as her answer is awaited |
+| `No further tanker for 14 Tilak Nagar.` | she said no |
+| `Which house is it for?` | this chat has not named a house yet |
+
+The question for the engineer is a dictionary with two keys: `house`, and `tankers`, the number of tankers that this house has
+had so far.
+
+**One day at the desk:**
+
+| Chat | What arrives | What happens |
+|---|---|---|
+| chat-1 | "Please send a tanker.", `14 Tilak Nagar` | a tanker leaves |
+| chat-1 | "One more, please." | she is asked, `tankers` is 1 |
+| chat-1 | she says yes | a tanker leaves |
+| chat-2 | "We need water here.", `14 Tilak Nagar` | she is asked, `tankers` is 2 |
+| chat-2 | she says no | no further tanker |
+| chat-3 | "Please send a tanker." | which house? |
+| chat-3 | "Sorry, this one.", `3 Dam Road` | a tanker leaves |
+| chat-4, then chat-5 | both ask for `3 Dam Road` | she is asked twice, `tankers` is 1 both times |
+| chat-4, then chat-5 | she says yes to both | two tankers leave |
+| chat-3 | "And one for tomorrow, please." | she is asked, `tankers` is 3 |
+
+Four rules hold on every day:
+
+- A chat may name another house later. From then on, that one counts.
+- Only a tanker that has left is counted, never a request that waits or was refused.
+- A yes is for one tanker, and a no is for one request. The next message is a new request.
+- The program is started again every night, also while questions wait. It gets the same checkpointer and the same store as before,
+  and nothing may be lost. Another town gets two empty ones, and its desk knows nothing yet.
+
+(While a chat waits for the engineer, the app takes no new message in it.)
+
+The program `tanker_day.py` plays this day with your graph:
+
+```bash run
+cd /workspace/12-stores && python tanker_day.py
+```
+
+Compare every line with the table. A quarter of an hour is a normal time for this task, and the hints go from a question to nearly
+the whole plan.
+
+Press **Check**. It plays another day, with other houses. If something goes wrong there, the message names the chat and what was
+written. Put the same lines into `DAY` in `tanker_day.py`, and you can watch your graph do it.
+:::
+
 :::step{type=deep-dive title="Go deeper: memory that lasts"}
 **Kinds of memory.** Facts about a person (semantic memory), what happened before (episodic memory, often whole past
 threads summarised) and rules learned for the job (procedural memory, like a prompt improved over time) can all live in
@@ -354,6 +437,7 @@ You can now:
 - save and read a person's facts by namespace and key;
 - search a store by meaning with an embedding index;
 - treat a saved preference as something the person can see and change;
+- decide where each fact of a new desk belongs: in the thread, in the store, or in a question that waits for a person;
 - let a model keep a list of facts about a person, and correct it ("Go deeper").
 
 That ends Part 2. Next, chapter 13: an agent graph, built by hand.

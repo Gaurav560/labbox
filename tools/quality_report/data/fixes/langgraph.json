@@ -1233,6 +1233,48 @@
    "was": "log = Annotated[...] with an equals sign, the type and the reducer changed over, and the reducer in quotes got a message about the last node's line.",
    "now": "Each of the three is named.",
    "kind": "other"
+  },
+  {
+   "where": "chapters/12-stores.md, new step 'Your turn, your design: the second tanker' before 'Go deeper', mission, recap; lab.yaml task tanker_desk (25 xp, three hints, two examples); starter and solution 12-stores/tankers.py and tanker_day.py; tests/stores/test_ch12.py, tests/run_checks.sh",
+   "was": "No task of the course asked for a design before the last scene of chapter 24; both tasks of chapter 12 named the place, the key and the value.",
+   "now": "A third, independent task that needs a thread, the store and an interrupt together: the first tanker for a house leaves at once, every further one waits for the engineer's yes, whoever asks in whichever chat. The text gives the interface, the four replies and a table of one day with five chats; state, nodes and edges are the learner's. Chapter 12 because it ends Part 2 and is the first place where all three have been taught. Chapter 60 minutes (was 45), lab 1100 (was 1085). Check plays another day, starts the program again while two questions wait, and then opens another town with an empty checkpointer and store.",
+   "round": 4
+  },
+  {
+   "where": "chapters/12-stores.md, task save_preference and the concept step before it; hints as before; TODO in starter 12-stores/chat.py",
+   "was": "A table of namespace, key and value to fill in, right after an example with the same line and other names.",
+   "now": "The text says what the next task and main.py must find for 98220, and what a message without a wish must not do. The example notes the crew under the street (other namespace, key and value); its output and the one of the step with get were captured again.",
+   "round": 4
+  },
+  {
+   "where": "chapters/09-durable.md, task retry_sms; its three hints; TODO in starter 09-durable/job.py",
+   "was": "A table with the three values of the policy.",
+   "now": "A table of what the gateway does and what the job does. That LangGraph has to do the repeating, three attempts in all and half a second stay as requirements.",
+   "round": 4
+  },
+  {
+   "where": "chapters/18-streaming.md, task stream_tokens; first hint",
+   "was": "The text named the two stream modes, the single run and what to yield for each chunk.",
+   "now": "The pairs that the screen wants for phone 98220, and four conditions.",
+   "round": 4
+  },
+  {
+   "where": "chapters/19-functional-api.md, task task_steps; first hint; TODO in starter 19-functional-api/flow.py",
+   "was": "Two numbered places to change, with what to change there.",
+   "now": "Four things that must be true after a crash and a resume.",
+   "round": 4
+  },
+  {
+   "where": "chapters/23-research-team.md, task fan_out_questions and the concept step before it; two hints",
+   "was": "The example one_per_tank was the solution with other names, and a table said which list to return.",
+   "now": "The example sends two different nodes to work, without a loop (output captured); the table says how often research runs.",
+   "round": 4
+  },
+  {
+   "where": "tests/common/r.py, ends()",
+   "was": "An answer that never ended used up the time of the whole check.",
+   "now": "A helper for the last task of a file: after 60 seconds the task fails with the learner's line. Used by tanker_desk only.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1649,5 +1691,11 @@
   "test_lab": "all 24 chapters, because tests/common/r.py is shared: 24 starters 0/2, 24 solutions 2/2; 'langgraph: starter fails every task, solution passes every task'",
   "cmds": "not run: no lesson and no starter file was changed in this part",
   "answers_tried_by_hand": "338 answers for the 30 tasks (125 right, 213 wrong) against the final checks, run with the lab's own run_checks.sh in its image: every right one passes, every wrong one is refused. The same answers against the checks as they were before: 17 right ones refused, 15 wrong ones accepted. The answers of interrupts, reflection and capstone from the first part again (169, all as wanted), because these checks use the changed helper. One answer of each of the 15 chapters, mostly in a style that was refused before, went through the real Check in a learner's machine: PASS for all 30 tasks."
+ },
+ "tests_round_4-7": {
+  "validate": "✓ langgraph, 1 of 1 labs valid",
+  "test_lab": "durable 0/2 and 2/2, stores 0/3 and 3/3, streaming 0/2 and 2/2, functional-api 0/2 and 2/2, research-team 0/2 and 2/2; ✓ langgraph: starter fails every task, solution passes every task",
+  "cmds": "durable: 16 commands, shown output lines matched 46/46; functional-api: only the random id of an interrupt differs. stores, streaming and research-team ask the model: left to the coordinator's last check",
+  "answers_tried_by_hand": "chapter 12 in a learner's machine: starter 0 of 3, tanker_day.py, own answers to all three tasks 3 of 3"
  }
 }

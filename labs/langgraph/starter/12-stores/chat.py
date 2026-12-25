@@ -32,8 +32,8 @@ def model():
 
 def note_preferences(state: MessagesState, runtime: Runtime[Citizen]) -> dict:
     prefs = model().with_structured_output(Prefs).invoke([SystemMessage(NOTE), state["messages"][-1]])
-    # TODO (task save_preference): when the citizen asked for a language, save it in the store: namespace
-    #   "citizens" and the phone number, key "profile", a dictionary with the key language.
+    # TODO (task save_preference): when the citizen asked for a language, the store has to remember it for this phone.
+    #   The lesson shows how the next task and main.py will look for it.
     return {}
 
 

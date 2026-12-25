@@ -32,8 +32,8 @@ def build_graph(checkpointer):
     graph = StateGraph(Job)
     graph.add_node("book_crew", book_crew)
     graph.add_node("order_parts", order_parts)
-    # TODO (task retry_sms): a short failure of the SMS gateway must not stop the job. Try this node up to 3 times
-    #   in all, half a second before the first retry, and only after an SmsTimeout.
+    # TODO (task retry_sms): a short failure of the SMS gateway must not stop the job. The table in the lesson says what
+    #   should happen instead, and when the job should stop all the same.
     graph.add_node("notify_citizen", notify_citizen)
     graph.add_edge(START, "book_crew")
     graph.add_edge("book_crew", "order_parts")

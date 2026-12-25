@@ -51,41 +51,44 @@ Three functions do the first half of the work. Two are ready:
   `response_format=Finding` it does not answer with a text, but with a form: the question, a short answer, and the list of the
   records it used. So each fact keeps its sources on the way to the writer.
 
-Between them stands `fan_out`, and that one is yours. It is a function for a conditional edge, like in chapter 6: it returns
-`Send` objects, and each `Send` starts one run of a node with an input of its own. A reminder, with the board's water tanks:
+Between them stands `fan_out`, and that one is yours. It is a function for a conditional edge, as on the storm night of chapter
+6. What it returns says which nodes run next, and what each of them gets to read. A reminder, from the board's round of the water
+tanks. One tank was low, and another one was dirty:
 
 ```python
-def one_per_tank(state):
-    return [Send("inspect", {"tank": name}) for name in state["tanks"]]
+def after_the_round(state):
+    return [Send("refill", {"tank": "Station Road", "litres": 40_000}),
+            Send("clean", {"tank": "Gandhi Chowk"})]
 
-for send in one_per_tank({"tanks": ["Station Road", "Gandhi Chowk"]}):
+for send in after_the_round({}):
     print(send)
 ```
 
 ```text
-Send(node='inspect', arg={'tank': 'Station Road'})
-Send(node='inspect', arg={'tank': 'Gandhi Chowk'})
+Send(node='refill', arg={'tank': 'Station Road', 'litres': 40000})
+Send(node='clean', arg={'tank': 'Gandhi Chowk'})
 ```
 
-Two tanks, two runs of `inspect` in the same step. All runs of `research` return their `findings` into one list, because that
-key has the reducer `operator.add`.
+Two nodes start in the same step, each with an input of its own, and neither of them sees the state of the whole round. All runs
+of `research` return their `findings` into one list, because that key has the reducer `operator.add`.
 :::
 
 :::step{type=task task=fan_out_questions title="Your turn: one researcher per question" file="23-research-team/team.py" line="70-73"}
 **The goal:** every question of the plan gets a researcher of its own, and all of them work at the same time.
 
-Finish `fan_out`. The questions are the list `state["questions"]`. The node to start is `research`. Look at the first lines
-of `research` to see how it reads its input.
+Finish `fan_out`. The questions are in `state["questions"]`, and nobody knows in advance how many a plan has.
 
-| `state["questions"]` | What `fan_out` returns |
+| The plan has | What comes next |
 |---|---|
-| three questions | a list of three `Send` objects |
-| one question | a list with one |
+| three questions | `research` runs three times, all in the same step |
+| five questions | it runs five times |
+| one question | it runs once |
 
-Each researcher gets its question and nothing else.
+Each run gets its own question and nothing else, not even a look at the other ones. The first lines of `research` show how it
+reads its input.
 
-The usual slip is the one of chapter 6: to return the name of the node, `["research"]`. Then `research` runs once, with the state
-of the whole study. We tried it: `KeyError: 'question'`.
+The usual slip is the one of chapter 6: to return the name of the node. Then `research` runs once, with the state of the whole
+study. We tried it: `KeyError: 'question'`.
 
 Call your function. No model takes part:
 

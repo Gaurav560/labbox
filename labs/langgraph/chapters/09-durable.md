@@ -143,26 +143,21 @@ that, each of the three got its 3 attempts.
 :::
 
 :::step{type=task task=retry_sms title="Your turn: try the SMS again" file="09-durable/job.py" line="35-37"}
-**The goal:** a short failure of the SMS gateway does not stop the job.
+**The goal:** a short failure of the SMS gateway does not stop the job, and any other failure is seen at once.
 
-Give the node `notify_citizen` a retry policy with these three settings. `RetryPolicy` and `SmsTimeout` are already
-imported:
+Today `notify_citizen` makes one attempt, whatever happens. This is what the board wants:
 
-| What | Value |
+| The SMS gateway | The job |
 |---|---|
-| attempts in all | 3 |
-| wait before the first retry | half a second |
-| the error that is worth a retry | `SmsTimeout` |
+| does not answer in time (`SmsTimeout`), once or twice | tries again, and the SMS goes out |
+| stays down | stops after three attempts in all, with the error `SmsTimeout`, so that it can carry on there later |
+| fails for another reason, for example because the citizen left no phone number | stops after one attempt, with that error |
 
-**It works when**
+Before the first retry the job waits half a second. (That is the planned wait. LangGraph adds its random part to it, and makes the
+next wait longer.)
 
-- the gateway fails twice: the third attempt sends the SMS;
-- the gateway stays down: the job still stops, after exactly three attempts;
-- the SMS fails for another reason, for example a citizen without a phone number: one attempt, and the error is shown at
-  once.
-
-The usual slip: the policy on the wrong node, for example on `order_parts`, the line above. We tried it: "SMS attempt 1",
-then `crashed: SmsTimeout`. A retry policy protects only the node it is given to.
+Let LangGraph do the repeating. The function `notify_citizen` stays as short as it is, without a loop and without a `try`.
+Everything you need is already imported.
 
 ```bash run
 cd /workspace/09-durable && SMS_FAILS=2 python main.py J-101

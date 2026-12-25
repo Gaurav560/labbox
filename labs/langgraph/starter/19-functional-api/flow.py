@@ -11,8 +11,8 @@ APPROVAL_OVER = 50_000
 saver = SqliteSaver(sqlite3.connect("jobs.db", check_same_thread=False))
 
 
-# TODO (task task_steps): turn these three functions into tasks, so that each result is saved. Then change repair_job below,
-#   because a task call does not give back the text itself.
+# TODO (task task_steps): after a crash, a resume must not do again what was done. Make each of these three functions a step
+#   whose result is saved. repair_job below still has to return its three lines of text.
 def book_crew(job: str) -> str:
     return board.book_crew(job)
 
