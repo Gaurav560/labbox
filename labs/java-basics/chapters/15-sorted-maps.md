@@ -13,12 +13,12 @@ their loans.
 :::
 :::
 
-:::step{type=try title="Two maps, two orders" file="14b-sorted-maps/Catalog.java" line="10-20"}
+:::step{type=try title="Two maps, two orders" file="15-sorted-maps/Catalog.java" line="10-20"}
 Open `Catalog.java`. Lines 13 to 18 put the same six titles into two maps: a `HashMap` and a `TreeMap`. Each title
 maps to its length. Run it:
 
 ```bash run
-cd /workspace/14b-sorted-maps && java Catalog.java
+cd /workspace/15-sorted-maps && java Catalog.java
 ```
 
 ```text
@@ -87,7 +87,7 @@ Check yourself: a report of members A to Z needs a `TreeMap`; a lookup from a me
 needs only a `HashMap`.
 :::
 
-:::step{type=concept title="merge: count in one line" file="14b-sorted-maps/Catalog.java" line="25-29"}
+:::step{type=concept title="merge: count in one line" file="15-sorted-maps/Catalog.java" line="25-29"}
 In chapter 11 you counted words with `getOrDefault`:
 
 ```java
@@ -194,7 +194,7 @@ Step by step:
 3. Return the map.
 
 ```bash run
-cd /workspace/14b-sorted-maps && java LoanStats.java
+cd /workspace/15-sorted-maps && java LoanStats.java
 ```
 
 The first line prints `{}` until you write it, then:
@@ -279,7 +279,7 @@ Step by step:
 3. Keep the first `n`, and turn each entry into its title.
 
 ```bash run
-cd /workspace/14b-sorted-maps && java LoanStats.java
+cd /workspace/15-sorted-maps && java LoanStats.java
 ```
 
 The second line prints `[Dune, It, Matilda]` when it works. Then press **Check**. It also asks for 10 titles (there

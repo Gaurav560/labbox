@@ -25,7 +25,7 @@ Move `Catalog` into its own package so the project builds, then make the jar sta
 :::
 :::
 
-:::step{type=concept title="A package is a class's address" file="16-packages-and-maven/src/main/java/shelf/App.java" line="2-8"}
+:::step{type=concept title="A package is a class's address" file="17-packages-and-maven/src/main/java/shelf/App.java" line="2-8"}
 Open `src/main/java/shelf/App.java`:
 
 ```java
@@ -67,16 +67,16 @@ And the two classes called `Report`? One file can use both. Import one of them, 
 Maven is already installed. Build the project:
 
 ```bash run
-cd /workspace/16-packages-and-maven && mvn -o -q package
+cd /workspace/17-packages-and-maven && mvn -o -q package
 ```
 
 ```text
 [ERROR] COMPILATION ERROR : 
-[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/App.java:[4,21] package shelf.catalog does not exist
-[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/App.java:[8,9] cannot find symbol
+[ERROR] /workspace/17-packages-and-maven/src/main/java/shelf/App.java:[4,21] package shelf.catalog does not exist
+[ERROR] /workspace/17-packages-and-maven/src/main/java/shelf/App.java:[8,9] cannot find symbol
   symbol:   class Catalog
   location: class shelf.App
-[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/App.java:[8,31] cannot find symbol
+[ERROR] /workspace/17-packages-and-maven/src/main/java/shelf/App.java:[8,31] cannot find symbol
   symbol:   class Catalog
   location: class shelf.App
 ```
@@ -126,7 +126,7 @@ Put `Catalog` into the package `shelf.catalog`:
 Then build again:
 
 ```bash run
-cd /workspace/16-packages-and-maven && mvn -o -q package && ls target
+cd /workspace/17-packages-and-maven && mvn -o -q package && ls target
 ```
 
 ```text
@@ -139,9 +139,9 @@ bookkeeping.) Then press **Check**.
 The usual slip: moving the file, but forgetting the `package` line. Then Maven starts with these two errors:
 
 ```text
-[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/catalog/Catalog.java:[6,8] duplicate class: Catalog
-[ERROR] /workspace/16-packages-and-maven/src/main/java/shelf/App.java:[4,21] cannot access shelf.catalog.Catalog
-  bad source file: /workspace/16-packages-and-maven/src/main/java/shelf/catalog/Catalog.java
+[ERROR] /workspace/17-packages-and-maven/src/main/java/shelf/catalog/Catalog.java:[6,8] duplicate class: Catalog
+[ERROR] /workspace/17-packages-and-maven/src/main/java/shelf/App.java:[4,21] cannot access shelf.catalog.Catalog
+  bad source file: /workspace/17-packages-and-maven/src/main/java/shelf/catalog/Catalog.java
     file does not contain class shelf.catalog.Catalog
 ```
 
@@ -179,7 +179,7 @@ into a jar. Each phase has a helper, called a **plugin**: one compiles, one runs
 A jar (Java ARchive) is really a zip file of `.class` files. Look inside:
 
 ```bash run
-cd /workspace/16-packages-and-maven && jar tf target/shelf.jar
+cd /workspace/17-packages-and-maven && jar tf target/shelf.jar
 ```
 
 ```text
@@ -200,7 +200,7 @@ META-INF/maven/com.labbox/shelf/pom.properties
 the compiled classes by its full name:
 
 ```bash run
-cd /workspace/16-packages-and-maven && java -cp target/classes shelf.App
+cd /workspace/17-packages-and-maven && java -cp target/classes shelf.App
 ```
 
 ```text
@@ -210,7 +210,7 @@ Shelf 1.0: 2 books
 Now try the way people expect to start a program they were given:
 
 ```bash run
-cd /workspace/16-packages-and-maven && java -jar target/shelf.jar
+cd /workspace/17-packages-and-maven && java -jar target/shelf.jar
 ```
 
 ```text
@@ -234,11 +234,11 @@ has no slashes and no `.java`. And the word `main` is not needed: Java always st
 :::
 :::
 
-:::step{type=task task=runnable_jar title="Your turn: a jar that starts by itself" file="16-packages-and-maven/pom.xml" line="28"}
+:::step{type=task task=runnable_jar title="Your turn: a jar that starts by itself" file="17-packages-and-maven/pom.xml" line="28"}
 In `pom.xml`, the `maven-jar-plugin` writes the manifest, and its `<mainClass>` is empty. Fill it in, so that
 
 ```bash run
-cd /workspace/16-packages-and-maven && mvn -o -q package && java -jar target/shelf.jar
+cd /workspace/17-packages-and-maven && mvn -o -q package && java -jar target/shelf.jar
 ```
 
 prints
@@ -253,7 +253,7 @@ The usual slip: `App` or `App.java` in `<mainClass>`. With `App`, `java -jar` sa
 `Error: Could not find or load main class App`. Java needs the full name, package and all, with no `.java`.
 :::
 
-:::step{type=try title="Your first library: a few lines in pom.xml" file="16-packages-and-maven/pom.xml" line="15-17"}
+:::step{type=try title="Your first library: a few lines in pom.xml" file="17-packages-and-maven/pom.xml" line="15-17"}
 Java brings a lot with it, but not everything. For the rest there are **libraries**: classes that other people wrote,
 packed into jars. **Maven Central** is their public store, with hundreds of thousands of libraries, in millions of
 versions. And here is Maven's superpower: you write down which library you want, and Maven fetches it, together with
@@ -287,7 +287,7 @@ a second `<dependency>` inside the same `<dependencies>`.
 Now ask Maven what Shelf depends on:
 
 ```bash run
-cd /workspace/16-packages-and-maven && mvn -o dependency:tree
+cd /workspace/17-packages-and-maven && mvn -o dependency:tree
 ```
 
 In the middle of its answer stands this:

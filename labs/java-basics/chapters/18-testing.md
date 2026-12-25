@@ -17,7 +17,7 @@ bugs you cannot see.
 :::
 :::
 
-:::step{type=try title="Red: a test that fails" file="17-testing/src/test/java/shelf/RenewalsTest.java" line="20-23"}
+:::step{type=try title="Red: a test that fails" file="18-testing/src/test/java/shelf/RenewalsTest.java" line="20-23"}
 Open `src/test/java/shelf/RenewalsTest.java`. A test is a method with `@Test` on top:
 
 ```java
@@ -30,7 +30,7 @@ void noThirdRenewal() {
 Run every test in the project:
 
 ```bash run
-cd /workspace/17-testing && mvn -o -q test
+cd /workspace/18-testing && mvn -o -q test
 ```
 
 ```text
@@ -47,12 +47,12 @@ failed; its message says why; it **expected** `false`, but `canRenew(2, false)` 
 the spot: `RenewalsTest.java`, line 22. A good test does not just say "wrong": it says what it wanted and what it got.
 :::
 
-:::step{type=task task=fix_renewal title="Your turn: make it green" file="17-testing/src/main/java/shelf/Renewals.java" line="5-9"}
+:::step{type=task task=fix_renewal title="Your turn: make it green" file="18-testing/src/main/java/shelf/Renewals.java" line="5-9"}
 Open `src/main/java/shelf/Renewals.java`. A loan may be renewed at most twice, and never while another member has
 reserved the book. Find the mistake the test points at, fix it, and run the tests again:
 
 ```bash run
-cd /workspace/17-testing && mvn -o -q test
+cd /workspace/18-testing && mvn -o -q test
 ```
 
 With `-q`, success is silence: no `ERROR` lines at all. That is a **green** run. Then press **Check**.
@@ -146,7 +146,7 @@ Break something yourself first. In `FinesTest.java`, change `assertEquals(0, ...
 test expects a wrong number. Then run the tests:
 
 ```bash run
-cd /workspace/17-testing && mvn -o -q test
+cd /workspace/18-testing && mvn -o -q test
 ```
 
 It goes red, and says `expected: <1> but was: <0>`. Now you know that this test really looks at the answer: it **can**
@@ -180,7 +180,7 @@ In `FinesTest.java`, write tests for these rules, so that **any** of three small
 make at least one of your tests fail. Work out each expected number by hand from the rules, not by running the code.
 
 ```bash run
-cd /workspace/17-testing && mvn -o -q test
+cd /workspace/18-testing && mvn -o -q test
 ```
 
 All green on the real code? Then press **Check**, and LabBox will try your tests against the broken copies.

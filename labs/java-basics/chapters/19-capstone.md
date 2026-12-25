@@ -13,7 +13,7 @@ clear report.
 :::
 :::
 
-:::step{type=try title="The book that appears twice" file="18-capstone/Book.java" line="26-35"}
+:::step{type=try title="The book that appears twice" file="19-capstone/Book.java" line="26-35"}
 Open `Book.java` and run its `main`:
 
 ```java
@@ -25,7 +25,7 @@ shelf.add(b);
 ```
 
 ```bash run
-cd /workspace/18-capstone && javac -d out *.java && java -cp out Book
+cd /workspace/19-capstone && javac -d out *.java && java -cp out Book
 ```
 
 ```text
@@ -102,7 +102,7 @@ Write one, write both: that is one of the oldest rules in Java. (Records, chapte
 a book by an equal key. Add what is missing. Keep the fix small: it is one method.
 
 ```bash run
-cd /workspace/18-capstone && javac -d out *.java && java -cp out Book
+cd /workspace/19-capstone && javac -d out *.java && java -cp out Book
 ```
 
 When it is right, `same hash code: true` and `books in the set: 1`. Then press **Check**.
@@ -178,7 +178,7 @@ totals look low.
 Before writing code against a file, look at it. A few small terminal programs help:
 
 ```bash run
-cd /workspace/18-capstone && wc -l expenses.csv && cut -d, -f2 expenses.csv | sort | uniq -c | sort -rn
+cd /workspace/19-capstone && wc -l expenses.csv && cut -d, -f2 expenses.csv | sort | uniq -c | sort -rn
 ```
 
 ```text
@@ -220,7 +220,7 @@ For the five lines in "Guess first", it gives a total of `18120.0`, a count of `
 lines `[3, 4]`. Right now the starter prints zeros, `null` and `[]`. On the real file:
 
 ```bash run
-cd /workspace/18-capstone && javac -d out *.java && java -cp out Report
+cd /workspace/19-capstone && javac -d out *.java && java -cp out Report
 ```
 
 ```text
@@ -242,7 +242,7 @@ somebody changes `Report`, and nobody remembers the blank line 9. You know the a
 `sed -i '1i ...'` writes a package line above the first line of each copy:
 
 ```bash run
-cd /workspace/18-capstone && cp Report.java MonthlyReport.java ../17-testing/src/main/java/shelf/ && cd ../17-testing/src/main/java/shelf && sed -i '1i package shelf;' Report.java MonthlyReport.java && head -3 MonthlyReport.java
+cd /workspace/19-capstone && cp Report.java MonthlyReport.java ../18-testing/src/main/java/shelf/ && cd ../18-testing/src/main/java/shelf && sed -i '1i package shelf;' Report.java MonthlyReport.java && head -3 MonthlyReport.java
 ```
 
 ```text
@@ -251,7 +251,7 @@ import java.util.List;
 import java.util.Map;
 ```
 
-**2. Write the test.** In the file list, open `17-testing/src/test/java/shelf`, make a new file there called
+**2. Write the test.** In the file list, open `18-testing/src/test/java/shelf`, make a new file there called
 `ReportTest.java`, and give it this:
 
 ```java
@@ -285,11 +285,11 @@ and `Files.write` puts four lines into it. The third one is blank, so the bad ro
 **3. Run all the tests of the project:**
 
 ```bash run
-cd /workspace/17-testing && mvn -o -q test
+cd /workspace/18-testing && mvn -o -q test
 ```
 
 Silence means green. (Is a test called `noThirdRenewal` red? It belongs to chapter 18: its first task is still waiting for
-you.) Now make sure that your new test **can** fail. In the copy, `17-testing/src/main/java/shelf/Report.java`, make the line
+you.) Now make sure that your new test **can** fail. In the copy, `18-testing/src/main/java/shelf/Report.java`, make the line
 number one too small, and run the tests again. The test must say
 `expected: <[4]> but was: <[3]>`. Put it back, and your report is guarded.
 

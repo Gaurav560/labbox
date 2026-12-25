@@ -23,11 +23,11 @@ finding-bugs|06-finding-bugs|CheckFines|fix_total_fines fix_can_borrow
 generics-records-enums|12-generics-records-enums|CheckModern|loan_record genre_enum
 10-exceptions|13-exceptions|CheckErrors|parse_age safe_sum
 11-lambdas-and-streams|14-lambdas-and-streams|CheckStreams|passing sort_by_length
-sorted-maps|14b-sorted-maps|CheckRanking|loans_per_title most_borrowed
-12-files-and-cli|15-files-and-cli|CheckFiles|read_totals summary_cli
-packages-and-maven|16-packages-and-maven|CheckMaven|package_catalog runnable_jar
-testing|17-testing|CheckTesting|test_late_fee fix_renewal
-13-capstone|18-capstone|CheckCapstone|fix_book monthly_report
+sorted-maps|15-sorted-maps|CheckRanking|loans_per_title most_borrowed
+12-files-and-cli|16-files-and-cli|CheckFiles|read_totals summary_cli
+packages-and-maven|17-packages-and-maven|CheckMaven|package_catalog runnable_jar
+testing|18-testing|CheckTesting|test_late_fee fix_renewal
+13-capstone|19-capstone|CheckCapstone|fix_book monthly_report
 "
 
 fail_all() { # tasks message

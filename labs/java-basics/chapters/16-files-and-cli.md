@@ -24,7 +24,7 @@ categories, with a friendly message when the file is missing.
 :::
 :::
 
-:::step{type=try title="Read a whole file" file="15-files-and-cli/Members.java" line="9-18"}
+:::step{type=try title="Read a whole file" file="16-files-and-cli/Members.java" line="9-18"}
 Open `Members.java`, and look at `members.txt` next to it: a name and a number of books on each line, and one
 blank line.
 
@@ -42,7 +42,7 @@ for (String line : lines) {
 ```
 
 ```bash run
-cd /workspace/15-files-and-cli && java Members.java
+cd /workspace/16-files-and-cli && java Members.java
 ```
 
 ```text
@@ -57,13 +57,13 @@ Riya has 5 books
 - `continue` (chapter 5) skips the rest of this lap: the blank line is counted in the 4, but never printed.
 :::
 
-:::step{type=concept title="When the file is not there" file="15-files-and-cli/Members.java" line="8-10"}
+:::step{type=concept title="When the file is not there" file="16-files-and-cli/Members.java" line="8-10"}
 Look at the first line of `main`: it says `throws IOException`. Chapter 13 explained why: reading a file can fail for
 reasons that are not bugs, so Java makes you decide what to do. Here, `main` passes the problem on. What happens when
 nobody handles it? Try it. This line hides the file under another name, runs the program, and brings the file back:
 
 ```bash run
-cd /workspace/15-files-and-cli && mv members.txt away.txt; java Members.java; mv away.txt members.txt
+cd /workspace/16-files-and-cli && mv members.txt away.txt; java Members.java; mv away.txt members.txt
 ```
 
 ```text
@@ -201,7 +201,7 @@ decimals:
 On `expenses.csv`, `rent` is `18000.0`.
 
 ```bash run
-cd /workspace/15-files-and-cli && javac -d out *.java && java -cp out Expenses
+cd /workspace/16-files-and-cli && javac -d out *.java && java -cp out Expenses
 ```
 
 Right now it prints `0 categories, rent null`; when it works, `6 categories, rent 18000.0` (the row with no
@@ -213,12 +213,12 @@ does. Another one: writing `"expenses.csv"` inside `readTotals`. Read the file y
 method other files.
 :::
 
-:::step{type=concept title="A program people can run" file="15-files-and-cli/Args.java" line="3-12"}
+:::step{type=concept title="A program people can run" file="16-files-and-cli/Args.java" line="3-12"}
 `main` has had a parameter all along: `String[] args`. It holds the **words typed after the program's name**. Open
 `Args.java`:
 
 ```bash run
-cd /workspace/15-files-and-cli && java Args.java expenses.csv --top 2
+cd /workspace/16-files-and-cli && java Args.java expenses.csv --top 2
 ```
 
 ```text
@@ -232,7 +232,7 @@ Every word arrives as a `String`, even `2`: turn it into a number with `Integer.
 words at all, and then ask the terminal how it ended:
 
 ```bash run
-cd /workspace/15-files-and-cli && java Args.java; echo "exit $?"
+cd /workspace/16-files-and-cli && java Args.java; echo "exit $?"
 ```
 
 ```text
@@ -252,7 +252,7 @@ Why two ways to speak? In a terminal, `> saved.txt` sends the results of a progr
 Watch what happens to the two lines from before:
 
 ```bash run
-cd /workspace/15-files-and-cli && java Args.java > saved.txt; echo "in the file:"; cat saved.txt
+cd /workspace/16-files-and-cli && java Args.java > saved.txt; echo "in the file:"; cat saved.txt
 ```
 
 ```text
@@ -285,7 +285,7 @@ after its closing brace (chapter 5). For every other trouble with a file, `main`
 `Members.java`.
 
 ```bash run
-cd /workspace/15-files-and-cli && javac -d out *.java && java -cp out Summary expenses.csv --top 2
+cd /workspace/16-files-and-cli && javac -d out *.java && java -cp out Summary expenses.csv --top 2
 ```
 
 ```text
@@ -296,7 +296,7 @@ shopping: 4095.00
 Then try a file that is not there:
 
 ```bash run
-cd /workspace/15-files-and-cli && java -cp out Summary missing.csv; echo "exit $?"
+cd /workspace/16-files-and-cli && java -cp out Summary missing.csv; echo "exit $?"
 ```
 
 ```text
@@ -311,7 +311,7 @@ check looks at `System.err`); printing the message but forgetting `System.exit(1
 reading `args[2]` without checking that `--top` was given at all (no `--top` must mean 3, not a crash).
 :::
 
-:::step{type=try title="Shelf remembers: write a file, read it back" file="15-files-and-cli/Loans.java" line="10-18"}
+:::step{type=try title="Shelf remembers: write a file, read it back" file="16-files-and-cli/Loans.java" line="10-18"}
 Back to the question this chapter began with: when a program closes, everything it knew is gone. The cure is a file of
 its own. Open `Loans.java`. It takes two words, a member and a title, and keeps the loan:
 
@@ -330,7 +330,7 @@ Files.write(path, lines);
 Run it once:
 
 ```bash run
-cd /workspace/15-files-and-cli && java Loans.java Asha Dune
+cd /workspace/16-files-and-cli && java Loans.java Asha Dune
 ```
 
 ```text
@@ -340,7 +340,7 @@ Asha has Dune
 That program has ended, and its memory is gone. Now start a new one, with another loan, and look into the file:
 
 ```bash run
-cd /workspace/15-files-and-cli && java Loans.java Kabir "The Hobbit" && cat loans.txt
+cd /workspace/16-files-and-cli && java Loans.java Kabir "The Hobbit" && cat loans.txt
 ```
 
 ```text

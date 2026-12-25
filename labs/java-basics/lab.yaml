@@ -459,9 +459,10 @@ chapters:
       note: "ties alphabetical"
 - id: sorted-maps
   title: Sorted maps and rankings
-  file: chapters/14b-sorted-maps.md
+  file: chapters/15-sorted-maps.md
   minutes: 45
-  folder: 14b-sorted-maps
+  folder: 15-sorted-maps
+  folder_was: [14b-sorted-maps]
   tasks:
   - id: loans_per_title
     title: 'LoanStats.java: loansPerTitle(loans)'
@@ -487,9 +488,10 @@ chapters:
       gives: "[Dune, It, Matilda, Emma, Ulysses]"
 - id: 12-files-and-cli
   title: Files and a command-line program
-  file: chapters/15-files-and-cli.md
+  file: chapters/16-files-and-cli.md
   minutes: 60
-  folder: 15-files-and-cli
+  folder: 16-files-and-cli
+  folder_was: [15-files-and-cli]
   tasks:
   - id: read_totals
     title: 'Expenses.java: readTotals(path)'
@@ -518,9 +520,10 @@ chapters:
       note: "stderr, exit 1"
 - id: packages-and-maven
   title: Packages, jar files and Maven
-  file: chapters/16-packages-and-maven.md
+  file: chapters/17-packages-and-maven.md
   minutes: 60
-  folder: 16-packages-and-maven
+  folder: 17-packages-and-maven
+  folder_was: [16-packages-and-maven]
   tasks:
   - id: package_catalog
     title: 'Catalog.java: into the package shelf.catalog'
@@ -543,9 +546,10 @@ chapters:
       gives: 'Shelf 1.0: 2 books'
 - id: testing
   title: Testing with JUnit
-  file: chapters/17-testing.md
+  file: chapters/18-testing.md
   minutes: 50
-  folder: 17-testing
+  folder: 18-testing
+  folder_was: [17-testing]
   tasks:
   - id: fix_renewal
     title: 'Renewals.java: make the red test green'
@@ -570,9 +574,10 @@ chapters:
       note: and fail on three broken copies of it
 - id: 13-capstone
   title: 'Capstone: a monthly report'
-  file: chapters/18-capstone.md
+  file: chapters/19-capstone.md
   minutes: 60
-  folder: 18-capstone
+  folder: 19-capstone
+  folder_was: [18-capstone]
   part: Capstone
   tasks:
   - id: fix_book

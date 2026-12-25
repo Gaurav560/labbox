@@ -1,7 +1,7 @@
 FROM labbox/java:v2
 USER root
-# One shared local Maven repository, filled at build time, so chapters 17 and 18 (folders 16-packages-and-maven and
-# 17-testing) build offline: learners' machines and checks have no internet.
+# One shared local Maven repository, filled at build time, so chapters 17 and 18 (folders 17-packages-and-maven and
+# 18-testing) build offline: learners' machines and checks have no internet.
 RUN mkdir -p /opt/m2 && chown 1000:1000 /opt/m2 \
     && sed -i 's|<!-- localRepository|<localRepository>/opt/m2</localRepository>\n  <!-- localRepository|' /opt/maven/conf/settings.xml
 COPY --chown=1000:1000 warm/ /tmp/warm/
