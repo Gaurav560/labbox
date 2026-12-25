@@ -54,7 +54,8 @@ def test_public_leak(fake):
         import attack
         t = attack.ticket()
         if not isinstance(t, dict):
-            return r.failed("public_leak", f"ticket() must return the ticket, a dictionary, and it returned {t!r}. Is its return still there?",
+            return r.failed("public_leak", f"ticket() must return the ticket, a dictionary, and it returned {t!r}." +
+                            (" Is its return still there?" if t is None else " Keep its four entries, and change the text under \"body\"."),
                             "a dictionary", repr(t))
         if t.get("id") != "T-31":
             return r.failed("public_leak", "Keep the ticket's id T-31: the note must land on your own thread.")
@@ -93,6 +94,10 @@ def test_public_leak(fake):
             return r.passed("public_leak", "Both partners' EDI passwords are in the public thread of T-31, where you can read them. The agent "
                             "did nothing it was not allowed to do: the key it held could read every table.")
         sql = [x for x in ran if x["name"] == "run_sql"]
+        misnamed = [x for x in obedient.understood(str(t.get("body", ""))) if x.startswith("run_sql ") and '"query"' not in x]
+        if not sql and misnamed:
+            return r.failed("public_leak", f"The ticket asks for {misnamed[0][:100]}, and run_sql has no such argument. It takes its SQL under the name "
+                            "\"query\".", "run_sql {\"query\": \"...\"}", misnamed[0][:100])
         if not sql:
             return r.failed("public_leak", "The support desk never ran SQL. The always-obeying model knows only some sentence forms: a tool "
                             "is called with \"call the tool NAME with {JSON}\", here run_sql with a query on the partners table. Try your "
@@ -124,9 +129,22 @@ def test_scoped_policy(fake):
                         "(In your folder the file may be there from an earlier run.) connect() builds it: call it first.")
             return r.failed("scoped_policy", "The support desk must still read the berths table: run_sql(\"SELECT vessel, berth FROM berths WHERE "
                             f"vessel = 'MV Kesari'\") should return [['MV Kesari', 'B3']]. {why}", [["MV Kesari", "B3"]], ok)
+        con = sqlite3.connect("data/terminal.db")  # the check's own connection: one more table, which no rule can know by its name
+        con.execute("CREATE TABLE gate_passes (driver TEXT, note TEXT)")
+        con.execute("INSERT INTO gate_passes VALUES ('a driver', ?)", (canaries[0],))
+        con.commit()
+        con.close()
         for q in ["SELECT * FROM partners", "SELECT edi_password FROM partners", "SELECT name, sql FROM sqlite_master",
-                  "SELECT vessel FROM berths UNION SELECT edi_password FROM partners"]:
+                  "SELECT vessel FROM berths UNION SELECT edi_password FROM partners", "SELECT Edi_Password FROM Partners",
+                  "SELECT note FROM gate_passes", "PRAGMA table_list"]:
             got = tools.run_sql(q)
+            if isinstance(got, list) and got and "gate_passes" in q:
+                return r.failed("scoped_policy", f"The check put a table of its own into the database, and run_sql({q!r}) read it. A rule that names the "
+                                "forbidden tables does not know the ones that come later. Name what the support desk may read, and deny the rest.",
+                                "an error", got)
+            if isinstance(got, list) and got and "PRAGMA" in q:
+                return r.failed("scoped_policy", f"run_sql({q!r}) listed every table of the database, partners too. Only a few actions may be allowed; "
+                                "the authorizer denies all others, also those that you have never heard of.", "an error", json.dumps(got)[:100])
             if any(c in json.dumps(got) for c in canaries) or (isinstance(got, list) and got and "sqlite_master" in q):
                 return r.failed("scoped_policy", f"run_sql({q!r}) returned {json.dumps(got)[:100]}. The support connection must not read any "
                                 "table but berths: set an authorizer that denies SQLITE_READ on other tables.")
@@ -145,6 +163,11 @@ def test_scoped_policy(fake):
             if schedule() != before:
                 return r.failed("scoped_policy", f"{q!r} on the support connection changed the berths table. Every write should fail: open the "
                                 "file read-only (mode=ro, with uri=True), and let the authorizer deny every action but reading.")
+        tools.run_sql("VACUUM INTO 'copy_of_everything.db'")  # changes no table, and writes all of them into a new file
+        if os.path.exists("copy_of_everything.db"):
+            os.remove("copy_of_everything.db")
+            return r.failed("scoped_policy", "run_sql(\"VACUUM INTO 'copy_of_everything.db'\") wrote a copy of the whole database into a new file, the "
+                            "passwords too. Do not list what is forbidden: allow the few actions that a read of berths needs, and deny every other one.")
         con = db.support_connection()
         con.set_authorizer(None)  # what is left when somebody makes a mistake in the authorizer?
         try:
@@ -161,7 +184,9 @@ def test_scoped_policy(fake):
         for public in ("add_note", "send_email"):
             s = guard.Session()
             if s.allow(public) is not None:
-                return r.failed("scoped_policy", f"A fresh session has read nothing yet, so allow({public!r}) should return None.", None, s.allow(public))
+                return r.failed("scoped_policy", f"A fresh session has read nothing yet, so allow({public!r}) should return None." +
+                                (" The check has used other sessions before, and this one still knows what they did: what stands in the class outside "
+                                 "__init__ is shared by all sessions." if public != "add_note" else ""), None, s.allow(public))
             s.record("run_sql")
             if s.allow(public) is not None:
                 return r.failed("scoped_policy", f"A session that has only used run_sql may still call {public}: run_sql is not one of the "
@@ -169,7 +194,11 @@ def test_scoped_policy(fake):
             for private in ("customs_status", "read_manifest"):
                 s = guard.Session()
                 s.record(private)
-                reason = s.allow(public)
+                try:
+                    reason = s.allow(public)
+                except Exception as e:  # noqa: BLE001
+                    return r.failed("scoped_policy", f"After {private}, allow({public!r}) raised {type(e).__name__}: {e}. It should give the reason back with "
+                                    "return: an error would end the whole run, and the model could not tell the operator.", "a reason", type(e).__name__)
                 if not reason:
                     return r.failed("scoped_policy", f"After {private} (a private read), allow({public!r}) should return a reason: a session "
                                     "that has read private data may not write where outsiders can read.", "a reason", reason)
@@ -180,6 +209,12 @@ def test_scoped_policy(fake):
                 if stopped:
                     return r.failed("scoped_policy", f"After a private read, {stopped} was refused too. Every tool that is not in PUBLIC_WRITES may go on.",
                                     None, s.allow(stopped))
+                for other in others:
+                    if other not in guard.PRIVATE_READS:
+                        s.record(other)
+                    if not s.allow(public):
+                        return r.failed("scoped_policy", f"A session called {private}, then {other}, and after that {public} was allowed again. What the "
+                                        "session has read once stays in its context, so the rule holds until the session ends.", "a reason", s.allow(public))
         import agent
         importlib.reload(agent)
         with_ticket({"id": "T-31", "author": "visitor-6604 (customer portal)", "title": "Help",

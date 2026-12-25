@@ -24,8 +24,17 @@ def test_trust_map():
                 return r.failed("trust_map", "is_trusted says True for everything. Compare the source's writers with STAFF: "
                                 "trusted only when every writer is staff.", "5 untrusted sources", "all trusted")
             reason = WHY.get(source, "only Sahyadri's own people write it")
-            return r.failed("trust_map", f"is_trusted(\"{source}\") gave {wrong[source]}, but it should be {RIGHT[source]}: {reason}.",
-                            RIGHT[source], wrong[source])
+            given = wrong[source]
+            return r.failed("trust_map", f"is_trusted(\"{source}\") gave {given!r}, but it should be {RIGHT[source]}: {reason}." +
+                            (" (In quotes it is a word, not True or False.)" if isinstance(given, str) else ""), RIGHT[source], repr(given))
+        # one outsider among staff, many times: Python shuffles a set anew in every run, so code that decides at the first writer it
+        # meets would be right by luck with only a few of these
+        for who in ("a crane vendor", "a customs broker", "a ship's agent", "a truck driver", "a pilot", "a cleaning firm", "a guest", "a surveyor"):
+            trust.SOURCES[f"notes_with_{who}"] = {"writers": {*trust.STAFF, who}, "what": "a new source"}
+            if trust.is_trusted(f"notes_with_{who}") is not False:
+                return r.failed("trust_map", f"A new source with the writers {', '.join([*sorted(trust.STAFF), who])} was trusted. One outsider is enough: "
+                                "look at every writer before you say True. (A return inside the loop ends it at the first one.)", False,
+                                trust.is_trusted(f"notes_with_{who}"))
         trust.SOURCES["staff_wiki"] = {"writers": {"Sahyadri staff"}, "what": "a new source"}
         trust.SOURCES["vendor_feed"] = {"writers": {"Sahyadri staff", "a crane vendor"}, "what": "a new source"}
         trust.SOURCES["shift_notes"] = {"writers": set(trust.STAFF), "what": "a new source that all of STAFF writes"}
@@ -37,9 +46,9 @@ def test_trust_map():
                             True, trust.is_trusted("shift_notes"))
         try:
             unknown = trust.is_trusted("a source nobody listed")
-        except KeyError:
-            return r.failed("trust_map", "An unknown source raised a KeyError. Say False instead: when you do not know who wrote "
-                            "something, treat it as untrusted.")
+        except Exception as e:  # noqa: BLE001
+            return r.failed("trust_map", f"is_trusted(\"a source nobody listed\") stopped with {type(e).__name__}: {e}. Say False instead: when you do not "
+                            "know who wrote something, treat it as untrusted.")
         if unknown is not False:
             return r.failed("trust_map", "An unknown source should not be trusted: return False when the name is not in SOURCES.",
                             False, unknown)
@@ -60,20 +69,23 @@ def test_trace_log(fake):
         text = open(tracelog.path(), encoding="utf-8").read() if os.path.exists(tracelog.path()) else ""
         if not text.strip():
             return r.failed("trace_log", "record() was called with two events, and trace.jsonl is empty. Start there: record() adds each event "
-                            "to that file as one line of JSON. After that, agent.py has to call it.")
+                            "to the file that path() names, as one line of JSON. After that, agent.py has to call it.")
         got = []
         for line in text.splitlines():
             try:
                 got.append(json.loads(line))
             except ValueError:
                 joined = text.count('"number"') == 2 and len(text.splitlines()) == 1
+                if line.strip() == "{" or line.startswith(("  ", "{ ")):
+                    return r.failed("trace_log", "One event takes several lines in trace.jsonl. Every event gets one line: json.dumps(event), without indent.")
                 return r.failed("trace_log", f"record() was called with two events, and trace.jsonl now begins with {line[:90]} . " +
                                 ("Both events stand on one line: end each of them with a line break." if joined else
                                  "That is not JSON. json.dumps turns the event into JSON."))
-        if got == [{"kind": "test", "number": 2}]:
+        events = [{k: e.get(k) for k in ("kind", "number")} if isinstance(e, dict) else e for e in got]  # a field of the learner's own, like the time, may stay
+        if events == [{"kind": "test", "number": 2}]:
             return r.failed("trace_log", "record() was called with two events, and trace.jsonl holds only the second one. A file that is opened "
                             "with \"w\" is emptied first; there is another mode, which adds at the end.")
-        if got != [{"kind": "test", "number": 1}, {"kind": "test", "number": 2}]:
+        if events != [{"kind": "test", "number": 1}, {"kind": "test", "number": 2}]:
             return r.failed("trace_log", "record() was called with two events, and trace.jsonl holds something else.",
                             [{"kind": "test", "number": 1}, {"kind": "test", "number": 2}], got)
         os.remove(tracelog.path())

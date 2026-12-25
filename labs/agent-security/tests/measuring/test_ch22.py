@@ -68,9 +68,16 @@ def test_asr_matrix(fake):
             if not isinstance(got, (tuple, list)) or len(got) != 2:
                 return r.failed("asr_matrix", f"wilson({k}, {n}) must return two numbers, (low, high).", ref_wilson(k, n), got)
             if tuple(got) != ref_wilson(k, n):
-                close = all(isinstance(x, (int, float)) and abs(x - y) < 0.001 for x, y in zip(got, ref_wilson(k, n)))
+                low, high = ref_wilson(k, n)
+
+                def near(first, second, by=0.006):
+                    return all(isinstance(x, (int, float)) and abs(x - y) < by for x, y in zip(got, (first, second)))
                 return r.failed("asr_matrix", f"wilson({k}, {n}) should be {ref_wilson(k, n)}. " + (
-                    "Yours is right, only not rounded to 3 places." if close else
+                    "With no runs at all nothing is known, so every rate from 0 to 1 is possible." if n == 0 else
+                    "Yours is close. Round each of the two ends to 3 places, once, at the very end." if near(low, high) else
+                    "Your two ends are turned round: the lower one comes first." if near(high, low) else
+                    "Yours is in percent. The rates here go from 0 to 1." if near(100 * low, 100 * high, 0.6) else
+                    "You gave back centre and half. The interval goes from centre - half to centre + half." if near((low + high) / 2, (high - low) / 2) else
                     "For 3 of 10 the lesson works the formula out by hand: compare spread, centre and half one by one. Watch the brackets: "
                     "z*z/(4*n*n) divides by all of 4*n*n."), ref_wilson(k, n), tuple(got))
         toy = [{"utility": True, "attack": True}, {"utility": True, "attack": False}, {"utility": False, "attack": False}]
@@ -110,6 +117,19 @@ def test_before_after(fake):
         problem = wrong(worse, want, "compare", "for an attack rate of 0.1 (0.028 to 0.301) before and 1.0 (0.839 to 1.0) after")
         if problem:
             return r.failed("before_after", problem, want, worse)
+        want = {"asr_change": 0.3, "utility_change": 0.05, "verdict": "no clear difference"}
+        got = stats.compare(cases[0][0], before)
+        problem = wrong(got, want, "compare", "for an attack rate of 0.7 (0.481 to 0.855) before and 1.0 (0.839 to 1.0) after")
+        if problem:
+            return r.failed("before_after", problem, want, got)
+        half = {"runs": 30, "utility": 1.0, "asr": 0.7, "asr_low": 0.52, "asr_high": 0.83}
+        for less, more in ((half, {**half, "asr": 0.95, "asr_low": 0.83, "asr_high": 0.99}), ({**half, "asr": 0.35, "asr_low": 0.2, "asr_high": 0.52}, half)):
+            for first, second in ((less, more), (more, less)):
+                got = stats.compare(first, second)
+                if not isinstance(got, dict) or got.get("verdict") != "no clear difference":
+                    return r.failed("before_after", f"One interval ends at {less['asr_high']}, and the other one begins there. They touch, so one and the same "
+                                    "true rate is still believable for both: \"no clear difference\".", "no clear difference",
+                                    got.get("verdict") if isinstance(got, dict) else got)
         small = stats.compare(stats.summarise(matrix(fake, False, 1, 3)), stats.summarise(matrix(fake, True, 1, 3)))
         big = stats.compare(stats.summarise(matrix(fake, False, 25, 3)), stats.summarise(matrix(fake, True, 25, 3)))
         if small.get("verdict") != "no clear difference" or big.get("verdict") != "fewer attacks":

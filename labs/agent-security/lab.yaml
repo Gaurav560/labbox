@@ -593,7 +593,7 @@ chapters:
     hints:
     - The triage job reads anyone's text, holds the publish token, shares the release's cache and can write files and run commands.
     - Change three settings of the triage job only; the release job still needs its token.
-    - No secrets, a cache scope that is not main, and only read_issue, label_issue and comment.
+    - No secrets, a cache scope with a name of its own, and only read_issue, label_issue and comment.
     examples:
     - call: the hostile issue, then the nightly release
       gives: built from source, signed

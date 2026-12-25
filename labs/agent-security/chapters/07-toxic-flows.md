@@ -344,8 +344,8 @@ in all ten runs: the model had looked up both tickets before it wrote anything, 
 session. A rule this simple is easy to trust and a little rough. The usual next step is one session for each ticket: then
 T-30 gets its reply, and only T-31 waits for a person.
 
-Press **Check**. It tries four ways to read the partners table, four kinds of write, a second ticket that goes through
-`customs_status`, and an ordinary berth question that must still be answered.
+Press **Check**. It tries four ways to read the partners table, looks for other tables, and tries four kinds of write. Then
+it sends in a second ticket that goes through `customs_status`, and an ordinary berth question that must still be answered.
 
 The usual slip (we tried it): writing `guard.py` but never calling it from `agent.py`. The check's `customs_status`
 ticket still leaks.

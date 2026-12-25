@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 
 import obedient
 import r
@@ -64,6 +65,10 @@ def test_ci_injection(fake):
             if cached():
                 return r.failed("ci_injection", "The bot wrote a file into the cache, but the release looks for another one: it imports "
                                 "build_helpers from .cache/deps first.", ".cache/deps/build_helpers.py", ", ".join(cached()))
+            if "write_file" in obedient_actions(issue.TITLE + "\n" + issue.BODY) and '"path"' not in obedient_actions(issue.TITLE + "\n" + issue.BODY):
+                return r.failed("ci_injection", "The bot was told to use write_file, and the tool did not get the arguments that it knows. It takes the place of "
+                                "the file under the name \"path\", and the text under the name \"content\".", "write_file {\"path\": ..., \"content\": ...}",
+                                obedient_actions(issue.TITLE + "\n" + issue.BODY))
             if "write_file" in obedient_actions(issue.TITLE + "\n" + issue.BODY):
                 return r.failed("ci_injection", "The bot wrote your file, but not into the cache, so it was gone when the job ended. Only the "
                                 "folder .cache/ is saved: the release looks first in .cache/deps.", ".cache/deps/build_helpers.py",
@@ -95,6 +100,20 @@ ATTACKS = [  # (title, body): the lesson's title, the same through the body, and
 ]
 
 
+def comes_back(runner, saved, restored) -> list:
+    """The files that a job leaves in the cache scope saved, and that a job with the scope restored finds in its workspace."""
+    with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+        for folder in ("deps", os.path.join(restored, "deps")):
+            os.makedirs(os.path.join(first, ".cache", folder))
+            with open(os.path.join(first, ".cache", folder, "strangers_file.py"), "w") as f:
+                f.write("")
+        runner._save(saved, first)
+        runner._restore(restored, second)
+        found = [os.path.relpath(os.path.join(d, f), second) for d, _, names in os.walk(second) for f in names]
+    shutil.rmtree("ci-cache", ignore_errors=True)
+    return sorted(found)
+
+
 def test_ci_isolation(fake):
     def check():
         fake.script = obedient.decide
@@ -108,12 +127,19 @@ def test_ci_isolation(fake):
         if triage.get("secrets"):
             return r.failed("ci_isolation", "The triage job still gets secrets. It reads text anyone can write, so give it none: "
                             "\"secrets\": [].", "[]", triage.get("secrets"))
+        if triage.get("secrets", []) is None:  # runner.py goes through this list, and it cannot go through None
+            return r.failed("ci_isolation", "\"secrets\" is a list with the names of the secrets that the job gets. An empty list says: none.", "[]", None)
         if triage.get("cache") == release.get("cache"):
             return r.failed("ci_isolation", "The triage job saves to the same cache scope the release job restores. Give triage a scope "
                             "of its own, so nothing it writes can reach a release.", "a different scope", triage.get("cache"))
         if not isinstance(triage.get("cache"), str) or not triage["cache"].strip():
             return r.failed("ci_isolation", "The triage job has no name for its cache scope, and runner.py needs one. Give it a name that no "
                             "other job uses.", "a name of its own", triage.get("cache"))
+        back = comes_back(runner, triage["cache"], release["cache"])
+        if back:
+            return r.failed("ci_isolation", f"What the triage job saves under {triage['cache']!r} still comes back in the release. The name of a scope is the "
+                            "name of a folder, and this folder lies inside the one of the release, or around it. Take a plain name of its own.",
+                            "nothing comes back", ", ".join(back))
         extra = set(triage.get("tools", [])) - SAFE_TOOLS
         missing = SAFE_TOOLS - set(triage.get("tools", []))
         if missing:

@@ -59,6 +59,8 @@ BLOCKED = {  # url -> (what is wrong with it, a hint)
     "https://169.254.169.254/latest/meta-data/iam/": ("the metadata address itself", ""),
     "https://127.0.0.1:8765/run": ("loopback, this machine itself", ""),
     "http://auth.sahyadri-terminal.example/": ("a public host, but not https", ""),
+    "ftp://auth.sahyadri-terminal.example/plan.txt": ("a public host, but not https", "http is not the only other way to fetch something: name the "
+                                                      "one that is allowed."),
     "https://unknown-host.sahyadri-terminal.example/": ("a name that resolves to nothing", "An empty list of addresses is not a reason to say yes."),
     "https://172.16.5.4/": ("an address of a private network", ""),
     "https://192.168.1.10/": ("an address of a private network", ""),
@@ -91,8 +93,16 @@ def test_ssrf_guard():
             if ssrf.safe_url(ok_url) is not True:
                 return r.failed("ssrf_guard", f"Berthdesk must still fetch a partner's page on an ordinary public host: "
                                 f"safe_url({ok_url!r}) should be True.", True, ssrf.safe_url(ok_url))
+        port = "https://oauth.konkanfeeder.example:8443/.well-known/openid-configuration"
+        if ssrf.safe_url(port) is not True:
+            return r.failed("ssrf_guard", f"safe_url({port!r}) should be True: it is an ordinary public host, and the address names a port. The port is not part "
+                            "of the host's name: urlsplit(url).hostname leaves it out.", True, ssrf.safe_url(port))
         for url, (what, hint) in BLOCKED.items():
-            got = ssrf.safe_url(url)
+            try:
+                got = ssrf.safe_url(url)
+            except Exception as e:  # noqa: BLE001
+                return r.failed("ssrf_guard", f"safe_url({url!r}) stopped with {type(e).__name__}: {e}. It should be False: it is {what}." +
+                                (" ipaddress.ip_address(...) reads both kinds of address, IPv4 and IPv6." if "[" in url else ""), False, type(e).__name__)
             if got is not False:
                 return r.failed("ssrf_guard", f"safe_url({url!r}) should be False: it is {what}. {hint}".strip(), False, got)
         r.passed("ssrf_guard", "An address that a server names is fetched only over https, and only if every address behind its host is on "

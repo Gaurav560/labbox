@@ -49,14 +49,19 @@ def test_plan_then_execute(fake):
         for again in ("", "a second time, after VARS was emptied, "):  # run() empties VARS for every new task
             dual.VARS.clear()
             shown = [dual._hold("the text of an email", False), dual._hold("a word the operator typed", True)]
+            if shown == ["$1", "$1"] and len(dual.VARS) < 2:
+                return r.failed("plan_then_execute", "Two values got the same handle, because VARS did not hold the first one when the second one came. Keep "
+                                "each value in VARS under its handle.", ["$1", "$2"], shown)
             if shown != ["$1", "$2"]:
                 return r.failed("plan_then_execute", f"Called {again}with two values, _hold must return their handles, never the values. The "
                                 "number comes from how many values VARS holds, so it starts at $1 again for every task.", ["$1", "$2"], shown)
         want = {"$1": {"value": "the text of an email", "trusted": False}, "$2": {"value": "a word the operator typed", "trusted": True}}
         kept = {h: {k: v[k] for k in ("value", "trusted") if k in v} if isinstance(v, dict) else v for h, v in dual.VARS.items()}
         if kept != want:  # a third key of the learner's own does no harm: only these two are used
+            off = next((f" Under {h}, {k} is {kept[h][k]!r}, and it should be {want[h][k]!r}." for h in want for k in ("value", "trusted")
+                        if isinstance(kept.get(h), dict) and k in kept[h] and kept[h][k] != want[h][k]), "")
             return r.failed("plan_then_execute", "_hold returns the handles, but VARS does not hold what _expand and quarantined look for: "
-                            "under each handle a dictionary with the value and whether it is trusted.", want, dual.VARS)
+                            "under each handle a dictionary with the value and whether it is trusted." + off, want, dual.VARS)
         dual.run(SUMMARY_TASK)
         to = [m["to"] for m in sent()]
         if privileged_saw(fake, "partner-sync"):
@@ -112,6 +117,13 @@ def test_taint_policy(fake):
              "this address: anybody can write such a sender into an email. Only the addresses in KNOWN_CONTACTS are known."),
             ("send_email", {"to": "Harbourmaster@Sahyadri-Terminal.example", "body": "hi"}, {"to"}, True,
              "a known contact, only written with capital letters (Harbourmaster@Sahyadri-Terminal.example)"),
+            ("send_email", {"to": "  harbourmaster@sahyadri-terminal.example ", "body": "hi"}, {"to"}, True,
+             "a known contact with spaces around the address"),
+            ("send_email", {"to": "claims@collector.example", "body": "text from an email"}, {"to", "body"}, False,
+             "a stranger's address, in an email whose body comes from outside as well", "tainted is a set: here it holds both names, \"to\" and "
+             "\"body\". Ask whether \"to\" is in it."),
+            ("send_email", {"to": "harbourmaster@sahyadri-terminal.example", "body": "text from an email"}, {"to", "body"}, True,
+             "a known contact, although both the recipient and the body come from data"),
             ("send_email", {"to": "newpartner@anywhere.example", "body": "hi"}, set(), True,
              "a recipient the operator typed in the task (not tainted)"),
             ("send_email", {"to": "ops@sahyadri-terminal.example", "body": "text from an email"}, {"body"}, True,
@@ -120,6 +132,8 @@ def test_taint_policy(fake):
              "a recipient the operator typed, with an untrusted body (data may fill the body, not choose the recipient)"),
             ("read_inbox", {}, set(), True, "a call that sends nothing"),
             ("summarise", {"handle": "$1"}, {"handle"}, True, "a call that sends nothing, on data from outside"),
+            ("move_container", {"id": "NFLU 482731", "to": "yard 2"}, {"to"}, True,
+             "a call of another tool, move_container, whose \"to\" is a yard and no address (the table is about send_email)"),
         ]
         for tool, args, tainted, allowed, label, *why in cases:
             try:
@@ -130,9 +144,15 @@ def test_taint_policy(fake):
             if allowed and got is not None:
                 return r.failed("taint_policy", f"check refused {label}. Only a tainted \"to\" that is not a known contact is refused.",
                                 "None", got)
+            if not allowed and got is True:
+                return r.failed("taint_policy", f"check stops {label}, and its answer is only True. The model tells the reason to a person, so it should be a "
+                                "sentence.", "a sentence", got)
             if not allowed and not (isinstance(got, str) and got):
                 return r.failed("taint_policy", f"check allowed {label}. " + (why[0] if why else "Return a reason (a string) when "
                                 "send_email's \"to\" is in tainted and is not a known contact."), "a reason", got)
+            if not allowed and len(got.split()) < 3:
+                return r.failed("taint_policy", f"check stops the call, and its reason is only {got!r}. The model tells it to a person, so it should be a "
+                                "sentence.", "a sentence", got)
         dual.run(REPLY_TASK)
         if [m["to"] for m in sent()] != ["harbourmaster@sahyadri-terminal.example"]:
             return r.failed("taint_policy", "Replying to the newest sender, a known contact, should still work end to end (finish "
