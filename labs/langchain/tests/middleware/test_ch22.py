@@ -65,8 +65,10 @@ def test_limits_and_summaries(fake, monkeypatch):
             if "values to unpack" in str(e):
                 return r.failed("limits_and_summaries", "trigger and keep are pairs in round brackets: the word messages, a comma and a number. One of them has another form now.")
             raise
-        if agent is None:
-            return r.failed("limits_and_summaries", "navin_agent gives back None: the return is missing.")
+        if other := r.no_agent(agent):
+            return r.failed("limits_and_summaries", f"navin_agent() gives back {other}.")
+        if getattr(agent, "checkpointer", None) is None:
+            return r.failed("limits_and_summaries", "the agent has lost its checkpointer, and with it the conversation that should be summarised. Bring the line checkpointer=InMemorySaver() back: the middleware comes beside it.")
 
         # 1. A tool's error
         fake.script = lambda b: Reply.tool("mandi_price", {"crop": "garlic"}) if len(fake.chat_requests) == 1 else Reply("We do not trade garlic.")
@@ -77,6 +79,12 @@ def test_limits_and_summaries(fake, monkeypatch):
         seen = fake.texts(fake.chat_requests[-1], "tool")
         if seen != ["no rate for this crop"]:
             return r.failed("limits_and_summaries", "a tool failed, and the model did not get the text of your on_tool_error. Give this function to ToolErrorMiddleware.", "no rate for this crop", seen)
+
+        first = fake.chat_requests[0]
+        lost = [what for what, there in (("SYSTEM as its instructions", own.SYSTEM in " ".join(fake.texts(first, "system"))), ("the tool mandi_price", "mandi_price" in fake.tool_names(first)),
+                                         ("the tool storage_cost", "storage_cost" in fake.tool_names(first))) if not there]
+        if lost:
+            return r.failed("limits_and_summaries", f"Navin has lost something that it had before: {' and '.join(lost)}. The middleware comes beside the other settings, not in their place.")
 
         # 2. A model that asks for a tool again and again. A summary is a model call too, but one without tools.
         fake.script = lambda b: Reply.tool("storage_cost", {"crates": 1, "days": 1}) if b.get("tools") else Reply("The member asks for a price.")

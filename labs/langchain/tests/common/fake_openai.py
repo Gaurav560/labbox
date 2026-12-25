@@ -47,6 +47,16 @@ def stand_in(body: dict) -> Reply:
     return Reply("Hello from the fake model.")
 
 
+def filled(body: dict, values: dict) -> Reply | None:
+    """The model fills in the form that the request asks for: as JSON, or as the call of a tool with these fields. None if no form was asked for."""
+    if (body.get("response_format") or {}).get("type") == "json_schema":
+        return Reply(json.dumps(values))
+    for t in body.get("tools") or []:
+        if set(values) <= set(t["function"]["parameters"].get("properties", {})):
+            return Reply.tool(t["function"]["name"], values)
+    return None
+
+
 CURRENT = None  # the server of this run, for r.py
 
 
@@ -89,7 +99,7 @@ class FakeOpenAI:
                 messages = body.get("messages")
                 if not isinstance(messages, list) or not all(isinstance(m, dict) for m in messages):
                     return self.send(400, {"error": {"message": "messages must be a list of objects, each with a role and a content"}})
-                problem = refusal(messages)
+                problem = refusal(messages) or no_json(body)
                 if problem:
                     return self.send(400, {"error": {"message": problem, "type": "invalid_request_error", "param": None, "code": None}})
                 reply = fake.script(body)
@@ -225,6 +235,13 @@ def refusal(messages: list[dict]) -> str | None:
         calls = [c["id"] for c in m.get("tool_calls") or []]
         open_calls = list(calls)
     return missing + ", ".join(open_calls) if open_calls else None
+
+
+def no_json(body: dict) -> str | None:
+    """OpenAI's JSON mode sends no form, and it refuses a conversation that does not speak of JSON."""
+    if (body.get("response_format") or {}).get("type") == "json_object" and "json" not in json.dumps(body["messages"]).lower():
+        return "'messages' must contain the word 'json' in some form, to use 'response_format' of type 'json_object'."
+    return None
 
 
 def _usage(reply: Reply) -> dict:

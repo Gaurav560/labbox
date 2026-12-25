@@ -17,7 +17,8 @@ def documents(task, got, name):
         r.failed(task, f"{name} should give back a list of Documents.", "a list", what)
     elif any(not isinstance(d, Document) for d in got):
         wrong = next(d for d in got if not isinstance(d, Document))
-        more = " split_text makes plain texts, which have lost their metadata. split_documents keeps it." if name == "split" and isinstance(wrong, str) else ""
+        more = (" split_text makes plain texts, which have lost their metadata. split_documents keeps it." if name == "split" and isinstance(wrong, str) else
+                " Here each file has a list of its own. One list with all the pieces is wanted." if name == "split" and isinstance(wrong, list) else "")
         r.failed(task, f"every item of the list should be a Document.{more}", "Document", type(wrong).__name__)
     else:
         return True
@@ -29,7 +30,7 @@ def test_load_rules():
         from loader import load_rules
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t)
-            for name in ["m.txt", "b.txt", "z.txt", "a.txt", "k.txt", "readme.md", "c.txt"]:
+            for name in ["m.txt", "b.txt", "z.txt", "a.txt", "k.txt", "readme.md", "c.txt", "notes.txt.bak"]:
                 (folder / name).write_text(TEXT.format(name))
             got = load_rules(folder)
             if not documents("load_rules", got, "load_rules"):
@@ -48,6 +49,10 @@ def test_load_rules():
                 return r.failed("load_rules", "source should be the whole name of the file, with the .txt at its end. The table with the four tools in the lesson has the right one.", "a.txt", str(sources[0]))
             if "readme.md" in sources:
                 return r.failed("load_rules", "only the .txt files belong to the rule book. This folder also has a readme.md, and it was loaded.", want, sources)
+            if "notes.txt.bak" in sources:
+                return r.failed("load_rules", "only names that end with .txt belong to the rule book. notes.txt.bak ends with .bak, and it was loaded.", want, sources)
+            if len(sources) == 1 and TEXT.format("b.txt") in got[0].page_content:
+                return r.failed("load_rules", "one Document holds the whole rule book. Make one for each file, or no answer can say which file it comes from.", want, sources)
             if len(sources) == 1:
                 return r.failed("load_rules", "this folder has six .txt files, and only one came back. A return inside the loop ends it at the first file.", want, sources)
             if sorted(map(str, sources)) == want and sources != want:
@@ -72,9 +77,17 @@ def test_split_rules():
         from langchain_text_splitters import RecursiveCharacterTextSplitter
         from loader import split
         docs = [Document(p.read_text(), metadata={"source": p.name}) for p in sorted(Path("rules").glob("*.txt"))]
-        got = split(docs)
+        try:
+            got = split(docs)
+        except AttributeError as e:
+            if "'tuple' object has no attribute 'page_content'" not in str(e):
+                raise
+            return r.failed("split_rules", "split_documents wants a list of Documents, and it got a single one. Give it the whole list, docs.")
         if not documents("split_rules", got, "split"):
             return
+        files = sorted({d.metadata.get("source") for d in got if d.metadata.get("source")})
+        if files and len(files) < len(docs) and len(got) != len(docs):
+            return r.failed("split_rules", f"only pieces of {', '.join(files)} came back. All five files belong into the list, each with its own name.", RULES, files)
         if len(got) <= len(docs):
             return r.failed("split_rules", "split gives back the documents uncut. Five files should become more than five pieces.", "more than 5 pieces", len(got))
         for size, overlap in [(300, 30), (60, 0), (60, 25)]:
@@ -92,5 +105,9 @@ def test_split_rules():
                 return r.failed("split_rules", "the pieces have lost the name of their file. split_documents keeps the metadata of each Document.", want[0].metadata, got[0].metadata)
             if any("start_index" not in c.metadata for c in got):
                 return r.failed("split_rules", "the pieces do not know where in the file they start. The splitter has a setting for that, add_start_index.", want[0].metadata, got[0].metadata)
+            for c, w in zip(got, want):
+                if (c.metadata["source"], c.metadata["start_index"]) != (w.metadata["source"], w.metadata["start_index"]):
+                    return r.failed("split_rules", f"the piece {c.page_content[:40]!r}... says that it comes from another place than it does. start_index counts the characters in front of it in its own file. "
+                                    "The splitter's setting add_start_index does that for you.", w.metadata, c.metadata)
         r.passed("split_rules", f"{len(split(docs))} pieces of at most 300 characters, and each knows its file and where it starts.")
     r.task("split_rules", check)

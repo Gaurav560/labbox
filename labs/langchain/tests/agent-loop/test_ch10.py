@@ -33,7 +33,9 @@ def test_run_tool_call():
             if m.content == "":
                 return r.failed("run_tool_call", f"the ToolMessage for {shown} is empty. Run the tool and put its result into the content.", want, "an empty text")
             if m.content != want:
-                return r.failed("run_tool_call", f"the call was {shown}. Run the tool that the call names, with the call's args, and put its result into the content.", want, m.content)
+                why = (" This error does not come from the tool: a line of yours inside try stopped, and except caught that too." if str(m.content).startswith("Error") else
+                       " The result alone, please, with nothing around it." if want in str(m.content) else "")
+                return r.failed("run_tool_call", f"the call was {shown}. Run the tool that the call names, with the call's args, and put its result into the content.{why}", want, m.content)
             if m.tool_call_id != call["id"]:
                 return r.failed("run_tool_call", "keep the call's id in tool_call_id: it tells the model which request this result answers.", call["id"], m.tool_call_id)
         for call, want in ((ask_for("mandi_price", {"crop": "garlic"}, "call_8"), "The co-op has no rate for garlic: it trades onion, tomato and grapes."),
@@ -45,6 +47,8 @@ def test_run_tool_call():
                 return r.failed("run_tool_call", f"a tool failed with {type(e).__name__}, and the whole program stopped.{more}", f'ToolMessage "Error: {want}"', f"{type(e).__name__}: {e}")
             got = getattr(bad, "content", None)
             if not isinstance(got, str) or want not in got:
+                if r.without_f(got):
+                    return r.failed("run_tool_call", r.NO_F, f"Error: {want}", got)
                 return r.failed("run_tool_call", "when a tool fails, the model must be able to read why: put the exception's own text behind Error and a colon.", f"Error: {want}", got)
             if not got.startswith("Error:"):
                 return r.failed("run_tool_call", "start the content with Error and a colon, so that the model can tell an error from a result.", f"Error: {want}", got)
@@ -64,6 +68,7 @@ def test_agent_loop(fake):
 
         def run_one(call, tools_by_name):  # this task does not wait for the other one: the check brings its own run_tool_call
             return ToolMessage(content=str(tools_by_name[call["name"]].invoke(call["args"])), tool_call_id=call["id"])
+        run_one.__qualname__ = run_one.__name__ = "run_tool_call"  # an error message names it
         loop.run_tool_call = run_one
 
         final = "Onion is Rs 1,850 a quintal; storing 60 crates for 10 days costs Rs 1,200."
@@ -73,7 +78,9 @@ def test_agent_loop(fake):
         try:
             answer = loop.agent_loop(model, messages, [mandi_price, storage_cost], max_steps=2)
         except RuntimeError as e:
-            return r.failed("agent_loop", "the model answered in its second reply, and max_steps was 2, but the loop gave up. A reply without tool calls is the answer, also in the last step. (Its tool_calls is then an empty list, not None.)", final[:40] + "...", f"RuntimeError: {e}")
+            why = ("The model was called only once: range(max_steps) gives exactly max_steps rounds." if len(fake.chat_requests) < 2 else
+                   "A reply without tool calls is the answer, also in the last step: return it. (break only leaves the loop, and the raise behind it follows. And tool_calls is then an empty list, not None.)")
+            return r.failed("agent_loop", f"the model answers in its second reply, and max_steps was 2, but the loop gave up. {why}", final[:40] + "...", f"RuntimeError: {e}")
         if fake.chat_requests and not fake.tool_names(fake.chat_requests[0]):
             return r.failed("agent_loop", "the model was asked without its tools, so it cannot know that they exist. Call model_with_tools, not model.", "mandi_price, storage_cost", "no tools")
         if len(fake.chat_requests) < 2:
@@ -117,6 +124,8 @@ def test_agent_loop(fake):
                 return r.failed("agent_loop", "call the model at most max_steps times.", 3, len(fake.chat_requests))
             return r.passed("agent_loop", "That loop is an agent: the model decides, your code acts, and max_steps keeps the bill bounded.")
         except Exception as e:  # noqa: BLE001
+            if len(fake.chat_requests) == 3 and "max_steps" in str(e):
+                return r.failed("agent_loop", f"the loop stops at the right moment, but with a {type(e).__name__}. Whoever calls it waits for a RuntimeError.", "RuntimeError", type(e).__name__)
             if len(fake.chat_requests) <= 3:
                 raise
             return r.failed("agent_loop", "a model that keeps asking for tools must not go on for ever. Stop after max_steps model calls.", "3 model calls", f"{len(fake.chat_requests)} and still going")

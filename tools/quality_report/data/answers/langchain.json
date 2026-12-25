@@ -1,0 +1,203 @@
+{
+ "lab": "langchain",
+ "tasks": [
+  {
+   "chapter": "ai-basics",
+   "task": "rule_reply",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: whole words only ('Prices' and 'Opening hours' found nothing) and capitals listed by hand. 'office' or 'open' in text (always true) and lower without brackets now have their own sentence."
+  },
+  {
+   "chapter": "ai-basics",
+   "task": "learn_threshold",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted before: a best score that starts at 0 with None (a week without rain gives None). '8' as a text read: should be 8, returned 8; an error inside accuracy pointed at the given line, now also at the learner's."
+  },
+  {
+   "chapter": "tokens",
+   "task": "count_tokens",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing judged wrongly. A text in place of a number, ENCODING(text) and text.encode(ENCODING) got messages that did not name the slip."
+  },
+  {
+   "chapter": "tokens",
+   "task": "fit_window",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "Nothing judged wrongly. list(...) was advised for a text (it gives letters), 'return is missing' for kept.reverse() and for a loop without a return behind it, 'ask before you take it' for a total that never grows, a list outside the function and a count_tokens that is not finished."
+  },
+  {
+   "chapter": "parameters",
+   "task": "steady_model",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: reasoning_effort beside temperature 0, which the real model refuses. An answer, a dictionary or a function given back, and a misspelt setting ended in 'the check could not go on'."
+  },
+  {
+   "chapter": "parameters",
+   "task": "stream_tokens",
+   "right_tried": 8,
+   "right_refused_before_repair": 4,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused before: model | StrOutputParser(), ChatPromptTemplate | model, astream, stream(input=...): the check's slow model was no LangChain model. Accepted before: the question in front of SYSTEM, and a second paid call."
+  },
+  {
+   "chapter": "create-agent",
+   "task": "first_agent",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Refused before: SYSTEM and one sentence more. A tool too many was answered with 'needs both tools'; the result of a run or a model in place of the agent ended in 'the check could not go on'."
+  },
+  {
+   "chapter": "create-agent",
+   "task": "tools_used",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: calls counted only in messages without text. Each name once, only the first call, a return too early, a tuple and one text had one and the same message."
+  },
+  {
+   "chapter": "images",
+   "task": "image_message",
+   "right_tried": 7,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "Refused before: OpenAI's own image_url form and a data URL under url, which both reach the model. The check now looks at what arrives at the model. Eight slips had a message that named something else."
+  },
+  {
+   "chapter": "images",
+   "task": "leaf_report",
+   "right_tried": 7,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused before: method='function_calling', and an agent with response_format ('the model was asked 80 times')."
+  },
+  {
+   "chapter": "streaming",
+   "task": "stream_steps",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted before: a second, paid run. KeyError 'messages' and 'model' got a sentence about version='v2' that had nothing to do with them."
+  },
+  {
+   "chapter": "streaming",
+   "task": "stream_answer_text",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: a second, paid run, and a filter that leaves out numbers in place of looking at the step."
+  },
+  {
+   "chapter": "vector-stores",
+   "task": "store_chunks",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted before: a part of the metadata lost, and one store for the whole file, to which a second call adds."
+  },
+  {
+   "chapter": "vector-stores",
+   "task": "search_threshold",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: k * 10 pairs and the file chosen afterwards (works only in a small store), and a name found inside a longer name."
+  },
+  {
+   "chapter": "guardrails",
+   "task": "aadhaar_detector",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Nothing judged wrongly. 'start is not right' now says why (the same number twice, methods without brackets, end)."
+  },
+  {
+   "chapter": "guardrails",
+   "task": "length_guard",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing judged wrongly. A missing decorator, an exception in place of a dictionary and jump_to inside the message list now have their own sentence."
+  },
+  {
+   "chapter": "capstone",
+   "task": "remember_fact",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "Accepted before: a random number from 1 to 100 as the key. A fact under another namespace was 'nothing'; the check now says where it stands. A value with another name pointed at the given function."
+  },
+  {
+   "chapter": "capstone",
+   "task": "chat_endpoint",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Nothing judged wrongly. A second run of the agent, a new agent for every request and a booking approved by the member's own message were explained as something else."
+  }
+ ]
+}

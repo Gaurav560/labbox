@@ -47,8 +47,13 @@ def test_mcp_server():
             if wrong:
                 return r.failed("mcp_server", f"{wrong[0]} is a LangChain tool now, and the server knows nothing about it. It offers only what its own decorator marks, and that belongs to the mcp object.")
             if not tools:
-                return r.failed("mcp_server", "the server starts, but it offers no tools.", "mandi_price and storage_cost", "nothing")
-            return r.failed("mcp_server", f"the server does not offer {' and '.join(missing)} yet.", "mandi_price and storage_cost", " and ".join(tools))
+                source = inspect.getsource(coop_server)
+                why = (" What stands under the last if runs only when the file itself is started. fastmcp list, and Check, import it. Put the decorators above the functions." if "mcp.tool(" in source.partition("if __name__")[2] else
+                       " The decorator has to belong to mcp, the object that is started in the last line of the file." if ".tool" in source and "mcp.tool" not in source else "")
+                return r.failed("mcp_server", "the server starts, but it offers no tools." + why, "mandi_price and storage_cost", "nothing")
+            other = [n for n in tools if n not in ("mandi_price", "storage_cost")]
+            why = f" It offers {', '.join(other)}, a name that no client asks for: without a name of its own, a tool is called like its function." if other else ""
+            return r.failed("mcp_server", f"the server does not offer {' and '.join(missing)} yet.{why}", "mandi_price and storage_cost", " and ".join(tools))
         for name in ("mandi_price", "storage_cost"):
             if not tools[name].description:
                 return r.failed("mcp_server", f"{name} has no description any more. The text in triple quotes under its def line tells every client what the tool does. Bring it back.")
@@ -96,6 +101,8 @@ def test_mcp_agent(fake, tmp_path, monkeypatch):
             return r.failed("mcp_agent", "the agent does not have the system prompt in SYSTEM.")
         if question not in fake.texts(first, "user"):
             return r.failed("mcp_agent", "the model did not get the member's question.", question, fake.texts(first, "user") or "nothing")
+        if len(fake.chat_requests) > 2:
+            return r.failed("mcp_agent", "the agent ran twice for one question, and both runs are paid for. Keep the result of the one run in a variable.", 1, 2)
         results = [m["content"] for m in fake.chat_requests[-1]["messages"] if m["role"] == "tool"]
         if "105" not in json.dumps(results):
             return r.failed("mcp_agent", "the model asked for cart_fee, and the result of the server did not come back to it.", "105", results or "nothing")

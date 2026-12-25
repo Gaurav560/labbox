@@ -307,7 +307,7 @@ chapters:
     - Work in honest.py. The step before shows the three parts of the prompt, and how to join texts, write a quote mark
       inside a text and end a line.
     - Join SYSTEM, then a text that starts with a space and holds the two sentences of the instruction, an empty line and
-      Facts with its colon, then FACTS without quote marks around it.
+      Facts with its colon on a line of its own, then FACTS without quote marks around it.
     examples:
     - call: ask("What is today's garlic rate?")
       gives: I don't know today's garlic rate. Please call the co-op office.

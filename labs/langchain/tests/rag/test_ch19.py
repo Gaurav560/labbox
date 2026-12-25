@@ -26,6 +26,8 @@ def test_rules_tool(fake):
         if r.without_f(got):
             return r.failed("rules_tool", r.NO_F, f"[{pieces[0][0]}] {pieces[0][1][:40]}...", got[:80])
         missing = [text for _, text in pieces if text not in got]
+        if missing and got.count("\n\n[") + 1 >= len(pieces):
+            return r.failed("rules_tool", f"the question was {query!r}, and your text holds the pieces for another one. Hand query on to search, as it comes.", repr(missing[0][:80]), got[:200])
         if missing:
             what = ("only one of them is in your text. (A return inside a loop ends it after the first piece.)" if len(missing) == len(pieces) - 1 else
                     "your text does not hold all of them as they are.")
@@ -36,7 +38,16 @@ def test_rules_tool(fake):
                 return r.failed("rules_tool", "in front of every piece stands the name of its file, in square brackets, then a space.", f"[{source}] {text[:40]}...", f"{before}{text[:40]}...")
         if "\n\n[" not in got:
             return r.failed("rules_tool", "put an empty line between two pieces, so that the model sees where one ends.", "...\\n\\n[storage.txt] ...", repr(got[:200]))
-        nothing = rag.search_rules.invoke({"query": "the capital of France"})
+        fake.embedding_requests.clear()
+        try:
+            nothing = rag.search_rules.invoke({"query": "the capital of France"})
+        except Exception as e:  # noqa: BLE001
+            if "No rule" not in str(e):
+                raise
+            return r.failed("rules_tool", "an error for an empty search stops the whole run, and the member gets no answer. Give the sentence back, as the tool's answer.", NOTHING, f"{type(e).__name__}: {e}")
+        if len(fake.embedding_requests) > 1:
+            return r.failed("rules_tool", "the second question embedded the whole rule book once more. That takes time and costs money for every question. rule_store() builds the store once and hands it out again.",
+                            "1 text to embed, the question", f"{sum(len(b['input']) if isinstance(b['input'], list) else 1 for b in fake.embedding_requests)} texts")
         if nothing != NOTHING:
             if nothing and str(nothing).strip():
                 why = "a question about the capital of France still brings rules. Use chapter 18's search: it leaves out what scores too low." if "[" in str(nothing) else "the sentence for an empty search is another one."
@@ -53,14 +64,16 @@ def test_rag_agent(fake):
         fake.reset()
         rag.rule_store.cache_clear()
         agent = rag.rag_agent()
-        if agent is None:
-            return r.failed("rag_agent", "rag_agent() gives back None. Build the agent with create_agent, and do not forget return.")
+        if other := r.no_agent(agent):
+            return r.failed("rag_agent", f"rag_agent() gives back {other}.")
         fake.script = lambda b: Reply("Hello.")  # no tool call: this task does not wait for the other one
         agent.invoke({"messages": [{"role": "user", "content": "Can I store 80 crates of onions?"}]})
         first = fake.chat_requests[0]
         names = sorted(fake.tool_names(first))
         if "search_rules" not in names:
             return r.failed("rag_agent", "Navin cannot look into the rule book: search_rules is not among its tools.", "['mandi_price', 'search_rules', 'storage_cost']", names)
+        if extra := [n for n in names if n not in ("mandi_price", "search_rules", "storage_cost")]:
+            return r.failed("rag_agent", f"Navin has a tool that does not belong to it: {', '.join(extra)}. It needs search_rules and the two tools of the co-op.", "['mandi_price', 'search_rules', 'storage_cost']", names)
         if names != ["mandi_price", "search_rules", "storage_cost"]:
             return r.failed("rag_agent", "Navin still needs both tools of the co-op beside the new one, for rates and charges.", "['mandi_price', 'search_rules', 'storage_cost']", names)
         if first.get("model") != "ai-chat":

@@ -4,7 +4,7 @@ import r
 def test_hit_rate():
     def check():
         from quality import hit_rate
-        answers = {"a": ["x.txt", "y.txt"], "b": ["x.txt", "y.txt"], "c": ["x.txt", "y.txt"], "d": ["y.txt", "x.txt"], "e": []}
+        answers = {"a": ["x.txt", "y.txt"], "b": ["x.txt", "y.txt"], "c": ["x.txt", "y.txt"], "d": ["y.txt", "x.txt"], "e": [], "f": ["x.txt", "x.txt", "y.txt"]}
         golden = [("a", "x.txt"), ("b", "y.txt"), ("c", "z.txt"), ("d", "x.txt")]
         asked = []
 
@@ -34,13 +34,19 @@ def test_hit_rate():
                     (0.25, 0.25): "The second number did not grow. With k=2 the first two files count, so take a slice up to k.",
                     (0.25, 0.5): "This looks only at the file in place k. All of the first k files count, so take a slice up to k.",
                     (0.75, 0.75): "The first number is too high. With k=1 only the first file counts, so take a slice up to k.",
-                    (0.0, 0.0): "No hit was counted, although the file x.txt stands first for question a.",
+                    (0.0, 0.0): "No hit was counted, although the file x.txt stands first for question a. (Or the share was cut to a whole number: // does that, / does not.)",
+                    (0.0, 0.25): "The slice is one file too short. [:k] holds exactly the first k.",
+                    (1.0, 1.5): "You divide by k. A share of the questions is wanted, so divide by how many questions there are.",
+                    (0.2, 0.8): "The share is rounded. Leave it as it comes: main.py rounds when it prints.",
                     (0.5, 0.5): "This looks at the second file. Python counts from 0, and a slice up to k holds the first k files."}
             why = hint.get(tuple(got), "A hit is a question whose expected file is among the first k. Count the hits, and divide by the number of questions.")
             return r.failed("hit_rate", f"four questions; with k=1 one of them is a hit, with k=2 three are. {why}", "k=1: 0.25, k=2: 0.75", f"k=1: {got[0]}, k=2: {got[1]}")
         got = hit_rate(sources_for, [("a", "x.txt"), ("e", "x.txt")], 2)
         if got != 0.5:
             return r.failed("hit_rate", "two questions, and for the second one the search finds nothing at all. That is no hit, so the share is a half.", 0.5, got)
+        got = hit_rate(sources_for, [("f", "x.txt"), ("e", "x.txt")], 3)
+        if got != 0.5:
+            return r.failed("hit_rate", "for the first question the search finds two pieces of the right file. That is one question with a hit, not two hits. Ask whether the file is among them, and do not count how often.", 0.5, got)
         r.passed("hit_rate", "One number for the quality of a search: change something, measure again, and see whether it went up.")
     r.task("hit_rate", check)
 
@@ -81,6 +87,8 @@ def test_titled_chunks():
                        "in front of the text belong the title of its own file, a colon and a space.")
                 return r.failed("titled_chunks", why, repr(right), repr(mine))
         if [c.metadata for c in got] != [c.metadata for c in chunks]:
-            return r.failed("titled_chunks", "the new chunks have lost some of their metadata, and with it their file.", chunks[1].metadata, got[1].metadata)
+            more = set(got[1].metadata) - set(chunks[1].metadata)
+            return r.failed("titled_chunks", f"the metadata has something new in it: {', '.join(sorted(more))}. It should stay the same as before; the title belongs into the text." if more else
+                            "the new chunks have lost some of their metadata, and with it their file or their place in it.", chunks[1].metadata, got[1].metadata)
         r.passed("titled_chunks", "A piece cut from the middle of a file now says what it is about, and is found for more questions.")
     r.task("titled_chunks", check)

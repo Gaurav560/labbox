@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import r
 from fake_openai import Reply
 
@@ -5,7 +7,7 @@ from fake_openai import Reply
 def test_remember_fact(fake):
     def check():
         from langgraph.store.memory import InMemoryStore
-        from navin import Member, navin_agent
+        from navin import Member, navin_agent, remember
         store = InMemoryStore()
         agent = navin_agent(store=store)
         ravi, asha = Member("M-104", "Ravi Patil"), Member("M-221", "Asha Shinde")
@@ -20,12 +22,25 @@ def test_remember_fact(fake):
         def facts(member_id):
             return [i.value for i in store.search((member_id, "facts"), limit=1000)]
 
-        answer = save(ravi, "a", "grows onions on 3 acres")
+        try:
+            answer = save(ravi, "a", "grows onions on 3 acres")
+        except KeyError as e:
+            if str(e) != "'fact'" or not facts("M-104"):
+                raise
+            return r.failed("remember_fact", "the value has another name than the one that member_prompt reads: it looks for fact, and stopped with KeyError: 'fact'.", [{"fact": "grows onions on 3 acres"}], facts("M-104"))
         if facts("M-104") != [{"fact": "grows onions on 3 acres"}]:
-            return r.failed("remember_fact", "one fact was saved for M-104, and this is what the store holds under (\"M-104\", \"facts\").",
-                            [{"fact": "grows onions on 3 acres"}], facts("M-104") or f"nothing (the tool answered: {answer})")
+            places = [place for place, items in getattr(store, "_data", {}).items() if items]  # where the fact went instead
+            why = "one fact was saved for M-104, and this is what the store holds under (\"M-104\", \"facts\")."
+            if places and isinstance(places[0], str):
+                why += f" Your fact stands under the plain text {places[0]!r}. A namespace is a tuple, and this one has two names."
+            elif places and not facts("M-104"):
+                why += f" Your fact stands under {places[0]}. member_prompt says where it looks."
+            elif not places and str(answer).startswith("Saved"):
+                why += " The tool said \"Saved.\", but nothing came into the store that the agent was given. That is runtime.store."
+            return r.failed("remember_fact", why, [{"fact": "grows onions on 3 acres"}], facts("M-104") or f"nothing (the tool answered: {answer})")
         if str(answer).strip().rstrip(".").lower() != "saved":
-            return r.failed("remember_fact", "the fact is in the store, but the tool must also answer \"Saved.\", so the model knows it worked.", "Saved.", answer)
+            none = " It answers nothing now: the return is missing." if answer == "null" else ""
+            return r.failed("remember_fact", "the fact is in the store, but the tool must also answer \"Saved.\", so the model knows it worked." + none, "Saved.", answer)
         save(ravi, "a", "lives in Lasalgaon")
         if len(facts("M-104")) != 2:
             return r.failed("remember_fact", "two facts were saved for M-104 and only one is left: the second took the place of the first, because "
@@ -41,6 +56,18 @@ def test_remember_fact(fake):
         if len(facts("M-104")) != 12:
             return r.failed("remember_fact", "M-104 told Navin 12 facts, and one was lost. store.search gives back at most 10 items, so counting them "
                             "gives the same key again and again. Use a key that cannot repeat, such as str(uuid.uuid4()).", 12, len(facts("M-104")))
+        run = getattr(remember, "func", None)
+        if run:  # a hundred facts, saved by the tool's own function: a key from a small range of numbers comes up twice
+            many = InMemoryStore()
+            runtime = SimpleNamespace(store=many, context=ravi, state={"messages": []}, config={}, tool_call_id="1", stream_writer=lambda _: None)
+            try:
+                for n in range(100):
+                    run(fact=f"fact number {n}", runtime=runtime)
+                left = len(many.search(("M-104", "facts"), limit=1000))
+            except Exception:  # noqa: BLE001  it needs more than this stand-in for a runtime has: the runs above were real ones, and they went well
+                left = 100
+            if left != 100:
+                return r.failed("remember_fact", f"M-104 told Navin 100 facts, and {left} are left: some keys came up twice. A short random number repeats sooner than one thinks. str(uuid.uuid4()) does not.", 100, left)
         fake.reset()
         fake.script = lambda b: Reply("Hello Asha.")
         agent.invoke({"messages": [{"role": "user", "content": "Hello"}]}, {"configurable": {"thread_id": "new-thread"}}, context=asha)
@@ -56,6 +83,7 @@ def test_chat_endpoint(fake):
         from fastapi.exceptions import ResponseValidationError
         from fastapi.testclient import TestClient
         import app as web
+        from booking import BOOKINGS
         client = TestClient(web.app)
 
         def chat(member_id, message, answer="Fine."):
@@ -86,6 +114,8 @@ def test_chat_endpoint(fake):
             return r.failed("chat_endpoint", "a plain question should come back as an answer: run the agent with the member's message and give back what reply() makes of the result.", want, got)
         if "Hello, I grow onions" not in heard():
             return r.failed("chat_endpoint", "the member's message did not reach the model.", "Hello, I grow onions", heard())
+        if len(fake.chat_requests) > 1:
+            return r.failed("chat_endpoint", "the agent ran twice for one message. The co-op pays for both runs, and the message stands in the thread twice. Run it once, and keep the result in a variable.", 1, len(fake.chat_requests))
         if "Ravi Patil (M-104)" not in system():
             return r.failed("chat_endpoint", "the agent does not know who is asking: pass context= with a Member that has this member's id and name.",
                             "You are talking to Ravi Patil (M-104).", system()[-60:])
@@ -98,7 +128,8 @@ def test_chat_endpoint(fake):
                             "Hello, I grow grapes", heard())
         chat("M-104", "What do I grow?")
         if "Hello, I grow onions" not in heard():
-            return r.failed("chat_endpoint", "Ravi's second message started a new conversation. Use the same thread for every message of one member: their member id.",
+            return r.failed("chat_endpoint", "Ravi's second message started a new conversation. Use the same thread for every message of one member: their member id. "
+                            "(And the same agent, the one at the top of the file: a new agent has an empty memory.)",
                             "Hello, I grow onions What do I grow?", heard())
         try:
             code, got = chat("M-777", "Hello")
@@ -121,6 +152,9 @@ def test_chat_endpoint(fake):
                 return r.failed("chat_endpoint", f"M-221 wrote again while the booking was waiting, and your code stopped with {type(e).__name__}. reply() reads the result of a "
                                 "run: a dictionary, with the pauses under the name __interrupt__.", booking, e)
             code, got = 500, str(e)[:160]  # the agent ran, and the model refused the conversation
+        if BOOKINGS:
+            return r.failed("chat_endpoint", "M-221 only wrote again, and the booking was made, though the manager has not decided anything. A Command with a decision belongs into decide, "
+                            "for the manager. Here the waiting booking is only given back once more.", booking, got)
         if fake.chat_requests:
             return r.failed("chat_endpoint", "M-221 wrote again while the booking was still waiting, and the agent ran. The booking's tool call has no result yet, so "
                             "the model refuses this conversation, now and for every later message. Look first whether something waits in this thread.", booking, got)

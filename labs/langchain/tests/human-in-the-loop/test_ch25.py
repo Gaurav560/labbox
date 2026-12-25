@@ -38,14 +38,21 @@ def test_approval_middleware(fake, monkeypatch):
             if "no attribute 'get'" in str(e):
                 return r.failed("approval_middleware", "the settings for book_storage have the wrong form. They are a dictionary too, with the name allowed_decisions in front of the list.")
             raise
-        if agent is None:
-            return r.failed("approval_middleware", "booking_agent gives back None: the return is missing.")
+        if other := r.no_agent(agent):
+            return r.failed("approval_middleware", f"booking_agent() gives back {other}.")
+        if getattr(agent, "checkpointer", None) is None:
+            return r.failed("approval_middleware", "the agent has lost its checkpointer. A run that waits is kept there, and without it nobody could go on with the booking. Bring the line checkpointer=InMemorySaver() back.")
         gates = [m for m in given.get("middleware") or [] if isinstance(m, HumanInTheLoopMiddleware)]
         names = [name for m in gates for name in m.interrupt_on]
         for args in (ONIONS, TOMATOES):
             booking.BOOKINGS.clear()
             model_asks_for(fake, "book_storage", args)
             result = agent.invoke(ask("Please book cold storage."), thread(args["crop"]))
+            first = fake.chat_requests[0]
+            lost = [f"the tool {n}" for n in ("mandi_price", "storage_cost", "book_storage") if n not in fake.tool_names(first)] + (
+                [] if own.SYSTEM in " ".join(fake.texts(first, "system")) else ["SYSTEM as its instructions"])
+            if lost:
+                return r.failed("approval_middleware", f"Navin has lost something that it had before: {' and '.join(lost)}. The middleware comes beside the other settings, not in their place.")
             if not result.get("__interrupt__"):
                 what = f"the model asked for {args['crates']} crates, the booking was made, and nobody asked the manager."
                 if not gates:
@@ -68,6 +75,9 @@ def test_approval_middleware(fake, monkeypatch):
         model_asks_for(fake, "mandi_price", {"crop": "onion"})
         if agent.invoke(ask("What is the onion rate?"), thread("rate")).get("__interrupt__"):
             return r.failed("approval_middleware", "a question about the onion rate waits for the manager too. Only book_storage should wait.")
+        model_asks_for(fake, "storage_cost", {"crates": 80, "days": 10})
+        if agent.invoke(ask("What would 80 crates cost for 10 days?"), thread("cost")).get("__interrupt__"):
+            return r.failed("approval_middleware", "a question about the price of cold storage waits for the manager too. Only book_storage should wait: it is the one tool that changes something.")
         r.passed("approval_middleware", "Every booking stops before it is made, and waits for the manager. A question about a rate goes on as before.")
     r.task("approval_middleware", check)
 
@@ -107,7 +117,7 @@ def test_resume_decision(fake):
             waits = bool(agent.get_state(thread(member)).interrupts)
             if waits:
                 if len(fake.chat_requests) > 1:
-                    why = "The decision went to another thread. The config must name the thread_id that your function gets."
+                    why = "The decision went to another thread, or to another agent. Use the agent and the thread_id that your function gets."
                 elif result is None:
                     why = "manager_decides gives back None, and does nothing with this decision."
                 elif isinstance(result, dict) and result.get("__interrupt__"):
@@ -119,6 +129,10 @@ def test_resume_decision(fake):
                 return r.failed("resume_decision", f"{case} After that the booking still waits. {why}")
             if booking.BOOKINGS != want:
                 return r.failed("resume_decision", f"{case} The wrong bookings were made. Your function should pass on the decision it gets.", want or "no booking", booking.BOOKINGS or "no booking")
+            if decision["type"] == "reject" and decision["message"] not in " ".join(fake.texts(fake.chat_requests[-1], "tool")):
+                return r.failed("resume_decision", f"{case} The manager's reason did not reach the model, so Navin cannot tell the member why. Pass on the whole decision, as it is.", decision["message"], fake.texts(fake.chat_requests[-1], "tool"))
+            if len(fake.chat_requests) > 2:
+                return r.failed("resume_decision", f"{case} The agent ran more than once for one decision. Call invoke once, and keep its result in a variable.", "1 run", f"{len(fake.chat_requests) - 1} runs")
             if result is None:
                 return r.failed("resume_decision", f"{case} The run went on, but your function gives back None: the return is missing.")
             if not isinstance(result, dict) or "messages" not in result:

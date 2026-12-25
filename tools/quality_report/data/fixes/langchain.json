@@ -1126,6 +1126,300 @@
    "was": "titles[chunk.metadata] stopped with 'unhashable type: dict' and no word of help.",
    "now": "One more plain sentence for this error.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/ai-basics/test_ch01.py, rule_reply",
+   "was": "whole words only, and capitals listed by hand, passed; 'office' or 'open' in text was only told OFFICE, not ONION",
+   "now": "two more messages (Opening hours, Prices for tomorrow); the condition that is always true is explained",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ai-basics/test_ch01.py, learn_threshold",
+   "was": "a best score that starts at 0 passed, although a week without rain gives None; six slips got 'try every rain value'",
+   "now": "a dry week, and a sentence for each slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tokens/test_ch02.py, fit_window",
+   "was": "list(...) was advised for a text, 'the return is missing' for kept.reverse(), 'ask before you take it' for a total that never grows or an unfinished count_tokens",
+   "now": "eight exact messages; a list outside the function is found by a second call",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/parameters/test_ch08.py, stream_tokens",
+   "was": "model | StrOutputParser(), prompt | model, astream and stream(input=...) were refused: the check's slow model was a class of its own",
+   "now": "the slow model is a real LangChain chat model, so every way to stream it works",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/parameters/test_ch08.py, both tasks",
+   "was": "passed: the question in front of SYSTEM, a second paid call, another model than the argument, reasoning_effort beside temperature 0 (the real call stops)",
+   "now": "refused, each with its reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/create-agent/test_ch11.py, first_agent",
+   "was": "SYSTEM and one more sentence was refused; the result of a run or a model ended in 'the check could not go on'",
+   "now": "a prompt that holds the whole of SYSTEM passes; r.no_agent says what came back in place of an agent",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/create-agent/test_ch11.py, tools_used",
+   "was": "calls counted only in messages without text passed",
+   "now": "the run of the check has a message with words and a call, and a name three times; a sentence for each slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/images/test_ch14.py, image_message",
+   "was": "OpenAI's own image_url block and a data URL under url were refused, though the model gets the photo",
+   "now": "the check sends the message and looks at what arrives at the model; both pass, with a word about LangChain's block",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/images/test_ch14.py, leaf_report",
+   "was": "method='function_calling' and an agent with response_format were refused ('asked 80 times')",
+   "now": "the check's model fills in the form the way it is asked to (filled in tests/common/fake_openai.py)",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/streaming/test_ch16.py, both tasks",
+   "was": "a second, paid run passed, and so did a filter that leaves out numbers in place of looking at the step",
+   "now": "two model calls at most; the answer ends with a bare number",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/streaming/test_ch16.py",
+   "was": "every KeyError got a sentence about version='v2', also when version was right",
+   "now": "the sentence that fits the error",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/vector-stores/test_ch18.py, store_chunks",
+   "was": "one store for the whole file (a second call adds to it) and lost metadata passed",
+   "now": "a second call with three chunks; all of the metadata is compared",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/vector-stores/test_ch18.py, search_threshold",
+   "was": "asking for k * 10 pairs and choosing the file afterwards passed, and a file name found inside a longer one",
+   "now": "a bigger store with 120 nearer chunks of old-cold.txt",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/guardrails/test_ch24.py, both tasks",
+   "was": "'start is not right' without a reason; a missing decorator and an exception in place of a dictionary ended in Python's own words",
+   "now": "exact messages",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/test_ch27.py, remember_fact",
+   "was": "a random number from 1 to 100 as the key passed; a fact in another place was 'nothing'",
+   "now": "a hundred facts are saved; the message says where the fact stands",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/test_ch27.py, chat_endpoint",
+   "was": "a second run of the agent was explained as an open tool call; a booking approved by the member's own message as an open call too",
+   "now": "messages of their own",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/r.py and fake_openai.py (shared)",
+   "was": "about forty errors of beginners came back in Python's words alone; an error inside a given function pointed only at the given line",
+   "now": "a plain sentence for each; '(learn.py, line 13, called from line 20)'; KeyError names the missing name; new helpers r.no_agent, fake_openai.filled, and OpenAI's own refusal of JSON mode without the word json",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/embeddings/test_ch03.py, closest_question",
+   "was": "the distance between the points (math.dist) passed in place of the cosine",
+   "now": "an example in which both differ; exact messages for ten other slips in both tasks",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/transformers/test_ch04.py, softmax_temperature",
+   "was": "the smallest score subtracted, shares from differences, and a function that changes the caller's list passed",
+   "now": "scores 1000 and 10; the given list is compared afterwards",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/04-transformers.md, task softmax_temperature",
+   "was": "nothing said that the scores must stay as they are, although main.py uses them three times",
+   "now": "one sentence that says it",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/raw-http/test_ch05.py, send_request",
+   "was": "sys.exit at an HTTP error was refused",
+   "now": "accepted: the text only asks for an exception",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/raw-http/test_ch05.py, both tasks",
+   "was": "passed: only 401 and 429, or only 4xx, looked at; two requests for one question; the first sentence of the answer alone",
+   "now": "429, 401 and 500; one request; an answer of two sentences",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/openai-sdk/test_ch06.py, sdk_ask",
+   "was": "a client of its own and two paid calls passed",
+   "now": "the check's client has a key of its own; one call",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-app/test_ch07.py, chat_model",
+   "was": ".bind(temperature=0) was refused, because the check read the object",
+   "now": "the check reads the request; reasoning beside temperature 0 is refused",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-app/test_ch07.py, system_message",
+   "was": "chat_model() in place of the argument and two paid calls passed",
+   "now": "refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/hallucinations/test_ch09.py",
+   "was": "passed: no empty line above Facts:, the card on the same line, the two prices written into the function, a result rounded to four places",
+   "now": "refused; the check loads the file once more with other prices, and uses the lesson's own 223 and 16 tokens",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, honest_prompt, hint 3",
+   "was": "'Facts with its colon' did not say that it stands on a line of its own",
+   "now": "says it",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/agent-loop/test_ch10.py",
+   "was": "an error of the learner's own lines, caught by the learner's except, looked like the tool's; one round too few and break in place of return had one message",
+   "now": "exact messages",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/test_ch12.py, loan_tool",
+   "was": "'fifty thousand rupees per acre' was refused",
+   "now": "the rule counts in words and as lakh too",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/tools/test_ch12.py, member_tool",
+   "was": "an id read from the conversation passed when nobody wrote one",
+   "now": "the member writes 'I am M-104' while another one is logged in",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/structured/test_ch13.py",
+   "was": "PydanticOutputParser was refused; two paid calls passed; 'this is a model' for everything that is no agent",
+   "now": "a form in the prompt counts; one call; r.no_agent",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/memory/test_ch15.py",
+   "was": "SYSTEM and one more sentence was refused; a second run and old messages sent again were explained as a wrong thread",
+   "now": "accepted; messages of their own",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/documents/test_ch17.py, load_rules",
+   "was": "every name with .txt somewhere in it passed",
+   "now": "the folder has a notes.txt.bak",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/documents/test_ch17.py, split_rules",
+   "was": "any number under start_index, and a wrong file as the source, passed",
+   "now": "both are compared",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/rag/test_ch19.py, rules_tool",
+   "was": "the whole rule book embedded again for every question passed",
+   "now": "the second question may embed only itself",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/retrieval-quality/test_ch20.py, hit_rate",
+   "was": "a file found twice counted as two hits",
+   "now": "a question with two pieces of the right file",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/mcp/test_ch21.py",
+   "was": "'offers no tools' for a second server object and for tools added under the last if; a second run was 'the result did not come back'",
+   "now": "the reason in each case",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/middleware/test_ch22.py, limits_and_summaries",
+   "was": "SYSTEM or a tool lost while typing in the middleware passed",
+   "now": "refused; a lost checkpointer is named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/custom-middleware/test_ch23.py, member_prompt",
+   "was": "an if for the two members of the table passed",
+   "now": "a third member asks",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/custom-middleware/test_ch23.py, audit_tools",
+   "was": "an audit that also turns the tool's error into a message was refused ('asked 80 times')",
+   "now": "accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/human-in-the-loop/test_ch25.py",
+   "was": "passed: storage_cost waits too; SYSTEM, a tool or the checkpointer lost while editing (then nobody can go on with the booking); the manager's reason lost on the way",
+   "now": "refused, each with its reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/evals/test_ch26.py",
+   "was": "passed: the words of a phrase anywhere in the answer; rule, question and answer in the wrong places of JUDGE; two paid calls",
+   "now": "refused",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -1168,6 +1462,16 @@
    "where": "chapters/21-mcp.md, step 'A client, and the words async and await'",
    "what": "Seven new things in one step (async def, coroutine, await, async with, asyncio.run, ainvoke, a Path as address). I read it twice.",
    "why": "The finished bus_client.py carries it, I and every variant got through, and dividing it would need a new step."
+  },
+  {
+   "where": "tests/hallucinations/test_ch09.py, honest_prompt",
+   "what": "a copy of the card's text in place of the name FACTS passes",
+   "why": "the prompt is right today; the task asks for 'everything in FACTS', and a copy cannot be told apart from it without changing the file"
+  },
+  {
+   "where": "tests/agent-loop/test_ch10.py, run_tool_call",
+   "what": "'Error: ValueError: the text' passes, although the task says Error: and the error's own text",
+   "why": "the model reads the reason all the same; refusing it would only punish"
   }
  ],
  "report_was_wrong": [],
@@ -1203,5 +1507,17 @@
    "cmds": "58 commands in the eight chapters: all ended with exit 0, none lost its folder, 278 of 309 shown lines matched; the rest are ids, port numbers and the model's words. Middleware once more after the change to bus_limits.py: 7 commands, all exit 0.",
    "answers_tried_by_hand": "91 answers against the changed checks: for each changed check the learner's own answer and a second right one pass, the starter fails, and the typical slips are refused with a message that names the slip."
   }
+ },
+ "tests_round_4": {
+  "validate": "langchain: 1 of 1 labs valid (strict)",
+  "test_lab": "all 27 chapters, because r.py and fake_openai.py serve every chapter: starter 0/2 and solution 2/2 in each, 'starter fails every task, solution passes every task'",
+  "cmds": "not needed: no lesson and no starter of list A was changed",
+  "answers_tried_by_hand": "110 right and 309 wrong answers for the 18 tasks of list A, run again after the last change: every right one passes, every wrong one is refused. My own answers went through the Check button on a real learner's machine, once for each of the nine chapters."
+ },
+ "tests_round_4-2": {
+  "validate": "langchain: 1 of 1 labs valid (strict)",
+  "test_lab": "all 27 chapters: 'starter fails every task, solution passes every task'",
+  "cmds": "transformers (its lesson got one sentence more): 4 commands, shown output lines matched 7/7 = 100%",
+  "answers_tried_by_hand": "147 right and 364 wrong answers for the 36 tasks of list B, beside those of round 3, run again after the last change: every right one passes, every wrong one is refused. My own answers went through the Check button on a real learner's machine, once for each of the eighteen chapters."
  }
 }

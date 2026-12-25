@@ -8,6 +8,10 @@ from langchain.messages import HumanMessage
 PATTERN = re.compile(r"\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b")
 
 
+class RefusedWithAnError(Exception):
+    """The guard raises its refusal, and does not give it back."""
+
+
 @before_agent
 def open_gate(state, runtime):
     return None
@@ -34,9 +38,9 @@ def test_aadhaar_detector(fake, monkeypatch):
             if any(isinstance(g, re.Match) for g in got):
                 return r.failed("aadhaar_detector", f"{case} These are the matches themselves. Make a dictionary of each one, with type, value, start and end.", want, got)
             if len(got) < len(want):
-                return r.failed("aadhaar_detector", f"{case} It has {len(want)} numbers, and you give back {len(got)}.", want, got)
+                return r.failed("aadhaar_detector", f"{case} It has {len(want)} numbers, and you give back {len(got)}. search stops at the first one, and so does a return inside the loop.", want, got)
             if len(got) > len(want):
-                return r.failed("aadhaar_detector", f"{case} You give back more than there is to find.", want, got)
+                return r.failed("aadhaar_detector", f"{case} You give back more than there is to find. AADHAAR knows that the first digit is never 0 or 1.", want, got)
             for mine, right in zip(got, want):
                 missing = [k for k in right if k not in mine]
                 if missing:
@@ -44,7 +48,16 @@ def test_aadhaar_detector(fake, monkeypatch):
                     return r.failed("aadhaar_detector", f"{case} In your dictionary {names} {'are' if missing[1:] else 'is'} missing.", right, mine)
                 wrong = [k for k in right if mine[k] != right[k]]
                 if wrong:
-                    return r.failed("aadhaar_detector", f"{case} In your dictionary {wrong[0]} is not right.", right, mine)
+                    why = f"In your dictionary {wrong[0]} is not right."
+                    if callable(mine[wrong[0]]):
+                        why += " A method was named but not called: the round brackets behind it are missing."
+                    elif wrong[0] == "start" and mine["start"] in [w["start"] for w in want]:
+                        why += " The same number stands twice in this text, and you give back the first place both times. Each match knows its own place."
+                    elif wrong == ["end"] and mine["end"] == right["end"] - 1:
+                        why += " It is the place behind the last digit, as in a slice."
+                    elif wrong == ["value"]:
+                        why += " It is the text exactly as the member wrote it, with its spaces."
+                    return r.failed("aadhaar_detector", f"{case} {why}", right, mine)
         fake.script = lambda b: Reply("ok")
         monkeypatch.setattr(own, "length_guard", open_gate)  # this task does not depend on the other one
         own.navin_agent().invoke({"messages": [{"role": "user", "content": "My Aadhaar is 4821 3390 1176."}]})
@@ -69,11 +82,16 @@ def test_length_guard(fake, monkeypatch):
             except Exception as e:  # noqa: BLE001
                 if type(e).__name__ == "InvalidUpdateError":
                     return None
+                if TOO_LONG in str(e):
+                    raise RefusedWithAnError from e
                 raise
         ask = lambda text: {"role": "user", "content": text}  # noqa: E731
         long, short = ask("x" * (MAX_CHARS + 1)), ask("What is the onion rate?")
 
-        result = run(long)
+        try:
+            result = run(long)
+        except RefusedWithAnError:
+            return r.failed("length_guard", "an exception ends the whole run, and the member gets an error in place of an answer. Give back a dictionary, as the guard in bus_night.py does.")
         if result is None:
             return r.failed("length_guard", "a guard gives back a dictionary, with the messages to add and where to jump, or None.")
         texts = [m.content for m in result]

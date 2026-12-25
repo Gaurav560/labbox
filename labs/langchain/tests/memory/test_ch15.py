@@ -18,8 +18,8 @@ def test_memory_agent(fake):
                 raise
             return r.failed("memory_agent", "the checkpointer has to be a saver that exists. InMemorySaver is only the kind of saver; with round brackets behind the name you make one.",
                             "an InMemorySaver object", str(e).split("Received ")[-1].split(".")[0])
-        if agent is None:
-            return r.failed("memory_agent", "memory_agent() gives back None. Build the agent with create_agent, and do not forget return.")
+        if other := r.no_agent(agent):
+            return r.failed("memory_agent", f"memory_agent() gives back {other}.")
         saver = getattr(agent, "checkpointer", None)
         if saver is None:
             return r.failed("memory_agent", "this agent has no checkpointer, so it forgets everything after each invoke. Give create_agent one more argument.", "an InMemorySaver", None)
@@ -38,7 +38,7 @@ def test_memory_agent(fake):
         if sorted(fake.tool_names(first)) != ["mandi_price", "storage_cost"]:
             return r.failed("memory_agent", "Navin remembers now, but it needs both tools of the co-op too, as in chapter 11: mandi_price and storage_cost.",
                             "['mandi_price', 'storage_cost']", sorted(fake.tool_names(first)))
-        if fake.texts(first, "system") != [SYSTEM]:
+        if SYSTEM not in " ".join(fake.texts(first, "system")):
             return r.failed("memory_agent", "Navin remembers now, but it does not get its instructions. Give SYSTEM to the agent as its system prompt, as in chapter 11.",
                             SYSTEM[:60] + "...", (fake.texts(first, "system") or ["no system message"])[0][:60])
         r.passed("memory_agent", "The checkpointer saves the conversation after every step, and the next message on the same thread starts from there.")
@@ -53,6 +53,8 @@ def test_thread_per_member(fake):
         got = ask(agent, "M-104", "I am Ravi")
         if not fake.chat_requests:
             return r.failed("thread_per_member", f"ask gives back {got!r} and never asks the agent. Call the agent with invoke.")
+        if len(fake.chat_requests) > 1:
+            return r.failed("thread_per_member", "one message ran the agent twice. Both runs are paid for, and the member's message stands in the thread twice. Run the agent once, and keep the result in a variable.", 1, len(fake.chat_requests))
         if fake.texts(fake.chat_requests[0], "system") != ["The agent of this check."]:
             return r.failed("thread_per_member", "ask gets an agent and has to use that one. It asked another agent, and a new agent has an empty memory.")
         if fake.texts(fake.chat_requests[0], "user") != ["I am Ravi"]:
@@ -71,6 +73,8 @@ def test_thread_per_member(fake):
                             ["Who am I?"], users)
         got = ask(agent, "M-104", "And my name?")
         users = fake.texts(fake.chat_requests[-1], "user")
+        if users[:-1] != ["I am Ravi"] and users.count("I am Ravi") > 1:
+            return r.failed("thread_per_member", "Ravi's first message reached the model twice. The thread keeps the older messages already, so send only the new one.", ["I am Ravi", "And my name?"], users)
         if users != ["I am Ravi", "And my name?"]:
             return r.failed("thread_per_member", "Ravi (M-104) wrote again, but his first message was not sent along. Every message of a member needs the same thread id, the member's id.",
                             ["I am Ravi", "And my name?"], users)

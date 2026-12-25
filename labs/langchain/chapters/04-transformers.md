@@ -70,7 +70,8 @@ in the same order. You may expect a temperature above 0.
 | `softmax([2.0, 1.0], 2.0)`, a high temperature | 0.622, 0.378 |
 | `softmax([1000.0, 999.0])`, large scores | 0.731, 0.269, and no `OverflowError` |
 
-Your function returns the full numbers; there is no need to round.
+Your function returns the full numbers; there is no need to round. Put them into a new list, and leave the scores as they
+came: `main.py` uses the same scores three times.
 
 The usual slips:
 
