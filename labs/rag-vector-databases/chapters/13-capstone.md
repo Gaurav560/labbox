@@ -142,9 +142,9 @@ When the two results are the same as in the example, press **Check**.
 **The goal:** `POST /ask` answers one question. A phone sends `{"question": "..."}` and gets back what chapter 11's `answer`
 returns: `{"answer": "...", "sources": [...]}`.
 
-You have both parts already. `find` gets the best chunks, this time without filters. `answer` turns them into a text with its
-sources, or says that there is nothing to find. Look at the first line of `answer` in `fieldbook.py`: it wants three things, and
-`client()` gives you the third.
+You have both parts already. `find` gets the five best chunks (leave its `k` as it is), this time without filters. `answer` turns
+them into a text with its sources, or says that there is nothing to find. Look at the first line of `answer` in `fieldbook.py`:
+it wants three things, and `client()` gives you the third.
 
 | The phone asks | It gets |
 |---|---|
@@ -379,6 +379,55 @@ Tim Berners-Lee at SXSW London, 2026.
 :::
 :::
 
+:::step{type=try title="On your own: the report from tonight" file="13-capstone/app.py" line="14-17"}
+It is 21 May, and it has rained since noon. The patrol of beat B-06 turns back at the southern ford, because the water is above
+the knee. An hour later two other rangers stand there in the dark. "Is it safe to cross the southern ford tonight?" they ask, and
+Fieldbook says: "I could not find this in the Fieldbook." The report is written. But somebody has to put it into
+`data/reports.jsonl` and start the service again.
+
+So Vanrai Base has one more wish: a phone hands in its report itself, with `POST /reports`, and whoever asks next gets the answer
+from it.
+
+| What happens | What Fieldbook does |
+|---|---|
+| a phone sends the report R-0504 | the next `/search` and the next `/ask` find it, without a restart |
+| it sends R-0504 again, with a corrected text | only the new text is found, and only once |
+| beat B-11 sends a report called R-0504, too | refused with the code 409 ("Conflict"), and the report of B-06 stays |
+| a report has the zone "river", or no text | refused with 422, and nothing has changed |
+| the service stops and starts again | R-0504 is still there |
+| `python measure.py` runs | 88%, 100% and 0.94, as before |
+
+You can see for yourself whether it works. This puts the report into a file:
+
+```bash run
+cd /workspace/13-capstone && cat > r-0504.json <<'EOF'
+{"id": "R-0504", "date": "2026-05-21", "beat": "B-06", "zone": "core",
+ "text": "Heavy rain since noon. The water at the southern ford is above the knee and still rising. The patrol turned back. Nobody should cross there tonight."}
+EOF
+```
+
+With your endpoint in the running service, send it and ask:
+
+```bash
+curl -s -X POST localhost:8000/reports -H "content-type: application/json" -d @r-0504.json; echo
+curl -s -X POST localhost:8000/ask -H "content-type: application/json" -d '{"question": "Is it safe to cross the southern ford tonight?"}'; echo
+```
+
+```text
+{"id":"R-0504","reports":25}
+{"answer":"No. The water is above knee height and still rising, and the patrol turned back; nobody should cross there tonight. [1]","sources":["R-0504","R-0502","FM-6.5","FM-4.7","FM-1.2"]}
+```
+
+What `/reports` answers is up to you. For the other rows, change the file and send it again. And give the golden set a 27th question,
+if you like, so that `measure.py` watches over this answer, too.
+
+One warning. The report stands in the file, and Fieldbook still does not find it? An index is a copy (chapter 8), and `index()`
+makes it only once.
+
+This time there is no Check and no TODO. Chapters 4, 8 and 12 hold pieces that fit. Take an hour, or come back tomorrow. One way to
+do it is further down, in "Go deeper: Fieldbook in production".
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 The service has just started. The first search took about 2 seconds, the same search again about a third of a second. Why?
@@ -418,12 +467,62 @@ text can be fetched for the one document that somebody opens.
 :::
 
 :::step{type=deep-dive title="Go deeper: Fieldbook in production"}
+**One way to take a report from tonight.** Look here after your own try. All of it stands in `app.py`. The index needs a place where
+a new one can take over from the old one, and `@lru_cache` has none:
+
+```python
+in_use = {}
+
+
+def index():
+    """The index in use: built on the first request, and replaced when a report arrives."""
+    if "index" not in in_use:
+        in_use["index"] = Index(load_corpus())
+    return in_use["index"]
+```
+
+Then the report and its endpoint. (New at the top of the file: `datetime`, `json`, `threading`, `Path` from `pathlib`, `Literal` from
+`typing`, `Field` from `pydantic` and `HTTPException` from `fastapi`.)
+
+```python
+class Report(BaseModel, str_strip_whitespace=True):   # a text of blanks is no text
+    id: str = Field(pattern=r"^R-\d{4}$")
+    date: datetime.date
+    beat: str = Field(pattern=r"^B-(0[1-9]|1[0-2])$")
+    zone: Literal["core", "buffer", "tourism"]        # one of these three
+    text: str = Field(min_length=1)
+
+
+REPORTS = Path("data/reports.jsonl")
+one_at_a_time = threading.Lock()
+
+
+@app.post("/reports")
+def add_report(report: Report):
+    with one_at_a_time:
+        known = {r["id"]: r for r in map(json.loads, REPORTS.read_text().splitlines())}
+        if report.id in known and known[report.id]["beat"] != report.beat:
+            raise HTTPException(409, f"{report.id} is already a report of beat {known[report.id]['beat']}")
+        known[report.id] = report.model_dump(mode="json")
+        fresh = REPORTS.with_suffix(".new")            # complete first, then in the old one's place
+        fresh.write_text("".join(json.dumps(r) + "\n" for r in known.values()))
+        fresh.replace(REPORTS)
+        in_use["index"] = Index(load_corpus())
+    return {"id": report.id, "reports": len(known)}
+```
+
+The class `Report` says what a good report is, so FastAPI refuses every other one before our function runs. The file stays the
+truth, and the index is a copy of it, so a restart needs nothing new. The phone that reports waits about two seconds, while all 56
+chunks are embedded again, and the others search in the old index until the new one is complete. The `Lock` lets one request at a
+time into its block: without it, of twelve reports that came in pairs, only six were in the file afterwards. And an R-0504 from
+another beat is no correction. Two patrols have counted up on the same evening, and a person has to decide.
+
+Just as right would be to keep `@lru_cache` and to call `index.cache_clear()` after the writing. Then the next phone that asks waits
+for the two seconds. With ten thousand reports neither is good enough, and the next paragraph has the answer.
+
 **Persist the index.** Rebuilding embeddings at every start does not scale. Chapter 8's `keep.py` shows the way: the vectors stay
 on disk in Qdrant, only new or changed chunks are embedded, and chunks that are gone are deleted. Also record which embedding
 model made the vectors: with another model, everything must be embedded again.
-
-**New documents.** Patrol reports arrive daily. Add an endpoint or a job that chunks, embeds and upserts new reports; with
-stable ids, re-sending one replaces it.
 
 **Filters in the database.** `find` ranks every chunk for every question and then filters. With 55 chunks that takes no time.
 With a million it would, so let the vector database do it: give it the filters inside the query (chapter 8). Then it looks only
