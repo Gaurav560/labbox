@@ -28,7 +28,8 @@ import requests
 
 ONE = "http://workspace:8001"  # Part 1: one server
 LB = "http://lb:8080"          # Parts 2 and 3: the load balancer in front of two servers
-R = redis.Redis(host="redis", decode_responses=True, socket_timeout=5, socket_connect_timeout=3)
+WAIT = 15  # seconds for one answer. No right answer needs them, but on a computer with far too much to do, five were not always enough
+R = redis.Redis(host="redis", decode_responses=True, socket_timeout=WAIT, socket_connect_timeout=10)
 INDIA = timezone(timedelta(hours=5, minutes=30))
 SECONDS = 3  # length of each load test
 FILES = Path("/check/workspace")
@@ -36,6 +37,7 @@ PINS = ["411001", "560001", "110001", "600001", "700001", "400001", "500001", "3
 STUCK = ("A request seems to be stuck in your code, usually in a loop that never ends. Look at every while loop: does each round "
          "bring it closer to its end?")
 BUSY = "This computer is very busy right now, so the test's requests took too long to be judged. Press Check again in a minute."
+BEGAN = time.time()
 # What is known about the running app: `newer` names a file saved after it started; `old_app` is an app.py from before
 # /health told the folder and the start time; `logs` is how long each copy's log was before the test.
 APP = {"folder": "", "newer": None, "old_app": False, "logs": {}}
@@ -55,11 +57,16 @@ def report(task, passed, message, expected=None, actual=None):
     print("@@RESULT " + json.dumps(r), flush=True)
 
 
+def crowded() -> bool:
+    """Do many more programs want to run right now than this computer has processors? Then everything answers late, a right answer too."""
+    return os.getloadavg()[0] > 1.5 * (os.cpu_count() or 1)
+
+
 def fresh(name: str) -> str:
     return f"{name}-{uuid.uuid4().hex[:6]}"
 
 
-def call(method: str, url: str, key: str | None = None, timeout: float = 5, headers: dict | None = None, **kw) -> requests.Response:
+def call(method: str, url: str, key: str | None = None, timeout: float = WAIT, headers: dict | None = None, **kw) -> requests.Response:
     headers = {**({"X-API-Key": key} if key else {}), **(headers or {})}
     return requests.request(method, url, headers=headers, timeout=timeout, **kw)
 
@@ -85,7 +92,7 @@ def together(n: int, path: str, key: str | None = None, data: dict | None = None
     (nearly) every round, on a fast computer too, and code that does it in one step gives the same exact number every time."""
     body = json.dumps(data) if data else None
     headers = {"Content-Type": "application/json", **({"X-API-Key": key} if key else {})}
-    lines = [http.client.HTTPConnection("lb", 8080, timeout=5) for _ in range(n)]
+    lines = [http.client.HTTPConnection("lb", 8080, timeout=WAIT) for _ in range(n)]
     try:
         for line in lines:
             line.connect()
@@ -110,22 +117,25 @@ def came_apart(name: str, ask) -> str | None:
         ask()
         the_end = uuid.uuid4().hex
         R.echo(the_end)
-        inside, counted = set(), False
+        inside, step, counted = set(), 0, None  # counted: in which step the count came, and whether a script made it
         for c in monitor.listen():
-            words, client = c["command"].split(" "), (c["client_address"], c["client_port"])
+            words, client, script = c["command"].split(" "), (c["client_address"], c["client_port"]), c["client_type"] == "lua"
             what = words[0].upper()
             if the_end in c["command"]:
                 return None
+            # The commands of one script stand together, and so do those of one transaction. Everything else is a step of its own.
+            alone = not script and client not in inside
+            step += alone
+            if len(words) > 1 and words[1].startswith(name):
+                if what in ("INCR", "INCRBY", "ZADD"):
+                    counted = counted or (step, script)
+                elif what in ("EXPIRE", "PEXPIRE", "EXPIREAT", "PEXPIREAT") and counted:
+                    return None if counted[0] == step else f"first the count{', in the script' if counted[1] else ''}, and then {what}"
             if what == "MULTI":
                 inside.add(client)
             elif what in ("EXEC", "DISCARD"):
                 inside.discard(client)
-            elif c["client_type"] == "lua" or client in inside or len(words) < 2 or not words[1].startswith(name):
-                continue
-            elif what in ("INCR", "INCRBY", "ZADD"):
-                counted = True
-            elif what in ("EXPIRE", "PEXPIRE", "EXPIREAT", "PEXPIREAT") and counted:
-                return f"first the count, and then {what}"
+            step += alone or what in ("EXEC", "DISCARD")
 
 
 def wait_until(offset: float, window: float) -> float:
@@ -145,6 +155,24 @@ def source(name: str) -> str:
         return (FILES / APP["folder"] / name).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+
+
+def code_of(name: str) -> str:
+    """What one of the learner's files does: its text without the comments, the descriptions and what it only prints or logs. "" when it cannot be read."""
+    try:
+        tree = ast.parse(source(name))
+    except (SyntaxError, ValueError):
+        return ""
+
+    def only_said(s):
+        return isinstance(s, ast.Expr) and (isinstance(s.value, ast.Constant) or
+                                            isinstance(s.value, ast.Call) and re.match(r"print$|log", ast.unparse(s.value.func)) is not None)
+
+    for node in list(ast.walk(tree)):
+        for part in ("body", "orelse", "finalbody"):
+            if isinstance(lines := getattr(node, part, None), list):
+                setattr(node, part, [s for s in lines if not only_said(s)] or ([ast.Pass()] if lines else []))
+    return ast.unparse(tree)
 
 
 def typing_error() -> str | None:
@@ -253,6 +281,11 @@ def newer_than(started: float) -> str | None:
     return None
 
 
+def maybe_busy() -> str:
+    """In front of STUCK, when the computer has far too much to do: then nobody can tell whether the code is the reason."""
+    return "This computer is very busy right now, and that can be the whole reason: press Check again in a minute. If that does not help: " if crowded() else ""
+
+
 def up(folder: str, base: str, both: bool) -> str | None:
     """None when this chapter's app answers; otherwise what to tell the learner."""
     APP.update(folder=folder, newer=None, old_app=False)
@@ -261,7 +294,7 @@ def up(folder: str, base: str, both: bool) -> str | None:
     copies, refused, silent = {}, 0, 0
     for _ in range(25):
         try:
-            r = requests.get(base + "/health", timeout=2)
+            r = requests.get(base + "/health", timeout=(2, 5, 10)[silent])
             if r.status_code == 200:
                 h = r.json()
                 copies[str(h.get("port"))] = h
@@ -277,7 +310,7 @@ def up(folder: str, base: str, both: bool) -> str | None:
     if other := {h.get("folder") for h in copies.values()} - {None, folder}:
         return f"The app that is running is another chapter's, from the folder {other.pop()}. Start this chapter's app: {start}"
     if silent >= 3:
-        return f"{'One copy of the app' if copies else 'The app'} runs, but does not answer. {STUCK} Then restart: {start}"
+        return f"{'One copy of the app' if copies else 'The app'} runs, but does not answer. {maybe_busy()}{STUCK} Then restart: {start}"
     if not copies:
         if wrong := typing_error():
             return (f"The app cannot start, because of {wrong} Correct that line, or remove it if it only tried something. Save the file, "
@@ -345,11 +378,11 @@ def crashed(task: str, what: str, hint: str = ""):
 def comes_back() -> str | None:
     """A window named by the second of the minute, or by the time % 10, meets its own old count when that second comes round again,
     and this check cannot wait that long. So the code is read; and only when it never deletes a count, because then it is certain."""
-    text = source("limiter.py")
+    text = code_of("limiter.py")
     if re.search(r"\bdel\b|\.clear\(|\.pop\(|\.popitem\(", text):
         return None
-    if m := re.search(r"\btime\.time\(\)[\s)]*%\s*(\d+)", text):
-        return f"the time % {m[1]} comes back every {m[1]} seconds" if int(m[1]) > 1 else None
+    if n := next((int(m[1]) for m in re.finditer(r"\btime\.time\(\)[\s)]*%\s*(\d+)", text) if int(m[1]) > 1), None):
+        return f"the time % {n} comes back every {n} seconds"
     if re.search(r"\.second\b|\btm_sec\b", text) and not re.search(r"\.minute\b|\btm_min\b|\btime\.time|timestamp\(", text):
         return "the second of the minute goes from 0 to 59 and then begins again"
     return None
@@ -368,29 +401,29 @@ def only_returned(answer: requests.Response) -> bool:
 
 
 def count_per_key():
-    tried, slowest = [], 0.0
+    tried, waited = [], []
     for offset in (0.05, 0.55, 0.05, 0.3):  # a second time only for a wrong number: some clocks begin their seconds in the middle of ours
         start = wait_until(offset, 1)
         alice, bob = fresh("alice"), fresh("bob")
-        a = []
+        a, took = [], []
         for _ in range(8):
             t0 = time.time()
             answer = call("GET", ONE + "/pin/411001", alice)
             if only_returned(answer):
                 return report("count_per_key", False, NOT_RAISED, "a refusal", "200")
             a.append(answer.status_code)
-            slowest = max(slowest, time.time() - t0)
+            took.append(time.time() - t0)
+        waited.append(max(took[5:]) if max(took[:5]) < 0.2 < max(took[5:]) else 0)
         b = codes(ONE, bob, 3)
         if time.time() < math.floor(start) + 1:  # all of it inside one second
             tried.append(a.count(200))
             if 500 in a + b or a.count(200) == 5 or len(tried) == 2:
                 break
     if not tried:
-        t0 = time.time()
-        call("GET", ONE + "/health")
-        if slowest > 0.9 and time.time() - t0 < 0.1:
-            return report("count_per_key", False, f"One lookup took {slowest:.1f} seconds. The app itself answers at once, so allow() seems to wait until there is room again. "
-                          "It must say no at once, with False: the partner's program waits, not Pinpoint.", "False from the sixth request on", f"an answer after {slowest:.1f} s")
+        if min(waited) > 0:  # a busy computer is slow here and there; here only what is over the limit was late, for every key again
+            return report("count_per_key", False, f"The first five lookups of a key were answered at once, and one after them took {max(waited):.1f} seconds, for four keys in a row. So allow() seems to wait "
+                          "until there is room again. It must say no at once, with False: the partner's program waits, not Pinpoint.", "False from the sixth request on",
+                          f"an answer after {max(waited):.1f} s")
         return report("count_per_key", False, BUSY)
     if 500 in a + b:
         return crashed("count_per_key", "Some lookups were answered with 500, not with 200 or a refusal.")
@@ -460,7 +493,7 @@ def answer_429():
         return report("answer_429", False, f"The 429's body {said}. Say it in the exception's detail, so that a developer who reads "
                       "the partner's log understands it: too many requests, and what the limit is.")
     said = detail if isinstance(detail, str) else json.dumps(detail)
-    if "{" in said and isinstance(detail, str):
+    if isinstance(detail, str) and re.search(r"\{\s*[A-Za-z_][^{}\"']*\}", said):  # {limiter.LIMIT}, and not a JSON text like {"limit": 5}
         return report("answer_429", False, f"The detail arrived as {said[:120]!r}, with the braces in it. An f in front of the text puts the number in their place.", "the number of the limit", said[:120])
     if not re.search(r"(?<!\d)5(?!\d)|\bfive\b", said, re.I):
         return report("answer_429", False, f"The detail says {said[:120]!r}. Say also what the limit is, so that a developer who reads it at night knows how fast the program may be: "
@@ -667,19 +700,25 @@ NO_TRUE = " It never gave True back. Does every way through the function end in 
 
 
 def it_waits(name: str, limit: int, path: str = "/pin/411001") -> str:
-    """BUSY, unless the time goes by inside the limiter: one that sleeps until there is room, in place of saying no, looks like a slow computer."""
-    key, took = fresh("wait"), 0.0
-    codes(ONE, key, limit, path)
+    """BUSY, unless the time goes by inside the limiter: one that sleeps until there is room, in place of saying no, looks like a slow computer. But it is late for
+    every new key again, and /health, asked in between, is not."""
+    late = []
     for _ in range(2):
-        t0 = time.time()
-        codes(ONE, key, 1, path)
-        took = max(took, time.time() - t0)
-    t0 = time.time()
-    call("GET", ONE + "/health")
-    if took > max(0.2, 8 * (time.time() - t0)):
-        return (f"A request over the limit was answered after {took:.1f} seconds, although the app itself answers at once: {name} seems to wait until there is room again. It must say no at once. "
-                "The partner's program waits, not Pinpoint, which has other partners to serve.")
-    return BUSY
+        key, took, healthy = fresh("wait"), [], 0.0
+        codes(ONE, key, limit, path)
+        for _ in range(7):
+            t0 = time.time()
+            codes(ONE, key, 1, path)
+            t1 = time.time()
+            call("GET", ONE + "/health")
+            took.append(t1 - t0)
+            healthy = max(healthy, time.time() - t1)
+        took.sort()  # a right answer refuses within a few ms. A waiting log is late once, for seconds; a waiting bucket every second time, for the missing part of a token
+        if took[-1] < 1.5 and took[3] < 0.15 or took[-1] < 8 * healthy:
+            return BUSY
+        late.append(took[-1])
+    return (f"A request over the limit was answered after {min(late):.1f} seconds, although the app itself answers at once: {name} seems to wait until there is room again. It must say no at once. "
+            "The partner's program waits, not Pinpoint, which has other partners to serve.")
 
 
 def sliding_log():
@@ -1117,18 +1156,38 @@ def dict_left() -> tuple[int, bool] | None:
         tree = ast.parse(source("limiter.py"))
     except (SyntaxError, ValueError):
         return None
-    used = [n.lineno for f in ast.walk(tree) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in ast.walk(f) if isinstance(n, ast.Name) and n.id == "_counts"]
-    left = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "_counts"]
+    functions = [f for f in ast.walk(tree) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    lines = lambda node: [n.lineno for n in ast.walk(node) if isinstance(n, ast.Name) and n.id == "_counts"]
+
+    def its_own(f):
+        """_counts = await r.incr(...) in a function makes a variable of its own there: only its name is the old one."""
+        return (any(isinstance(n, ast.Name) and n.id == "_counts" and isinstance(n.ctx, ast.Store) for n in ast.walk(f))
+                and not any(isinstance(n, ast.Global) and "_counts" in n.names for n in ast.walk(f)))
+
+    inside = {id(n) for f in functions for n in ast.walk(f)}
+    used = [n for f in functions if not its_own(f) for n in lines(f)]
+    left = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "_counts" and id(n) not in inside]
     return (min(used), True) if used else (min(left), False) if left else None
 
 
+def times_of(path: str) -> list[float]:
+    """Eight requests, one after the other: how many ms each took, the quickest first."""
+    key, took = fresh("alice"), []
+    for _ in range(8):
+        t0 = time.time()
+        call("GET", LB + path, key)
+        took.append((time.time() - t0) * 1000)
+    return sorted(took)
+
+
 def slow_lookups() -> str | None:
-    """14 lookups did not fit into a second. Is it the computer (then /health is slow too), or does something in allow() wait?"""
-    if machine_p95() > 15:
+    """14 lookups did not fit into a second. Is it the computer, or does something in allow() wait? A busy computer is slow now and then, and for /health too;
+    a pause in the code comes with every lookup."""
+    each, health = times_of("/pin/411001")[0], times_of("/health")[4]
+    if each < 65 or health > 15:
         return None
-    each = burst(LB, fresh("alice"), 5)[1] / 5 * 1000
-    return (f"One lookup takes {each:.0f} ms now, and 14 of them do not fit into one second. This computer is not the reason: it answers /health in a few milliseconds. The database needs "
-            "about 20 ms and Redis well under 1 ms. What else happens in allow()?") if each > 65 else None
+    return (f"Even the quickest of eight lookups takes {each:.0f} ms now, and 14 of them do not fit into one second. This computer is not the reason: it answers /health in a few milliseconds. The database "
+            "needs about 20 ms and Redis well under 1 ms. What else happens in allow()?")
 
 
 def per_key_limit():
@@ -1173,15 +1232,20 @@ def per_key_limit():
     if left and left[1]:
         return report("per_key_limit", False, f"Redis counts now, and the limit holds. But line {left[0]} of limiter.py still works with _counts, so each copy also keeps one more entry in its own memory for every "
                       "key and second, for ever. Take it out: Redis has the count.", "no _counts in allow()", f"_counts in line {left[0]}")
-    run = uuid.uuid4().hex[:8]
-    script_env = {"TARGET": LB, "ALICE": f"alice-{run}", "BOB": f"bob-{run}"}
-    m = labbox_k6.run(PER_KEY, env=script_env)
+    for _ in range(3):  # a computer that stands still for a moment sends fewer lookups, or many of them late: once more then
+        run = uuid.uuid4().hex[:8]
+        script_env = {"TARGET": LB, "ALICE": f"alice-{run}", "BOB": f"bob-{run}"}
+        m = labbox_k6.run(PER_KEY, env=script_env)
+        if calm := m["max_ms"] < 500 and m["requests"] > 30 * SECONDS:  # alice sends 30 a second, and bob 4
+            break
     c = m["counts"]
     alice = c.get("ok_alice", 0) / SECONDS
     labbox_k6.report_metric("alice_per_second", round(alice, 1), target=round(most_allowed(10), 1), better="lower")
     labbox_k6.report_metric("p95_ms", m["p95_ms"], target=50, better="lower")
     if c.get("other", 0):
         return crashed("per_key_limit", f"{c['other']} request(s) failed with something other than 200 or 429.")
+    if not calm and (alice > most_allowed(10) + 1 or alice < 8 or c.get("ok_bob", 0) < c.get("sent_bob", 0)):
+        return report("per_key_limit", False, BUSY)
     if alice > most_allowed(10) + 1:  # 14.3; each server counting on its own lets about 20 through
         return report("per_key_limit", False, f"alice sent 30 a second and got {alice:.0f} a second through: each server "
                       "counts on its own, so she gets 10 on each. Count in Redis, where both servers see the same number.",
@@ -1198,8 +1262,9 @@ def per_key_limit():
         return report("per_key_limit", False, f"alice only got {alice:.1f} a second through; the limit is 10.", "about 10 a second", f"{alice:.1f} a second")
     p95, note = m["p95_ms"], ""
     if p95 > 50:  # once more; and a computer that is slow for /health too is not the limiter's fault
-        p95 = min(p95, labbox_k6.run(PER_KEY, env={**script_env, "ALICE": fresh("alice"), "BOB": fresh("bob")})["p95_ms"])
-        if p95 > 50 and machine_p95() > 15:
+        m = labbox_k6.run(PER_KEY, env={**script_env, "ALICE": fresh("alice"), "BOB": fresh("bob")})
+        p95 = min(p95, m["p95_ms"])
+        if p95 > 50 and (m["p50_ms"] < 45 or machine_p95() > 15):  # something slow in allow() makes every lookup slow, not only some
             note = " (This computer is busy right now, so the times are higher than usual.)"
             labbox_k6.report_metric("p95_ms", p95)  # without a target: the page would show "not yet" beside a task that is done
         elif p95 > 50:
@@ -1213,9 +1278,12 @@ def per_key_limit():
 
 
 def keys_expire():
-    alice = fresh("alice")
-    got = codes(LB, alice, 8)
-    keys = {k: R.ttl(k) for k in R.scan_iter(f"rl:{alice}:*", count=1000)}
+    for _ in range(3):  # a counter lives for two seconds: on a very busy computer it can be gone before the look
+        alice = fresh("alice")
+        got = codes(LB, alice, 8)
+        keys = {k: R.ttl(k) for k in R.scan_iter(f"rl:{alice}:*", count=1000)}
+        if keys:
+            break
     if odd := [c for c in got if c not in (200, 429)]:
         return crashed("keys_expire", f"Some lookups were answered with {odd[0]}, not with 200 or 429.")
     if not keys:
@@ -1334,7 +1402,7 @@ def atomic_bucket():
     if bucket_by_hand(f"bucket:{back}", 5, -30, one(back))[0] != 200:
         return report("atomic_bucket", False, "The bursts were right. But Check put a bucket with 5 tokens into Redis whose time lies 30 seconds ahead, as after a clock that was set back, and the lookup was "
                       "refused: a negative time took tokens away. The time that has passed counts as 0 at least: math.max(0, now - last).", "200, and 4 tokens left", "429")
-    code = source("limiter.py")
+    code = code_of("limiter.py")
     if re.search(r"\[\s*RATE\s*,\s*CAPACITY\b", code) and re.search(r"capacity\s*=\s*tonumber\(ARGV\[1\]\)", code):
         return report("atomic_bucket", False, "Everything works today, but only because CAPACITY and RATE are both 10. args gives the script RATE first, and it reads its capacity from ARGV[1], the first "
                       "one. Put them in the script's order: capacity, rate, cost.", "CAPACITY, RATE, 1", "RATE, CAPACITY, 1")
@@ -1429,6 +1497,8 @@ def global_limit():
     if total and (tokens_in(f"bucket:{prefix}-0") or 0) > 10.5:
         return report("global_limit", False, f"Only {total:.0f} a second got through, and the bucket of a single key holds more than 10 tokens: it has everyone's numbers, and everyone's bucket has the key's. "
                       "Either the two names in keys or the numbers in args stand the wrong way round. In both, the key comes first and everyone second.", "about 50 to 67 a second", f"{total:.0f} a second")
+    if 0 < total < 40 and m["max_ms"] > 1000:  # while nobody asks, a full bucket gains nothing
+        return report("global_limit", False, BUSY)
     if total < 40:
         what = "Every lookup was refused." if total == 0 else f"Only {total:.0f} a second got through; everyone's bucket allows 50."
         return report("global_limit", False, f"{what} Compare the order of args with {ARGS}.", "about 50 to 67 a second", f"{total:.0f} a second")
@@ -1647,6 +1717,7 @@ def daily_quota():
     key = trial_key()
     got = []
     for _ in range(24):
+        asked = time.time()
         got.append(call("GET", LB + "/pin/411001", key))
         time.sleep(0.13)  # under 10 a second, so only the daily quota can refuse
     st = [r.status_code for r in got]
@@ -1664,10 +1735,10 @@ def daily_quota():
         hint = " The 20th lookup is still allowed: only a total above the daily number is too many." if ok == 19 else ""
         return report("daily_quota", False, f"A trial key (20 lookups a day) got {ok} of 24 through.{hint}", "20 of 24", f"{ok} of 24")
     ra = got[-1].headers.get("Retry-After", "")
-    want = next_midnight(INDIA) - time.time()
-    if not ra.isdigit() or abs(int(ra) - want) > 5:
+    want, late = next_midnight(INDIA) - time.time(), 5 + time.time() - asked  # the last answer itself may have taken seconds
+    if not ra.isdigit() or abs(int(ra) - want) > late:
         hint = " That is how long until midnight in UTC; Pinpoint's days end at midnight in India." if ra.isdigit() and \
-            abs(int(ra) - (next_midnight(timezone.utc) - time.time())) <= 5 else ""
+            abs(int(ra) - (next_midnight(timezone.utc) - time.time())) <= late else ""
         return report("daily_quota", False, f"Refused for the day, the answer says Retry-After: {ra or 'nothing'}. The quota "
                       f"renews at midnight in India, {int(want)} seconds from now.{hint}", int(want), ra)
     name = quota_name(key)
@@ -1714,6 +1785,9 @@ def daily_quota():
         return report("daily_quota", False, f"The day's counter has a lifetime, but it reaches Redis as a separate command: {apart}. If the app "
                       "stops between the two, that counter stays for ever. Use INCREX, which does both, or one transaction, a pipeline with "
                       "transaction=True.", "one step", "two steps")
+    if R.ttl(quota_name(key)) == -1:
+        return report("daily_quota", False, "A partner who asks only once on a day leaves a counter that stays for ever: after one single lookup, it has no lifetime. A counter that does not exist "
+                      "yet cannot get one, so the first step must be the count, and its end comes after it.", "a lifetime after the first lookup", "TTL -1, no lifetime")
     key, note = trial_key(used=18), ""
     if bulk(LB, key, 3).status_code == 429 and int(R.get(quota_name(key)) or 0) > 18:
         note = (" One thing could be better: a refused bulk of 3 used up the last 2 lookups of the day. An upper bound in INCREX, or a look at "
@@ -1723,7 +1797,7 @@ def daily_quota():
 
 
 def my_address() -> str:
-    s = socket.create_connection(("lb", 8080), timeout=3)
+    s = socket.create_connection(("lb", 8080), timeout=WAIT)
     try:
         return s.getsockname()[0]
     finally:
@@ -1854,10 +1928,14 @@ def otp_per_phone():
         return report("otp_per_phone", False, SAME_MEMBER, "an id for each request", f"the time as the member: {members[0]}")
     clear_ip_counts()
     number = phone()
-    if apart := came_apart(f"otp:phone:{number}", lambda: ask_code(number)):
+    name = f"otp:phone:{number}"
+    if apart := came_apart(name, lambda: ask_code(number)):
+        stays = "the key stays in Redis for ever" if kind == "zset" else "the count stays for ever, and after 3 codes that number never gets one again"
         return report("otp_per_phone", False, f"The key has a lifetime, but it reaches Redis as a separate command: {apart}. If the app stops between "
-                      "the two, the count stays for ever, and after 3 codes that number never gets one again. Send both in one step: a "
-                      "Lua script, a transaction, or INCREX with ENX.", "one step", "two steps")
+                      f"the two, {stays}. Send both in one step: a Lua script, a transaction, or INCREX with ENX.", "one step", "two steps")
+    if R.ttl(name) == -1:
+        return report("otp_per_phone", False, f"A number that asks only once leaves a key that stays for ever: after one single request, {name} has no lifetime. A key that does not "
+                      "exist yet cannot get one, so the entry must come first, and EXPIRE after it.", "a lifetime after the first request", "TTL -1, no lifetime")
     clear_ip_counts()
     report("otp_per_phone", True, "5 requests for one number: 3 codes sent, 2 refused with 429 and the right wait, 12 requests at one moment "
            "got 3 as well, and 10 minutes later the number may ask again. Nobody can bury one phone in paid messages.")
@@ -1922,43 +2000,57 @@ PAUSED = {}  # what happened while Redis was paused, and right after (measured o
 
 def redis_paused() -> dict:
     """Pauses Redis for 2.5 s and asks for a lookup and a code meanwhile, both at once. Then, with Redis healthy again:
-    two bulk lookups of 10 from one key, and 4 codes for one number."""
+    two bulk lookups of 10 from one key, and 4 codes for one number. A right app gives Redis only 0.2 s, and on a busy computer a healthy
+    Redis needs longer now and then: so whatever looks wrong is asked once more before it counts. A wrong answer is wrong every time."""
     if PAUSED:
         return PAUSED
-    clear_ip_counts()
-    for _ in range(4):
-        call("GET", LB + "/pin/411001", fresh("calm"))  # connections ready while Redis is fine
-    number = phone()
+    out, begun, settled = {}, [], client_settings() is None
 
     def ask(method: str, path: str, key: str | None, body: dict | None):
-        t0 = time.time()
+        begun.append(t0 := time.time())
         try:
             r = call(method, LB + path, key, timeout=2.0, json=body)
             return r.status_code, time.time() - t0, r
         except requests.RequestException:
             return None, time.time() - t0, None
 
-    PAUSED.update(key=fresh("calm"), logs={port: log_state(port)[0] for port in APP["logs"]})
-    R.execute_command("CLIENT", "PAUSE", 2500, "ALL")
-    t_end = time.time() + 2.5
-    with ThreadPoolExecutor(2) as pool:
-        pin = pool.submit(ask, "GET", "/pin/411001", PAUSED["key"], None)
-        otp = pool.submit(ask, "POST", "/otp", None, {"phone": number})
-        PAUSED.update(pin=pin.result(), otp=otp.result())
-    time.sleep(max(0, t_end - time.time()) + 0.6)  # Redis answers again; anything queued has run
-    PAUSED["sent"] = sent_to({number})
-    clear_ip_counts()
-    for _ in range(4):
-        call("GET", LB + "/pin/411001", fresh("calm"))  # connections ready again
-    time.sleep(1.2)
-    for _ in range(4):
-        key, t0 = fresh("well"), time.time()
-        PAUSED["bulks"] = [bulk(LB, key, 10).status_code, bulk(LB, key, 10).status_code]
-        if time.time() - t0 < 0.8:
+    for _ in range(3):
+        clear_ip_counts()
+        for _ in range(4):
+            call("GET", LB + "/pin/411001", fresh("calm"))  # connections ready while Redis is fine
+        number = phone()
+        out.update(key=fresh("calm"), logs={port: log_state(port)[0] for port in APP["logs"]})
+        R.execute_command("CLIENT", "PAUSE", 2500, "ALL")
+        t_end = time.time() + 2.5
+        with ThreadPoolExecutor(2) as pool:
+            pin = pool.submit(ask, "GET", "/pin/411001", out["key"], None)
+            otp = pool.submit(ask, "POST", "/otp", None, {"phone": number})
+            out.update(pin=pin.result(), otp=otp.result())
+        time.sleep(max(0, t_end - time.time()) + 0.6)  # Redis answers again; anything queued has run
+        out["sent"] = sent_to({number})
+        quick = all(status is not None and secs <= 1.0 for status, secs, _ in (out["pin"], out["otp"]))
+        if max(begun) < t_end - 1 and (quick or not settled):  # without the three settings, the wait is no surprise
             break
+    clear_ip_counts()
+    out["lag"] = 0.0  # how long a lookup takes on this computer now, with Redis healthy: about 0.03 s when it has time
+    for _ in range(4):
+        t0 = time.time()
+        call("GET", LB + "/pin/411001", fresh("calm"))  # connections ready again
+        out["lag"] = max(out["lag"], time.time() - t0)
+    for _ in range(4):
         time.sleep(1.2)
-    number = phone()
-    PAUSED["codes"] = [ask_code(number).status_code for _ in range(4)]
+        key, t0 = fresh("well"), time.time()
+        out["bulks"] = [bulk(LB, key, 10).status_code, bulk(LB, key, 10).status_code]
+        out["slow"] = time.time() - t0 >= 0.8  # a second later, the second one fits too
+        if out["bulks"] == [200, 429]:
+            break
+    for _ in range(3):
+        clear_ip_counts()
+        number = phone()
+        out["codes"] = [ask_code(number).status_code for _ in range(4)]
+        if out["codes"] == [200, 200, 200, 429]:
+            break
+    PAUSED.update(out)
     return PAUSED
 
 
@@ -1976,7 +2068,7 @@ def client_settings() -> str | None:
         made = [s for s in ast.parse(source("limiter.py")).body if isinstance(s, ast.Assign) and ast.unparse(s.targets[0]) == "r" and isinstance(s.value, ast.Call)]
     except (SyntaxError, ValueError):
         return None
-    if not made or any(k.arg is None for k in made[-1].value.keywords) or ast.unparse(made[-1].value.func).split(".")[-1] not in ("Redis", "from_url"):
+    if not made or any(k.arg in (None, "connection_pool") for k in made[-1].value.keywords) or ast.unparse(made[-1].value.func).split(".")[-1] not in ("Redis", "from_url"):
         return None  # the settings stand somewhere else
     if len(made) > 1 and not made[-1].value.keywords[2:]:
         return f"limiter.py makes the client r {len(made)} times, and the last one, in line {made[-1].lineno}, has none of the settings. Only that one is used: keep a single client."
@@ -2011,6 +2103,8 @@ def fail_open():
     out = redis_paused()
     status, secs, _r = out["pin"]
     settings = client_settings()
+    if (status is None or secs > 1.0) and not settings and out["lag"] > 0.3:
+        return report("fail_open", False, BUSY)
     if status is None:
         if settings:
             why = settings
@@ -2036,6 +2130,8 @@ def fail_open():
         return report("fail_open", False, f"With Redis not answering, the lookup took {secs:.2f} s. A shorter timeout and a single try keep "
                       "Pinpoint fast while Redis is in trouble.", "under 1 s", f"{secs:.2f} s")
     if out["bulks"] != [200, 429]:
+        if out["bulks"] == [200, 200] and out["slow"]:
+            return report("fail_open", False, BUSY)
         if out["bulks"] == [200, 200]:
             return report("fail_open", False, "Lookups survive the pause, but now nobody is limited any more: with Redis healthy again, two bulk "
                           "lookups of 10 right after each other both went through. A 429 is an exception too, and guard() catches "
@@ -2073,6 +2169,8 @@ def only_warned() -> bool:
 def fail_closed():
     out = redis_paused()
     status, secs, r = out["otp"]
+    if status is None and not client_settings() and out["lag"] > 0.3:
+        return report("fail_closed", False, BUSY)
     if status is None:
         return report("fail_closed", False, "With Redis not answering, POST /otp waited more than 2 seconds. First make the Redis client "
                       "give up quickly (task fail_open).", "503 within 1 s", "no answer in 2 s")
@@ -2140,6 +2238,20 @@ CHAPTERS = {
 }
 
 chapter = os.environ.get("LABBOX_CHAPTER", "")
+
+
+def after_silence(base: str) -> str:
+    """A request got no answer in time. What about the app now? "stuck": a copy of it answers nothing at all, as with a loop without an end.
+    "slow": it answers, and the computer is slow, so the computer was the reason, probably. Otherwise "alive"."""
+    t0, asks = time.time(), 1 if base == ONE else 6
+    try:
+        for _ in range(asks):
+            call("GET", base + "/health", timeout=5)
+    except requests.RequestException:
+        return "stuck"
+    return "slow" if crowded() or time.time() - t0 > 0.3 * asks else "alive"
+
+
 for cid, (folder, base, checks) in CHAPTERS.items():
     if chapter and cid != chapter:
         continue
@@ -2148,15 +2260,22 @@ for cid, (folder, base, checks) in CHAPTERS.items():
         if problem:
             report(check.__name__, False, problem)
             continue
-        try:
-            check()
-        except labbox_k6.LoadTestError as e:
-            report(check.__name__, False, f"The load test could not run: {e}")
-        except redis.RedisError as e:
-            report(check.__name__, False, f"The check could not reach the lab's Redis ({e}). Is the lab machine running?")
-        except requests.ReadTimeout:
-            report(check.__name__, False, f"The app did not answer a request within 5 seconds. {STUCK} Then restart the app: "
-                   f"cd /workspace/{folder} && bash run.sh")
-        except requests.RequestException as e:
-            log = "/tmp/pinpoint-8001.log" if base == ONE else "/tmp/pinpoint-800*.log"
-            report(check.__name__, False, f"A request to the app failed: {str(e)[:200]}. The end of the log may say why: tail -n 8 {log}")
+        for once_more in (True, False):  # every check uses new keys and numbers, so it can begin again
+            try:
+                check()
+            except labbox_k6.LoadTestError as e:
+                report(check.__name__, False, f"The load test could not run: {e}")
+            except redis.RedisError as e:
+                report(check.__name__, False, f"The check could not reach the lab's Redis ({e}). {BUSY if crowded() else 'Is the lab machine running?'}")
+            except requests.ReadTimeout:
+                now = after_silence(base)
+                if once_more and now == "slow" and time.time() - BEGAN < 60:
+                    continue
+                said = f"The app did not answer a request within {WAIT} seconds. {maybe_busy()}{STUCK} Then restart the app: cd /workspace/{folder} && bash run.sh"
+                if now == "stuck":
+                    problem = said  # the chapter's other task would only wait as long again
+                report(check.__name__, False, said)
+            except requests.RequestException as e:
+                log = "/tmp/pinpoint-8001.log" if base == ONE else "/tmp/pinpoint-800*.log"
+                report(check.__name__, False, f"A request to the app failed: {str(e)[:200]}. The end of the log may say why: tail -n 8 {log}")
+            break

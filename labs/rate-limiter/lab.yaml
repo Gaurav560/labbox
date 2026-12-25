@@ -76,7 +76,7 @@ services:
 check:
   mode: live
   command: ["bash", "/check/tests/run_checks.sh"]
-  timeout_seconds: 120
+  timeout_seconds: 180
   network: none
   # Read, never run: Check compares when a file was saved with when the app started, and names a typing error.
   mount_workspace: ro
@@ -219,6 +219,9 @@ chapters:
           - "Keep the count in Redis: one key per API key and second, rl:<api key>:<second>, increased on every request."
           - "await r.incr(name) returns the new count, shared by both servers; allow while it is at most LIMIT."
         examples:
+          - call: "one lookup by alice"
+            gives: "the counter rl:alice:1764748801 goes up by 1"
+            note: "the last part is the current second, as Unix time"
           - call: "alice sends 30 a second through the load balancer"
             gives: "about 10 a second through"
           - call: "bob sends 4 a second"
