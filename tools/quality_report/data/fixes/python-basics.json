@@ -1013,6 +1013,153 @@
    "was": "[::-1] without the step, title() without its small letters, no way to remove a pair or an item at a position, raises, count, := and threshold unexplained",
    "now": "one sentence for each; endswith, startswith, count and del are new",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, greet",
+   "was": "a name changed with .title() or .capitalize() passed, because only Asha, World and the empty name were tried",
+   "now": "the name 'mia lin' is tried as well, with its own message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, greet",
+   "was": "<Asha>, quotes inside the text and a special rule for the empty name were told 'compare the comma, the space and the exclamation mark'; the word name in quotes, commas after return and braces outside the quotes got no reason",
+   "now": "each slip has its own reason",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, add",
+   "was": "int(a) + int(b) and round(a + b) passed",
+   "now": "2.5 + 1.25 is tried; reasons for a tuple, glued texts and a sum in quotes",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, is_even",
+   "was": "a fixed list of even numbers passed",
+   "now": "358 is tried; reasons for / and //, a comparison with text, 0 and numbers below 0",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, hello_pocket",
+   "was": "print lines inside a def that nobody calls were told 'Add print(...) lines'",
+   "now": "the message names the def",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, fix_over_budget",
+   "was": "left <= -1 passed, which is wrong for 500.5 of 500",
+   "now": "500.5 of 500 is tried; a returned 0 is no longer called 'the value is right'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, fix_daily_total",
+   "was": "range(0, 3) and `for i in amounts: amounts[i]` were told 'one position too far: a list of 3 items', also for a list of one item; seven slips had no reason",
+   "now": "a reason for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, common_items",
+   "was": "a loop that only drops repeats standing side by side passed",
+   "now": "[2, 1, 2, 3] is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, min_max",
+   "was": "(0, 0) and ('None', 'None') for an empty list, and (min, max) without brackets, were told how a search loop starts",
+   "now": "the message says what an empty list needs, that None stands without quotes, that the brackets are missing",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, large_expenses",
+   "was": "amount >= limit + 1 passed; round brackets showed only '<generator object ...>'",
+   "now": "10.5 against 10 is tried; twelve slips have a reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, by_amount",
+   "was": "amounts left with their minus sign in the answer, and an answer that loses one of two expenses with the same name, passed; code that always sorts WEEK was told 'toast and bun came out as toast, bun'",
+   "now": "whole expenses are compared, a name comes twice, and code that sorts WEEK is told so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, safe_sum, and chapters/13-errors.md",
+   "was": "a repeated bad value reported once passed; the text did not say what the list looks like",
+   "now": "a value that comes twice is tried, and one sentence in the task says that the list keeps every bad value in its order",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, expense_class",
+   "was": "{amount:,}.00 passed (₹40.5.00 for 40.5), and a parameter named cat where the task says category",
+   "now": "Expense('bus', 40.5, category='travel') is made and its label compared",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/checks.py, pocket_class",
+   "was": "a biggest() that takes the expense out of the pocket passed; self.total = 0 hiding the method total() was told 'a Pocket needs three methods'; a pocket that keeps copies of the expenses was refused",
+   "now": "total() is asked again after biggest(); the hidden method is named; copies are fine; an unfinished Expense is named as the first thing to do",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, summary_errors",
+   "was": "exit code 1 after a good run, and the message printed on both channels, passed",
+   "now": "a good run has to end with 0, and the message may stand on the error channel only",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, summary_top",
+   "was": "a good run that ends with sys.exit(1) was told 'stopped with an error: shopping: 799.00'",
+   "now": "the exit code is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, summary_top, hint 1",
+   "was": "gave add_argument(\"path\") and add_argument(\"--top\", type=int, default=3) nearly word for word",
+   "now": "describes the two lines",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, summary_top, example",
+   "was": "'rent: 18000.00 / shopping: 4095.00' with the note 'two lines'",
+   "now": "two examples, first and second line",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, fix_budget, and chapters/19-capstone.md",
+   "was": "a loop through the totals passed and then crashed with KeyError: 'rent' in the lesson's own next step; so did a category without a budget counted as over, a loop that stops at the first category without spending, and >= budget + 1",
+   "now": "three new cases, and the rule about a category without a budget stands in the task text",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, monthly_report, and chapters/19-capstone.md",
+   "was": "a total that is never rounded passed, because sum() of Python 3.12 gives 70.7 for 10.1 + 20.2 + 40.4; sums rounded after every row passed too",
+   "now": "a file with three decimals is tried, and the contract explains with 1.114 and 2.224 why the rounding comes last",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tips.py, for every chapter",
+   "was": "Return, For and Def were told only 'invalid syntax'; an if before the for of a comprehension sent the learner to an else; .sort() and .append() on a set, .add() on {} and a list given back as text had no reason",
+   "now": "a reason for each",
+   "kind": "other"
   }
  ],
  "round2": [
@@ -1400,5 +1547,11 @@
    "cmds": "70 commands; to look at 0; lost folder 0; shown output lines matched 120/131 = 92%. The five that differ: ask.py and till.py wait for typing (typed by hand in a real terminal: the same output), the bold name in help(), a receipt picked at random, and the line width of pytest",
    "answers_tried_by_hand": "496 answers to the 22 tasks in the lab's image against the final checks: 54 files with right answers (2 tasks each) and 194 with beginner mistakes; every right one passes except statistics.mean with an int (see not_fixed) and the name with a tab, which the task now describes; no wrong one passes. My own answers of part 1 pass. Chapters 7, 9, 15 and 18 also with a real machine and Check. Starter and solution as test_lab"
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ python-basics, 1 of 1 labs valid",
+  "test_lab": "✓ python-basics: starter fails every task, solution passes every task (all 20 chapters once, my 9 chapters again at the end)",
+  "cmds": "10-errors, 13-capstone, 12-running-a-program: 27 commands; shown output lines matched 45/45 = 100%",
+  "answers_tried_by_hand": "176 right and 495 wrong answers for 19 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
  }
 }

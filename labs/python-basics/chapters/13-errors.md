@@ -244,7 +244,8 @@ This is what the beginning of the chapter asked for: notice it, say something us
 
 :::step{type=task task=safe_sum title="Your turn: add the good, report the bad"}
 In `errors.py`, make `safe_sum(values)` add up every value that is a number and collect the ones that are not.
-It gives back a tuple: `(total, bad_values)`, where the total is a float.
+It gives back a tuple: `(total, bad_values)`, where the total is a float. The bad values stand in the list just as they
+came in, in the same order, and one that comes twice is in it twice.
 
 - `safe_sum(["10", "x", "2.5", ""])` gives `(12.5, ["x", ""])`.
 - `safe_sum([])` gives `(0.0, [])`.

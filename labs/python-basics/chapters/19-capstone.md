@@ -58,10 +58,13 @@ Fix `over_budget(totals, budgets)` in `budget.py`. There are **three** bugs. Whe
 - `over_budget({"food": 500, "travel": 50}, {"food": 400, "travel": 100})` gives `["food"]`.
 - A category with a budget but no spending is simply not over: no crash.
 - Spending **exactly** the budget is not over: `over_budget({"food": 400}, {"food": 400})` gives `[]`.
+- A category without a budget cannot be over one: `over_budget({"food": 500, "rent": 900}, {"food": 400})` gives
+  `["food"]`.
 - The result is always a sorted list.
 
 You have seen two of the bugs at work. The third one hides: neither of the two commands shows it. To find it, hold
-each of the four sentences above against the code and ask "is this true here?".
+each of the five sentences above against the code and ask "is this true here?". (For the fourth one it is: the loop goes
+through `budgets`, so a category without a budget never comes up. Keep it that way.)
 
 Fix one bug at a time, and run this after each one. It makes the two calls from the last step again:
 
@@ -100,7 +103,9 @@ go and fix the file. Line numbers count the header as line 1, and blank lines co
 exactly like the line numbers in your editor.
 
 The rounding is there for chapter 3's tiny leftovers: 0.1 and 0.2 in one category must give `0.3`, and not
-`0.30000000000000004`.
+`0.30000000000000004`. Round once, at the very end. An amount may have more than two decimals, and a sum that is rounded
+after every step moves away from the right one: 1.114 and 2.224 are 3.338 together, so the category gets `3.34`. Round
+after each of them, and it is `3.33`.
 
 The small file has five lines. It is in this chapter's folder, as `five.csv`:
 
@@ -226,9 +231,9 @@ cd /workspace/19-capstone && python3 -c "from report import monthly_report; r = 
 
 41 good rows out of 44: line 16 has no amount, line 24 says `abc`, and line 32 has no category (the row that showed up
 as `''` in chapters 15 and 19; the contract now calls it bad). The check also tries a file with a blank line in the
-middle (line numbers must still match the file), a file with only the header, amounts that need rounding, a category of
-only spaces, a row cut short after the date, an amount of 0, and a file with nothing but refunds. The biggest of -50 and
--20 is -20.
+middle (line numbers must still match the file), a file with only the header, amounts that need rounding, amounts with
+three decimals, a category of only spaces, a row cut short after the date, an amount of 0, and a file with nothing but
+refunds. The biggest of -50 and -20 is -20.
 
 The usual slip, and it is a sneaky one: counting lines yourself with `enumerate(reader, start=2)` (chapter 11). It
 looks right, but `expenses.csv` has a blank line (line 9), which `DictReader` skips without telling you, so every count

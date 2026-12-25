@@ -1,0 +1,214 @@
+{
+ "lab": "python-basics",
+ "tasks": [
+  {
+   "chapter": "first-program",
+   "task": "hello_pocket",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "print lines inside a def that nobody calls were answered with 'Add print(...) lines'; the message now names the def"
+  },
+  {
+   "chapter": "first-program",
+   "task": "fix_first_errors",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "every message led to the cause"
+  },
+  {
+   "chapter": "01-functions",
+   "task": "greet",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a name changed with .title() or .capitalize() (new case with a name in small letters). Misleading: < and > copied from the task, quotes inside the text, a special rule for the empty name. Four more slips (the word name in quotes, commas in return, <name>, braces outside) had no reason in the message; now they do"
+  },
+  {
+   "chapter": "01-functions",
+   "task": "add",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: int(a) + int(b) and round(a + b), wrong for 2.5 + 1.25 (new case). New reasons for a tuple, glued texts and a sum in quotes"
+  },
+  {
+   "chapter": "01-functions",
+   "task": "is_even",
+   "right_tried": 14,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a fixed list of even numbers (new case 358). New reasons for / and //, a comparison with text, 0 and negative numbers"
+  },
+  {
+   "chapter": "finding-bugs",
+   "task": "fix_daily_total",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "misleading before: a fixed range(0, 3) and `for i in amounts: ... amounts[i]` were both told 'one position too far: a list of 3 items'. New reasons for return in the loop, total = 0 in the loop, positions added, nothing stored, the last amount alone"
+  },
+  {
+   "chapter": "finding-bugs",
+   "task": "fix_over_budget",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: left <= -1, wrong for 500.5 of 500 (new case). Misleading: a returned 0 was called 'the value is right'"
+  },
+  {
+   "chapter": "08-tuples-and-sets",
+   "task": "min_max",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "misleading before: (0, 0), ('None', 'None') for the empty list and (min, max) without brackets were all told how a search loop starts. New reasons for a set, a text and an empty tuple"
+  },
+  {
+   "chapter": "08-tuples-and-sets",
+   "task": "common_items",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a loop that only drops repeats that stand side by side (new case [2, 1, 2, 3]). New reasons for minus, ^, zip, return in the loop, a list as text, .sort() and .append() on a set, {} used as a set"
+  },
+  {
+   "chapter": "sorting-and-comprehensions",
+   "task": "large_expenses",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: >= limit + 1, wrong for 10.5 against 10 (new case). Twelve slips had no reason in the message (round brackets showed only '<generator object ...>'); now they do, also 'if' before 'for' in a comprehension"
+  },
+  {
+   "chapter": "sorting-and-comprehensions",
+   "task": "by_amount",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: amounts left with their minus sign in the answer, and an answer that loses one of two expenses with the same name (whole expenses are compared now, and a name comes twice). Misleading: code that always sorts WEEK, a tuple, a reversed iterator, changed amounts"
+  },
+  {
+   "chapter": "10-errors",
+   "task": "to_number",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly; new reasons for a missing f, raise with a text alone, return in place of raise, print in place of raise, the text given back"
+  },
+  {
+   "chapter": "10-errors",
+   "task": "safe_sum",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a repeated bad value reported once (new case, and one sentence more in the task text). Misleading: a list was told 'give back two values at once', a rounded total 'add every value with +=', a return in the loop 'the function reaches its end'. New reasons for an empty or incomplete list, a good value in it, a count or a text in place of the list, an error that nobody catches"
+  },
+  {
+   "chapter": "classes",
+   "task": "expense_class",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: {amount:,}.00, which makes ₹40.5.00 of 40.5, and a parameter named cat where the task says category (a call with category='travel' and 40.5 is tried now). Misleading: a label without f was told about decimals, an amount stored as text and a category that is always 'other' were told to use the right attribute. label as an attribute or outside the class is named now"
+  },
+  {
+   "chapter": "classes",
+   "task": "pocket_class",
+   "right_tried": 9,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "refused before: a pocket that keeps a copy of each expense, because the very same object was asked for (equal values are enough now). accepted before: a biggest() that takes the expense out of the pocket. Misleading: self.total = 0 that hides the method total() was told 'a Pocket needs three methods', a shared list in the def line or above the class was told 'not in the class body', abs was told about a search from 0. An unfinished Expense is named as the first thing to do"
+  },
+  {
+   "chapter": "12-running-a-program",
+   "task": "summary_top",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 30,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "misleading before: a run that prints the right lines and then ends with sys.exit(1) was told 'stopped with an error: shopping: 799.00', and right lines with a number in front 'print one line for each category'. New reasons for a missing parse_args, a loop over the dictionary without .items(), a sliced dictionary, a cut before the sort, --top without dashes. Hint 1 gave the two add_argument calls nearly word for word: it describes them now"
+  },
+  {
+   "chapter": "12-running-a-program",
+   "task": "summary_errors",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: exit code 1 after every run, also a good one, and the message printed on both channels. New reasons for a missing f and for a fixed or decorated path"
+  },
+  {
+   "chapter": "13-capstone",
+   "task": "fix_budget",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a loop through the totals (it crashes in the lesson's own next step, where rent has no budget), a category without a budget counted as over, a loop that stops at the first category without spending, >= budget + 1. Three new cases; the rule about a category without a budget now stands in the task text. New reasons for get without a default, a set or a text, return in the loop"
+  },
+  {
+   "chapter": "13-capstone",
+   "task": "monthly_report",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 46,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a total that is never rounded (sum() of Python 3.12 hides it for 10.1 + 20.2 + 40.4), sums rounded after every row (total and per category). New case with three decimals, explained in the contract. Misleading: code that always opens five.csv was told only 'bad_lines is [3, 4]'. Seventeen slips had no reason in the message; now they do"
+  }
+ ]
+}

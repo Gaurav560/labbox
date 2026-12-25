@@ -124,6 +124,14 @@ def _specific(task: str, args, got, expected, fn=None) -> str:
         return "Every letter counts 1. Add 1 to the count so far, which get can read."
     if task == "count_letters" and not isinstance(got, dict):
         return "The task wants a dictionary: every letter with its own count."
+    if task == "common_items" and in_loop(fn, ast.Return):
+        return early_return(fn)
+    if task == "common_items" and called(fn, "zip"):
+        return "An item counts wherever it stands in the other list. Your code only compares items at the same position."
+    if task == "common_items" and nodes(fn, ast.BitXor):
+        return "^ keeps what is in only one of the two sets. You want what is in both."
+    if task == "common_items" and called(fn, "set") and not nodes(fn, ast.For) and nodes(fn, ast.Sub):
+        return "The minus sign keeps what is only in the first set. You want what is in both."
     if task == "common_items" and isinstance(got, list) and got == sorted(set(args[0]) | set(args[1])):
         return "Those are the items of either list. With two sets, & gives what is in both."
     if task == "common_items" and isinstance(got, list) and len(got) != len(set(got)):
@@ -132,6 +140,16 @@ def _specific(task: str, args, got, expected, fn=None) -> str:
         return "The right items, in another order: give back sorted(...)."
     if task == "common_items" and isinstance(got, (set, frozenset, tuple)) and sorted(got) == expected:
         return "The right items, but the task wants a sorted list: sorted(...) gives back a list."
+    if task == "min_max" and not args[0] and isinstance(got, tuple):
+        if not got:
+            return "An empty list needs two values as well, one for the smallest and one for the largest: None for each of them."
+        if "None" in got:
+            return "With quotes it is text. None is a value of its own, and it stands without quotes."
+        return f"An empty list has no smallest and no largest number, so {got[0]!r} would be made up. Give back None for each of the two."
+    if task == "min_max" and isinstance(got, tuple) and any(callable(x) for x in got):
+        return "min and max stand there without their brackets. The names alone ask nothing: the list belongs in brackets behind each."
+    if task == "min_max" and isinstance(got, set):
+        return "Curly braces make a set. A set has no order, so nobody can tell which one is the smallest. Round brackets make a tuple."
     if task == "min_max" and args[0] and got in (min(args[0]), max(args[0])):
         return "That is one answer. Give back two at once, with a comma between them: the smallest and the largest."
     if task == "min_max" and isinstance(got, tuple) and made_up(got, args[0]):
@@ -144,6 +162,8 @@ def _specific(task: str, args, got, expected, fn=None) -> str:
         return "The right values, the wrong way round: the smallest comes first."
     if task == "safe_sum" and isinstance(got, list) and tuple(got) == expected:
         return "The right values, but in a list. Without the square brackets, two values after return make a tuple."
+    if task == "safe_sum" and isinstance(got, tuple) and len(got) == 2 and not isinstance(got[1], list):
+        return "The second answer is a list with the bad values themselves, each of them just as it came in."
     if task == "safe_sum" and isinstance(got, (int, float)):
         return "Two answers are wanted: the total, and the list of the values that were not numbers."
     if task == "safe_sum" and isinstance(got, tuple) and len(got) == 2 and isinstance(got[1], list):
@@ -152,6 +172,24 @@ def _specific(task: str, args, got, expected, fn=None) -> str:
         return "The right categories, in another order: the result is always a sorted list."
     if task == "fix_budget" and isinstance(got, list) and any(args[0].get(c) == args[1].get(c) for c in got):
         return "Spending exactly the budget is not over: look at the comparison."
+    if task == "fix_budget" and isinstance(got, (set, str, tuple)):
+        return "The task wants a list, also when there is only one category in it, or none. sorted(...) always gives back a list."
+    if task == "fix_budget" and isinstance(got, list):
+        return early_return(fn) or _budget_tip(args[0], args[1], got, expected)
+    return ""
+
+
+def _budget_tip(totals: dict, budgets: dict, got: list, expected: list) -> str:
+    """over_budget gave a list with a category too many, or one that is missing: why?"""
+    more, lost = [c for c in got if c not in expected], [c for c in expected if c not in got]
+    if more and more[0] not in budgets:
+        return f"Nobody set a budget for {more[0]!r}, so it cannot be over one. Go through the budgets, as the loop of your colleague did."
+    if more and more[0] not in totals:
+        return f"Nobody spent anything on {more[0]!r}, and nothing spent is never over the budget."
+    if lost and any(c not in totals for c in budgets):
+        return f"{lost[0]!r} is over its budget. Does your loop stop at the first category that nobody spent anything on? It has to go on."
+    if lost:
+        return f"{totals[lost[0]]} is more than {budgets[lost[0]]}, if only by a little. Compare the two numbers as they are."
     return ""
 
 
@@ -169,8 +207,8 @@ def try_around_loop(fn) -> bool:
 def _safe_sum_tip(values: list, total, bad: list, want_total: float, want_bad: list, fn) -> str:
     """safe_sum gave two answers, but not the right ones: which of the known slips is it?"""
     broad = broad_except(fn, other="to_number")
-    if early_return(fn):
-        return early_return(fn)
+    if early_return(fn) or starts_again(fn):
+        return early_return(fn) or starts_again(fn)
     if try_around_loop(fn):
         return ("The loop stopped at the first bad value, because the try stands around the whole loop. Put the try inside the loop: "
                 "then every value gets a try of its own.")
@@ -183,8 +221,18 @@ def _safe_sum_tip(values: list, total, bad: list, want_total: float, want_bad: l
     if any(b not in values for b in bad):
         return "The list should hold the bad values just as they came in, such as 'x', and not a message or an error about them."
     if bad == want_bad:
+        if isinstance(total, (int, float)) and abs(total - want_total) < 1:
+            return "The list is right, but the part of the total behind the point got lost. Leave out round(...) and int(...)."
         return "The list is right, the total is not. Add every good value to the total so far, with +=."
-    return "The total is right, the list is not." if total == want_total else ""
+    if not bad:
+        return ("Nothing went into the list of bad values. In the except block you know that a value is bad: that is the place to put it "
+                "into the list.")
+    if any(b not in want_bad for b in bad):
+        return (f"{next(b for b in bad if b not in want_bad)!r} is a number, and it landed in the list of bad ones. Let to_number decide: it "
+                "raises its error for the others only.")
+    if set(bad) == set(want_bad):
+        return f"{bad[0]!r} came more than once. Every bad value belongs in the list, also when the same one comes again."
+    return f"{next(b for b in want_bad if b not in bad)!r} is missing from the list. It is not a number either."
 
 
 def name_it(broad: str) -> str:
@@ -206,10 +254,20 @@ def crash_tip(task: str, args, e: Exception, fn=None) -> str:
         return "Not every name has two words, and one of only spaces has none. Go through all the words, however many there are."
     if task == "count_letters" and isinstance(e, KeyError):
         return "The first time a letter shows up it is not in the dictionary yet: ask with get and a default of 0."
+    if task == "fix_budget" and isinstance(e, KeyError) and e.args[0] in args[0]:
+        return f"There is spending for {e}, but nobody set a budget for it, so it cannot be over one. Go through the budgets, as your colleague did."
     if task == "fix_budget" and isinstance(e, KeyError):
         return f"There is a budget for {e}, but nobody spent anything on it: its total is 0, and that is not over."
+    if task == "fix_budget" and "'NoneType'" in str(e) and called(fn, "get"):
+        return ("get gives None for a category that nobody spent anything on, and None cannot be compared with a number. Give get a second value: "
+                "the one that counts then.")
     if task == "safe_sum" and isinstance(e, TypeError) and "NoneType" in str(e):
         return "Your to_number gave back None here: finish the first task, then come back to this one."
+    if task == "safe_sum" and isinstance(e, TypeError) and "'str'" in str(e) and called(fn, "to_number"):
+        return "What you add there is still a text. to_number gives back the number: add that one."
+    if task == "safe_sum" and isinstance(e, ValueError):
+        return ("The error about the bad value came through. safe_sum has to catch it: put the call of to_number into a try, inside the loop, "
+                "with an except for this kind of error.")
     return plain_words(e, fn) or "Run it in the terminal to see the line."
 
 
@@ -445,7 +503,7 @@ def tuples_and_sets() -> None:
         ((["rice", "mint", "salt", "eggs", "bread", "oil", "jam", "corn"], ["corn", "salt", "bread", "jam", "rice", "oil", "mint", "eggs"]),
          ["bread", "corn", "eggs", "jam", "mint", "oil", "rice", "salt"]),
         ((["bread", "cookie", "mint"], ["mint", "bread", "jelly"]), ["bread", "mint"]), (([1, 2, 2, 3], [2, 2, 4]), [2]),
-        (([1, 2], [3, 4]), []), (([], [1]), []), (([3, 2, 1], [1, 2, 3]), [1, 2, 3]),
+        (([1, 2], [3, 4]), []), (([], [1]), []), (([3, 2, 1], [1, 2, 3]), [1, 2, 3]), (([2, 1, 2, 3], [3, 2, 1]), [1, 2, 3]),
     ])
 
     fn, err = get_func(st_mod, st_err, "min_max")
@@ -568,7 +626,8 @@ def errors() -> None:
                 call = f"to_number({args[0]!r})"
                 got = fn(*args)
                 if got != expected or type(got) is not float:
-                    tip = none_tip(fn) if got is None else "The answer is always a float." if got == expected else ""
+                    tip = (none_tip(fn) if got is None else "The answer is always a float." if got == expected else
+                           "That is still the text. Give back the number that float(...) makes of it." if isinstance(got, str) else "")
                     report("to_number", False, f"Not yet: to_number({args[0]!r}) gave {got!r}, but it should be {expected!r}. {tip}".strip(),
                            repr(expected), repr(got))
                     break
@@ -580,18 +639,25 @@ def errors() -> None:
                         want = f"'{bad}' is not a number"
                         if bad and want not in str(e):
                             own = str(e).startswith("could not convert string to float")
-                            tip = ("Those are Python's own words. Catch that error, and raise yours." if own
-                                   else "It should be the message from the task, with the bad text in single quotes.")
+                            tip = ("Those are Python's own words. Catch that error, and raise yours." if own else
+                                   "The curly braces are still there: with an f in front of the first quote, Python puts the bad text in their "
+                                   "place." if "{" in str(e) else
+                                   "It should be the message from the task, with the bad text in single quotes.")
                             report("to_number", False, f"to_number({bad!r}) raised a ValueError with the message {str(e)!r}. {tip}",
                                    want, str(e))
                             break
                     except CRASH as e:
                         traceback.print_exc()
-                        report("to_number", False, f"to_number({bad!r}) raised {python_says(e)} It should raise a ValueError.")
+                        tip = ("A text alone cannot be raised. Behind raise stands the kind of error, ValueError, with your message in its "
+                               "brackets." if "must derive from BaseException" in str(e) else "It should raise a ValueError.")
+                        report("to_number", False, f"to_number({bad!r}) raised {python_says(e)} {tip}")
                         break
                     else:
+                        tip = (" return hands the error over like any other value: only raise makes it ring." if isinstance(got, BaseException) else
+                               " print shows the message to a person, and the code that called to_number goes on." if got is None and called(fn, "print")
+                               else "")
                         report("to_number", False, f"to_number({bad!r}) gave back {got!r} instead of raising a ValueError. Whoever called it "
-                               "does not notice that anything is wrong.")
+                               f"does not notice that anything is wrong.{tip}")
                         break
                 else:
                     report("to_number", not broad, name_it(broad) or "ok")
@@ -604,7 +670,10 @@ def errors() -> None:
         try:
             empty = fn([])
             if empty is None:
-                fn, err = None, f"safe_sum([]) gave None. {none_tip(fn)}"
+                fn, err = None, f"safe_sum([]) gave None. {early_return(fn) or none_tip(fn)}"
+            elif isinstance(empty, list) and len(empty) == 2:
+                fn, err = None, (f"safe_sum([]) gave {empty!r}. The two answers stand in a list there. Without the square brackets, two values "
+                                 "after return make a tuple: (0.0, [])")
             elif not isinstance(empty, tuple) or len(empty) != 2:
                 fn, err = None, (f"safe_sum([]) gave {empty!r}. Give back two values at once, the total and the list of bad values: "
                                  "(0.0, [])")
@@ -617,7 +686,7 @@ def errors() -> None:
             pass  # run_cases below reports the error
     run_cases("safe_sum", fn, err, [
         ((["10", "x", "2.5", ""],), (12.5, ["x", ""])), ((["1", "2"],), (3.0, [])), (([],), (0.0, [])),
-        ((["abc"],), (0.0, ["abc"])), (([" 4 ", "1e1"],), (14.0, [])),
+        ((["abc"],), (0.0, ["abc"])), (([" 4 ", "1e1"],), (14.0, [])), ((["x", "5", "x"],), (5.0, ["x", "x"])),
     ], left=name_it(broad_except(fn, other="to_number") if fn else ""))
 
 
@@ -822,7 +891,14 @@ def _stopped_tip(said: str) -> str:
     if "slice indices must be integers" in said:
         return "args.top is still a text. With type=int in its add_argument line, argparse makes a number of it."
     if "unrecognized arguments" in said:
-        return "Your parser does not know that argument yet: path and --top each need an add_argument line of their own."
+        return ("Your parser does not know that argument yet. path and --top each need an add_argument line of their own: \"path\" without "
+                "dashes, and \"--top\" with them.")
+    if "name 'args' is not defined" in said:
+        return "args is what parser.parse_args() gives back. That line has to come before args is used, and in the same function."
+    if "slice(" in said or "unhashable type: 'slice'" in said or "'dict_items' object is not subscriptable" in said:
+        return "A dictionary has no first two things to cut off. sorted(...) makes a list of its items, and a list can be cut."
+    if "unary -" in said or "values to unpack" in said:
+        return "Going through a dictionary gives you its keys alone. .items() gives you pairs: a category and its amount."
     if "name 'main' is not defined" in said:
         return "main() is called before Python has read its def. The last two lines belong at the very end of the file."
     if "NameError" in said and any(f"name '{n}' is not defined" in said for n in ("_name_", "name", "__name", "name__", "_name__", "__name_",
@@ -846,6 +922,10 @@ def _lines_tip(out: str, n: int) -> str:
     if names == order[:n]:
         return ("The right categories in the right order. Only the form differs: the category, a colon, a space, and the amount with "
                 "two decimals, as :.2f makes it.")
+    if len(got) == n and all(line.endswith(right) for line, right in zip(got, TOP)):
+        return "The right lines, but something stands in front of each one. A line begins with the category."
+    if names == list(dict.fromkeys(row.split(",")[1] for row in BIG.splitlines()[1:]))[:n]:
+        return f"Those are the first {n} of the file. Sort all of them by their amount first, and keep the first args.top after that."
     if names in (sorted(order)[:n], sorted(order, reverse=True)[:n]):
         return "They are sorted by name. Sort by the amount: the key has to give back the second half of each pair."
     if names == order[::-1][:n]:
@@ -857,6 +937,10 @@ def _summary_top() -> None:
     data, call = tmp_file("big.csv", BIG), "python3 summary.py big.csv --top 2"
     want2, want3 = "\n".join(TOP[:2]), "\n".join(TOP[:3])
     r2 = run_py("summary.py", data, "--top", "2")
+    if r2.returncode != 0 and not r2.stderr.strip():
+        report("summary_top", False, f"{call} ended with exit code {r2.returncode}, and nothing was wrong. {OURS} Only 0 means that all went well. "
+               "Does your program always come to sys.exit(1)? That line is for a missing file alone.")
+        return
     if r2.returncode != 0:
         said = ended_with(r2.stderr or r2.stdout, "summary.py")
         report("summary_top", False, f"{call} stopped with an error: {sentence(said)} {OURS} {_stopped_tip(said)}")
@@ -903,7 +987,15 @@ def _summary_errors() -> None:
         else:
             why = (f"There, your program said {last_line(said)!r}." if said else
                    f"Your program said {last_line(printed)!r}, and that on the normal output.")
+            if "{" in said + printed:
+                why += " The curly braces are still there: with an f in front of the first quote, Python puts the path in their place."
+            elif "File not found" in said + printed:
+                why += " Behind the colon stands the path that the user has typed, and nothing else."
         report("summary_errors", False, f"For a file that does not exist, the error channel should say {want}. {why}")
+        return
+    if want in printed:
+        report("summary_errors", False, "The line is on the error channel, and a second time on the normal output. Whoever keeps the results with "
+               "> out.txt would find it among them. Print it once, with file=sys.stderr.")
         return
     if r.returncode != 1:
         report("summary_errors", False, f"The message is right. The exit code should be 1 for a missing file, and it was {r.returncode}: "
@@ -919,6 +1011,11 @@ def _summary_errors() -> None:
     if "File not found" in odd.stdout + odd.stderr:
         report("summary_errors", False, "Almost. We ran it on a file that is there but has no amount column, and it said File not found too. That is "
                "not true, and it hides the real mistake. Catch only FileNotFoundError.")
+        return
+    fine = run_py("summary.py", tmp_file("big.csv", BIG))
+    if fine.returncode != 0 and not fine.stderr.strip():
+        report("summary_errors", False, f"For a missing file all is right. But when the file is there, your program ends with exit code {fine.returncode} "
+               "too, and only 0 means that all went well. sys.exit(1) is for the missing file alone: indent it as far as the message.")
         return
     report("summary_errors", True, "ok")
 
@@ -948,6 +1045,9 @@ MONTHS = [
     ("a file with amounts that need rounding",
      "date,category,amount\n2026-03-01,fun,10.1\n2026-03-02,fun,20.2\n2026-03-03,food,40.4\n",
      [70.7, 3, 23.57, {"category": "food", "amount": 40.4}, {"fun": 30.3, "food": 40.4}, []]),
+    ("a file with amounts that have three decimals (fun 1.114, fun 2.224, food 40.4)",  # sum() makes 70.7 of the last file even without round
+     "date,category,amount\n2026-03-01,fun,1.114\n2026-03-02,fun,2.224\n2026-03-03,food,40.4\n",
+     [43.74, 3, 14.58, {"category": "food", "amount": 40.4}, {"fun": 3.34, "food": 40.4}, []]),
     ("a file with a category of only spaces (line 3)",
      "date,category,amount\n2026-03-01,food,10\n2026-03-02,   ,45\n2026-03-03,fun,20\n",
      [30.0, 2, 15.0, {"category": "fun", "amount": 20.0}, {"food": 10.0, "fun": 20.0}, [3]]),
@@ -970,9 +1070,16 @@ def rounded(value):
     return round(value, 2) if isinstance(value, float) else value
 
 
-def report_tip(key: str, got, want, label: str) -> str:
+def report_tip(key: str, got, want, label: str, whole: dict) -> str:
+    """What is wrong with one value of the report. whole: all the values that came with it."""
+    if label != MONTHS[0][0] and [whole[k] for k in KEYS] == MONTHS[0][2]:
+        return "That is the answer for five.csv. Open the file whose path the function was given."
     if got != want and rounded(got) == want:
         return "The value is right but not rounded: the contract asks for 2 decimals."
+    if "three decimals" in label and key in ("total", "per_category"):
+        return "It was rounded on the way, and what is cut off each time adds up. Add everything first, and round once, at the end."
+    if str(got) != str(want) and str(got).lower() == str(want).lower():
+        return "Only capital letters differ. Keep the category as the file writes it, without the spaces around it."
     if key == "bad_lines" and "five.csv" in label and got == [4]:
         return "Line 3 has an amount but no category: that row is bad too."
     if key == "bad_lines" and "five.csv" in label and got == [3]:
@@ -983,10 +1090,52 @@ def report_tip(key: str, got, want, label: str) -> str:
         return "A category of only spaces is an empty one: take the spaces off before you ask."
     if key == "bad_lines" and "amount 0" in label and got == [3]:
         return "0 is a number, so that row is good. if not amount is true for 0 as well: ask whether it is None."
+    if key == "bad_lines":
+        return _bad_lines_tip(got, want, label)
+    if key == "biggest" and want is None:
+        return "With no good rows there is no biggest one, and the contract asks for None."
+    if key == "biggest" and not isinstance(got, dict):
+        return "The contract asks for a dictionary with the keys category and amount."
+    if key == "biggest" and set(got) != {"category", "amount"}:
+        return "The contract asks for two keys here and no more: category and amount."
+    if key == "biggest" and isinstance(got["amount"], str):
+        return "The amount is a number here, just as float(...) made it."
     if key == "biggest" and "refunds" in label:
         return "A search that starts at 0 finds nothing above it here. Start with the first good row, or let max do the work."
-    if key == "biggest" and isinstance(got, (tuple, list)):
-        return "The contract asks for a dictionary with the keys category and amount."
+    if key == "biggest" and isinstance(whole["per_category"], dict) and got["category"] == max(whole["per_category"], default=""):
+        return "That is the last category in the alphabet: max compared the names. Give it a key that gives back the amount."
+    if key == "average" and want == 0.0:
+        return "With no good rows, the contract asks for 0.0."
+    if key == "total" and "five.csv" in label:
+        return "Are only the good rows in it? When a row is bad, note its line number and go on with the next one: that is what continue does."
+    if key == "count" and "five.csv" in label:
+        return "The contract counts the good rows only."
+    if key == "average" and "five.csv" in label:
+        return "Divide the total by the number of good rows: the bad ones do not count."
+    if key in ("total", "average") and isinstance(got, (int, float)) and got == round(want):
+        return "The part behind the point got lost: round(..., 2) keeps two decimals."
+    if key == "per_category" and not isinstance(got, dict):
+        return "The contract asks for a dictionary: every category with its total."
+    if key == "per_category" and all(type(v) is int for v in got.values()):
+        return "Those are the numbers of rows. The contract wants the amounts of each category added up."
+    if key == "per_category" and got == {"fun": 20.2, "food": 40.4}:
+        return "Only the last amount of each category is left. Add the new one to what is there already."
+    return ""
+
+
+def _bad_lines_tip(got, want: list, label: str) -> str:
+    if not isinstance(got, list):
+        return "The contract asks for a list with the line number of every bad row."
+    if got and all(isinstance(x, str) for x in got):
+        return "Those are texts. A line number is a number: put it into the list just as reader.line_num gives it."
+    if got and not all(isinstance(x, int) for x in got):
+        return "The list holds line numbers, so that a person can find the rows in the file. reader.line_num knows them."
+    if len(got) > len(set(got)):
+        return "One bad row is in it twice. One reason is enough: after noting the line number, go on with the next row."
+    if want and got == [n - 1 for n in want] and "five.csv" in label:
+        return "The header is line 1, so the first row stands in line 2."
+    if got and "refunds" in label:
+        return "An amount below zero is a refund, and it counts like any other number."
     return ""
 
 
@@ -997,7 +1146,11 @@ def report_crash_tip(label: str, e: Exception) -> str:
         return "With no good rows there is no biggest one: check for an empty list first, and use None."
     if "cut short" in label and "NoneType" in str(e):
         return "In a row cut short, csv gives None for what is missing. None has no strip(), and float(None) raises a TypeError."
-    return "Run it in the terminal to see the line."
+    if "could not convert string to float" in str(e):
+        return "That is a bad row, and one bad row should not stop the report. Put float(...) into a try, inside the loop."
+    if isinstance(e, KeyError):
+        return "The columns of the file are called date, category and amount, all in small letters."
+    return plain_words(e) or "Run it in the terminal to see the line."
 
 
 def capstone() -> None:
@@ -1019,15 +1172,16 @@ def capstone() -> None:
                     break
                 missing, extra = [k for k in KEYS if k not in got], [k for k in got if k not in KEYS]
                 if missing or extra:
-                    report("monthly_report", False, "The report needs exactly the keys of the contract. "
-                           + (f"Missing: {', '.join(missing)}. " if missing else "") + (f"Not in it: {', '.join(map(str, extra))}." if extra else ""),
+                    report("monthly_report", False, ("The report needs exactly the keys of the contract. "
+                           + (f"Missing: {', '.join(missing)}. " if missing else "")
+                           + (f"Not in the contract: {', '.join(map(str, extra))}." if extra else "")).strip(),
                            ", ".join(KEYS), ", ".join(map(str, got)))
                     break
                 wrong = [(k, want) for k, want in zip(KEYS, values) if got[k] != want]
                 if wrong:
                     # A bad row that was kept, or a good one that was lost, changes everything else: name it first.
                     k, want = next((w for w in wrong if w[0] == "bad_lines"), wrong[0])
-                    tip = report_tip(k, got[k], want, label)
+                    tip = report_tip(k, got[k], want, label, got)
                     report("monthly_report", False, f"For {label}, {k!r} is {got[k]!r}, but it should be {want!r}. {tip}".strip(),
                            repr(want), repr(got[k]))
                     break
@@ -1049,6 +1203,9 @@ def capstone() -> None:
           {"travel": 800, "food": 400, "rent": 9000, "books": 300, "fun": 600, "gifts": 400, "bills": 1500}),
          ["bills", "food", "fun", "gifts", "rent", "travel"]),
         (({"food": 400}, {"food": 400}), []),
+        (({"food": 500}, {"fun": 100, "food": 400}), ["food"]),  # the one without spending comes first
+        (({"food": 500, "rent": 900}, {"food": 400}), ["food"]),
+        (({"food": 400.5}, {"food": 400}), ["food"]),
         (({}, {}), []),
     ])
 

@@ -111,8 +111,23 @@ def function_node(tree, name: str):
 # ---------- the advice for wrong answers learners really give ----------
 
 def specific(task: str, args, got, expected, fn=None) -> str:
+    if task == "greet" and isinstance(got, tuple):
+        return "A comma after return makes a group of separate things. One f-string makes one text."
+    if task == "greet" and isinstance(got, set):
+        return "The curly braces stand outside the quotes here. In an f-string they stand inside the text, around name."
     if task == "greet" and "{" in str(got):
         return "The curly braces are still there: with an f in front of the first quote, Python puts the name in their place."
+    if task == "greet" and "<" in str(got):
+        return ("The signs < and > only show you the place of the name in the task. "
+                + ("Leave them out." if args[0] in got else "With an f-string and curly braces, the name itself stands there."))
+    if task == "greet" and isinstance(got, str) and "name" in got and args[0] not in got:
+        return "In quotes, name is only a word. In an f-string, curly braces around name put the real name there."
+    if task == "greet" and isinstance(got, str) and got.strip("\"'") == expected:
+        return "Your text has quotes inside it as well. The ones in the task only show where the text starts and stops."
+    if task == "greet" and args[0] == "":
+        return "An empty name needs no special rule. The same line makes \"Hello, \", then nothing, then the exclamation mark."
+    if task == "greet" and isinstance(got, str) and args[0].islower() and got.lower().startswith("hello, "):
+        return "Only the name is different. Put it into the text exactly as it came in, small letters and all."
     if task == "greet" and isinstance(got, str) and re.sub(r"\W", "", got.lower()) == re.sub(r"\W", "", expected.lower()):
         return "The words are right. Compare the small things: capital letters, the comma, the space and the exclamation mark."
     if task == "is_even" and not isinstance(got, bool):
@@ -122,6 +137,23 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return f"{kind} answer is True or False. A comparison such as == gives one of them."
     if task == "is_even" and got is False and fn(3) is True:
         return "That answers the opposite question: is it odd?"
+    if task == "is_even" and not called(fn, "str") and [c for n in nodes(fn, ast.Compare) for c in n.comparators
+                                                        if isinstance(c, ast.Constant) and c.value in ("0", "1", "2")]:
+        return "Your code compares a number with a text: with quotes around it, a number is a text. Take the quotes off."
+    if task == "is_even" and nodes(fn, ast.Div, ast.FloorDiv) and not nodes(fn, ast.Mod):
+        return "/ and // tell you how often the 2 fits in. Whether anything is left over tells you the remainder: that is %."
+    if task == "is_even":
+        return (f"{args[0]} is even as well: dividing it by 2 leaves nothing over. The same rule works for every number." if expected else
+                f"{args[0]} is odd: dividing it by 2 leaves something over.")
+    if task == "add" and isinstance(got, (tuple, list)):
+        return "A comma puts the two numbers side by side. The sign that adds them is +."
+    if task == "add" and isinstance(got, str):
+        return "That is text, as its quotes show. " + (
+            "str(...) turns a number into text, and + then glues the texts together. a and b are numbers already: leave them as they are."
+            if called(fn, "str") else "An f-string always makes text. Give back a number." if nodes(fn, ast.JoinedStr) else
+            "Python does not work out what stands in quotes.")
+    if task == "add" and expected != int(expected) and isinstance(got, (int, float)):
+        return "The part behind the point got lost. Add the two numbers as they come in, without int(...) or round(...)."
     if task == "average" and isinstance(got, int) and nodes(fn, ast.FloorDiv):
         return "// drops the decimal part; / keeps it."
     if task == "average" and isinstance(got, int) and any(len(c.args) == 1 for c in called(fn, "round")):
@@ -192,16 +224,68 @@ def specific(task: str, args, got, expected, fn=None) -> str:
         return "The first expense is missing from the total. Print i inside the loop: which positions does it visit?"
     if task == "fix_daily_total" and isinstance(got, (int, float)) and args[0] and got == sum(args[0][:-1]):
         return "Now the last expense is missing from the total. range stops before its end: print i to see which positions it visits."
+    if task == "fix_daily_total" and in_loop(fn, ast.Return):
+        return early_return(fn)
+    if task == "fix_daily_total" and any(isinstance(a.value, ast.Constant) and a.value.value == 0 for a in in_loop(fn, ast.Assign)):
+        return "The total goes back to 0 on every lap: set it to 0 once, before the loop."
+    if task == "fix_daily_total" and args[0] and got == 0:
+        return "Each lap works out a sum, and nobody keeps it: store the new sum in total."
+    if task == "fix_daily_total" and nodes(fn, ast.Div):
+        return "/ divides, and that makes an average. The total of the day is everything added up."
+    if task == "fix_daily_total" and len(args[0]) > 1 and got == args[0][-1]:
+        return "That is the last amount alone. Each lap has to add its amount to the total so far."
+    if task == "fix_daily_total" and len(args[0]) > 1 and got == sum(range(len(args[0]))):
+        return "Those are the positions added up, 0, 1 and 2. Add the amount that stands at each position."
+    if task == "fix_daily_total" and args[0] and got == sum(args[0]) + args[0][-1]:
+        return "The last amount is in there twice, because position -1 is the last item. The first item has position 0."
     if task == "median_spend" and args[0] and got == sum(args[0]) / len(args[0]):
         return "That is the average. The median is the middle value of the sorted numbers."
     if task == "large_expenses" and isinstance(got, list) and any(isinstance(x, dict) for x in got):
         return "Those are whole expenses: keep only the name of each one."
     if task == "large_expenses" and isinstance(got, list) and args[1] == 120 and "books" in got:
         return "Books and lunch cost exactly 120. That is not greater than 120: use > and not >=."
+    if task == "large_expenses":
+        return _large_tip(args[0], args[1], got, expected, fn)
+    if task == "fix_over_budget" and type(got) in (int, float):
+        return "That is a number, and the question is a yes-or-no one. A comparison such as < gives back True or False."
+    if task == "fix_over_budget" and isinstance(got, str):
+        return "The task asks for True or False, and not for words of your own."
     if task == "fix_over_budget" and got is True and sum(args[0]) == args[1]:
         return "Spending exactly the budget leaves 0 rupees: that is not over. Print left and look at the comparison."
     if task == "fix_over_budget" and got is False and expected is True:
         return f"{sum(args[0])} spent of {args[1]} leaves {args[1] - sum(args[0])}. Over the budget means that left is below 0."
+    if task == "fix_over_budget" and got is True:
+        return f"{sum(args[0])} spent of {args[1]} leaves {args[1] - sum(args[0])}, so there is money left over. That is not over the budget."
+    return ""
+
+
+def _large_tip(expenses: list, limit, got, expected: list, fn) -> str:
+    """large_expenses gave the wrong names, or something else: which of the known slips is it?"""
+    if hasattr(got, "__next__"):
+        return "Round brackets make a generator, which hands its values out one by one. With square brackets you get the list."
+    if isinstance(got, set):
+        return "Curly braces make a set, and a set has no order. With square brackets you get a list."
+    if early_return(fn) or starts_again(fn):
+        return early_return(fn) or starts_again(fn)
+    if isinstance(got, str):
+        return "That is a text. The task wants a list with every name as an item of its own, also when there is only one of them, or none."
+    if not isinstance(got, list):
+        return ""
+    if None in got:
+        return ("An if with an else at the front puts something in for every expense. To leave some out, the if stands at the end, "
+                "after the for part, and has no else.")
+    if got and all(type(x) in (int, float) for x in got):
+        return "Those are the amounts. Keep the name of each expense instead."
+    if got and not expenses:
+        return "Your code goes through WEEK, whatever the function is given. Go through expenses."
+    if got and got == [e["name"] for e in expenses if e["amount"] < limit]:
+        return "Those are the small ones. Turn the comparison round: the amount has to be greater than limit."
+    if got != expected and sorted(map(str, got)) == sorted(expected):
+        return "The right names, in another order. Keep them in the order in which they stand in expenses."
+    if [c for n in nodes(fn, ast.Compare) for c in [n.left, *n.comparators] if isinstance(c, ast.Constant) and type(c.value) in (int, float)]:
+        return "The caller decides how big is big: compare with limit, and not with a number of your own."
+    if not got and limit == 10:
+        return "10.5 is greater than 10, if only by a little. Compare the amount with limit as it is."
     return ""
 
 
@@ -237,7 +321,17 @@ def crash_tip(task: str, args, e: Exception, fn=None) -> str:
         return ("An empty list has no first item, so there is nothing at position 0. Start the total at 0, and let the loop visit every "
                 "position from 0 on: for an empty list it then has no lap at all.")
     if task == "fix_daily_total" and isinstance(e, IndexError):
+        loops = [n.iter for n in nodes(fn, ast.For)]
+        if any(getattr(i, "id", "") == "amounts" for i in loops):
+            return ("for i in amounts gives you the amounts themselves, one on each lap, and not their positions. So i is an amount "
+                    "already: it needs no brackets behind amounts.")
+        if any(isinstance(i, ast.Call) and i.args and isinstance(i.args[-1], ast.Constant) for i in loops):
+            return "Your loop visits the same positions for every list, however long it is. len(amounts) tells you how many there are."
         return "The loop goes one position too far: a list of 3 items has the positions 0, 1 and 2."
+    if task == "large_expenses" and "between instances of" in str(e) and "'dict'" in str(e):
+        return "That compares a whole expense, a dictionary, with a number. Compare its amount: read it with square brackets and its key."
+    if task == "fix_over_budget" and "between instances of" in str(e) and "'list'" in str(e):
+        return "amounts is the whole list, and a list cannot be compared with a number. Add it up first: sum does that."
     if "takes 0 positional arguments" in str(e):
         return "The def line needs a parameter between its brackets, a name for the value that comes in."
     return plain_words(e, fn) or "Run it in the terminal to see the line."
@@ -293,6 +387,10 @@ def first_program() -> None:
         if run.returncode != 0:
             report("hello_pocket", False, f"hello.py stopped with an error: {sentence(last_line(run.stderr))} Run python3 hello.py in the "
                    "terminal and read the message from the bottom.")
+        elif not got and [n for n in ast.walk(parsed(folder, "hello.py") or ast.Module([], []))
+                          if isinstance(n, ast.FunctionDef) and calls(n, "print")]:
+            report("hello_pocket", False, "hello.py ran but printed nothing. Your print(...) lines stand inside a def, and those only run "
+                   "when something calls it. This program needs no def: start both print lines at the very left.", "\n".join(want), "")
         elif not got:
             report("hello_pocket", False, "hello.py ran but printed nothing. Lines that start with # are notes for "
                    "people; Python skips them. Add print(...) lines.", "\n".join(want), "")
@@ -357,12 +455,13 @@ def numbers_and_text() -> None:
 def functions() -> None:
     mod, err = load("02-functions", "greet")
     fn, e = get_func(mod, err, "greet")
-    run_cases("greet", fn, e, [(("Asha",), "Hello, Asha!"), (("World",), "Hello, World!"), (("",), "Hello, !")])
+    run_cases("greet", fn, e, [(("Asha",), "Hello, Asha!"), (("World",), "Hello, World!"), (("mia lin",), "Hello, mia lin!"),
+                               (("",), "Hello, !")])
     mod, err = load("02-functions", "math_utils")
     fn, e = get_func(mod, err, "add")
-    run_cases("add", fn, e, [((2, 3), 5), ((-1, 1), 0), ((0, 0), 0), ((100, 250), 350)])
+    run_cases("add", fn, e, [((2, 3), 5), ((-1, 1), 0), ((0, 0), 0), ((100, 250), 350), ((2.5, 1.25), 3.75)])
     fn, e = get_func(mod, err, "is_even")
-    run_cases("is_even", fn, e, [((2,), True), ((3,), False), ((0,), True), ((-4,), True), ((-7,), False)])
+    run_cases("is_even", fn, e, [((2,), True), ((3,), False), ((0,), True), ((-4,), True), ((-7,), False), ((358,), True)])
 
 
 # ---------- chapter 4: making decisions ----------
@@ -408,7 +507,7 @@ def finding_bugs() -> None:
     fn, e = get_func(mod, err, "over_budget")
     run_cases("fix_over_budget", fn, e, [
         (([300, 200], 500), False), (([300, 250], 500), True), (([100], 500), False), (([], 0), False),
-        (([1], 0), True),
+        (([1], 0), True), (([500.5], 500), True),
     ])
 
 
@@ -428,6 +527,7 @@ def sorting_and_comprehensions() -> None:
     run_cases("large_expenses", fn, e, [
         ((copy.deepcopy(WEEK), 500), ["rent", "phone"]), ((copy.deepcopy(WEEK), 100), ["books", "rent", "lunch", "phone"]),
         ((copy.deepcopy(WEEK), 120), ["rent", "phone"]), (([], 10), []), ((copy.deepcopy(WEEK), 9000), []),
+        (([{"name": "pens", "amount": 10.5}, {"name": "ink", "amount": 10}], 10), ["pens"]),
     ], ok="ok" if in_one_line else "The right names, in the right order. Your version is longer than one line, and that is a "
        "good answer too. Now try it as a list comprehension: what to keep, the loop and the condition, in one line. You "
        "will see them in every Python codebase.")
@@ -436,43 +536,91 @@ def sorting_and_comprehensions() -> None:
         report("by_amount", False, e)
         return
     try:
-        week = copy.deepcopy(WEEK)
-        got = fn(week)
-        whole = isinstance(got, list) and all(isinstance(x, dict) and "name" in x for x in got)
-        names = [x["name"] for x in got] if whole else got
-        want = ["rent", "phone", "books", "lunch", "bus"]
-        if week != WEEK:
-            start = ("The order is right, but the list" if names == want
-                     else "by_amount gave back None, and the list" if got is None else "The list")
-            report("by_amount", False, f"{start} you were given changed: its order is now {[x['name'] for x in week]}. "
-                   ".sort() sorts the list itself and gives back None; sorted() makes a new list and leaves the old one "
-                   "as it was.")
-        elif got is None:
-            report("by_amount", False, "by_amount gave back None: it needs a return with the sorted list.")
-        elif not whole:
-            report("by_amount", False, f"by_amount(WEEK) gave {got!r}. Give back a list of the expenses themselves, the "
-                   "whole dictionaries, not only a part of them.")
-        elif names == ["bus", "books", "lunch", "phone", "rent"]:
-            report("by_amount", False, "Smallest first. Biggest first needs reverse=True, or a minus sign in the key.",
-                   repr(want), repr(names))
-        elif names == ["rent", "phone", "lunch", "books", "bus"]:
-            report("by_amount", False, "Biggest first, well done, but books and lunch both cost 120: the same amount should "
-                   "come in alphabetical order of name. A key can give back a tuple: (first rule, second rule).",
-                   repr(want), repr(names))
-        elif names != want:
-            report("by_amount", False, f"Not yet: the names come out as {names}, but they should be {want}.", repr(want), repr(names))
-        elif [x["name"] for x in fn([{"name": "toast", "amount": 15}, {"name": "bun", "amount": 15},
-                                     {"name": "cake", "amount": 40}])] != ["cake", "bun", "toast"]:
-            report("by_amount", False, "Biggest first works, but toast and bun both cost 15 and came out as toast, bun: the "
-                   "same amount should come in alphabetical order of name. A key can give back a tuple: (first rule, "
-                   "second rule).", repr(["cake", "bun", "toast"]))
-        elif fn([]) != []:
-            report("by_amount", False, "by_amount([]) should give back an empty list.")
-        else:
-            report("by_amount", True)
+        for given in (WEEK, SNACKS, []):
+            mine = copy.deepcopy(given)
+            got = fn(mine)
+            wrong = _by_amount_tip(fn, given, mine, got)
+            if wrong:
+                report("by_amount", False, *wrong)
+                return
+        report("by_amount", True)
     except CRASH as ex:
         traceback.print_exc()
-        report("by_amount", False, f"by_amount raised {python_says(ex)} Run it in the terminal to see the line.")
+        report("by_amount", False, f"by_amount raised {python_says(ex)} {_key_tip(ex, fn)}")
+
+
+# Two that cost the same, in the wrong order of the alphabet, and one name that comes twice.
+SNACKS = [{"name": "toast", "amount": 15}, {"name": "bun", "amount": 15}, {"name": "cake", "amount": 40}, {"name": "bun", "amount": 10}]
+
+
+def _names(expenses: list) -> list:
+    return [x["name"] for x in expenses]
+
+
+def _by_amount_tip(fn, given: list, after: list, got) -> tuple:
+    """What is wrong with by_amount's answer for the list `given` (after: that list, once the function is done with it): the message, and
+    with it what was expected and what came. Empty when all is right."""
+    right = sorted(given, key=lambda e: (-e["amount"], e["name"]))
+    want, before = _names(right), _names(given)
+    whole = isinstance(got, list) and all(isinstance(x, dict) and "name" in x and "amount" in x for x in got)
+    names = _names(got) if whole else got
+    call = "by_amount(WEEK)" if given is WEEK else f"by_amount with the list {', '.join(before)}" if given else "by_amount([])"
+    two_rules = "the same amount should come in alphabetical order of name. A key can give back a tuple: (first rule, second rule)."
+    if after != given:
+        start = ("The order is right, but the list" if names == want
+                 else "by_amount gave back None, and the list" if got is None else "The list")
+        if _names(after) == before:
+            now, was = next((a, b) for a, b in zip(after, given) if a != b)
+            return (f"{start} you were given changed: an expense in it is now {now}, and it was {was}. Leave the expenses as they are. A minus "
+                    "sign inside the key turns the order round without changing anything.",)
+        return (f"{start} you were given changed: its order is now {_names(after)}. .sort() sorts the list itself and gives back None; "
+                "sorted() makes a new list and leaves the old one as it was.",)
+    if got is None:
+        return (f"{call} gave back None. {none_tip(fn)}",)
+    if hasattr(got, "__next__"):
+        return (f"{call} gave something that hands out its values one by one, and that is no list yet. list(...) makes a list of it.",)
+    if isinstance(got, tuple):
+        return (f"{call} gave a tuple. The task wants a list, and sorted(...) makes one.",)
+    if not whole:
+        return (f"{call} gave {got!r}. Give back a list of the expenses themselves, the whole dictionaries, not only a part of them.",)
+    if names == want:
+        wrong = [(g, r) for g, r in zip(got, right) if g["amount"] != r["amount"]]
+        return (f"The names are in the right order, but an expense changed on the way: {wrong[0][0]} should be {wrong[0][1]}. Give back the "
+                "expenses as they came in.",) if wrong else ()
+    if sorted(names) == sorted(_names(WEEK)) != sorted(before):
+        return (f"{call} gave back the expenses of WEEK. Your code sorts WEEK, whatever the function is given. Sort expenses.", repr(want), repr(names))
+    if len(names) < len(want):
+        return (f"{call}: {len(given)} expenses went in, and {len(names)} came back. Every one of them belongs in the answer, also when two "
+                "have the same name.", repr(want), repr(names))
+    if names == before:
+        return ("The order has not changed. sorted(...) leaves the list as it is and gives back a new one: that is the list to return.",
+                repr(want), repr(names))
+    if names == _names(sorted(given, key=lambda e: (e["amount"], e["name"]))):
+        return "Smallest first. Biggest first needs reverse=True, or a minus sign in the key.", repr(want), repr(names)
+    if names == sorted(names):
+        return ("That is the order of the alphabet. The amount is the first rule. The name only decides when two amounts are the same.",
+                repr(want), repr(names))
+    if names == ["rent", "phone", "lunch", "books", "bus"]:
+        return f"Biggest first, well done, but books and lunch both cost 120: {two_rules}", repr(want), repr(names)
+    if names == ["cake", "toast", "bun", "bun"]:
+        return f"Biggest first works, but toast and bun both cost 15 and came out as toast, bun: {two_rules}", repr(want), repr(names)
+    if called(fn, "str"):
+        return ("Your code compares the amounts as texts, letter by letter, and then 40 comes after 120. Compare the numbers.", repr(want), repr(names))
+    return f"Not yet: the names come out as {names}, but they should be {want}.", repr(want), repr(names)
+
+
+def _key_tip(ex: BaseException, fn) -> str:
+    """What to do about an error that by_amount stops with."""
+    said = str(ex)
+    if "between instances of 'dict'" in said:
+        return "Python cannot tell which of two dictionaries is the bigger one. A key tells sorted what to compare."
+    if "unary -" in said:
+        return "A minus sign turns a number round, and a name is no number. Only the amount can have one."
+    if type(ex) is NameError and any(k.arg == "key" and not isinstance(k.value, ast.Lambda) for c in nodes(fn, ast.Call) for k in c.keywords):
+        return f"key wants a small function. With lambda {ex.name}: in front, {ex.name} stands for one expense after the other."
+    if "expected 1 argument, got 2" in said or "takes no positional arguments" in said:
+        return "The function that says what to compare needs its name in front: key=."
+    return plain_words(ex, fn) or "Run it in the terminal to see the line."
 
 
 # ---------- chapter 12: counting and grouping ----------
@@ -671,8 +819,18 @@ def classes() -> None:
         _expense(Expense)
     if Pocket is None or Expense is None:
         report("pocket_class", False, err or "No class named Pocket was found in pocket.py.")
+    elif not _made(Expense):
+        report("pocket_class", False, "A pocket holds expenses, so the class Expense comes first. Finish that task, then come back to this one.")
     else:
         _pocket(Pocket, Expense)
+
+
+def _made(Expense) -> bool:
+    """Can an Expense be made at all? Without that, nothing can be said about Pocket."""
+    try:
+        return hasattr(Expense("lunch", 120), "amount")
+    except CRASH:
+        return False
 
 
 def _class_tip(ex: Exception, cls) -> str:
@@ -682,11 +840,23 @@ def _class_tip(ex: Exception, cls) -> str:
         return "Python found no __init__ in the class: it has two underscores on each side, and is indented under class."
     if "missing" in text and "'category'" in text:
         return "Give the parameter category a default value, so that it can be left out."
+    if "unexpected keyword argument 'category'" in text:
+        return "In the task this parameter is called category, and a call may use its name. Give it that name in the def line."
     if "positional argument" in text:
-        for name, f in vars(cls).items():
+        named = re.findall(r"(\w+)\(\)", text)  # the method that Python complains about comes first
+        for name, f in sorted(vars(cls).items(), key=lambda pair: pair[0] not in named):
             if hasattr(f, "__code__") and f.__code__.co_varnames[:1] != ("self",):
                 return f"The first parameter of every method is self, and {name} does not have it."
+        if "add()" in text:
+            return "add gets one finished Expense and puts it into the pocket. It does not make a new one."
         return "__init__ takes self, name, amount and category=\"other\"." if "__init__" in text else ""
+    if "can only concatenate str" in text:
+        return "+ joins texts only, and the amount is a number. An f-string puts a number into a text, and shapes it."
+    if "'NoneType' object has no attribute" in text:
+        return next((in_place_slip(f) for f in vars(cls).values() if hasattr(f, "__code__") and in_place_slip(f)), "")
+    if "'Pocket' object has no attribute" in text:
+        return ("Every pocket needs its own list before a method can use it. Make it in __init__, with self. in front: a name without self. "
+                "is gone as soon as __init__ ends.")
     if "not subscriptable" in text:
         return "An Expense is an object, not a dictionary: read its values with a dot, as in e.amount."
     if "not supported between instances" in text:
@@ -704,32 +874,41 @@ def _expense(Expense) -> None:
         e = Expense("lunch", 120, "food")
         call = "Expense('rent', 18000)"
         plain = Expense("rent", 18000)
+        call = "Expense('bus', 40.5, category='travel')"
+        bus = Expense("bus", 40.5, category="travel")
         missing = [a for a in ("name", "amount", "category") if not hasattr(e, a)]
         if missing:
             report("expense_class", False, f"An Expense needs the attributes name, amount and category; missing: "
                    f"{', '.join(missing)}. Store each one on self in __init__.")
             return
         if (e.name, e.amount, e.category) != ("lunch", 120, "food"):
+            tip = ("The name comes first, then the amount: look at the order in the def line of __init__."
+                   if (e.name, e.amount) == (120, "lunch") else
+                   "Keep the amount as it comes in, as a number: only label() turns it into text." if isinstance(e.amount, str) and e.name == "lunch" else
+                   "The category that came in is 'food': keep that one. The default is for calls that leave it out."
+                   if e.category == "other" and (e.name, e.amount) == ("lunch", 120) else
+                   "Each value belongs in the attribute with its own name.")
             report("expense_class", False, f"Expense('lunch', 120, 'food') stored name={e.name!r}, amount={e.amount!r}, "
-                   f"category={e.category!r}. Each value belongs in the attribute with its own name.")
+                   f"category={e.category!r}. {tip}")
             return
         if plain.category != "other":
             report("expense_class", False, f"Expense('rent', 18000).category is {plain.category!r}. Without a category it "
                    "should be 'other': give the parameter a default in __init__.")
             return
         if not callable(getattr(e, "label", None)):
-            report("expense_class", False, "An Expense needs a method label(self).")
+            tip = ("Yours is a text that __init__ keeps on the object, and a text cannot be called: write a def for it, inside the class."
+                   if hasattr(e, "label") else
+                   "Yours stands outside the class: indent its def line as far as the one of __init__."
+                   if any(isinstance(n, ast.FunctionDef) and n.name == "label" for n in getattr(parsed("15-classes", "pocket.py"), "body", []))
+                   else "")
+            report("expense_class", False, f"An Expense needs a method label(self). {tip}".strip())
             return
         for obj, call, want in [(e, "Expense('lunch', 120, 'food').label()", "lunch: ₹120.00 (food)"),
-                                (plain, "Expense('rent', 18000).label()", "rent: ₹18,000.00 (other)")]:
+                                (plain, "Expense('rent', 18000).label()", "rent: ₹18,000.00 (other)"),
+                                (bus, "Expense('bus', 40.5, category='travel').label()", "bus: ₹40.50 (travel)")]:
             got = obj.label()
             if got != want:
-                tip = ("label() should give the text back with return, not print it." if got is None
-                       else "Big amounts need the thousands separator, as in chapter 3."
-                       if isinstance(got, str) and "18000" in got
-                       else "The amount needs exactly two decimals, as in chapter 3."
-                       if isinstance(got, str) and ".00" not in got else "")
-                report("expense_class", False, f"Not yet: {call} gave {got!r}, but it should be {want!r}. {tip}".strip(),
+                report("expense_class", False, f"Not yet: {call} gave {got!r}, but it should be {want!r}. {_label_tip(got, obj, Expense)}".strip(),
                        repr(want), repr(got))
                 return
         report("expense_class", True)
@@ -738,18 +917,50 @@ def _expense(Expense) -> None:
         report("expense_class", False, f"{call} raised {python_says(ex)} {_class_tip(ex, Expense)}".strip())
 
 
+def _label_tip(got, expense, Expense) -> str:
+    """What is wrong with the text that label() gave for this expense."""
+    if got is None:
+        return none_tip(Expense.label)
+    if not isinstance(got, str):
+        return "label() gives back one text. An f-string can hold all the parts of it."
+    if "{" in got:
+        return "The curly braces are still there: with an f in front of the first quote, Python puts the values in their place."
+    if expense.name not in got:
+        return "The text has to be made of the expense's own values: self.name, self.amount and self.category."
+    if "₹" not in got:
+        return "The amount needs the rupee sign ₹ in front of it."
+    if "18000" in got:
+        return "Big amounts need the thousands separator, as in chapter 3."
+    if not re.search(r"₹[\d,]+\.\d\d(?![\d.])", got):
+        return "The amount needs exactly two decimals, as in chapter 3: .2f in the format writes them for every amount."
+    if f"({expense.category})" not in got:
+        return "The category stands at the end, in round brackets."
+    return ""
+
+
+def _values(expense) -> tuple:
+    return tuple(getattr(expense, name, None) for name in ("name", "amount", "category"))
+
+
 def _pocket(Pocket, Expense) -> None:
     call = "Pocket()"
     try:
         a, b, c, d = Pocket(), Pocket(), Pocket(), Pocket()
-        if not all(callable(getattr(a, m, None)) for m in ("add", "total", "biggest")):
-            report("pocket_class", False, "A Pocket needs three methods: add(expense), total() and biggest().")
+        methods = ("add", "total", "biggest")
+        hidden = next((m for m in methods if m in getattr(a, "__dict__", {}) and callable(getattr(Pocket, m, None))), None)
+        if hidden:
+            report("pocket_class", False, f"__init__ stores a value as self.{hidden}, and that hides the method {hidden}(): on one object, a name "
+                   "stands for one thing only. Give the value another name.")
+            return
+        lost = [m for m in methods if not callable(getattr(a, m, None))]
+        if lost:
+            report("pocket_class", False, f"A Pocket needs three methods: add(expense), total() and biggest(). Not there yet: {', '.join(lost)}.")
             return
         call = "total() on an empty Pocket"
         got = a.total()
         if got != 0:
-            report("pocket_class", False, f"{call} gave {got!r}, but with no expenses the sum is 0."
-                   + (" total() should give the sum back with return." if got is None else ""), "0", repr(got))
+            tip = none_tip(Pocket.total) if got is None else "Give back the sum itself, a number and no text." if isinstance(got, str) else ""
+            report("pocket_class", False, f"{call} gave {got!r}, but with no expenses the sum is 0. {tip}".strip(), "0", repr(got))
             return
         call = "biggest() on an empty Pocket"
         got = a.biggest()
@@ -763,8 +974,11 @@ def _pocket(Pocket, Expense) -> None:
                                 (d, Expense("shoes", -900, "shopping")), (d, ticket)]:
             pocket.add(expense)
         if b.total() != 0:
-            report("pocket_class", False, "Two pockets share their expenses: adding to one changed the other. Make the "
-                   "list in __init__ (self.expenses = []), not in the class body.")
+            tip = ("The list in the def line of __init__ is made only once, and every pocket gets that same one (the trap of chapter 13). Make a "
+                   "new list inside __init__." if any(isinstance(x, list) for x in getattr(Pocket.__init__, "__defaults__", None) or ()) else
+                   "Make the list in __init__ (self.expenses = []): then every pocket gets a new one. In the class body, or above the class, "
+                   "it is made only once.")
+            report("pocket_class", False, f"Two pockets share their expenses: adding to one changed the other. {tip}")
             return
         for pocket, inside, total, biggest in [(a, "lunch (120) and bus (30)", 150, lunch),
                                                (c, "bus (30), auto (300) and movie (90)", 420, auto),
@@ -772,15 +986,32 @@ def _pocket(Pocket, Expense) -> None:
             call = f"total() with {inside}"
             got = pocket.total()
             if got != total:
-                report("pocket_class", False, f"{call} gave {got!r}, but it should be {total}.", repr(total), repr(got))
+                tip = (none_tip(Pocket.total) if got is None else early_return(Pocket.total) or
+                       ("That is how many expenses there are. total adds up their amounts." if got == 2 else
+                        "Only the last expense is left. add has to put it into the list beside the others: append does that." if got == 30 else ""))
+                report("pocket_class", False, f"{call} gave {got!r}, but it should be {total}. {tip}".strip(), repr(total), repr(got))
                 return
             call = f"biggest() with {inside}"
             got = pocket.biggest()
-            if got is not biggest:
-                report("pocket_class", False, f"{call} gave {getattr(got, 'name', got)!r}. It should give back the Expense "
-                       f"object with the largest amount, here {biggest.name}."
-                       + (" A search that starts at 0 finds nothing above it here: start with the first expense, or let max do the work."
-                          if pocket is d else ""))
+            if got is not biggest and _values(got) != _values(biggest):  # a pocket may keep a copy of each expense
+                name = getattr(got, "name", got)
+                tip = (none_tip(Pocket.biggest) if got is None and pocket is not d else
+                       "That is only a part of it. With the whole object, the caller can read its name, its amount and its category."
+                       if isinstance(got, (str, int, float)) else
+                       "abs takes the minus signs away. With them, -900 is the smaller number and -20 the larger one." if called(Pocket.biggest, "abs") else
+                       "A search that starts at 0 finds nothing above it here: start with the first expense, or let max do the work." if pocket is d else
+                       "That is the smallest one. In a sorted list, the largest stands at the end."
+                       if name == "bus" and (called(Pocket.biggest, "sorted") or called(Pocket.biggest, "sort")) else
+                       "That is the smallest one." if name == "bus" and pocket is a else
+                       "That is the first one that came in." if name == "bus" else
+                       "That is the last name in the alphabet. The key has to give back the amount." if name == "movie" else "")
+                report("pocket_class", False, f"{call} gave {name!r}. It should give back the Expense object with the largest amount, "
+                       f"here {biggest.name}. {tip}".strip())
+                return
+            call = f"total() after biggest(), with {inside},"
+            if pocket.total() != total:
+                report("pocket_class", False, f"{call} is {pocket.total()!r} and no longer {total}: biggest() took an expense out of the pocket. "
+                       "It should only look for the largest one, and leave the list as it is.", repr(total), repr(pocket.total()))
                 return
         report("pocket_class", True)
     except CRASH as ex:

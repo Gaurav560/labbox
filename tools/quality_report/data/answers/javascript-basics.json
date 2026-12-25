@@ -1,0 +1,203 @@
+{
+ "lab": "javascript-basics",
+ "tasks": [
+  {
+   "chapter": "hello-js",
+   "task": "hello_mixtape",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "misleading before: console.log lines inside a function that nobody calls were told 'it needs a console.log', and a command such as node mixtape.js in the file 'something is missing before that word'. The task card showed the two lines with ' / ' between them, which a beginner can copy: it has two entries now. New reasons for both sentences on one line, the wrong order, an empty line at the end, print, alert, #, curly quotes, console without log"
+  },
+  {
+   "chapter": "hello-js",
+   "task": "fix_first_errors",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly; the card shows the first line and 'then two more lines' now"
+  },
+  {
+   "chapter": "01-first-program",
+   "task": "greet",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 32,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 11,
+   "repaired": true,
+   "note": "accepted before: an answer that knows only the two names of the task, and one that makes the first letter a capital (a third name, mia lin, is tried now). Misleading: 'mind the comma, the space and the exclamation mark' for <Asha>, {name}, $(name), the word name, quotes in the text, commas in return; 'the function has no return' for return console.log(...) and for return alone on its line; Return and def were told 'is it spelled the same everywhere'. The starter's own return \"\"; left above the learner's line is named now, for every task of the lab"
+  },
+  {
+   "chapter": "01-first-program",
+   "task": "total_minutes",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: an answer that knows only the examples, and minutes % 60 (new case: 3 hours and 75 minutes). New reasons for 120, 1020, 1800, 215 and 8100"
+  },
+  {
+   "chapter": "02-values-and-types",
+   "task": "percent",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: guards that ask for Infinity, or for p === NaN, after the division: percent(0, 0) gave NaN (new case). Misleading: '90%' was told 'toFixed gives back text', a guard without a return 'ask about a total of 0 first'. New reasons for 111.1, 900, 33.4 and \"0\""
+  },
+  {
+   "chapter": "02-values-and-types",
+   "task": "format_rupees",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "every answer was judged rightly; 100.toFixed(2) was told 'a quote is not closed'. The one sentence 'there are 100 paise and always two decimals' for eight different slips is now a reason for each"
+  },
+  {
+   "chapter": "05-strings",
+   "task": "count_words",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: \\w+ and \\W+, which make three words of \"don't stop\" (new case). Misleading: a match that gives null was told 'splitting still gives one empty piece'. New reasons for 17, the array itself, a pattern in quotes, /s+/ without its backslash, text.trim(); on a line of its own"
+  },
+  {
+   "chapter": "05-strings",
+   "task": "clean_name",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly; one sentence, the recipe, answered seventeen different slips. Each has its own reason now"
+  },
+  {
+   "chapter": "08-objects-and-sets",
+   "task": "word_counts",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "every answer was judged rightly (a second list is tried now all the same). Misleading: word.toLowerCase without ( ) was told 'counts.function toLowerCase() { [native code] } always means the property with the name function...', counts[key] ?? 0 + 1 'add 1 to the count the word already has', an object made anew on every lap 'does the return stand inside the loop', words.toLowerCase() on the array 'a method has to be called, with ( )'. New reasons for a list of pairs, for...in, counts as texts, a start at 0"
+  },
+  {
+   "chapter": "08-objects-and-sets",
+   "task": "common_items",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every answer was judged rightly. New reasons for .has on an array, .includes, .push and .filter on a Set (for every task of the lab), items compared by position, only the first shared item, one text in place of the array"
+  },
+  {
+   "chapter": "10-errors",
+   "task": "parse_age",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "every answer was judged rightly; a message with '${text}' in ordinary quotes was told 'does not name the value'. New reasons for a text behind throw, a returned error, an error caught by the function itself, console.log in place of throw, a pattern without ^ and $"
+  },
+  {
+   "chapter": "10-errors",
+   "task": "safe_sum",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a repeated bad value reported once (new case, and one sentence more in the task text). Misleading: toFixed on the total was told '+ joined the texts'. New reasons for NaN in the list, an array, a count, a return or break in the loop, n === NaN (for every task of the lab), other names in the object"
+  },
+  {
+   "chapter": "12-async",
+   "task": "fetch_all",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "every answer was judged rightly. Misleading: an answer fixed to three items was told 'it gave its answer before every price had arrived', prices worked out without fetchPrice 'only 0 fetches ran at once', an await in a plain arrow 'a ( is not closed'. New reasons for Promise.race, one call with the whole list, a map without return"
+  },
+  {
+   "chapter": "12-async",
+   "task": "retry",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "every answer was judged rightly. Misleading: throwing error.message was told 'it should throw \"fail 2\", but it threw \"fail 2\"', a third try that worked and was not given back 'gave up after 3 tries'. New reasons for the error used outside its catch block and for task without ( )"
+  },
+  {
+   "chapter": "files-and-cli",
+   "task": "read_playlist",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a last line cut off blindly (it loses the last song of a file without a final new line), no trim (every song of a Windows file is lost, which the worked example warns of), a song of 0 seconds thrown away. Three new cases, and all three are named in the task text now. Misleading: break at a blank line was told 'skip blank lines'. New reasons for a fixed file name, readFile in place of readFileSync, a missing \"utf8\", a file not cut into lines"
+  },
+  {
+   "chapter": "files-and-cli",
+   "task": "playlist_cli",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 30,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: 'File not found' on both channels. Misleading: process.argv[1] was told 'make the first task pass', the whole stack trace was shown as got \"node:fs:627\", exit code 1 after a good run 'no message'. New reasons for eleven other slips"
+  },
+  {
+   "chapter": "13-capstone",
+   "task": "read_totals",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: parseFloat ('20 min' counted as 20), a break at the first bad row, a crash on a line that is cut short, a last row cut off blindly, one decimal in place of two. Five new cases, all named in the lesson now. Misleading: totals.category was told 'skip the header', toFixed '+ joined the texts', a first row lost 'only the last songs row is left'. Ten more slips have a reason now"
+  },
+  {
+   "chapter": "13-capstone",
+   "task": "monthly_report",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 32,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a row with two faults noted twice, parseFloat, a last row cut off blindly (three new cases; 'each number once' stands in the table now). Eleven slips had only the difference and no reason: header as a bad line, + 2, average over all rows, rows or texts in badLines, count of all lines, no continue after a bad row"
+  }
+ ]
+}

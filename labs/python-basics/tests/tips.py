@@ -7,6 +7,7 @@ import ast
 import builtins
 import importlib.util
 import inspect
+import keyword
 import os
 import re
 import signal
@@ -101,10 +102,20 @@ def load(folder: str, module: str):
         return mod, None
     except SyntaxError as e:
         name = os.path.basename(e.filename) if e.filename and e.filename.startswith(here) else f"{module}.py"
-        return None, f"{folder}/{name} has a syntax error on line {e.lineno}: {sentence(e.msg)} Run it in the terminal to see where."
+        return None, f"{folder}/{name} has a syntax error on line {e.lineno}: {sentence(e.msg)}{syntax_tip(e)} Run it in the terminal to see where."
     except CRASH as e:
         traceback.print_exc()
         return None, stopped(path, e)
+
+
+def syntax_tip(e: SyntaxError) -> str:
+    """What to do about a syntax error whose message leads a beginner the wrong way, or an empty text."""
+    first = (re.findall(r"^\s*([A-Za-z]+)", e.text or "") or [""])[0]
+    if first != first.lower() and first.lower() in keyword.kwlist:
+        return f" Python's own words have small letters: {first.lower()}, and not {first}."
+    if (e.msg or "").startswith("expected 'else' after 'if' expression"):
+        return " In a list comprehension, the if that leaves things out stands at the very end, after the for part, and has no else."
+    return ""
 
 
 def stopped(path: str, e: BaseException) -> str:
@@ -275,6 +286,12 @@ def plain_words(e: BaseException, fn=None) -> str:
         return "+ joins one list to another, and this is a single thing. .append(...) puts a single thing at the end."
     if kind == "list" and name == "add":
         return "A list has append. add does the same for a set."
+    if kind == "set" and name == "append":
+        return "A set has add. append does the same for a list."
+    if kind == "set" and name == "sort":
+        return "A set has no order, so nothing in it can be sorted. sorted(...) takes a set and gives back a list in order."
+    if kind == "dict" and name == "add":
+        return "Empty curly braces make a dictionary, and not a set. An empty set is written set()."
     if kind == "list" and name == "items":
         return ("What you have there is a list, and .items() belongs to a dictionary. Go through the list itself: every lap gives you one "
                 "thing out of it.")
@@ -327,6 +344,8 @@ def text_tip(got, expected) -> str:
         return ""
     if expected is None:
         return "With quotes it is text. None is a value of its own, and it stands without quotes." if got.lower() == "none" else ""
+    if isinstance(expected, (list, tuple, dict, set)) and got.startswith(("[", "(", "{")):
+        return f"That is text, and it only looks like {an(type(expected).__name__)}. Give back the values themselves, without str(...) or an f-string."
     if isinstance(expected, bool):
         return (f"With quotes it is text. Give back {expected} without quotes: that is one of Python's two answers to a "
                 "yes-or-no question.") if got.lower() == str(expected).lower() else ""

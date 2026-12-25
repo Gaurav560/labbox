@@ -580,13 +580,16 @@ chapters:
       - id: summary_top
         title: "summary.py: print the top categories"
         hints:
-          - "argparse.ArgumentParser gives you a parser; add_argument(\"path\") and add_argument(\"--top\", type=int, default=3)."
+          - "argparse.ArgumentParser gives you a parser, as in convert.py. Each argument gets an add_argument line of its own: path without dashes, --top with two of them, a type and a default."
           - "Get the totals with read_totals from file_tools, then sort the items by amount, biggest first."
           - "Print each of the first top items as category: amount, with two decimals."
         examples:
         - call: "python3 summary.py expenses.csv --top 2"
-          gives: "rent: 18000.00 / shopping: 4095.00"
-          note: "two lines"
+          gives: "rent: 18000.00"
+          note: "first line"
+        - call: "python3 summary.py expenses.csv --top 2"
+          gives: "shopping: 4095.00"
+          note: "second line"
       - id: summary_errors
         title: "summary.py: friendly errors, and quiet on import"
         hints:
