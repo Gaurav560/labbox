@@ -42,7 +42,7 @@ HTTP: you can read it with your own eyes. Let's look at one.
 :::
 
 :::step{type=concept title="What a request looks like"}
-Here is a complete HTTP request, exactly as it travels over the network:
+Here is an HTTP request, line by line as it travels over the network:
 
 ```text
 GET /menu/2 HTTP/1.1
@@ -61,8 +61,9 @@ Line by line:
 written as `Name: value`. `Host` says which server the request is for. `Accept` says "I would like the answer in
 JSON, please"; `application/json` is the official name for JSON content (such names are called media types).
 
-A request can also carry a **body**: data the client sends, like the details of a new menu item. A GET
-request has no body. We will see one with a body soon.
+After the last header comes **one empty line**: it says that the headers are finished. Behind it, a request can
+carry a **body**: data the client sends, like the details of a new menu item. A GET request has no body. We will see
+one with a body soon.
 :::
 
 :::step{type=concept title="The parts of a URL"}
@@ -112,8 +113,8 @@ inside Spring Boot, leaves them out. Only the number matters to programs.)
 Then come **headers**, the same `Name: value` format as in the request. `Content-Type:
 application/json` tells the client "the body below is JSON, read it as JSON".
 
-Then **one empty line**, and then the **body**: the actual data. The empty line is how HTTP knows where
-the headers end and the body begins.
+Then **one empty line**, as in the request, and then the **body**: the actual data. The empty line is how HTTP knows
+where the headers end and the body begins.
 
 :::diagram{name="http-conversation"}
 A request for one menu item, and the response our lab machine really sent back, part by part.
@@ -242,7 +243,28 @@ Read it the way you learned: status `200`, so it worked. `Content-Type: applicat
 `Content-Length: 142` says how long the body is: 142 bytes. `Date` is when the server answered, in the world's
 reference time (GMT). Then the empty line, then the body: a JSON **array** of three **objects**, one per menu item.
 
-Now try one item, and one that does not exist:
+That was the server's half of the conversation. You can also see your own half, the request that curl sent. For that, use
+`-v` instead of `-i` (`v` for "verbose", which means "with many words"):
+
+```bash run
+curl -v localhost:8080/menu/2
+```
+
+The lines with a `>` in front went to the server. On our lab machine they were:
+
+```text
+> GET /menu/2 HTTP/1.1
+> Host: localhost:8080
+> User-Agent: curl/8.5.0
+> Accept: */*
+>
+```
+
+There is the request line, then the headers, then the empty line that ends them. `User-Agent` names the program that
+asks, and `Accept: */*` means "any format is fine". (The lines with a `<` came back from the server, and the lines with a
+`*` are curl's own notes about the connection.)
+
+Now ask for the same item with `-i`, and for one that does not exist:
 
 ```bash run
 curl -i localhost:8080/menu/2

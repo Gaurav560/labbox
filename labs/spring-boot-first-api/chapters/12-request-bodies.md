@@ -221,6 +221,11 @@ curl localhost:8080/products/1/view
 
 No `costPaise` anywhere. (An unknown id, like `/products/99/view`, still answers 404.) Press **Check**.
 
+This address is clean now. The old one, `GET /products`, still shows every cost to everybody, because it still returns
+`Product`. You close it the same way: turn each product of the list into a view, with a stream and `.map(...)` (chapter 6),
+and return a `List<ProductView>`. Do it if you like; Check accepts the list in both shapes. (The answer to `POST /products`
+goes to the shop's own people, who may see the cost.)
+
 Usual slips: `%2d` instead of `%02d` (that pads with a space, giving `Rs 20. 0`), or `/ 100.0` (that makes a
 decimal number, and `%d` then fails with an error).
 :::
@@ -299,7 +304,8 @@ Two slips, and what they look like:
 
 - **The default is missing.** Then every request that names no version answers `400`, also `GET /products`, which has no
   second version at all.
-- **The header setting is missing.** Then the app does not start, and the log ends with `API version specified, but no
+- **The header setting is missing.** Then the app does not start, and the last reason in the log is `API version config
+  customized, but no ApiVersionResolver provided`. With both lines missing it is `API version specified, but no
   ApiVersionStrategy configured`.
 
 Which way should you choose at work? The version in the path is more common: everyone sees it in the address, and can try it

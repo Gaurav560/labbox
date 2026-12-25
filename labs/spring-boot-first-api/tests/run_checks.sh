@@ -133,6 +133,12 @@ compile_reason() { # log, the first line with a file name
     text=${text%;}
     # Products had a cost in chapters 13, 16 and 17 until December 2026; a controller from then still passes a 0 for it.
     case "$text $more" in *"ProductRepository "*"it takes: String, int; your line gives: String, int, int") add=" A product has no cost here any more, so take the last value out.";; esac;;
+  *"compact source file should not have package declaration"*)
+    # A method below the class's last }: Java 25 takes the file for a small program without a class, and names line 1.
+    add=$(awk '/^}/ {end = 1; next} end && NF {print NR; exit}' "$(printf '%s' "$2" | sed -E 's/^\[ERROR\] (.*\.java):\[.*/\1/')" 2>/dev/null)
+    add=" That means: something stands outside the class${add:+, from line $add on}. Move it inside, above the last } of the class.";;
+  *"class, interface, enum, or record expected"*) add=" That means: the class has ended before this line. Look above it for a } too many.";;
+  *"reached end of file while parsing"*) add=" That means: a } is missing somewhere above.";;
   esac
   moved=$(moved_class "$text")
   [ -n "$moved$add" ] || add=$(missing_import "$2" "$line" "$more")

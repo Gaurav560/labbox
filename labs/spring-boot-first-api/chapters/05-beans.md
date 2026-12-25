@@ -301,10 +301,11 @@ curl -s localhost:8080/kulfi/price; echo
 It should now answer `2360`: 2000 paise plus 360 paise of GST (18% of 2000). If the app does not start, read the error's
 Description: it names the class Spring could not find. Press **Check**.
 
-Usual slips: `@Service` without its `import` line (the build stops with `cannot find symbol`), a
-constructor with a different name from the class (then it is a method, not a constructor), or assigning the
-parameter to itself (`calculator = calculator;` instead of `this.calculator = calculator;`, which leaves the field
-`null`).
+Usual slips: `@Service` without its `import` line (the build stops with `cannot find symbol`), or a constructor with a
+different name from the class (Java takes it for a method, and the build stops with `invalid method declaration; return
+type required`). Or the parameter is assigned to itself: `calculator = calculator;` instead of `this.calculator =
+calculator;`. With a `final` field the build then stops with `variable calculator might not have been initialized`. Without
+`final` nothing complains: the field stays `null`, and the price stays `0`.
 :::
 
 :::step{type=concept title="How many calculators are there now?"}

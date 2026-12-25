@@ -89,11 +89,14 @@ class Ch18Check {
     @Test
     void handledByInterceptor() {
         R.task("handled_by_interceptor", () -> {
-            String api = mvc.perform(get("/api/products")).andReturn().getResponse().getHeader("X-Handled-By");
+            var list = mvc.perform(get("/api/products")).andReturn().getResponse();
+            String api = list.getHeader("X-Handled-By");
             String ping = mvc.perform(get("/ping")).andReturn().getResponse().getHeader("X-Handled-By");
             String deep = mvc.perform(get("/api/orders/7/items")).andReturn().getResponse().getHeader("X-Handled-By");
             String outside = mvc.perform(get("/shop/hours")).andReturn().getResponse().getHeader("X-Handled-By");
-            if (api == null) {
+            if (api == null && list.getContentAsString().isEmpty()) {
+                R.fail("handled_by_interceptor", "GET /api/products answers with nothing: the request stops in RequestIdFilter, so it never comes to an interceptor. Call chain.doFilter(request, response) there again.", "[\"Mango kulfi\",\"Samosa\",\"Fruit custard\"]", "an empty answer");
+            } else if (api == null) {
                 R.fail("handled_by_interceptor", "GET /api/products has no X-Handled-By header: the interceptor is not registered yet.", "X-Handled-By: ProductController#all", "(no header)");
             } else if (ping != null) {
                 R.fail("handled_by_interceptor", "/ping also got the header: register the interceptor for the API's paths only.", "(no header on /ping)", "X-Handled-By: " + ping);

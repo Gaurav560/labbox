@@ -230,10 +230,11 @@ You should get the mango kulfi and the samosa (sorted by name), then all four fr
 (2000), Fruit custard (3000), Paneer roll (9000), and a search with no parameters at all answered all four from
 Fruit custard to Samosa (A to Z). Press **Check**.
 
-Usual slips: `int maxPrice` with `required = false` (an `int` cannot be null; we tried it on our lab machine, and
-a search without `maxPrice` answered `500`, with the log saying `Optional int parameter 'maxPrice' is present but
-cannot be translated into a null value`; use `Integer`), `<` instead of `<=` (a product priced exactly at the limit must
-be kept), or comparing the `sort` text with `==` instead of `.equals` (for text, `==` compares objects, not letters).
+Usual slips: a plain `@RequestParam Integer maxPrice` (it is required, so a search without `maxPrice` answers `400`), or
+`int maxPrice` with `required = false` (an `int` cannot be null; we tried it on our lab machine, and a search without
+`maxPrice` answered `500`, with the log saying `Optional int parameter 'maxPrice' is present but cannot be translated into
+a null value`; use `Integer`). Also `<` instead of `<=` (a product priced exactly at the limit must be kept), or comparing
+the `sort` text with `==` instead of `.equals` (for text, `==` compares objects, not letters).
 :::
 
 :::step{type=concept title="Two routes that look alike"}

@@ -215,9 +215,9 @@ curl localhost:8080/products
 
 Press **Check**.
 
-Usual slips: double quotes around the values (`"sweets"` means a *column* called sweets, so the app stops with
-`Column "sweets" not found`; SQL text values use single quotes: `'sweets'`), or editing V2 to set the categories instead of
-adding V3.
+Usual slips: double quotes around the values (in SQL, `"KUL-1"` means a *column* called KUL-1, so the app stops with
+`Column "KUL-1" not found`, or with `Column "sweets" not found`; a text stands in single quotes: `'sweets'`), or editing V2 to
+set the categories instead of adding V3.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

@@ -221,9 +221,11 @@ curl -i localhost:8080/hello
 
 You should get `200`, `Content-Type: text/plain;charset=UTF-8` and your greeting. Press **Check**.
 
-Usual slips: the greeting text not exactly the same (a missing `!`, a lower-case letter), the method placed
-outside the class's `{ }`, or an `import` line at the top deleted by accident (then the build stops with
-`cannot find symbol`).
+Usual slips: the greeting text not exactly the same (a missing `!`, a lower-case letter), or an `import` line at the top
+deleted by accident (then the build stops with `cannot find symbol`). Or the method stands outside the class, below its
+last `}`. Then the build stops with `compact source file should not have package declaration`, and it names line 1, which
+is right. (Java 25 allows small programs without a class. It takes your file for one of them, and those have no `package`
+line.) Move the method up, above the last `}`.
 :::
 
 :::step{type=try title="See it in the Preview tab"}
@@ -291,7 +293,8 @@ curl -i localhost:8080/merchants
 You should see `Content-Type: application/json` and the array
 `["Annapurna Mess","Book Point","Kirana King"]`. Spring and Jackson turned your list into JSON. Press **Check**.
 
-Usual slips: returning `MERCHANTS` itself (then the order is the list's own order, not A to Z), or trying to sort
+Usual slips: returning `MERCHANTS` itself (then the order is the list's own order, not A to Z), writing the three names by
+hand in the right order (the next merchant would be missing, so Check refuses it), or trying to sort
 `MERCHANTS` in place with `Collections.sort`. A list made with `List.of` cannot be changed, so that call throws an
 `UnsupportedOperationException`: the client gets a `500`, and the log in Terminal 1 names the exception.
 :::

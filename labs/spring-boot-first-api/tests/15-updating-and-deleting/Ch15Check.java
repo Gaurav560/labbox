@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,6 +29,11 @@ class Ch15Check {
         return json.readValue(mvc.perform(get("/products/" + id)).andReturn().getResponse().getContentAsString(), Map.class);
     }
 
+    /** Does a method answer with /products twice in its path? Then the learner wrote it on the method, too. */
+    boolean pathTwice(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn().getResponse().getStatus() != 404;
+    }
+
     @Test
     void putProduct() {
         R.task("put_product", () -> {
@@ -36,6 +42,10 @@ class Ch15Check {
             int code = r.getResponse().getStatus();
             int missing = mvc.perform(put("/products/99").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\": \"Ghost\", \"pricePaise\": 1, \"stock\": 1}")).andReturn().getResponse().getStatus();
+            if (code == 405 && pathTwice(put("/products/products/2"))) {
+                R.fail("put_product", "Your method for PUT answers at /products/products/2: the class adds /products already, so the method needs only the rest of the path.", "PUT /products/2", "PUT /products/products/2");
+                return;
+            }
             if (code == 405) {
                 R.fail("put_product", "PUT /products/2 answers 405: there is no PUT method for that path yet.", "200", "405");
                 return;
@@ -46,7 +56,9 @@ class Ch15Check {
             int nameless = mvc.perform(put("/products/3").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"pricePaise\": 2000, \"stock\": 5}")).andReturn().getResponse().getStatus();
             Object keptName = nameless == 200 ? product(3).get("name") : null;
-            if (code != 200 || !"Fruit custard (large)".equals(p.get("name")) || !Integer.valueOf(3500).equals(p.get("pricePaise")) || !Integer.valueOf(20).equals(p.get("stock"))) {
+            if (code == 200 && answer.contains("Fruit custard (large)") && "Fruit custard".equals(p.get("name"))) {
+                R.fail("put_product", "The answer to PUT shows the new product, but GET /products/2 afterwards still shows the old one: the new product was not stored. Give it to products.save(...) before you answer.", "GET /products/2 with name Fruit custard (large)", "GET /products/2 with name " + p.get("name"));
+            } else if (code != 200 || !"Fruit custard (large)".equals(p.get("name")) || !Integer.valueOf(3500).equals(p.get("pricePaise")) || !Integer.valueOf(20).equals(p.get("stock"))) {
                 R.fail("put_product", "PUT /products/2 should replace the product with the body, and GET /products/2 should then show it.", "200, then {name: Fruit custard (large), pricePaise: 3500, stock: 20}", code + ", then " + p);
             } else if (!Integer.valueOf(2).equals(p.get("id"))) {
                 R.fail("put_product", "The id must stay the one from the path.", "id 2", "id " + p.get("id"));
@@ -70,8 +82,16 @@ class Ch15Check {
             MvcResult r = mvc.perform(patch("/products/1").contentType(MediaType.APPLICATION_JSON).content("{\"pricePaise\": 2200}")).andReturn();
             int code = r.getResponse().getStatus();
             int missing = mvc.perform(patch("/products/99").contentType(MediaType.APPLICATION_JSON).content("{\"stock\": 5}")).andReturn().getResponse().getStatus();
+            if (code == 405 && pathTwice(patch("/products/products/1"))) {
+                R.fail("patch_price", "Your method for PATCH answers at /products/products/1: the class adds /products already, so the method needs only the rest of the path.", "PATCH /products/1", "PATCH /products/products/1");
+                return;
+            }
             if (code == 405) {
                 R.fail("patch_price", "PATCH /products/1 answers 405: there is no PATCH method for that path yet.", "200", "405");
+                return;
+            }
+            if (code == 400) {
+                R.fail("patch_price", "PATCH /products/1 with only a price answers 400. The type of the body has an int in it, and an int cannot be missing. Take the record that this chapter has for PATCH.", "200", "400");
                 return;
             }
             Map<?, ?> p = product(1);
@@ -79,7 +99,9 @@ class Ch15Check {
             mvc.perform(patch("/products/1").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Kesar kulfi\"}"));
             mvc.perform(patch("/products/1").contentType(MediaType.APPLICATION_JSON).content("{\"stock\": 0}"));
             Map<?, ?> both = product(1);
-            if (code != 200 || !Integer.valueOf(2200).equals(p.get("pricePaise"))) {
+            if (code == 200 && answer.contains("2200") && !Integer.valueOf(2200).equals(p.get("pricePaise"))) {
+                R.fail("patch_price", "The answer to PATCH shows the new price, but GET /products/1 afterwards still shows the old one: the changed product was not stored. Give it to products.save(...) before you answer.", "GET /products/1 with pricePaise 2200", "GET /products/1 with pricePaise " + p.get("pricePaise"));
+            } else if (code != 200 || !Integer.valueOf(2200).equals(p.get("pricePaise"))) {
                 R.fail("patch_price", "PATCH /products/1 with only a price should change the price.", "pricePaise 2200", code + ", " + p);
             } else if (!"Mango kulfi".equals(p.get("name")) || !Integer.valueOf(40).equals(p.get("stock"))) {
                 R.fail("patch_price", "The fields that were not sent must keep their old values: a null in the ProductPatch means keep it.", "{name: Mango kulfi, pricePaise: 2200, stock: 40}", String.valueOf(p));

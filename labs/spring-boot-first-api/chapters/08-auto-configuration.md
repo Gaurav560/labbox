@@ -178,8 +178,9 @@ curl localhost:8080/greeting
 It should answer `Welcome to the Shop API`: the shop's own greeter. The check also confirms that in an app
 *without* its own greeter, ShopKit still provides `Hello from ShopKit`. Press **Check**.
 
-Usual slips: the annotation placed on the class or on `shopGreeter` in `ShopConfig` instead of on the
-`defaultGreeter` method. It belongs on the library's default, the bean that should step aside.
+Usual slips: the annotation placed on `shopGreeter` in `ShopConfig`, or on the whole class `GreetingAutoConfiguration`. It
+belongs on the method `defaultGreeter`, the library's default, the bean that should step aside. On the class, it would
+switch off all of ShopKit as soon as the shop has its own greeter, the festival banner of the next task too.
 :::
 
 :::step{type=example title="Reading Spring Boot's own decisions"}
@@ -192,7 +193,7 @@ cd /workspace/08-auto-configuration && java -jar target/auto-configuration.jar -
 
 A long **CONDITIONS EVALUATION REPORT** scrolls past, before `Started`. It has two big sections:
 **Positive matches** (applied) and **Negative matches** (not applied), each with the reason. Scroll up and find
-these entries. Here they are from the finished project on our lab machine, picked out of a report of about 360
+these entries. Here they are from the finished project on our lab machine, picked out of a report of about 370
 lines, with long lines wrapped:
 
 ```text
@@ -297,7 +298,8 @@ festival on, the debug report lists it under Positive matches: `GreetingAutoConf
 @ConditionalOnProperty (shop.festival.enabled=true) matched`.) Stop the app and press **Check**.
 
 Usual slips: `havingValue = true` without quotes (it must be the text `"true"`; without quotes the code does not
-compile), or a different property name in the annotation and in `application.properties`.
+compile), no `havingValue` at all (then every value except `false` counts), or a different property name in the annotation
+and in `application.properties`.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

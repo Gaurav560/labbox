@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,6 +25,17 @@ class Ch10Check {
 
     static final String WANT = "{\"name\":\"Shop API\",\"freeDeliveryAbovePaise\":50000}";
 
+    /** Why the name in ShopProperties is still empty. */
+    private String whyEmpty() {
+        if (ctx.getEnvironment().getProperty("free-delivery-above-paise") != null) {
+            return "application.yml has the two settings, but not below shop: as long as they begin at the left edge, they do not belong to it. Indent both by two spaces.";
+        }
+        if (ctx.getEnvironment().getProperty("shop.name") == null) {
+            return "application.yml has no shop.name yet.";
+        }
+        return "application.yml has shop.name, so look at the record: its prefix is the word in front of the dot.";
+    }
+
     @Test
     void shopProperties() {
         R.task("shop_properties", () -> {
@@ -31,10 +43,17 @@ class Ch10Check {
             try {
                 body = mvc.perform(get("/shop/info")).andReturn().getResponse().getContentAsString();
             } catch (Exception e) {
-                R.fail("shop_properties", "GET /shop/info fails, because the name in ShopProperties is still empty (null). Either application.yml has no shop settings yet, or the prefix on the record does not match them.", WANT, "500");
+                if (!(NestedExceptionUtils.getMostSpecificCause(e) instanceof NullPointerException)) {
+                    throw e;
+                }
+                R.fail("shop_properties", "GET /shop/info fails, because the name in ShopProperties is still empty (null). " + whyEmpty(), WANT, "500");
                 return;
             }
             Map<?, ?> info = new JsonMapper().readValue(body, Map.class);
+            if (info.containsKey("name") && info.get("name") == null) {
+                R.fail("shop_properties", "GET /shop/info answers, but the name in ShopProperties is still empty (null). " + whyEmpty(), WANT, body);
+                return;
+            }
             if (!"Shop API".equals(info.get("name")) || !Integer.valueOf(50000).equals(info.get("freeDeliveryAbovePaise"))) {
                 R.fail("shop_properties", "GET /shop/info should show the values from application.yml, read through ShopProperties.", WANT, body);
                 return;

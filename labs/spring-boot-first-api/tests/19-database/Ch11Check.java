@@ -62,7 +62,7 @@ class Ch11Check {
             } else if (!nullRefused) {
                 R.fail("unique_sku", "The database accepted a product without a sku. Mark the column as not nullable.");
             } else {
-                R.pass("unique_sku", "@Column(unique = true, nullable = false) became database constraints: even code that skips your checks cannot store a duplicate.");
+                R.pass("unique_sku", "Your annotations became rules of the database: even code that skips every check in Java cannot store a second KUL-1, or a product without a SKU.");
             }
         });
     }

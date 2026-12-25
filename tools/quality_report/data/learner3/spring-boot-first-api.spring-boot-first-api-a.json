@@ -1,0 +1,989 @@
+{
+ "lab": "spring-boot-first-api",
+ "chapters": [
+  {
+   "id": "01-how-the-web-works",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "MDN's 'Overview of HTTP' and 'HTTP messages', and the HTTP part of the book Spring Start Here. As clear as MDN and more hands-on; MDN shows the client's real request lines, this chapter only the server's.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-how-the-web-works.md:10",
+     "quote": "You will read real requests and real responses",
+     "what_happens": "Every command uses curl -i, which shows only the answer. The learner never sees the request that their own curl sent (its request line, Host, Accept, the empty line), so half of the promise is not kept and step 'What a request looks like' stays theory.",
+     "fix": "Show curl -v once in 'Your first request with curl' and point at the lines that start with >."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-how-the-web-works.md:45",
+     "quote": "Here is a complete HTTP request, exactly as it travels over the network",
+     "what_happens": "The empty line that ends every HTTP/1.1 request is missing and not mentioned; for the response the lesson explains it well.",
+     "fix": "Say that an empty line ends the headers of a request too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of task http_methods, message for status_after_delete",
+     "quote": "status_after_delete is not what the server answered. Run curl -i -X DELETE localhost:8080/menu/2 and read the first line.",
+     "what_happens": "A learner who writes 404 has already deleted the samosa. The message sends them to the same command, and the second DELETE answers 404 again: they are sent round in a circle. The message for a later POST (/menu/5) does say to restart the server; this one does not.",
+     "fix": "For 404 say: item 2 was already gone. Restart the server (that resets the menu), delete once, and read the first line."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "checks of both tasks, wrong value",
+     "quote": "Not yet: status_for_missing_item is not what the server answered. Run curl -i localhost:8080/menu/42: the first line has the status. | Expected 404 | Got 400",
+     "what_happens": "The task is to read the value from the server's answer. After one wrong try the page prints the right value next to the message, so the learner can copy it without looking at any answer.",
+     "fix": "Do not send the expected value when the learner has read the wrong one."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "http_status",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "http_methods",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "http_status",
+     "what": "the lines in another order, with spaces around = (allowed in a properties file) and own comments",
+     "accepted": true,
+     "message": "200 for found, 404 for not found, and JSON announced in Content-Type: you read a real HTTP response."
+    },
+    {
+     "task": "http_methods",
+     "what": "the lines in another order, with spaces around =",
+     "accepted": true,
+     "message": "201 Created with a Location, then 204 No Content: you created and removed data with the right methods."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "http_status",
+     "what": "200 OK instead of 200; and the whole header line Content-Type: application/json",
+     "refused": true,
+     "message": "Not yet: status_for_menu: the right answer is in there, but something else too. Write only the value after the =, without quotes.",
+     "helps": true
+    },
+    {
+     "task": "http_methods",
+     "what": "/menu/5 after the POST was sent twice (helps); 404 after a second DELETE (refused, but the message leads in a circle)",
+     "refused": true,
+     "message": "Not yet: location_after_post: this is the answer to a later POST. Stop the server and start it again (that resets the menu), send the POST once, and write down its Location. / Not yet: status_after_delete is not what the server answered. Run curl -i -X DELETE localhost:8080/menu/2 and read the first line.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "03-first-endpoints",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Spring's own guide 'Building a RESTful Web Service' and the first controller chapter of Spring Start Here. Clearer than the guide: every word of the controller is explained and the learner's own mistakes are named.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of task hello, and chapters/03-first-endpoints.md:224",
+     "quote": "the method placed outside the class's { }",
+     "what_happens": "The lesson names this slip, but not what it looks like. With Java 25 the compiler says 'compact source file should not have package declaration' at line 1, and Check repeats exactly that. A beginner looks at line 1, the package line, which is right; nothing leads them to the brace.",
+     "fix": "Let the message add that a method stands outside the class's last }, and quote the compiler's sentence in the lesson's usual slips."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "hello",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "merchants",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "hello",
+     "what": "@RequestMapping(path = \"/hello\", method = RequestMethod.GET) on a package-private method greet() that returns ResponseEntity<String> from a constant",
+     "accepted": true,
+     "message": "Your first endpoint: @GetMapping told Spring to call your method for GET /hello, and Spring sent its String back as the response."
+    },
+    {
+     "task": "merchants",
+     "what": "new ArrayList<>(MERCHANTS) and Collections.sort(copy), mapped as \"merchants\" without the slash",
+     "accepted": true,
+     "message": "You returned a List and Spring turned it into a JSON array for you, sorted A to Z."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "hello",
+     "what": "'Hello from the shop API' (small s, no !); also the method outside the class's braces",
+     "refused": true,
+     "message": "Not yet: GET /hello answered, but with different text. Mind the capital letters and the !. / outside the braces: Not yet: the project does not compile. MerchantController.java, line 1: compact source file should not have package declaration.",
+     "helps": true
+    },
+    {
+     "task": "merchants",
+     "what": "return MERCHANTS; also Collections.sort(MERCHANTS); also sorted(Comparator.reverseOrder()) copied from the example",
+     "refused": true,
+     "message": "Not yet: The names are there, but not in A to Z order. Sort a copy of the list before returning it. / Not yet: your code stopped with UnsupportedOperationException: a list or map that cannot be changed was changed (List.of and toList() make such lists; build a new one instead) (MerchantController.java, line 21)",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "04-app-startup",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The start-up part of the Spring Boot reference ('SpringApplication') and Baeldung's component scanning article. This chapter reads a real log line by line, which neither does, and names both failures (quiet 404, refused start).",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task greeting_property",
+     "quote": "Spring read shop.greeting from application.properties and injected it with @Value: change the file, not the code.",
+     "what_happens": "I left application.properties as it was and changed the default in the Java code to @Value(\"${shop.greeting:Welcome to the Shop API}\"). Check says PASS and praises me for not changing the code. The task asks for the property in application.properties, and that is the whole point of the chapter.",
+     "fix": "Start the app without the property's default, or test the learner's file: refuse when shop.greeting is not in the settings, and say so."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task component_scan",
+     "quote": "Component scanning found StatusController: it now lives under com.shop, the package @SpringBootApplication scans.",
+     "what_happens": "I left the class in the package status and wrote @SpringBootApplication(scanBasePackages = {\"com.shop\", \"status\"}). Check says PASS and that the class now lives under com.shop, which is not true. The task says: move it into a package below com.shop.",
+     "fix": "When /status answers but the class is not below com.shop, refuse and say: it answers because you widened the scan; the task is to move the class."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task component_scan, message for a typing slip",
+     "quote": "the package line is right. One thing is left: the file StatusController.java is still in src/main/java/com/shop/status/. Move it to the folder that follows its package",
+     "what_happens": "With 'package com.shop.stauts;' (a slip) in the right folder com/shop/status, the message calls the package line right and asks to move the file to com/shop/stauts/.",
+     "fix": "Say that folder and package line differ, show both, and let the learner decide which one is wrong."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "component_scan",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "greeting_property",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "component_scan",
+     "what": "the package com.shop.web.health instead of com.shop.status; and once directly in com.shop",
+     "accepted": true,
+     "message": "Component scanning found StatusController: it now lives under com.shop, the package @SpringBootApplication scans."
+    },
+    {
+     "task": "greeting_property",
+     "what": "shop.greeting : Welcome to the Shop API, with a colon and spaces, as a properties file allows",
+     "accepted": true,
+     "message": "Spring read shop.greeting from application.properties and injected it with @Value: change the file, not the code."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "component_scan",
+     "what": "the file moved, but the line package status; left as it was",
+     "refused": true,
+     "message": "Not yet: GET /status still returns 404. The file StatusController.java is in the folder com/shop/status, but its package line says status, and Spring goes by the package line.",
+     "helps": true
+    },
+    {
+     "task": "greeting_property",
+     "what": "quotes around the value; and the name shop-greeting",
+     "refused": true,
+     "message": "Not yet: The quotes became part of the greeting: in a .properties file, write the text without quotes. / Not yet: shop.greeting is not in application.properties yet, so @Value used its default.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "05-beans",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The first chapters of Spring Start Here and the Spring reference 'Container Overview'. Far gentler than the reference, as clear as the book; the bug with two counters is the best explanation of a shared bean that I know. Thinner than the book on @Bean and scopes, but those come in chapters 8 and 9.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/05-beans.md:304-307",
+     "quote": "assigning the parameter to itself (`calculator = calculator;` instead of `this.calculator = calculator;`, which leaves the field `null`)",
+     "what_happens": "The task tells the learner to make the field final. With a final field this slip does not leave null: the build stops with 'variable calculator might not have been initialized'. Only without final does the field stay null (I tried both).",
+     "fix": "Name both cases: with final the build stops with that sentence, without it the field stays null and the answer stays 0."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task price_service, message for @Autowired on the field",
+     "quote": "Not yet: PriceController does not ask for a PriceCalculator in its constructor yet. | Expected 2360 | Got 2360",
+     "what_happens": "A learner who knows field injection gets the right price, and the page then shows Expected 2360, Got 2360 beside a refusal. Refusing is right (the task asks for a constructor), the two equal numbers look like a broken Check.",
+     "fix": "Leave out expected and got when they are equal, and say that the price is right but comes in through the field."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "price_service",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "one_counter",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "price_service",
+     "what": "@Component instead of @Service, @Autowired on a package-private constructor, field and parameter with other names (gst = priceCalculator)",
+     "accepted": true,
+     "message": "Spring created one PriceCalculator and passed it to PriceController's constructor: dependency injection, with no new in sight."
+    },
+    {
+     "task": "one_counter",
+     "what": "a final constructor parameter with another name (shared), the field called visits, @GetMapping without a path",
+     "accepted": true,
+     "message": "Both controllers share the one VisitCounter Spring made: a bean is a single object, shared by everyone who asks for it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "price_service",
+     "what": "@Service forgotten; also calculator = calculator, also @Service without its import",
+     "refused": true,
+     "message": "Not yet: the app did not start in the check: Parameter 0 of constructor in com.shop.pricing.PriceController required a bean of type 'com.shop.pricing.PriceCalculator' that could not be found. / Not yet: Spring passes a PriceCalculator to the constructor, but the field is still empty (null). Store the parameter in the field: this.calculator stands on the left of the equals sign. / One line is missing at the top of PriceCalculator.java: import org.springframework.stereotype.Service;",
+     "helps": true
+    },
+    {
+     "task": "one_counter",
+     "what": "new VisitCounter() moved into the constructor; also new kept on the field and the constructor added",
+     "refused": true,
+     "message": "Not yet: Two visits to / did not show up in /stats: HomeController still counts on a VisitCounter of its own (made with new). Ask for it in the constructor instead. / Not yet: the project does not compile. HomeController.java, line 12: cannot assign a value to final variable counter.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "06-dependency-injection",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The @Primary, @Qualifier and collection injection pages of the Spring reference and the same chapter in Spring Start Here. As deep, and it starts from the real failure message, which both leave out.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "check of tasks primary_gateway and all_gateways; chapters/06-dependency-injection.md:312",
+     "quote": "You can give a bean an explicit name: `@Component(\"upi\")`. Then `@Qualifier(\"upi\")` refers to it.",
+     "what_happens": "I followed the chapter's own idea and named the bean @Component(\"upi\"), with @Primary on it. The app starts, pays by UPI and lists both gateways, but Check refuses both tasks with 'the check stopped with NoSuchBeanDefinitionException: No bean named 'upiGateway' available'. The learner has done everything the task asks for.",
+     "fix": "Look up the bean by its class (UpiGateway), not by its name."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task all_gateways, message when only the sorting is missing",
+     "quote": "GET /gateways should then name those three, A to Z. Build the answer from the list in the constructor.",
+     "what_happens": "A learner who built the names from the injected list and only forgot .sorted() reads 'Build the answer from the list in the constructor', which they did.",
+     "fix": "When all names are there but in another order, say only that: the names are right, sort them."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "primary_gateway",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "all_gateways",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "primary_gateway",
+     "what": "@Component(\"upi\") with @Primary: the bean has a name of its own, as the chapter's deep dive shows",
+     "accepted": false,
+     "message": "Not yet: the check stopped with NoSuchBeanDefinitionException: No bean named 'upiGateway' available"
+    },
+    {
+     "task": "all_gateways",
+     "what": "a for loop that fills an ArrayList, then Collections.sort, with other names for the field and the parameter. First tried together with the named bean of the other task and refused for that reason; tried alone at the start of part 2: accepted",
+     "accepted": true,
+     "message": "Spring put every PaymentGateway bean into your List: add a wallet gateway tomorrow, and it appears here with no other change."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "primary_gateway",
+     "what": "@Primary on CardGateway; also on both; also UPI chosen with @Qualifier in CheckoutService",
+     "refused": true,
+     "message": "Not yet: GET /pay/5000 should pay with the UPI gateway. Expected Paid Rs 50 by UPI, got Paid Rs 50 by card / Not yet: GET /pay/5000 pays by UPI, but only because CheckoutService asks for that bean by its name. Any other class that asks for a PaymentGateway would still stop the app. Mark the bean UpiGateway itself as the one to use when there is a choice.",
+     "helps": true
+    },
+    {
+     "task": "all_gateways",
+     "what": "return List.of(\"card\", \"upi\") by hand; also .sorted() forgotten; also the gateways themselves returned",
+     "refused": true,
+     "message": "Not yet: We gave your controller three other gateways: wallet, cash and netbanking. GET /gateways should then name those three, A to Z. Build the answer from the list in the constructor.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "07-configuration-and-profiles",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The 'Externalized Configuration' page of the Spring Boot reference and Baeldung's articles on @ConfigurationProperties and profiles. It picks the four sources that matter out of the fourteen in the reference and shows the two YAML errors a beginner really gets.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/07-configuration-and-profiles.md:155-157, and the check of task shop_properties",
+     "quote": "or `name:Shop API` without the space after the colon (it stops too, with `mapping values are not allowed here`)",
+     "what_happens": "I left out the space in line 5 (name:Shop API). The app and Check both point at line 6, 'free-delivery-above-paise: 50000', with a ^ under its colon. That line is right. A beginner will change the right line and never look one line higher.",
+     "fix": "Say in the lesson, and in Check's message, that YAML notices this slip one line later: look at the line above the one it names."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task prod_profile, settings not under shop:",
+     "quote": "Not yet: With the prod profile active, the shop settings should come from application-prod.yml.",
+     "what_happens": "I wrote name: and free-delivery-above-paise: in application-prod.yml, but forgot the line shop: above them. The message says that the settings should come from this file; the learner believes that they do.",
+     "fix": "When the file is there but holds no shop.name, say so: the two settings stand under shop:, indented."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/07-configuration-and-profiles.md:81",
+     "quote": "Each component of the record is matched to a setting by name.",
+     "what_happens": "Chapter 3 called them the fields of a record. Two chapters ago @Component was the mark of a bean, so 'component of the record' made me look for an annotation.",
+     "fix": "Say once that a record's components are the fields in its brackets, and that @Component is something else."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "shop_properties",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "prod_profile",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "shop_properties",
+     "what": "keys with dots in the YAML (shop.name: ...), camelCase for the second one, @ConfigurationProperties(\"shop\"), and the record itself returned instead of a map",
+     "accepted": true,
+     "message": "@ConfigurationProperties bound shop.* to a typed record, and free-delivery-above-paise matched freeDeliveryAbovePaise by itself."
+    },
+    {
+     "task": "prod_profile",
+     "what": "application-prod.yaml with keys with dots",
+     "accepted": true,
+     "message": "Same code, different settings: the prod profile layered application-prod.yml over application.yml."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "shop_properties",
+     "what": "the prefix store instead of shop; also a tab, also name:Shop API without a space, also fixed values in the controller",
+     "refused": true,
+     "message": "Not yet: GET /shop/info fails, because the name in ShopProperties is still empty (null). Either application.yml has no shop settings yet, or the prefix on the record does not match them. / Not yet: We gave your controller other settings, the name Test shop and 700 paise. GET /shop/info should then answer with those: read both values from the ShopProperties of the constructor.",
+     "helps": true
+    },
+    {
+     "task": "prod_profile",
+     "what": "the file named application-production.yml; also the settings not indented under shop:",
+     "refused": true,
+     "message": "Not yet: Spring does not read your file src/main/resources/application-production.yml. The name must be application- plus the profile name, and the file must lie next to application.yml.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "08-auto-configuration",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "'Creating Your Own Auto-configuration' in the Spring Boot reference and the auto-configuration chapter of Spring Boot in Action. The best short explanation of the black box that I know: the learner changes a real auto-configuration and reads Spring's own report.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "high",
+     "where": "checks of tasks backs_off and on_property; chapters/08-auto-configuration.md:181",
+     "quote": "Usual slips: the annotation placed on the class",
+     "what_happens": "I put @ConditionalOnMissingBean(Greeter.class) on the class, the slip that the lesson itself names. Check says PASS for backs_off. From then on on_property cannot pass: the shop has its own greeter, so the whole class is skipped, the banner too. Check then says 'this app has not switched the festival on. Set the property in application.properties', although shop.festival.enabled=true stands there. The learner looks for a mistake in the settings file that is not there, and the first task is green.",
+     "fix": "Refuse backs_off when the condition stands on the class, and say what it would switch off. In on_property, look whether the property is really set before saying that it is not."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task backs_off, condition on shopGreeter in ShopConfig",
+     "quote": "the app did not start in the check: Parameter 0 of constructor in com.shop.GreetingController required a single bean, but 2 were found",
+     "what_happens": "The learner put the annotation on the shop's own bean instead of the library's. The message is Spring's own text and does not name the mistake.",
+     "fix": "Add: the condition stands on shopGreeter; it belongs on defaultGreeter, the bean that should step aside."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of task on_property",
+     "quote": "make `festivalBanner` apply only when the property `shop.festival.enabled` has the value `true`",
+     "what_happens": "Without havingValue the annotation lets every value but false through (shop.festival.enabled=later would show the banner). Check accepts it, although the lesson says that with any other value the bean is not created.",
+     "fix": "Try one other value in the check and explain havingValue in the message."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "backs_off",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "on_property",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "backs_off",
+     "what": "@ConditionalOnMissingBean(Greeter.class), the type written out",
+     "accepted": true,
+     "message": "ShopKit's Greeter steps aside when the app defines one, and fills in when it does not: exactly how Spring Boot's own defaults behave."
+    },
+    {
+     "task": "on_property",
+     "what": "@ConditionalOnBooleanProperty(\"shop.festival.enabled\"), which the lesson mentions; also name = \"shop.festival.enabled\" without a prefix and TRUE in the settings",
+     "accepted": true,
+     "message": "A setting decides whether a bean exists at all: that is how one property switches whole Spring Boot features on and off."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "backs_off",
+     "what": "the condition on the whole class; also on shopGreeter; also @Primary on shopGreeter as in chapter 6",
+     "refused": false,
+     "message": "on the class: PASS, ShopKit's Greeter steps aside when the app defines one ... / @Primary: Not yet: GET /greeting answers with the shop's own greeting, but ShopKit's default greeter was created as well. It should not exist at all when the shop has its own. Put the condition on the method defaultGreeter.",
+     "helps": false
+    },
+    {
+     "task": "on_property",
+     "what": "the property forgotten or named differently; also havingValue = true without quotes; also matchIfMissing = true",
+     "refused": true,
+     "message": "Not yet: The banner is conditional now, but this app has not switched the festival on. Set the property in application.properties. / Not yet: the project does not compile. GreetingAutoConfiguration.java, line 19: incompatible types: boolean cannot be converted to java.lang.String.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "10-how-spring-handles-requests",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The DispatcherServlet part of the Spring MVC reference and Baeldung's 'Life of a request' articles. Reading Spring's own TRACE log for one request, line by line, is better than both.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of task method_routing; chapters/10-how-spring-handles-requests.md:266",
+     "quote": "Not yet: DELETE /api/v1/cart answers 405 Method Not Allowed: the path exists for GET, but no method handles DELETE yet.",
+     "what_happens": "I made the first slip that the lesson names, @DeleteMapping(\"/api/v1/cart\") on top of the class prefix. There is a method for DELETE in the file, so 'no method handles DELETE yet' sends the learner away from the real mistake: it answers at /api/v1/api/v1/cart. For GET the same slip gets a very good message.",
+     "fix": "Try DELETE /api/v1/api/v1/cart too, and say that the prefix is there twice."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/10-how-spring-handles-requests.md:125-131",
+     "quote": "That is the real answer from our lab machine.",
+     "what_happens": "The real answer has a Date line as well. It was cut without saying so.",
+     "fix": "Say that the Date line is left out."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "class_prefix",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "method_routing",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "class_prefix",
+     "what": "@RequestMapping(path = \"api/v1\", produces = \"application/json\"), without the first slash",
+     "accepted": true,
+     "message": "One @RequestMapping on the class, and every endpoint below it moved under /api/v1."
+    },
+    {
+     "task": "method_routing",
+     "what": "@RequestMapping(value = \"/cart\", method = RequestMethod.DELETE), items.removeIf(any -> true), and a ResponseEntity as the return type",
+     "accepted": true,
+     "message": "Same path, different methods, different Java methods: Spring routes on the method and the path together."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "class_prefix",
+     "what": "@RestController(\"/api/v1\"); also the prefix on the class and on each method; also only on each method",
+     "refused": true,
+     "message": "Not yet: @RestController(\"/api/v1\") only gives the bean a name; it changes no path. The prefix goes into its own annotation on the class: @RequestMapping. / Not yet: GET /api/v1/api/v1/cart answers: the prefix is there twice, once on the class and once more in a method's path. Leave the method paths as they were.",
+     "helps": true
+    },
+    {
+     "task": "method_routing",
+     "what": "a new empty list returned without clearing the field; also @DeleteMapping with the whole path (message misleads); also a void method",
+     "refused": true,
+     "message": "Not yet: DELETE /api/v1/cart should empty the cart. Expected 200, then GET answers [], got 200, then GET answers [\"kulfi\",\"samosa\"]",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "11-reading-the-request",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The 'Method Arguments' page of the Spring MVC reference and Baeldung's @PathVariable and @RequestParam articles. One chapter instead of four pages, and the only one that says why null is the wrong answer for 'not found'.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "check of task search_products",
+     "quote": "Not yet: GET /products/search is not mapped yet.",
+     "what_happens": "I made the most natural mistake of this chapter: @RequestParam Integer maxPrice without required = false. The method is there and mapped, the app answers 400 because the parameter is missing. Check claims that the path is not mapped. The learner looks for a mistake in @GetMapping, which is right.",
+     "fix": "Tell the two apart: with ?maxPrice=2000&sort=price in the address the method answers, so it exists; then say that maxPrice (or sort) is still required."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task product_by_id, slip 'a parameter named differently from the placeholder'",
+     "quote": "GET /products/3 should return the Samosa as JSON. Expected 200 {...} | Got 500",
+     "what_happens": "With @PathVariable long productId for {id}, the lesson's own named slip, Check only says 500. Spring knows the reason (the variable productId is not in the path), but the learner has to start the app and read the log to see it.",
+     "fix": "Add the reason that Spring gives to the message."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "product_by_id",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "search_products",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "product_by_id",
+     "what": "a for loop with return, throw after the loop, @PathVariable(\"id\") Long number",
+     "accepted": true,
+     "message": "{id} in the path became a long parameter, and a missing product is an honest 404."
+    },
+    {
+     "task": "search_products",
+     "what": "Optional<Integer> limit, a loop that fills an ArrayList, sort with own lambdas, sort parameter without a default (null means name), ResponseEntity as return type",
+     "accepted": true,
+     "message": "Optional query parameters with sensible defaults: one endpoint answers many questions."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "product_by_id",
+     "what": "orElse(null); also Optional.get(); also the position in the list instead of the id",
+     "refused": true,
+     "message": "Not yet: An unknown id should answer 404, not 200. Throw a ResponseStatusException with HttpStatus.NOT_FOUND. / Not yet: your code stopped with NoSuchElementException: No value present (ProductController.java, line 32)",
+     "helps": true
+    },
+    {
+     "task": "search_products",
+     "what": "< instead of <=; also int maxPrice with required = false; also sort == \"price\"; also required left as it is (the message is wrong there)",
+     "refused": true,
+     "message": "Not yet: maxPrice=2000 should keep only products costing 2000 paise or less, sorted by name. / Not yet: sort=price should list the cheapest first.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "12-request-bodies",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Baeldung's articles on @RequestBody and on the DTO pattern, and the 'API Versioning' page of the Spring 7 reference. The leak of the cost price makes a DTO something you want, not a rule you obey; versioning by header is not in any beginner course I know.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/12-request-bodies.md:302-303",
+     "quote": "**The header setting is missing.** Then the app does not start, and the log ends with `API version specified, but no ApiVersionStrategy configured`.",
+     "what_happens": "I left out only the header line and kept spring.mvc.apiversion.default=1, as the text describes. The app does not start, but the message is another one: 'API version config customized, but no ApiVersionResolver provided'. The quoted sentence only comes when both lines are missing.",
+     "fix": "Quote both sentences, each with its case."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/12-request-bodies.md:14, 44, 222",
+     "quote": "stop leaking the shop's costs with a `ProductView`",
+     "what_happens": "At the end of the chapter GET /products still sends costPaise of every product to everybody, and the answer of POST /products too. Only the new address /products/{id}/view is clean. The lesson promised to fix the leak ('we will fix it in the second task') and never says that the first address still leaks. A careful learner thinks that they missed something; a careless one believes that the leak is closed.",
+     "fix": "Say so after the task, and show the one step that closes the list as well (map every Product to a ProductView)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task create_product, when the method returns the NewProduct",
+     "quote": "The product must be stored with repository.add(...), so it gets an id and appears in GET /products.",
+     "what_happens": "I stored the product, but returned the body instead of the stored product. The message says that it must be stored; it is.",
+     "fix": "Look in GET /products first. If the product is there, say: it is stored, but your method should return the stored product, with its id."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "create_product",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "product_view",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "create_product",
+     "what": "201 with a Location header, as chapter 1 showed: ResponseEntity.created(...).body(stored), mapped with @RequestMapping(method = POST)",
+     "accepted": true,
+     "message": "@RequestBody: Jackson read the JSON into a NewProduct record, and the stored product went back as JSON."
+    },
+    {
+     "task": "product_view",
+     "what": "an own method rupees(int paise) with BigDecimal.valueOf(paise, 2).toPlainString(), and an if with throw instead of orElseThrow",
+     "accepted": true,
+     "message": "A DTO decides exactly what the API shows: the internal cost never leaves the server."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "create_product",
+     "what": "@RequestBody forgotten; also the cost set to the price; also the NewProduct returned",
+     "refused": true,
+     "message": "Not yet: POST /products answers 400 for a good body. Most often @RequestBody is missing in front of the NewProduct parameter: then Spring never reads the body.",
+     "helps": true
+    },
+    {
+     "task": "product_view",
+     "what": "%2d instead of %02d; also / 100.0; also the fixed text Rs 20.00",
+     "refused": true,
+     "message": "Not yet: The view should show the name and the price formatted as Rs 20.00. Expected \"price\":\"Rs 20.00\", got \"price\":\"Rs 20. 0\" / Not yet: We added a poha for 2205 paise: its view should carry its own id and name, and the price Rs 22.05. The paise after the dot come from % 100, always with two digits.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "14-layers",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The layering chapters of Spring Start Here and Baeldung's 'DTO, service, repository' articles. The split between a data question and a business question is said better here than in both. A little thinner than the book on what a service does when something is not found (chapter 17 has it).",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-layers.md:19-20, 35",
+     "quote": "each layer only calls the layer directly below it",
+     "what_happens": "The diagram and the rule are clear, but the worked example (LoyaltyService) uses an orderRepository and an Order that were never shown; one has to guess that they are beans like the others.",
+     "fix": "One half sentence: orderRepository stands for a repository like the ones of this chapter. Polish only."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "thin_controller",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "budget_products",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "thin_controller",
+     "what": "the loop moved from the controller, over all() instead of repository.findAll(), with the test for an empty list and total / size (first try was mapToInt(...).average())",
+     "accepted": true,
+     "message": "The controller only translates HTTP; the rule lives in the service, where any other caller can reuse it and a test can check it."
+    },
+    {
+     "task": "budget_products",
+     "what": "a for loop with an ArrayList in findCheaperThan(int limit), over findAll()",
+     "accepted": true,
+     "message": "Each layer does one job: the controller asks the service, the service applies the Rs 50 rule, and the repository fetches the data."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "thin_controller",
+     "what": "the service does the work, but the controller keeps its ProductRepository; also the controller left as it was; also no test for zero products",
+     "refused": true,
+     "message": "Not yet: The service does the work now, but ProductController still holds a ProductRepository it no longer needs. Remove that field and the constructor parameter, so the controller can only go through the service. / Not yet: In a shop without any product, averagePrice() should give 0. Look for the empty list before you divide.",
+     "helps": true
+    },
+    {
+     "task": "budget_products",
+     "what": "<= instead of <; also the filter in the service; also the number 5000 inside the repository",
+     "refused": true,
+     "message": "Not yet: findCheaperThan(3000) should give the products whose price is below 3000 paise. The fruit custard costs exactly 3000, so it is not one of them. / Not yet: The list is right, but the service does not ask the repository's findCheaperThan for it.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "15-updating-and-deleting",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "MDN on PUT and PATCH, RFC 5789, and Baeldung's 'HTTP PUT vs PATCH'. It says clearly what a missing field means in both, with real answers for each case, and why Integer and not int; the articles leave that out.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of task patch_price, when the answer is right but nothing is saved",
+     "quote": "Not yet: PATCH /products/1 with only a price should change the price. Expected pricePaise 2200 | Got 200, {id=1, name=Mango kulfi, pricePaise=2000, stock=40}",
+     "what_happens": "I built the new product and returned it, but forgot products.save(...). With the lesson's curl command the learner sees exactly the answer the lesson shows, price 2200. Check says that the price did not change and shows a 200 with the old price: a contradiction to what stands in the terminal. That the numbers come from a GET afterwards is not said.",
+     "fix": "Say: the answer has the new price, but GET /products/1 afterwards still has the old one. Save the new product before you answer."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "checks of tasks put_product and patch_price, path written twice",
+     "quote": "PUT /products/2 answers 405: there is no PUT method for that path yet.",
+     "what_happens": "With @PutMapping(\"/products/{id}\") under the class prefix /products there is a PUT method, at /products/products/2. The same slip as in chapter 10; the message does not name it.",
+     "fix": "Try the doubled path too and say that the class adds /products already."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "put_product",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "patch_price",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "put_product",
+     "what": "ResponseEntity.of(products.findById(id).map(old -> products.save(new Product(...)))) instead of the if",
+     "accepted": true,
+     "message": "PUT replaced the whole product, kept the id from the path, and refused an unknown id with 404."
+    },
+    {
+     "task": "patch_price",
+     "what": "three ifs and Objects.requireNonNullElse, a ResponseStatusException for 404, Product as the return type",
+     "accepted": true,
+     "message": "PATCH changed only what was sent: the price moved, the name and the stock stayed."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "put_product",
+     "what": "no test for an unknown id; also the old name kept when the body has none; also answered but not saved",
+     "refused": true,
+     "message": "Not yet: PUT on a product that does not exist should answer 404 (and not create it). / Not yet: A PUT without a name kept the old name. PUT replaces the whole product: take every field from the body, even when it is null. (Keeping old values is PATCH, the next task.)",
+     "helps": true
+    },
+    {
+     "task": "patch_price",
+     "what": "!= 0 instead of != null; also the ? : the wrong way round; also only the price taken; also answered but not saved (that message confuses)",
+     "refused": true,
+     "message": "Not yet: your code stopped with NullPointerException: Cannot invoke \"java.lang.Integer.intValue()\" because the return value of \"com.shop.product.ProductPatch.stock()\" is null (ProductController.java, line 51)",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every usual slip that the lessons name is a slip that beginners make, and for most of them Check says exactly what is wrong and where. All 24 tasks worked at the first try from the lesson alone.",
+ "weakest_thing": "The messages of Check in a few places say something that is not so (the setting is missing, the path is not mapped, the price did not change), and that is worse than saying nothing.",
+ "world_class": "almost",
+ "why": "Twelve chapters in a row that I could follow without another source, with real logs and real answers that I got as well. What is missing are a handful of repairs: one slip in chapter 8 leaves the learner stuck behind a green first task, chapter 12 promises to close a leak that stays open, and some messages point at the wrong line. With those repaired I would call these chapters world class."
+}

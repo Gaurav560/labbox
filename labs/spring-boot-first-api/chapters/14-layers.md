@@ -56,7 +56,8 @@ into Spring's own, consistent exception types, which matters in Part 3.
 :::
 
 :::step{type=example title="Worked example: a fat controller, made thin"}
-Here is an endpoint for a customer's loyalty points, written the quick way:
+Here is an endpoint for a customer's loyalty points, written the quick way. (Only to read: `Order` and the
+`orderRepository` are not in your project.)
 
 ```java
 @GetMapping("/customers/{id}/points")

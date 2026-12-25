@@ -126,7 +126,8 @@ old value was not kept. (All three answers come from our lab machine.) Press **C
 
 Usual slips: taking the id from the body (`ProductInput` has none on purpose; use the path's `id`), answering 200
 for an unknown id instead of 404 (on our lab machine, the finished version answered `404` for `PUT
-/products/99`), or `@PostMapping` instead of `@PutMapping`.
+/products/99`), `@PutMapping("/products/{id}")` (the class already adds `/products`), or `@PostMapping` instead of
+`@PutMapping`.
 :::
 
 :::step{type=concept title="PATCH: change only what is sent"}
@@ -222,7 +223,8 @@ The price changed; the name and the stock (40) did not. That is the real answer 
 /products/99` answered `404`. Press **Check**.
 
 Usual slips: `patch.stock() != 0` instead of `!= null` (a missing `Integer` is `null`, not 0, and comparing `null` with a
-number crashes), or keeping the old value when the patch *has* one (the `? :` the wrong way round).
+number crashes), keeping the old value when the patch *has* one (the `? :` the wrong way round), or building the new
+product without saving it (then the answer looks right, but the next `GET` shows the old price again).
 :::
 
 :::step{type=concept title="DELETE, once more, and what to answer"}

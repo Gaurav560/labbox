@@ -915,6 +915,377 @@
    "now": "brought up to date (12, 21, 22, 23, 26 to 29), 1270 minutes in all",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "tests/08-auto-configuration/Ch08Check.java, task backs_off",
+   "was": "@ConditionalOnMissingBean on the whole class (a slip the lesson names) passed. From then on on_property could never pass, and Check said that shop.festival.enabled was not set, although it was.",
+   "now": "The slip is refused in backs_off with the reason (an app with its own greeter would lose all of ShopKit, the banner too). on_property looks at the real setting before it says anything about it.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/08-auto-configuration/Ch08Check.java, task on_property",
+   "was": "The property condition on the whole class passed on_property and turned backs_off red with a message that did not name it; a missing havingValue passed; a space behind true was called 'not switched on'.",
+   "now": "All three are refused or named: condition on the class, every value except false counts without havingValue (tried with the value later), a space too many behind true.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/08-auto-configuration/explain.sh (new)",
+   "was": "The condition on shopGreeter in ShopConfig gave Spring's raw text 'required a single bean, but 2 were found'.",
+   "now": "Says that the condition stands on the shop's own bean and belongs on defaultGreeter.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-auto-configuration.md, both tasks, usual slips",
+   "was": "The two wrong places were named without a reason; the missing havingValue was not named; the report was 'about 360 lines'.",
+   "now": "Says what the condition on the class would switch off, names the missing havingValue, 'about 370 lines' (counted: 370).",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/04-app-startup/Ch02Check.java, task component_scan",
+   "was": "Passed with scanBasePackages = {\"com.shop\", \"status\"} and an unmoved class, and claimed that the class lives under com.shop.",
+   "now": "Refused: the class is still in the package status; the task is to move it. A package anywhere below com.shop still passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/04-app-startup/Ch02Check.java, task greeting_property",
+   "was": "Passed when the greeting was written into the Java code as the default, with the praise 'change the file, not the code'.",
+   "now": "The setting must exist. Three messages: the text stands in the Java code, the property has another name, a space too many at the end of the line.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/04-app-startup/Ch02Check.java, folder and package differ",
+   "was": "With a typing slip in the package line Check called the package line right and asked to move the file to com/shop/stauts/.",
+   "now": "Names both, folder and package line, and lets the learner see which one is wrong.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-app-startup.md, task greeting_property",
+   "was": "Only quotes were named as a slip that becomes part of the value.",
+   "now": "A space at the end of the line is named too (tried in the machine).",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/06-dependency-injection/Ch06Check.java, both tasks",
+   "was": "A bean with a name of its own, @Component(\"upi\"), as the chapter's deep dive shows, stopped the check: No bean named 'upiGateway' available.",
+   "now": "The check finds the classes by their type, so the beans may have any name.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/06-dependency-injection/Ch06Check.java, task all_gateways",
+   "was": "Without .sorted() the message said 'Build the answer from the list in the constructor', which the learner had done; for [{},{}] it said nothing of name().",
+   "now": "Own messages: all three names are there but not from A to Z; the answer holds the gateways themselves, not their names.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/06-dependency-injection/explain.sh and 08-auto-configuration/explain.sh (new)",
+   "was": "The untouched starter, and two gateways marked as primary, gave Spring's raw text with jar addresses and 'This may be due to missing parameter name information', which the lesson says does not apply.",
+   "now": "One plain sentence each: which beans fit, and that nothing (or too much) says which is the main one.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/11-reading-the-request/Ch05Check.java, task search_products",
+   "was": "With @RequestParam Integer maxPrice (still required) Check claimed 'GET /products/search is not mapped yet'.",
+   "now": "Says which parameter is missing and that a @RequestParam is required until you say something else. Also for a default value that does not fit, and for int maxPrice (before: 'the check stopped with IllegalStateException').",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/11-reading-the-request/Ch05Check.java, task product_by_id",
+   "was": "A parameter named otherwise than {id} gave only 'Got 500'.",
+   "now": "Names the variable that Spring does not find in the path.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-reading-the-request.md, task search_products",
+   "was": "The most natural slip, leaving maxPrice required, was not among the usual slips.",
+   "now": "It is the first one now.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-request-bodies.md, step 'When the shape must change'",
+   "was": "'The header setting is missing' quoted the message that comes only when both settings are missing.",
+   "now": "Both messages, each with its case, copied from the machine.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-request-bodies.md, task product_view",
+   "was": "The chapter promises to close the leak of the cost price, but GET /products still shows every cost at the end, and nothing said so.",
+   "now": "Says so after the task and how to close it with a stream and map; tried: Check accepts the list in both shapes.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/12-request-bodies/Ch06Check.java, task create_product",
+   "was": "When the method returned the NewProduct, Check said the product must be stored; it was.",
+   "now": "Two cases: not in GET /products (not stored), or stored but returned without its id.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/15-updating-and-deleting/Ch15Check.java, both tasks",
+   "was": "Answered but not saved: Check said the price did not change, while the learner's curl showed the new price.",
+   "now": "Says that the answer is right and that GET afterwards still shows the old product: it was not stored.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/15-updating-and-deleting/Ch15Check.java, both tasks",
+   "was": "@PutMapping(\"/products/{id}\") under the class prefix: 'there is no PUT method for that path yet'. A PATCH with ProductInput: only 'Got 400'.",
+   "now": "Names the doubled path /products/products/2, and the int that cannot be missing.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/15-updating-and-deleting.md, both tasks",
+   "was": "The doubled path and the unsaved product were not among the usual slips.",
+   "now": "Both are named.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/10-how-spring-handles-requests/Ch10Check.java, task method_routing",
+   "was": "@DeleteMapping(\"/api/v1/cart\"), the lesson's first named slip: 'no method handles DELETE yet'.",
+   "now": "Says that the method answers at /api/v1/api/v1/cart, because the class adds the prefix already.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/10-how-spring-handles-requests.md, 406",
+   "was": "'That is the real answer', with the Date line cut silently.",
+   "now": "Says that the Date line is left out.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-configuration-and-profiles.md, task shop_properties",
+   "was": "name:Shop API without the space: neither the lesson nor Check said that YAML names the line below the slip, which is right.",
+   "now": "The lesson says to look one line higher.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/07-configuration-and-profiles/explain.sh (new)",
+   "was": "YAML slips and a record without its annotation gave the raw text of the parser or of Spring.",
+   "now": "Names file and line for a missing space, a tab, a key that stands twice and a wrong column; says that the annotation on the record is missing.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/07-configuration-and-profiles/Ch10Check.java and Ch10ProdCheck.java",
+   "was": "'Either application.yml has no shop settings yet, or the prefix does not match'; settings of the prod file not below shop: gave 'should come from application-prod.yml', where they were; every error was called an empty name.",
+   "now": "The one real reason: no shop.name, not indented below shop:, or another prefix. The prod file: read, but it holds no shop.name. Other errors of the learner's code are shown as they are.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-configuration-and-profiles.md, settings class",
+   "was": "'Component of the record' was never explained, two chapters after @Component.",
+   "now": "One sentence: the fields in the round brackets; @Component is something else.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-beans.md, task price_service",
+   "was": "calculator = calculator 'leaves the field null'. With the final field that the task asks for, the build stops instead.",
+   "now": "Both cases, with the compiler's words; also what a constructor with a wrong name looks like.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/05-beans/Ch03Check.java",
+   "was": "@Autowired on the field: refused with 'Expected 2360 | Got 2360' in price_service, accepted in one_counter, although both tasks ask for the constructor.",
+   "now": "Both say the same: the result is right, but it comes in through the field; the task asks for the constructor. No equal numbers any more.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/run_checks.sh, compile_reason (shared, two small insertions, three cases)",
+   "was": "A method below the class's last } gave 'line 1: compact source file should not have package declaration', a } too many 'class, interface, enum, or record expected', without a word of explanation.",
+   "now": "Each gets one sentence more: something stands outside the class, from line N on; look above for a } too many; a } is missing above.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-first-endpoints.md, task hello",
+   "was": "The slip was named, not what it looks like.",
+   "now": "The compiler's sentence, why it names line 1, and what to do.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/03-first-endpoints/Ch01Check.java, task merchants",
+   "was": "The three names written by hand in the right order passed, and so did a reordered MERCHANTS, although the task says that MERCHANTS stays and the method builds a sorted copy.",
+   "now": "Both are refused with the reason; the lesson names the first one among the usual slips. A TreeSet, a copy with sort, and names in a comment pass.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/03-first-endpoints/Ch01Check.java, both tasks",
+   "was": "A method mapped with @PostMapping was called 'different text'.",
+   "now": "Says 405: mapped, but not for GET.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/01-how-the-web-works/Ch01Check.java",
+   "was": "404 for the DELETE: the message sent the learner to the same command, which answers 404 again. After one wrong try the page printed the right value.",
+   "now": "Says that item 2 was already gone and to restart the server first. The right value is no longer printed when the wrong one was read.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/01-how-the-web-works.md, two steps",
+   "was": "Promised 'real requests', but every command showed only answers; the empty line that ends a request was missing.",
+   "now": "curl -v shows the learner's own request, with real output from the machine; the empty line is explained for the request too.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14-layers.md, worked example",
+   "was": "Uses Order and orderRepository without saying that they are not in the project.",
+   "now": "'Only to read', as in the other chapters.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/22-paging/Ch14Check.java, task paged_products",
+   "was": "Reading all products with findAll(sort) and cutting the page out in Java passed, with praise for a LIMIT and an OFFSET that never ran",
+   "now": "The check counts how many products leave the database for a page of 2. More than 2 is refused: 'The page is right, but for its 2 products your code read 6 products from the database, and then Java cut the page out ... Give the Pageable to findAll'. Page, PagedModel, ResponseEntity, PageRequest.of and @PageableDefault still pass",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/23-transactions/Ch15Check.java, task place_order_atomic",
+   "was": "Looking at the whole stock first, with no transaction anywhere, passed, with praise for a @Transactional that was not there",
+   "now": "A second order with enough stock, for which the database refuses the second save (a constraint for this one moment). Without a transaction 2 kulfis stay taken, and the message says why looking first is not enough. @Transactional on the method or the class, jakarta's, TransactionTemplate, changes without save, and one saveAll pass",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/23-transactions/Ch15Check.java, task rollback_checked",
+   "was": "Looking at the card before taking the stock passed with a plain @Transactional, although a declined card would still commit",
+   "now": "Refused when the stock was never read and the annotation does not roll back for PaymentDeclinedException; the message explains it. rollbackFor, rollbackForClassName, rollbackOn and setRollbackOnly pass",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/17-errors/Ch09Check.java, both tasks",
+   "was": "Handlers inside ProductController passed, with praise that every endpoint is covered. The task says: in ApiErrors",
+   "now": "The check adds a second controller that loses a product and takes an invalid one. A handler that covers only one controller is refused: 'The handler belongs in ApiErrors, which covers every controller'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/17-errors/Ch09Check.java, message of not_found_problem",
+   "was": "'your code stopped with ProductNotFoundException: No product 99 (ProductService.java, line 21)', also for the untouched starter and for a method without @ExceptionHandler: it sent the learner to a file that is right",
+   "now": "'GET /products/99 answers 500: nothing handles ProductNotFoundException yet. ApiErrors needs a method for it, and the annotation above that method tells Spring which exception it handles.' A handler with a wrong status gets a sentence of its own",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/23-transactions/Ch15Check.java, message of place_order_atomic",
+   "was": "'Run placeOrder in one transaction', also to a learner who had put @Transactional on an inner method or on the controller",
+   "now": "The message names the place where the annotation stands and says why it does not help there",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/18-filters-and-interceptors/Ch18Check.java, message of handled_by_interceptor",
+   "was": "'the interceptor is not registered yet' when the filter had stopped the request",
+   "now": "'the request stops in RequestIdFilter, so it never comes to an interceptor. Call chain.doFilter(request, response) there again.'",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/19-database/explain.sh (new)",
+   "was": "With Spring Data's @Id in the file, Check only said that the entity has no @Id",
+   "now": "'Product has an @Id, but the wrong one ... Import jakarta.persistence.Id instead.'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/19-database/Ch11Check.java, message of unique_sku",
+   "was": "Praised '@Column(unique = true, nullable = false)' also when the learner had used @Table(uniqueConstraints = ...)",
+   "now": "'Your annotations became rules of the database: even code that skips every check in Java cannot store a second KUL-1, or a product without a SKU.'",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/20-repositories/Ch12Check.java, find_by_category",
+   "was": "The page showed the same list as Expected and as Got when the controller filtered in Java",
+   "now": "Expected a call of findByCategoryOrderByNameAsc(\"snacks\") | Got a call of findAll()",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/25-testing-controllers/own.env, message of controller_test",
+   "was": "'The web layer is tested without starting the whole app', also for a class with @SpringBootTest",
+   "now": "'With @WebMvcTest, only the web layer starts for this, not the whole app.'",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/17-errors.md, step 'What about bugs?'",
+   "was": "The switch for problem answers was shown without its imports and without a place for the file; ProblemDetailsConfigurer is new and hard to find",
+   "now": "Says that Check does not need it, and gives the file name, the package and the three imports for those who want to try",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/17-errors.md, task not_found_problem",
+   "was": "The slips did not name the forgotten @ExceptionHandler, nor the handler inside a controller",
+   "now": "Both are there, with what one sees",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-paging.md, task paged_products",
+   "was": "Nothing said that cutting the page in Java is wrong",
+   "now": "One more slip: the answer looks the same, but the whole table leaves the database for every page",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/23-transactions.md, first step",
+   "was": "'You will hit both in this chapter's project, on purpose': the second rule never happens in the project",
+   "now": "The first one happens in the project; for the second one we tried six methods, and the chapter shows which of them got a transaction",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/23-transactions.md, task place_order_atomic",
+   "was": "Nothing about looking at the stock first, which many would write",
+   "now": "Three sentences: useful, but no replacement for a transaction, because a save in the middle can still fail",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/24-migrations.md, task set_categories",
+   "was": "Double quotes: 'the app stops with Column \"sweets\" not found'. With double quotes around the SKUs too, one sees Column \"KUL-1\" not found",
+   "now": "Names both messages",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-paging.md, step 'Plain SQL with JdbcClient'",
+   "was": "'Chapter 26 shows how' to test a JdbcClient query: chapter 26 has not a word about it",
+   "now": "'needs a test that runs it on a real database. You write your first tests of that kind in chapter 26.' See also under outside",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
@@ -950,6 +1321,26 @@
    "what": "They do not show what round 2 has added, and the page of chapter 16 says \"@NotNull or @NotBlank\".",
    "why": "No new pictures may be made. The words under the picture of chapter 16 correct that line.",
    "round": 2
+  },
+  {
+   "where": "chapter 6, check of primary_gateway",
+   "what": "@Fallback on CardGateway instead of @Primary on UpiGateway passes, with a message about @Primary",
+   "why": "Any class that asks for a PaymentGateway then gets UPI, so the goal is reached; no beginner will come across it"
+  },
+  {
+   "where": "chapter 3, check of hello",
+   "what": "The old greeting 'Hello from PaySetu!' still passes",
+   "why": "Left for learners who solved the task with the old text; it is not mentioned anywhere in the lesson"
+  },
+  {
+   "where": "chapter 1, notes picture",
+   "what": "The row of boxes puts the status code after the body",
+   "why": "Pictures stay as they are; the lesson itself says that the status line comes first"
+  },
+  {
+   "where": "tests/23-transactions/Ch15Check.java, task place_order_atomic",
+   "what": "An answer without the annotation that changes all items first and stores them with one saveAll at the end still passes",
+   "why": "It is right: saveAll is one transaction of its own, so all changes come together or not at all, also when the database refuses one of them. The praise ('One transaction') is true for it."
   }
  ],
  "report_was_wrong": [],
@@ -1002,5 +1393,19 @@
    33
   ]
  },
- "model_spend_note": "No model used: this is not an AI lab."
+ "model_spend_note": "No model used: this is not an AI lab.",
+ "tests_round_3": {
+  "spring-boot-first-api-a": {
+   "validate": "✓ spring-boot-first-api, 1 of 1 labs valid (strict)",
+   "test_lab": "all twelve chapters: starter 0/2 passed, solution 2/2 passed each. '✓ spring-boot-first-api: starter fails every task, solution passes every task'. The same line for chapters 00, 02, 09, 13 and 26, because tests/run_checks.sh is shared.",
+   "cmds": "93 commands of my twelve chapters. The first line of the tool: 'to look at 2; lost folder 0; shown output lines matched 58/78 = 74%'. I looked at all that it shows: only dates, process numbers and cut addresses differ, plus log lines that stand in the other terminal; the two that end with an error are the start-ups that the lesson wants to fail (chapters 6 and 8). mv -n in chapter 4 finds the finished file, because the tool had put the solution there. Check passes in every chapter after all commands of the lesson.",
+   "answers_tried_by_hand": "For every changed check, in a lab machine: my first answer and 16 other right answers pass; 67 tries with a wrong answer (56 different ones) are refused, each with a message that names the slip. All outputs: /srv/labbox/quality/tmp/work/round3/spring-boot-first-api-a/b/h*.out"
+  },
+  "spring-boot-first-api-b": {
+   "validate": "1 of 1 labs valid (strict)",
+   "test_lab": "starter 0/2 and solution 2/2 in all ten chapters: 'spring-boot-first-api: starter fails every task, solution passes every task'; chapters 17 and 19 once more after the last change",
+   "cmds": "77 commands of the ten chapters, none fails that should not (exit 1 only for the two starts that must fail, chapters 19 and 24); Check after the whole chapter: all 2 tasks pass, ten times. Every difference in the output is a time, an id, a random password or hash, the order of Map.of, or a line of the other terminal; three more come from the runner, which already has the finished code in place (chapters 19, 20 and 23)",
+   "answers_tried_by_hand": "Part 1, before any change: 20 first answers (all passed), 30 projects with other right answers (all accepted), 98 projects with beginner mistakes (96 refused, 2 accepted wrongly: paging in memory, and looking at the stock first without a transaction). Part 2, against the changed checks: 25 right projects pass, 21 wrong ones are refused with a message that names the mistake"
+  }
+ }
 }

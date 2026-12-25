@@ -128,11 +128,11 @@ Accept: application/json, application/*+json
 Content-Length: 0
 ```
 
-That is the real answer from our lab machine. The client said "I only accept XML"; Spring can only write JSON here
-(only Jackson's JSON converter is present), so it refuses with an empty body, and its `Accept` header tells you what
-it *can* produce. This step, choosing the format from the
-`Accept` header, is called **content negotiation**. Browsers and curl send "anything is fine" by default,
-so you rarely see 406, but now you know exactly what it means when you do.
+That is the real answer from our lab machine, without its `Date` line. The client said "I only accept XML"; Spring can
+only write JSON here (only Jackson's JSON converter is present), so it refuses with an empty body, and its `Accept` header
+tells you what it *can* produce. This step, choosing the format from the `Accept` header, is called **content
+negotiation**. Browsers and curl send "anything is fine" by default, so you rarely see 406, but now you know exactly what
+it means when you do.
 
 Stop the app: click into Terminal 1 and press Ctrl+C.
 :::

@@ -57,6 +57,8 @@ class Ch10Check {
             String after = mvc.perform(get("/api/v1/cart")).andReturn().getResponse().getContentAsString();
             if (del.getStatus() == 404 && mvc.perform(get("/api/v1/cart")).andReturn().getResponse().getStatus() == 404) {
                 R.fail("method_routing", "/api/v1/cart is not mapped yet: do the class prefix task first.");
+            } else if (del.getStatus() == 405 && mvc.perform(delete("/api/v1/api/v1/cart")).andReturn().getResponse().getStatus() != 404) {
+                R.fail("method_routing", "Your method for DELETE answers at /api/v1/api/v1/cart: the prefix is there twice. The class adds /api/v1 already, so the method needs only the path that the GET method has.", "DELETE /api/v1/cart", "DELETE /api/v1/api/v1/cart");
             } else if (del.getStatus() == 405) {
                 R.fail("method_routing", "DELETE /api/v1/cart answers 405 Method Not Allowed: the path exists for GET, but no method handles DELETE yet.", "200", "405");
             } else if (del.getStatus() != 200 || !"[]".equals(after)) {

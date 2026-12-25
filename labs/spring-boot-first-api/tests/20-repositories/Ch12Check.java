@@ -1,5 +1,6 @@
 package com.shop.check;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -44,14 +45,15 @@ class Ch12Check {
                 Mockito.clearInvocations(repository);
                 List<String> snacks = names("/products?category=snacks");
                 Invocation query = calledWith("snacks");
+                String called = Mockito.mockingDetails(repository).getInvocations().stream().map(i -> i.getMethod().getName() + "()").findFirst().orElse("nothing in the repository");
                 List<String> sweets = names("/products?category=sweets");
                 List<String> all = names("/products");
                 List<String> wanted = List.of("Bhel puri", "Dahi vada", "Kachori", "Samosa");
-                boolean declared = Arrays.stream(ProductRepository.class.getDeclaredMethods()).anyMatch(m -> m.getName().contains("Category"));
-                if (query == null && !declared) {
+                String declared = Arrays.stream(ProductRepository.class.getDeclaredMethods()).map(Method::getName).filter(n -> n.contains("Category")).findFirst().orElse(null);
+                if (query == null && declared == null) {
                     R.fail("find_by_category", "ProductRepository has no derived query for the products of one category yet.");
                 } else if (query == null) {
-                    R.fail("find_by_category", "ProductRepository has a query for one category now, but GET /products?category=snacks does not use it. Call it in ProductController.list, with the category.", wanted.toString(), String.valueOf(snacks));
+                    R.fail("find_by_category", "ProductRepository has a query for one category now, but GET /products?category=snacks does not use it. Call it in ProductController.list, with the category.", "a call of " + declared + "(\"snacks\")", "a call of " + called);
                 } else if (query.getMethod().isAnnotationPresent(Query.class)) {
                     R.fail("find_by_category", "The method " + query.getMethod().getName() + " has an @Query. The task asks for a derived query: only a method name, from which Spring Data writes the query.");
                 } else if (!wanted.equals(snacks)) {

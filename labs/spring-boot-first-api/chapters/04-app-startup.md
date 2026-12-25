@@ -279,8 +279,9 @@ curl localhost:8080/greeting
 It should answer `Welcome to the Shop API`. You did not touch any Java code: the controller read the new value from
 the settings when Spring created it. Press **Check**.
 
-Usual slips: quotes around the value (they become part of the greeting), a different property name (the field
-asks for exactly `shop.greeting`), or not restarting the app (a running app keeps the value it read at start-up).
+Usual slips: quotes around the value (they become part of the greeting, and so does a space at the end of the line), a
+different property name (the field asks for exactly `shop.greeting`), or not restarting the app (a running app keeps the
+value it read at start-up).
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

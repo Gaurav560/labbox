@@ -134,7 +134,9 @@ has many more fields, and a warning in the log says that its shape can change be
 Press **Check**.
 
 Usual slips: a method that says it returns `List<Product>` (it does not compile, because a `Page` is not a `List`), calling
-`findAll()` without passing the `Pageable` on, or asking for `page=2` and expecting the second page (pages start at 0).
+`findAll()` without passing the `Pageable` on, or asking for `page=2` and expecting the second page (pages start at 0). And do
+not read all products and cut the page out in Java. The answer looks the same, but the whole table leaves the database for
+every page.
 :::
 
 :::step{type=concept title="When a name is not enough: @Query and JPQL"}
@@ -294,8 +296,8 @@ Which one do you take, and when?
 | good for | the daily work with your objects | reports, and SQL that only your database knows |
 
 Take the third line seriously. We wrote `min(price)` instead of `min(price_paise)`. The app started without a word. Only the
-first request got a `500`, and the log said `Column "PRICE" not found`. So a query like this one needs a test that runs it.
-Chapter 26 shows how.
+first request got a `500`, and the log said `Column "PRICE" not found`. So a query like this one needs a test that runs it on
+a real database. You write your first tests of that kind in chapter 26.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

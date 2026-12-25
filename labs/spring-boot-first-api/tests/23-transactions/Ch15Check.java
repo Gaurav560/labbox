@@ -1,5 +1,7 @@
 package com.shop.check;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -9,14 +11,23 @@ import com.shop.stock.OutOfStockException;
 import com.shop.stock.PaymentDeclinedException;
 import com.shop.stock.StockItem;
 import com.shop.stock.StockRepository;
+import jakarta.persistence.EntityManagerFactory;
 import org.aspectj.lang.annotation.Aspect;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAttribute;
+import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -27,6 +38,10 @@ class Ch15Check {
     StockRepository stock;
     @Autowired
     ApplicationContext app;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    EntityManagerFactory emf;
 
     private interface Order {
         void at(OrderService service) throws Exception;
@@ -52,6 +67,59 @@ class Ch15Check {
             R.fail(task, method + " itself refuses this order, but its caller hears nothing of that: " + aspects + " stands in front of it. An aspect must run the method with call.proceed(), return what it gives back, and let its exceptions through.");
             return true;
         }
+    }
+
+    private static boolean transactional(Method m) {
+        return AnnotatedElementUtils.hasAnnotation(m, Transactional.class) || m.isAnnotationPresent(jakarta.transaction.Transactional.class);
+    }
+
+    /** What to do about a placeOrder without a transaction. The annotation may be there already, in a place where it does not help. */
+    private String whereItBelongs() {
+        for (Method m : OrderService.class.getDeclaredMethods()) {
+            if (transactional(m) && !m.getName().startsWith("place")) {
+                return "@Transactional stands on " + m.getName() + ". But placeOrder calls that method inside the same class, and such a call goes past Spring's transaction. Put the annotation on placeOrder itself.";
+            }
+        }
+        for (Object bean : app.getBeansWithAnnotation(RestController.class).values()) {
+            Class<?> controller = AopUtils.getTargetClass(bean);
+            for (Method m : controller.getDeclaredMethods()) {
+                if (transactional(m)) {
+                    return "@Transactional stands on " + m.getName() + " in " + controller.getSimpleName() + ". That method catches the exception, so a transaction around it ends normally and commits. Put the annotation on placeOrder in OrderService.";
+                }
+            }
+        }
+        return "Run placeOrder in one transaction.";
+    }
+
+    /**
+     * How many of 10 kulfis are left after an order for 2 kulfis and 2 samosas, when there is enough of both, but the
+     * database refuses the second save. Looking at the stock first does not help here; only a transaction does.
+     */
+    private int kulfiAfterARefusedSave() {
+        set("KUL-1", 10);
+        set("SAM-1", 5);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("KUL-1", 2);
+        items.put("SAM-1", 2);
+        jdbc.execute("ALTER TABLE stock_item ADD CONSTRAINT refused_by_the_check CHECK (sku <> 'SAM-1' OR quantity <> 3)");
+        try {
+            orders.placeOrder(items);
+        } catch (RuntimeException expected) {
+            // the refused save
+        } finally {
+            jdbc.execute("ALTER TABLE stock_item DROP CONSTRAINT refused_by_the_check");
+        }
+        int left = qty("KUL-1");
+        set("KUL-1", 10);
+        set("SAM-1", 1);
+        return left;
+    }
+
+    /** Does the annotation on placePaidOrder say that a declined card rolls back? */
+    private static boolean rollsBackWhenDeclined() {
+        Method m = Arrays.stream(OrderService.class.getDeclaredMethods()).filter(x -> x.getName().equals("placePaidOrder")).findFirst().orElseThrow();
+        TransactionAttribute rule = new AnnotationTransactionAttributeSource().getTransactionAttribute(m, OrderService.class);
+        return rule != null && rule.rollbackOn(new PaymentDeclinedException("DECLINE-4242"));
     }
 
     int qty(String sku) {
@@ -83,7 +151,7 @@ class Ch15Check {
             }
             set("KUL-1", 10);
             if (after != 10) {
-                R.fail("place_order_atomic", "The samosas ran out, yet 2 kulfis were still taken off the stock: each save committed on its own. Run placeOrder in one transaction.", "KUL-1: 10", "KUL-1: " + after);
+                R.fail("place_order_atomic", "The samosas ran out, yet 2 kulfis were still taken off the stock: each save committed on its own. " + whereItBelongs(), "KUL-1: 10", "KUL-1: " + after);
                 return;
             }
             if (!refused) {
@@ -95,8 +163,13 @@ class Ch15Check {
             set("KUL-1", 10);
             if (sold != 7) {
                 R.fail("place_order_atomic", "A failed order leaves the stock alone, but now a good order does too: we ordered 3 of 10 kulfis, and the stock should be 7.", "KUL-1: 7", "KUL-1: " + sold);
+                return;
+            }
+            int left = kulfiAfterARefusedSave();
+            if (left != 10) {
+                R.fail("place_order_atomic", "When the samosas run out, no kulfi stays taken. But a save can fail for other reasons too: we ordered 2 kulfis and 2 samosas, with enough of both, and let the database refuse the second save. The 2 kulfis stayed taken. Only a transaction undoes the first save, whatever goes wrong after it. " + whereItBelongs(), "KUL-1: 10", "KUL-1: " + left);
             } else {
-                R.pass("place_order_atomic", "@Transactional: when the samosas ran out, the kulfi that had already been taken went back too. All or nothing.");
+                R.pass("place_order_atomic", "One transaction: when the samosas ran out, the kulfi that had already been taken went back too. It also went back when we let the database refuse the second save. All or nothing.");
             }
         });
     }
@@ -105,12 +178,17 @@ class Ch15Check {
     void rollbackChecked() {
         R.task("rollback_checked", () -> {
             set("CUS-1", 5);
+            Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+            stats.setStatisticsEnabled(true);
+            stats.clear();
             boolean declined = false;
             try {
                 orders.placePaidOrder(Map.of("CUS-1", 1), "DECLINE-4242");
             } catch (Exception expected) {
                 declined = expected instanceof PaymentDeclinedException;
             }
+            boolean stockWasRead = stats.getEntityLoadCount() > 0;
+            stats.setStatisticsEnabled(false);
             int after = qty("CUS-1");
             set("CUS-1", 5);
             if (!declined && aspectInTheWay("rollback_checked", "placePaidOrder", PaymentDeclinedException.class, o -> o.placePaidOrder(Map.of("CUS-1", 1), "DECLINE-4242"))) {
@@ -127,6 +205,10 @@ class Ch15Check {
             }
             if (RuntimeException.class.isAssignableFrom(PaymentDeclinedException.class)) {
                 R.fail("rollback_checked", "The stock is safe, because PaymentDeclinedException is a RuntimeException now. But this task is about checked exceptions, which you cannot always change: let it extend Exception again, and tell the annotation on placePaidOrder about it.");
+                return;
+            }
+            if (!stockWasRead && !rollsBackWhenDeclined()) {
+                R.fail("rollback_checked", "The stock is safe, because your code looks at the card before it takes anything. But the surprise is still there: when PaymentDeclinedException comes after a change, the change is committed. Take the stock first again, as before, and tell the annotation on placePaidOrder about the exception.");
                 return;
             }
             orders.placePaidOrder(Map.of("CUS-1", 1), "4111");

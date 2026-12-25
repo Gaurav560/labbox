@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +22,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class Ch10ProdCheck {
     @Autowired
     MockMvc mvc;
+    @Autowired
+    ConfigurableEnvironment env;
+
+    /** Has Spring found this setting in the file for production, and not only in application.yml? */
+    boolean prodFileSets(String name) {
+        return env.getPropertySources().stream().anyMatch(s -> s.getName().contains("application-prod") && s.containsProperty(name));
+    }
 
     /** A settings file for production that Spring does not read, because of its name or its folder; or null. */
     static Path unread() throws Exception {
@@ -44,6 +53,9 @@ class Ch10ProdCheck {
             try {
                 body = mvc.perform(get("/shop/info")).andReturn().getResponse().getContentAsString();
             } catch (Exception e) {
+                if (!(NestedExceptionUtils.getMostSpecificCause(e) instanceof NullPointerException)) {
+                    throw e;
+                }
                 R.fail("prod_profile", "GET /shop/info fails, because the name in ShopProperties is still empty (null). First make the first task of this chapter pass.");
                 return;
             }
@@ -56,9 +68,18 @@ class Ch10ProdCheck {
                 R.fail("prod_profile", "Your file " + unread.toString().substring(2) + " works only as long as you start the app from this folder, because Spring also reads files that lie there. It is not in the jar. Move it next to application.yml.", "src/main/resources/application-prod.yml", unread.toString().substring(2));
                 return;
             }
+            String want = "{\"name\":\"Shop API (production)\",\"freeDeliveryAbovePaise\":100000}";
+            if (inResources() && !prodFileSets("shop.name") && !body.contains("production")) {
+                R.fail("prod_profile", "Spring reads application-prod.yml, but finds no shop.name in it. The two settings belong to shop: they stand below a line with shop: and are indented, as in application.yml.", want, body);
+                return;
+            }
             Map<?, ?> info = new JsonMapper().readValue(body, Map.class);
+            if (info.containsKey("name") && info.get("name") == null) {
+                R.fail("prod_profile", "The name in ShopProperties is still empty (null). First make the first task of this chapter pass.");
+                return;
+            }
             if (!"Shop API (production)".equals(info.get("name")) || !Integer.valueOf(100000).equals(info.get("freeDeliveryAbovePaise"))) {
-                R.fail("prod_profile", "With the prod profile active, the shop settings should come from application-prod.yml.", "{\"name\":\"Shop API (production)\",\"freeDeliveryAbovePaise\":100000}", body);
+                R.fail("prod_profile", "With the prod profile active, the shop settings should come from application-prod.yml.", want, body);
             } else {
                 R.pass("prod_profile", "Same code, different settings: the prod profile layered application-prod.yml over application.yml.");
             }

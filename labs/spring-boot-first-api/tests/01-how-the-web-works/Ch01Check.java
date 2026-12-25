@@ -32,8 +32,11 @@ class Ch01Check {
                     R.fail(task, name + ": the right answer is in there, but something else too. Write only the value after the =, without quotes.", want, got);
                 } else if (got.matches("/menu/([5-9]|[1-9][0-9]+)")) {
                     R.fail(task, name + ": this is the answer to a later POST. Stop the server and start it again (that resets the menu), send the POST once, and write down its Location.", want, got);
+                } else if (name.equals("status_after_delete") && got.equals("404")) {
+                    R.fail(task, name + ": 404 is the answer once item 2 is gone, so this was not your first DELETE. Stop the server and start it again (that resets the menu), send the DELETE once, and read its first line.");
                 } else {
-                    R.fail(task, name + " is not what the server answered. " + advice, want, got);
+                    // Without the right value: the page would show it, and the task is to read it from the answer.
+                    R.fail(task, name + " is not what the server answered. " + advice);
                 }
                 return;
             }

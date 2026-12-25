@@ -78,7 +78,8 @@ delivery:
 ```
 
 `@ConfigurationProperties(prefix = "delivery")` says: "fill this record from the settings under
-`delivery`". Each component of the record is matched to a setting by name.
+`delivery`". Each component of the record is matched to a setting by name. (A record's **components** are the fields in
+its round brackets, here `partner`, `maxKm` and `slot`. Spring's annotation `@Component` is something else.)
 
 Look at the names closely: the setting is `max-km`, the record component is `maxKm`. Spring matches them
 anyway. This is called **relaxed binding**: `max-km`, `maxKm`, `max_km` and `MAX_KM` all mean the same
@@ -154,9 +155,9 @@ came as `{"freeDeliveryAbovePaise":50000,"name":"Shop API"}`). Press **Check**.
 
 Usual slips: a tab instead of spaces in the YAML (the app stops at start-up, and the error says `found character
 '\t(TAB)' that cannot start any token`), or `name:Shop API` without the space after the colon (it stops too, with
-`mapping values are not allowed here`). Or a `prefix` that does not match the YAML: then the app starts, but the record's
-fields stay empty, `null` and `0`. `Map.of` accepts no `null`, so `/shop/info` answers with a `500`, and the log shows a
-`NullPointerException`.
+`mapping values are not allowed here`; this error names the line below the slip, so look one line higher). Or a `prefix`
+that does not match the YAML: then the app starts, but the record's fields stay empty, `null` and `0`. `Map.of` accepts no
+`null`, so `/shop/info` answers with a `500`, and the log shows a `NullPointerException`.
 :::
 
 :::step{type=concept title="Where else settings come from"}

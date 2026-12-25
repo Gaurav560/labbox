@@ -1,0 +1,866 @@
+{
+ "lab": "spring-boot-first-api",
+ "job": "spring-boot-first-api-b",
+ "chapters": [
+  {
+   "id": "17-errors",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Spring's own reference page on error responses, the well-known web article 'Error Handling for REST with Spring', and chapter 'Implementing REST services' of the book Spring Start Here: this chapter is as deep and gives more traps (the catch-all handler, the older property that hides your handler), all tried on the machine.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "17-errors.md:269-281",
+     "quote": "Since Spring Boot 4.2, one switch gives all of them the same shape",
+     "what_happens": "The code of WebConfig has no imports and no word on where the file goes. A learner who wants to try the switch (it works, I tried it) must find org.springframework.web.servlet.config.annotation.ProblemDetailsConfigurer alone; it is new and hard to find.",
+     "fix": "Say that this is not needed for Check, and name the new file and its imports for those who want to try it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of task not_found_problem",
+     "quote": "Not yet: your code stopped with ProductNotFoundException: No product 99 (ProductService.java, line 21)",
+     "what_happens": "This is what Check says when the learner wrote the method but forgot @ExceptionHandler. It sends the learner to ProductService, which is right; the mistake is in ApiErrors.",
+     "fix": "Say that nothing handles the exception yet: is there an @ExceptionHandler(ProductNotFoundException.class) method in ApiErrors?"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "not_found_problem",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "validation_problem",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "not_found_problem",
+     "what": "A ResponseEntity<ProblemDetail>, the exception type taken from the parameter (@ExceptionHandler without a value), forStatus(404) and setDetail(\"No product \" + e.id()). Second way: @ResponseStatus(NOT_FOUND) and getLocalizedMessage() in a class that extends ResponseEntityExceptionHandler.",
+     "accepted": true,
+     "message": "One @ExceptionHandler, and every endpoint that cannot find a product answers the same clear 404."
+    },
+    {
+     "task": "validation_problem",
+     "what": "A stream with Collectors.toMap and setProperties(Map.of(\"errors\", ...)). Second way, the one many tutorials show: extend ResponseEntityExceptionHandler and override handleMethodArgumentNotValid, with a TreeMap and a detail text.",
+     "accepted": true,
+     "message": "A client now sees exactly which fields are wrong and why, in the same format as every other error."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "not_found_problem",
+     "what": "forStatus instead of forStatusAndDetail (no detail); also the title used as the detail; also the method without @ExceptionHandler",
+     "refused": true,
+     "message": "Not yet: The 404 should be a ProblemDetail with the title Product not found and the exception's message as detail. Expected {\"detail\":\"No product 99\",\"status\":404,\"title\":\"Product not found\"} | Got {\"status\":404,\"title\":\"Product not found\"}",
+     "helps": true
+    },
+    {
+     "task": "validation_problem",
+     "what": "getFieldError() (only the first field); also getGlobalErrors(); also the property named fields instead of errors",
+     "refused": true,
+     "message": "Not yet: The 400 should be a ProblemDetail titled Invalid request, with an errors map naming each bad field (name and pricePaise). Got {\"status\":400,\"title\":\"Invalid request\",\"errors\":{\"name\":\"must not be blank\"}}",
+     "helps": true
+    }
+   ],
+   "notes": "Every quoted output was checked on the machine: the 500 with its 47 lines of stack trace, the 404 and 400 problems, the switch (405, 400, 500 as problems), the older property that makes the errors list disappear, the catch-all handler that turns 405, 400 and 404 into 500, and an ErrorResponseException sent without a handler. That instance is no longer filled in since Spring 7.1 is confirmed by the official reference.",
+   "different_answer": {
+    "task": "not_found_problem",
+    "what": "A ResponseEntity<ProblemDetail>, the exception type taken from the parameter (@ExceptionHandler without a value), forStatus(404) and setDetail(\"No product \" + e.id()). Second way: @ResponseStatus(NOT_FOUND) and getLocalizedMessage() in a class that extends ResponseEntityExceptionHandler.",
+    "accepted": true,
+    "message": "One @ExceptionHandler, and every endpoint that cannot find a product answers the same clear 404."
+   },
+   "wrong_answer": {
+    "task": "not_found_problem",
+    "what": "forStatus instead of forStatusAndDetail (no detail); also the title used as the detail; also the method without @ExceptionHandler",
+    "refused": true,
+    "message": "Not yet: The 404 should be a ProblemDetail with the title Product not found and the exception's message as detail. Expected {\"detail\":\"No product 99\",\"status\":404,\"title\":\"Product not found\"} | Got {\"status\":404,\"title\":\"Product not found\"}",
+    "helps": true
+   }
+  },
+  {
+   "id": "18-filters-and-interceptors",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Spring's reference pages on filters and interceptors, the common web tutorials 'Spring MVC HandlerInterceptor vs. Filter', and the filter chapter of Spring Start Here. As clear as the best of them; writing the id into the log with the MDC is only told, not done.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of task handled_by_interceptor",
+     "quote": "Not yet: GET /api/products has no X-Handled-By header: the interceptor is not registered yet.",
+     "what_happens": "The same words appear when the filter forgets chain.doFilter: then the interceptor is registered, but no request reaches it. The other task says so in the same Check, so the learner finds the cause, but this line sends him to the wrong file.",
+     "fix": "When /api/products does not answer 200, say that the request stopped before Spring MVC, and name the filter."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "request_id_filter",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "handled_by_interceptor",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "request_id_filter",
+     "what": "Optional.ofNullable(...).filter(Predicate.not(String::isBlank)).orElseGet(...), addHeader instead of setHeader, a constant for the name, @Order, and the id also in the MDC with try/finally",
+     "accepted": true,
+     "message": "Every response carries a request id, new or the client's own: the filter ran before Spring MVC for every request, even /ping."
+    },
+    {
+     "task": "handled_by_interceptor",
+     "what": "addPathPatterns(List.of(\"/api\", \"/api/{*rest}\")) and order(1); a second way with /api/** and excludePathPatterns(\"/ping\")",
+     "accepted": true,
+     "message": "The interceptor knows which controller method handles the request, and runs only for the API's paths."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "request_id_filter",
+     "what": "The header set after chain.doFilter; also: chain.doFilter removed, only null tested and not blank, the client's id ignored, one UUID for all requests, isBlank() without the null test",
+     "refused": true,
+     "message": "Not yet: The header is set after chain.doFilter. By then the answer can already be on its way, and the header is lost (/ping loses it in the real app). Set it before you pass the request on.",
+     "helps": true
+    },
+    {
+     "task": "handled_by_interceptor",
+     "what": "The pattern /api/*; also: no pattern at all, and the method name misspelled without @Override",
+     "refused": true,
+     "message": "Not yet: We added an endpoint deeper in the API, /api/orders/7/items, and its answer has no X-Handled-By. One * reaches only one level; two ** reach every depth.",
+     "helps": true
+    }
+   ],
+   "notes": "Tried on the machine and true: the language filter, the header after the chain (kept by /api/products, lost by /ping), the interceptor on /** that names BasicErrorController#error for an unknown path, and the empty 200 when the chain is not called.",
+   "different_answer": {
+    "task": "request_id_filter",
+    "what": "Optional.ofNullable(...).filter(Predicate.not(String::isBlank)).orElseGet(...), addHeader instead of setHeader, a constant for the name, @Order, and the id also in the MDC with try/finally",
+    "accepted": true,
+    "message": "Every response carries a request id, new or the client's own: the filter ran before Spring MVC for every request, even /ping."
+   },
+   "wrong_answer": {
+    "task": "request_id_filter",
+    "what": "The header set after chain.doFilter; also: chain.doFilter removed, only null tested and not blank, the client's id ignored, one UUID for all requests, isBlank() without the null test",
+    "refused": true,
+    "message": "Not yet: The header is set after chain.doFilter. By then the answer can already be on its way, and the header is lost (/ping loses it in the real app). Set it before you pass the request on.",
+    "helps": true
+   }
+  },
+  {
+   "id": "19-database",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Spring's guide 'Accessing Data with JPA', the first JPA chapters of 'Spring in Action' and of 'Spring Start Here': this chapter explains JPA, Hibernate and Spring Data apart, shows the SQL, and names the exact error of every common slip, which the guides do not.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of task product_entity",
+     "quote": "Entity 'com.shop.product.Product' has no identifier (every '@Entity' class must declare or inherit at least one '@Id' or '@EmbeddedId' property)",
+     "what_happens": "A learner who let the editor import org.springframework.data.annotation.Id has an @Id in the file and reads that there is none. The lesson's list of slips explains it; the message does not.",
+     "fix": "When the file imports Spring Data's Id, add: the @Id in Product.java comes from the wrong package, it must be jakarta.persistence.Id."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "product_entity",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "unique_sku",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "product_entity",
+     "what": "The annotations on the getters (property access) with setters; another one with import jakarta.persistence.*, @Table and a static import; a public and a package-private constructor instead of a protected one",
+     "accepted": true,
+     "message": "Product is an entity: Hibernate created its table, data.sql filled it, and Spring Data read it back, with no SQL written by you."
+    },
+    {
+     "task": "unique_sku",
+     "what": "@Table(uniqueConstraints = @UniqueConstraint(columnNames = \"sku\")) and @Basic(optional = false) instead of @Column",
+     "accepted": true,
+     "message": "@Column(unique = true, nullable = false) became database constraints: even code that skips your checks cannot store a duplicate."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "product_entity",
+     "what": "No constructor without arguments; also: no @GeneratedValue, @GeneratedValue without IDENTITY, @Id from Spring Data, no @Id",
+     "refused": true,
+     "message": "Not yet: your code stopped with InstantiationException: No default constructor for entity 'com.shop.product.Product' (ProductController.java, line 19)",
+     "helps": true
+    },
+    {
+     "task": "unique_sku",
+     "what": "@Column(unique = true) alone; also nullable = false alone, and the annotation on the wrong field",
+     "refused": true,
+     "message": "Not yet: The database accepted a product without a sku. Mark the column as not nullable.",
+     "helps": true
+    }
+   ],
+   "notes": "The start that fails prints 113 lines, as the lesson says 'more than 100'. Every error text in the list of slips was seen on the machine: no identifier, no default constructor (500), NULL not allowed for column ID (with and without a strategy).",
+   "different_answer": {
+    "task": "product_entity",
+    "what": "The annotations on the getters (property access) with setters; another one with import jakarta.persistence.*, @Table and a static import; a public and a package-private constructor instead of a protected one",
+    "accepted": true,
+    "message": "Product is an entity: Hibernate created its table, data.sql filled it, and Spring Data read it back, with no SQL written by you."
+   },
+   "wrong_answer": {
+    "task": "product_entity",
+    "what": "No constructor without arguments; also: no @GeneratedValue, @GeneratedValue without IDENTITY, @Id from Spring Data, no @Id",
+    "refused": true,
+    "message": "Not yet: your code stopped with InstantiationException: No default constructor for entity 'com.shop.product.Product' (ProductController.java, line 19)",
+    "helps": true
+   }
+  },
+  {
+   "id": "20-repositories",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The Spring Data JPA reference on query methods and the usual tutorials on derived queries: the same keywords, better explained, and with a reason (409 instead of 500). The reference goes further with Limit, Distinct and deleteBy, which this chapter does not name.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of task find_by_category",
+     "quote": "Expected [Bhel puri, Dahi vada, Kachori, Samosa] | Got [Bhel puri, Dahi vada, Kachori, Samosa]",
+     "what_happens": "When the controller filters and sorts in Java, although the repository has the query, the message is right and helps, but the page then shows the same list twice as Expected and Got. A learner thinks that the check is broken.",
+     "fix": "Show what really differs: Expected 'a call of the repository's query', Got 'findAll()', or leave the two values out."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "find_by_category",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sku_conflict",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "find_by_category",
+     "what": "findAllByCategoryOrderByName with a ternary; a second way: findByCategory(category, Sort.by(\"name\")) with Optional.map and orElseGet",
+     "accepted": true,
+     "message": "Spring Data read the method name and wrote the SQL: WHERE category = ? ORDER BY name."
+    },
+    {
+     "task": "sku_conflict",
+     "what": "existsProductBySku and status(409); a second way: throw new ResponseStatusException(CONFLICT, ...); a third: ResponseEntity<?> with a sentence in the body",
+     "accepted": true,
+     "message": "existsProductBySku runs a cheap SELECT, and a clash is a clear 409 instead of a database error."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "find_by_category",
+     "what": "findByCategory without the order; also: filtered and sorted in Java, the query called with null, OrderBy before By",
+     "refused": true,
+     "message": "Not yet: GET /products?category=snacks should list the snacks sorted by name. (We added one snack, Dahi vada.) Expected [Bhel puri, Dahi vada, Kachori, Samosa] | Got [Samosa, Kachori, Bhel puri, Dahi vada]",
+     "helps": true
+    },
+    {
+     "task": "sku_conflict",
+     "what": "findBySku with isPresent(); also: saved first and checked after, the exception caught without asking first, 400 instead of 409",
+     "refused": true,
+     "message": "Not yet: The query findBySku does not answer yes or no. Declare one that returns a boolean: its name begins with existsBy.",
+     "helps": true
+    }
+   ],
+   "notes": "The typo in a query name stops the start with the words that the lesson shows (No property 'catgory' found for type 'Product'; Did you mean 'category').",
+   "different_answer": {
+    "task": "find_by_category",
+    "what": "findAllByCategoryOrderByName with a ternary; a second way: findByCategory(category, Sort.by(\"name\")) with Optional.map and orElseGet",
+    "accepted": true,
+    "message": "Spring Data read the method name and wrote the SQL: WHERE category = ? ORDER BY name."
+   },
+   "wrong_answer": {
+    "task": "find_by_category",
+    "what": "findByCategory without the order; also: filtered and sorted in Java, the query called with null, OrderBy before By",
+    "refused": true,
+    "message": "Not yet: GET /products?category=snacks should list the snacks sorted by name. (We added one snack, Dahi vada.) Expected [Bhel puri, Dahi vada, Kachori, Samosa] | Got [Samosa, Kachori, Bhel puri, Dahi vada]",
+    "helps": true
+   }
+  },
+  {
+   "id": "22-paging",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Spring Data reference on paging and @Query, and the paging chapters of 'Spring in Action': this chapter adds what they leave out (the page object's shape, the limit of 2000, an unknown sort field, deep pages, when to take JdbcClient).",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task paged_products",
+     "quote": "Pageable turned ?page=1&size=2&sort=name into LIMIT, OFFSET and ORDER BY, and the page reports the total for the client.",
+     "what_happens": "I loaded every product with findAll(pageable.getSort()), cut the page out in Java and wrapped it in a PageImpl. Check says PASS, and praises a LIMIT and an OFFSET that never ran. The task says 'let the database do the paging', and that is the point of the whole chapter.",
+     "fix": "Look at what reaches the database: refuse an answer for which all rows were read, and say that the database must cut the page: give the Pageable to findAll."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "paged_products",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "price_range",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "paged_products",
+     "what": "ResponseEntity<Page<Product>> with @PageableDefault; a second way: PagedModel<Product>; a third: page, size and sort read as three @RequestParam and put into PageRequest.of(...)",
+     "accepted": true,
+     "message": "Pageable turned ?page=1&size=2&sort=name into LIMIT, OFFSET and ORDER BY, and the page reports the total for the client."
+    },
+    {
+     "task": "price_range",
+     "what": "A text block with >= :min and <= :max, no @Param and a second sort field; another one without 'select' (from Product p where ... between)",
+     "accepted": true,
+     "message": "A JPQL query with named parameters: both ends are included, and ORDER BY ran in the database."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "paged_products",
+     "what": "findAll(pageable).getContent() as a List; also: findAll() without the Pageable wrapped in a PageImpl, and a fixed PageRequest.of(0, 2)",
+     "refused": true,
+     "message": "Not yet: GET /products should return a page (with content and page fields), not a plain list.",
+     "helps": true
+    },
+    {
+     "task": "price_range",
+     "what": "The column price_paise in JPQL; also: the table name product, no order by, > and < instead of between, a wrong name in @Param, order by desc, a native query, a derived query with another name",
+     "refused": true,
+     "message": "Not yet: the app did not start in the check: Could not resolve attribute 'price_paise' of 'com.shop.product.Product'.",
+     "helps": true
+    }
+   ],
+   "notes": "Everything the lesson quotes was seen on the machine: both queries of a page, no count when the last page is not full, size 2000 for size=1000000, the 500 for sort=prize, the price report with both answers and its log, 'Column \"PRICE\" not found' only at the first request, and the three slips of the JPQL task.",
+   "different_answer": {
+    "task": "paged_products",
+    "what": "ResponseEntity<Page<Product>> with @PageableDefault; a second way: PagedModel<Product>; a third: page, size and sort read as three @RequestParam and put into PageRequest.of(...)",
+    "accepted": true,
+    "message": "Pageable turned ?page=1&size=2&sort=name into LIMIT, OFFSET and ORDER BY, and the page reports the total for the client."
+   },
+   "wrong_answer": {
+    "task": "paged_products",
+    "what": "findAll(pageable).getContent() as a List; also: findAll() without the Pageable wrapped in a PageImpl, and a fixed PageRequest.of(0, 2)",
+    "refused": true,
+    "message": "Not yet: GET /products should return a page (with content and page fields), not a plain list.",
+    "helps": true
+   }
+  },
+  {
+   "id": "23-transactions",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Spring reference on declarative transactions and the well-known articles on @Transactional pitfalls: checked exceptions, self-invocation and method visibility are all there, tried and shown in tables, and the learner writes an aspect too. The locking of two orders at once is only named.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "23-transactions.md:8-9",
+     "quote": "with two rules that surprise almost everyone. You will hit both in this chapter's project, on purpose.",
+     "what_happens": "Only the first rule (checked exceptions commit) happens in the project. The second one (a call inside the same class) is explained with a snippet and a table; nothing in the project calls itself.",
+     "fix": "Say that the first one happens in the project, and that the second one is shown with six methods that were tried."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task place_order_atomic",
+     "quote": "@Transactional: when the samosas ran out, the kulfi that had already been taken went back too. All or nothing.",
+     "what_happens": "I put no transaction anywhere. I only looked first whether every item is there, and then took them. That is what many beginners write. Check says PASS and praises a @Transactional that does not exist. A failure in the middle (a second order at the same moment, a crash) still leaves half an order.",
+     "fix": "Also let something fail after the first save although the stock was enough, or ask whether a transaction runs inside placeOrder. Then say: checking first is good, but it is no transaction."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of task place_order_atomic",
+     "quote": "Not yet: The samosas ran out, yet 2 kulfis were still taken off the stock: each save committed on its own. Run placeOrder in one transaction.",
+     "what_happens": "The same words come when the learner moved the loop into a second method of OrderService with @Transactional and calls it from placeOrder. He did write the annotation, and the chapter explains the reason only three steps later.",
+     "fix": "When another method of OrderService carries the annotation, or the controller does, say so: a call inside the same class goes past the transaction, put the annotation on placeOrder itself."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "place_order_atomic",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "rollback_checked",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "place_order_atomic",
+     "what": "@Transactional on the class and no save calls at all (JPA writes the changes at commit); a second way: a TransactionTemplate; a third: jakarta.transaction.Transactional",
+     "accepted": true,
+     "message": "@Transactional: when the samosas ran out, the kulfi that had already been taken went back too. All or nothing."
+    },
+    {
+     "task": "rollback_checked",
+     "what": "rollbackFor = Exception.class; also rollbackForClassName = \"PaymentDeclinedException\", jakarta's rollbackOn, and setRollbackOnly() before the throw",
+     "accepted": true,
+     "message": "A declined card now undoes the whole order: the transaction rolls back for this checked exception too, not only for unchecked ones."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "place_order_atomic",
+     "what": "The annotation on a second method that placeOrder calls on this; also: on the controller method (both refused). Checking all items first without a transaction is ACCEPTED: see the problem above.",
+     "refused": true,
+     "message": "Not yet: The samosas ran out, yet 2 kulfis were still taken off the stock: each save committed on its own. Run placeOrder in one transaction.",
+     "helps": true
+    },
+    {
+     "task": "rollback_checked",
+     "what": "rollbackFor = RuntimeException.class; also: noRollbackFor, the class name as a text, the annotation removed",
+     "refused": true,
+     "message": "Not yet: The card was declined, but the custard stayed taken: a checked exception commits by default. Tell the annotation that PaymentDeclinedException rolls back. Expected CUS-1: 5 | Got CUS-1: 4",
+     "helps": true
+    }
+   ],
+   "notes": "Tried and true: the table of the six methods (public, protected and package-private: yes; final with a warning, private, own class: no), the aspect with two lines and with three after the change, the silent pointcut without its last bracket and the debug line that names it.",
+   "different_answer": {
+    "task": "place_order_atomic",
+    "what": "@Transactional on the class and no save calls at all (JPA writes the changes at commit); a second way: a TransactionTemplate; a third: jakarta.transaction.Transactional",
+    "accepted": true,
+    "message": "@Transactional: when the samosas ran out, the kulfi that had already been taken went back too. All or nothing."
+   },
+   "wrong_answer": {
+    "task": "place_order_atomic",
+    "what": "The annotation on a second method that placeOrder calls on this; also: on the controller method (both refused). Checking all items first without a transaction is ACCEPTED: see the problem above.",
+    "refused": true,
+    "message": "Not yet: The samosas ran out, yet 2 kulfis were still taken off the stock: each save committed on its own. Run placeOrder in one transaction.",
+    "helps": true
+   }
+  },
+  {
+   "id": "24-migrations",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Flyway's own 'getting started' and the Spring Boot how-to on database initialization: this chapter also explains why the rules exist, what the quiet failure looks like (one underscore), the starter that Spring Boot 4 needs, and the renamed file that lives on in target/.",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "24-migrations.md:218-219",
+     "quote": "the app stops with `Column \"sweets\" not found`",
+     "what_happens": "Who writes double quotes around all texts of the line (the category and the SKUs, as one would) sees Column \"KUL-1\" not found instead: the database looks at the WHERE first.",
+     "fix": "Name both: the message names one of the texts in double quotes, for example Column \"KUL-1\" not found."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "add_category_column",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "set_categories",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "add_category_column",
+     "what": "Four small steps in one file, in small letters: add the column empty, fill it with UPDATE, set the default, set NOT NULL; also another description in the file name",
+     "accepted": true,
+     "message": "Flyway ran V2 once and recorded it; Hibernate validated that the table now matches the entity."
+    },
+    {
+     "task": "set_categories",
+     "what": "One UPDATE with CASE WHEN sku = 'SAM-1' THEN 'snacks' ELSE 'sweets' END; also another description in the file name",
+     "accepted": true,
+     "message": "Three versioned migrations, applied in order on every new database: the schema has a history, like your code."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "add_category_column",
+     "what": "The file named with one underscore; also: a small v, NOT NULL without a default, the column left nullable, double quotes around other, VARCHAR(255)",
+     "refused": true,
+     "message": "Not yet: Flyway does not run the file V2_add_category.sql, because of its name: a migration is called V<version>__<description>.sql, with a capital V, two underscores and .sql at the end.",
+     "helps": true
+    },
+    {
+     "task": "set_categories",
+     "what": "The categories set in V2 instead of a V3; also: no WHERE, the samosa forgotten, snack instead of snacks, double quotes, one underscore",
+     "refused": true,
+     "message": "Not yet: Flyway should have applied versions 1, 2 and 3, in order. The categories are right already, but they belong in a migration of their own: V2 has run somewhere by now, and a migration that has run is never changed.",
+     "helps": true
+    }
+   ],
+   "notes": "Seen on the machine: the missing column at the start, the checksum mismatch on a database kept in a file after V1 was changed, the quiet line 'detected but not run', the switch validate-migration-naming, and two files with version 2 after a rename without clean.",
+   "different_answer": {
+    "task": "add_category_column",
+    "what": "Four small steps in one file, in small letters: add the column empty, fill it with UPDATE, set the default, set NOT NULL; also another description in the file name",
+    "accepted": true,
+    "message": "Flyway ran V2 once and recorded it; Hibernate validated that the table now matches the entity."
+   },
+   "wrong_answer": {
+    "task": "add_category_column",
+    "what": "The file named with one underscore; also: a small v, NOT NULL without a default, the column left nullable, double quotes around other, VARCHAR(255)",
+    "refused": true,
+    "message": "Not yet: Flyway does not run the file V2_add_category.sql, because of its name: a migration is called V<version>__<description>.sql, with a capital V, two underscores and .sql at the end.",
+    "helps": true
+   }
+  },
+  {
+   "id": "25-testing-controllers",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Spring's guide 'Testing the Web Layer' and the Spring Boot reference on test slices: the same tools, but here the learner also learns what a test is worth, by breaking the code; the guide never does that.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check message of task controller_test",
+     "quote": "The web layer is tested without starting the whole app.",
+     "what_happens": "With @SpringBootTest and @AutoConfigureMockMvc instead of the given @WebMvcTest the check says the same sentence, although the whole app was started. The test itself is right, and few learners will change the annotation that is already in the file.",
+     "fix": "Leave this half of the sentence out when the class does not use @WebMvcTest."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "controller_test",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "catches_bug",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "controller_test",
+     "what": "MockMvcTester with AssertJ, BDDMockito's given/willReturn, another product (Kachori, id 7) and @DisplayName; a second way: no Spring at all, MockMvcBuilders.standaloneSetup with Mockito.mock, @Nested classes and content().json(...)",
+     "accepted": true,
+     "message": "2 tests. They pass on the correct controller, and they notice a wrong name. The web layer is tested without starting the whole app."
+    },
+    {
+     "task": "catches_bug",
+     "what": "The same two classes: hasStatus(HttpStatus.NOT_FOUND) with anyLong(), and is4xxClientError() with no mock set up",
+     "accepted": true,
+     "message": "2 tests. At least one of them failed on the broken controller, which answered 200 for a missing product. That is what tests are for."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "controller_test",
+     "what": "Only the status is checked, not the name; also: no mock, when(...) for another id, one test only, a test without @Test, a private test, @MockBean, no throws Exception, the bug left in the controller",
+     "refused": true,
+     "message": "Not yet: your tests still pass when GET /products/1 answers 200 with a wrong name. Check the name in the JSON too, with jsonPath, and not only the status.",
+     "helps": true
+    },
+    {
+     "task": "catches_bug",
+     "what": "The request for product 99 is sent, but nothing is expected of the answer; also: the test asks the mock itself instead of the controller",
+     "refused": true,
+     "message": "Not yet: your tests still pass on a broken controller that answers 200 (with no body) for a product that does not exist. Add a test that expects 404 for a missing product.",
+     "helps": true
+    }
+   ],
+   "notes": "The complete example of the lesson (greeting controller and its two tests) and both newer ways of the deep dive ran green in the machine. All four slips look as the lesson says. The messages of this check are the best I have seen: they even name the line of my own test.",
+   "different_answer": {
+    "task": "controller_test",
+    "what": "MockMvcTester with AssertJ, BDDMockito's given/willReturn, another product (Kachori, id 7) and @DisplayName; a second way: no Spring at all, MockMvcBuilders.standaloneSetup with Mockito.mock, @Nested classes and content().json(...)",
+    "accepted": true,
+    "message": "2 tests. They pass on the correct controller, and they notice a wrong name. The web layer is tested without starting the whole app."
+   },
+   "wrong_answer": {
+    "task": "controller_test",
+    "what": "Only the status is checked, not the name; also: no mock, when(...) for another id, one test only, a test without @Test, a private test, @MockBean, no throws Exception, the bug left in the controller",
+    "refused": true,
+    "message": "Not yet: your tests still pass when GET /products/1 answers 200 with a wrong name. Check the name in the JSON too, with jsonPath, and not only the status.",
+    "helps": true
+   }
+  },
+  {
+   "id": "27-logging-and-health",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Spring Boot reference on logging and Actuator, and the usual articles on SLF4J and health endpoints: as complete for a beginner, and the learner adds a counter of his own and reads it, which most introductions leave out.",
+   "problems": [],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "log_warning",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "health_info",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "log_warning",
+     "what": "A logger that is not static, made with getClass(), and the fluent form atWarn().setMessage(\"Out of stock: {}\").addArgument(sku).log(); a second way: a logger by its name and two placeholders",
+     "accepted": true,
+     "message": "A WARN line with a timestamp, the thread and the class: something a log search or an alert can find."
+    },
+    {
+     "task": "health_info",
+     "what": "Other order, spaces and colons; the list written as include[0] and include[1] with one more info property; and everything opened with * and all others excluded by name",
+     "accepted": true,
+     "message": "Health for the load balancer and info for people: Actuator answers both, and nothing else, configured with properties only."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "log_warning",
+     "what": "log.info; also: log.error, + or String.format instead of the placeholder, the wrong class, small letters, the println left in, java.util.logging, the sku forgotten, a line for every take",
+     "refused": true,
+     "message": "Not yet: The line is written at level INFO. Something unusual that someone may want to know is a warning. Expected WARN | Got INFO",
+     "helps": true
+    },
+    {
+     "task": "health_info",
+     "what": "* instead of the two names; also: metrics too, only info, the contributor not switched on or the java one, quotes around the name",
+     "refused": true,
+     "message": "Not yet: Health and info answer, but so do beans, conditions, configprops, ... Strangers could read them: name only the two endpoints you need. (management.endpoints.web.exposure.include is now: *)",
+     "helps": true
+    }
+   ],
+   "notes": "Tried and true: health is 404 with include=info,metrics, the java and env contributors, a comment behind a value stops the app (it is not a level), the JSON line, both wrong Logger imports, and the counter (3.0) with http.server.requests. Check stays green after the counter step, which changes the constructor.",
+   "different_answer": {
+    "task": "log_warning",
+    "what": "A logger that is not static, made with getClass(), and the fluent form atWarn().setMessage(\"Out of stock: {}\").addArgument(sku).log(); a second way: a logger by its name and two placeholders",
+    "accepted": true,
+    "message": "A WARN line with a timestamp, the thread and the class: something a log search or an alert can find."
+   },
+   "wrong_answer": {
+    "task": "log_warning",
+    "what": "log.info; also: log.error, + or String.format instead of the placeholder, the wrong class, small letters, the println left in, java.util.logging, the sku forgotten, a line for every take",
+    "refused": true,
+    "message": "Not yet: The line is written at level INFO. Something unusual that someone may want to know is a warning. Expected WARN | Got INFO",
+    "helps": true
+   }
+  },
+  {
+   "id": "28-security",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Spring's guide 'Securing a Web Application' and the first chapters of 'Spring Security in Action': shorter than the book, but it explains what the guide leaves out: why CSRF answers 401 here, which login a browser sends by itself, the order of the rules, and hashes that the learner makes and tries to steal.",
+   "problems": [],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "public_and_protected",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "admin_only",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "public_and_protected",
+     "what": "Three statements instead of one chain, csrf(AbstractHttpConfigurer::disable), hasAnyRole(\"STAFF\", \"ADMIN\") for the rest, a BCryptPasswordEncoder bean with hashes, users added with createUser, the bean typed as UserDetailsService",
+     "accepted": true,
+     "message": "One filter chain decides: the product list is public, everything else needs a login."
+    },
+    {
+     "task": "admin_only",
+     "what": "hasAuthority(\"ROLE_ADMIN\") on /products/{id}, placed first; a second way: every DELETE for admins; a third: @EnableMethodSecurity and @PreAuthorize on the controller method",
+     "accepted": true,
+     "message": "401 means \"who are you?\", 403 means \"you, but not this\": roles decide what a logged-in user may do."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "public_and_protected",
+     "what": "permitAll on /products/** without a method; also: GET /products/**, no {noop}, CSRF left on, no httpBasic, a form login, roles(\"ROLE_STAFF\"), only admins for the rest",
+     "refused": true,
+     "message": "Not yet: DELETE /products/7 is open to everyone too. The rule must name the method: only GET is free. Expected 401 | Got 204",
+     "helps": true
+    },
+    {
+     "task": "admin_only",
+     "what": "hasRole(\"admin\") in small letters; also: the rule after anyRequest(), only /products without /**, authenticated() instead of a role, denyAll()",
+     "refused": true,
+     "message": "Not yet: The user admin should be able to delete a product. 403 means: known, but not allowed. Does the rule say hasRole, with the role spelled exactly like the user's, ADMIN?",
+     "helps": true
+    }
+   ],
+   "notes": "Tried and true: 401 for the DELETE of an admin with CSRF on, 403 with a form login, all four slips, the BCrypt step from start to end (the hash is refused as a password) and its times: about 60 ms with the hash, 3 to 4 ms for the public list.",
+   "different_answer": {
+    "task": "public_and_protected",
+    "what": "Three statements instead of one chain, csrf(AbstractHttpConfigurer::disable), hasAnyRole(\"STAFF\", \"ADMIN\") for the rest, a BCryptPasswordEncoder bean with hashes, users added with createUser, the bean typed as UserDetailsService",
+    "accepted": true,
+    "message": "One filter chain decides: the product list is public, everything else needs a login."
+   },
+   "wrong_answer": {
+    "task": "public_and_protected",
+    "what": "permitAll on /products/** without a method; also: GET /products/**, no {noop}, CSRF left on, no httpBasic, a form login, roles(\"ROLE_STAFF\"), only admins for the rest",
+    "refused": true,
+    "message": "Not yet: DELETE /products/7 is open to everyone too. The rule must name the method: only GET is free. Expected 401 | Got 204",
+    "helps": true
+   }
+  }
+ ],
+ "best_thing": "Every number and every error text in these ten chapters is real: I repeated nearly all of them and found the same words. And Check talks like a teacher: it adds a product, an endpoint or a broken controller of its own, and its message names the mistake and the line.",
+ "weakest_thing": "Two checks can be passed without doing what the task is about: paging done in Java instead of in the database (chapter 22), and an order without any transaction that only looks first (chapter 23). In both cases Check praises something that did not happen.",
+ "world_class": "yes",
+ "why": "All 20 tasks passed at the first try with code written from the lesson alone, and every other right answer was accepted. The chapters explain the traps that good books leave out (checked exceptions, calls on this, CSRF with Basic, a file with one underscore) and let the learner see each of them. The two loose checks and a few messages should be repaired."
+}

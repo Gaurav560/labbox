@@ -6,7 +6,8 @@ database, the shop's stock is now wrong: it says items are gone that were never 
 
 Databases have a precise answer to this, built in for decades: the **transaction**. A group of changes that are
 saved **together, or not at all**. Spring makes using one a single annotation, but with two rules that surprise
-almost everyone. You will hit both in this chapter's project, on purpose.
+almost everyone. You will run into the first one in this chapter's project, on purpose. For the second one we tried six
+methods, and you will see which of them got a transaction.
 
 :::mission
 Make placing an order all-or-nothing, and make a declined card undo the stock changes too.
@@ -138,6 +139,10 @@ Usual slips: `@Transactional` from `jakarta.transaction` instead of Spring's
 `org.springframework.transaction.annotation` (prefer Spring's: it is the one with `rollbackFor`), or putting it on
 the controller method instead of the service method. The controller catches the exception, so a transaction around the
 controller ends normally, and commits.
+
+You may also think of another way: look first whether there is enough of every item, and only then take them. That is useful,
+but it does not replace the transaction. A save in the middle can still fail, for example because the connection to the
+database breaks. Then half of the order stays in the database.
 :::
 
 :::step{type=concept title="The surprise: checked exceptions commit"}

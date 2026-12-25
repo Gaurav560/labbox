@@ -165,8 +165,9 @@ Date: Wed, 23 Dec 2026 21:00:58 GMT
 That is the real answer from our lab machine. (Spring writes these fields in alphabetical order; the order means nothing.)
 And there is no stack trace in the log. Press **Check**.
 
-Usual slips: `forStatus` instead of `forStatusAndDetail` (then the `detail` is missing), the wrong `HttpStatus`
-(`NOT_FOUND` is 404), or the handler method not inside the `@RestControllerAdvice` class.
+Usual slips: no `@ExceptionHandler` above the method (then the answer stays a 500), `forStatus` instead of
+`forStatusAndDetail` (then the `detail` is missing), the wrong `HttpStatus` (`NOT_FOUND` is 404), or the handler method inside
+`ProductController`. There it works too, but only for that one controller.
 :::
 
 :::step{type=concept title="Validation errors, with every field"}
@@ -282,7 +283,20 @@ public class WebConfig implements WebMvcConfigurer {
 
 **`WebMvcConfigurer`** is an interface with one method for each part of Spring MVC that you can adjust. You override only
 the ones you need. With this switch, your own handlers still come first, and Spring turns every other exception into a
-problem. We tried it on our lab machine, with one endpoint that crashes on purpose:
+problem.
+
+You do not need the switch for **Check**. If you want to try it, make a new file `WebConfig.java` next to `ApiErrors.java`, with
+the class above and these lines at its top:
+
+```java
+package com.shop;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.ProblemDetailsConfigurer;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+```
+
+We tried it on our lab machine, with one endpoint that crashes on purpose:
 
 ```text
 DELETE /products               {"detail":"Method 'DELETE' is not supported.","status":405,"title":"Method Not Allowed"}

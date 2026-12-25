@@ -74,8 +74,10 @@ class Ch06Check {
             String list = mvc.perform(get("/products")).andReturn().getResponse().getContentAsString();
             if (!"Vada pav".equals(made.get("name")) || !Integer.valueOf(2500).equals(made.get("pricePaise"))) {
                 R.fail("create_product", "The response should be the stored product, with the name and price you sent.", "{\"name\":\"Vada pav\",\"pricePaise\":2500,...}", r.getResponse().getContentAsString());
-            } else if (!(made.get("id") instanceof Number) || !list.contains("Vada pav")) {
-                R.fail("create_product", "The product must be stored with repository.add(...), so it gets an id and appears in GET /products.");
+            } else if (!list.contains("Vada pav")) {
+                R.fail("create_product", "The answer looks right, but the new product is not in GET /products: it was not stored. Give it to repository.add(...), which also chooses its id.");
+            } else if (!(made.get("id") instanceof Number)) {
+                R.fail("create_product", "The product is stored now, but your method does not return the stored product: its answer has no id. Return what repository.add(...) gives back.", "{\"id\":4,\"name\":\"Vada pav\",\"pricePaise\":2500,\"costPaise\":0}", r.getResponse().getContentAsString());
             } else if (!Integer.valueOf(0).equals(made.get("costPaise"))) {
                 R.fail("create_product", "A new product starts with the cost NEW_PRODUCT_COST_PAISE, which is 0; the back office fills it in later.", "\"costPaise\":0", "\"costPaise\":" + made.get("costPaise"));
             } else {

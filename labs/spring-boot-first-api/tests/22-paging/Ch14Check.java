@@ -8,7 +8,10 @@ import java.util.Map;
 
 import com.shop.product.Product;
 import com.shop.product.ProductRepository;
+import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.ServletException;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +31,8 @@ class Ch14Check {
     MockMvc mvc;
     @Autowired
     ProductRepository repository;
+    @Autowired
+    EntityManagerFactory emf;
     final JsonMapper json = new JsonMapper();
 
     @Test
@@ -47,6 +52,9 @@ class Ch14Check {
                 R.fail("paged_products", "The client chooses page, size and order. For ?page=0&size=3&sort=pricePaise,desc the page should hold the three most expensive products.", "[Bhel puri, Fruit custard, Vada pav] of 6", dearest);
             } else if (!all.equals("[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6")) {
                 R.fail("paged_products", "When the client sends no page and no size, the first page of 20 should come: here all six products.", "[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6", all);
+            } else if (readFor("/products?page=1&size=2&sort=name") > 2) {
+                long read = readFor("/products?page=1&size=2&sort=name");
+                R.fail("paged_products", "The page is right, but for its 2 products your code read " + read + " products from the database, and then Java cut the page out. With a hundred thousand products that would be slow. Give the Pageable to findAll: then only the products of the page leave the database.", "2 products read", read + " products read");
             } else {
                 R.pass("paged_products", "Pageable turned ?page=1&size=2&sort=name into LIMIT, OFFSET and ORDER BY, and the page reports the total for the client.");
             }
@@ -99,6 +107,17 @@ class Ch14Check {
             return names;
         }
         return null;
+    }
+
+    /** How many products left the database to answer this request. */
+    private long readFor(String url) throws Exception {
+        Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+        stats.setStatisticsEnabled(true);
+        stats.clear();
+        page(url);
+        long read = stats.getEntityLoadCount();
+        stats.setStatisticsEnabled(false);
+        return read;
     }
 
     /** One page as a short text, such as "[Kachori, Mango kulfi] of 6". */
