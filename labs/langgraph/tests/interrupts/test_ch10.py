@@ -62,6 +62,11 @@ def test_pause_for_engineer(fake, monkeypatch):
                 if e.args[0] == "note":
                     return r.failed("pause_for_engineer", "The engineer approved without a note, and the node stopped with KeyError: 'note'. She may leave the note out: then it is an empty text.",
                                     "approved, with an empty note", "KeyError: 'note'")
+                if e.args[0] == "approved":  # raised by after_approval, or by a node that looks for this key in her answer
+                    if r._own_frames(e)[-1:] and r._own_frames(e)[-1][3] != "after_approval":
+                        return r.failed("pause_for_engineer", "The node looked for the key approved in the engineer's answer. Her dictionary has the key approve. approved is its name in the state.", "her key approve", "KeyError: 'approved'")
+                    return r.failed("pause_for_engineer", "The engineer answered, and then the graph did not know which way to go: the state has no approved. Her answer has the key approve, "
+                                    "and the node has to return an update with the keys approved and note.", {"approved": answer["approve"], "note": answer.get("note", "")}, "no approved in the state")
                 raise
         wanted = {"J-9": (True, "before the festival"), "J-12": (False, "no budget"), "J-13": (True, "")}
         for job, (approved, note) in wanted.items():
@@ -85,7 +90,7 @@ def test_resume_with_decision(fake, monkeypatch):
         answers = []
 
         def approval(state):  # a finished approval node of our own, so this task does not depend on the other one
-            answers.append(interrupt({"job": state["job"], "question": "Approve this repair?"}))
+            answers.append(interrupt({"job": r.value(state, "job"), "question": "Approve this repair?"}))
             return {"approved": bool(answers[-1].get("approve")), "note": answers[-1].get("note", "")}
         monkeypatch.setattr(repair, "approval", approval)
         app = _app(fake)
@@ -93,6 +98,7 @@ def test_resume_with_decision(fake, monkeypatch):
             app.invoke({**BIG, "job": job}, _config(job))
         for job, approve, note, status in [("J-11", False, "no budget", "refused: no budget"), ("J-9", True, "before the festival", "scheduled (before the festival)")]:
             answers.clear()
+            briefs = len(fake.chat_requests)
             try:
                 state = repair.decide(app, job, approve, note)
             except (KeyError, AttributeError, TypeError) as e:
@@ -105,9 +111,11 @@ def test_resume_with_decision(fake, monkeypatch):
                 raise
             saved = app.get_state(_config(job))
             if not answers and saved.next:
-                again = isinstance(state, dict) and "__interrupt__" in state
-                why = ("It ran again from the beginning and stopped at the same place: LangGraph took the answer for a new input." if again
-                       else "The answer did not reach it.")
+                why = "The answer did not reach it."
+                if len(fake.chat_requests) > briefs:  # a second brief was written, so the run began at START
+                    why = "It ran again from the beginning and stopped at the same place: LangGraph took the answer for a new input."
+                elif isinstance(state, dict) and "__interrupt__" in state:
+                    why = "It started the node approval again, which asked the same question again: your call carried no answer to it. An answer travels in a Command, under the name resume."
                 return r.failed("resume_with_decision", f"decide was called for job {job}, and the job is still waiting. {why}", status, "still waiting")
             if not answers:  # the decision was written into the state (update_state, chapter 11), and the run went on: right too
                 answers.append({"approve": approve, "note": note})

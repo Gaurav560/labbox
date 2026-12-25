@@ -1,8 +1,11 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
 import ast
+import dataclasses
+import inspect
 import json
 import os
 import traceback
+from typing import get_type_hints
 
 
 def passed(task: str, message: str) -> None:
@@ -90,6 +93,22 @@ def text(message) -> str:
     if isinstance(content, list):
         content = " ".join(p if isinstance(p, str) else p.get("text", "") for p in content)
     return str(content or "")
+
+
+def state(function, **values):
+    """The state as LangGraph hands it to this node or routing function: a dictionary, or an object when the class in its
+    signature is a dataclass or a Pydantic model of the learner's own."""
+    try:
+        hints = get_type_hints(function if inspect.isfunction(function) else type(function).__call__)
+    except Exception:  # noqa: BLE001  no signature that can be read: a dictionary, as LangGraph does
+        hints = {}
+    cls = next((c for name, c in hints.items() if name != "return"), None)
+    return cls(**values) if dataclasses.is_dataclass(cls) or hasattr(cls, "model_fields") else values
+
+
+def value(state, key: str):
+    """One value of the state, whether it is a dictionary or an object."""
+    return state[key] if isinstance(state, dict) else getattr(state, key)
 
 
 def node(name) -> str:

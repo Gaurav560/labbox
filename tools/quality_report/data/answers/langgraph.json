@@ -1,0 +1,203 @@
+{
+ "lab": "langgraph",
+ "tasks": [
+  {
+   "chapter": "why-graphs",
+   "task": "first_graph",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "Accepted before: nodes with other names, one node that does both jobs, a constant kind. KeyError 'kind' in the given function for three wrong ways through the graph; 'returned the builder' for a method or a state; edges added after compile() were asked for as if they were missing."
+  },
+  {
+   "chapter": "why-graphs",
+   "task": "trace_steps",
+   "right_tried": 12,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Refused before: the names read with astream ('were not read from a run'). Accepted before: the graph's list of nodes after a run, a fixed complaint in place of text, a tuple."
+  },
+  {
+   "chapter": "model-nodes",
+   "task": "triage_node",
+   "right_tried": 16,
+   "right_refused_before_repair": 5,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused before: instruction and complaint in one human message or in two, the whole state with the three keys added, a Command, a Pydantic model as the state. Accepted before: a severity that the model gave, not the table. The complaint inside the system message is still refused, because the task asks for the human message; the reason is true now."
+  },
+  {
+   "chapter": "model-nodes",
+   "task": "reply_node",
+   "right_tried": 10,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused before: instruction and facts in one text, a dataclass as the state. Accepted before: 'within 4 hours' for every ticket (the check had only the urgent one)."
+  },
+  {
+   "chapter": "durable",
+   "task": "retry_sms",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted before: a loop written by hand in the node, a handler that hides the last timeout, a first wait of one second without the random part. With the random part the same wait passed by luck, 2 times out of 6; it is counted here as accepted. The check now reads the planned wait and wants the error to come out."
+  },
+  {
+   "chapter": "durable",
+   "task": "resume_job",
+   "right_tried": 11,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused before: a right run_job beside an unfinished retry policy. Accepted before: an except for every error that starts the job over when the second run fails too, and a run_job that calls the last step itself and skips the parts."
+  },
+  {
+   "chapter": "interrupts",
+   "task": "pause_for_engineer",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Nothing was judged wrongly. An update without approved ended in KeyError 'approved' in the given function after_approval."
+  },
+  {
+   "chapter": "interrupts",
+   "task": "resume_with_decision",
+   "right_tried": 9,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused before: a dataclass as the state (the check's own stand-in read it like a dictionary). invoke(None) and Command(update=...) were told 'It ran again from the beginning', which is untrue."
+  },
+  {
+   "chapter": "agent-graph",
+   "task": "agent_node",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: only the last message, only the citizen's own messages, tools bound in the first call only, tool_choice that forces a tool in every call (two ways). A whole agent inside the node circled until the time was up."
+  },
+  {
+   "chapter": "agent-graph",
+   "task": "tool_loop",
+   "right_tried": 10,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused before: a right loop beside an unfinished node agent. Accepted before: a request recognised by its empty text. A missing way in the conditional edges, the decision after tools and a look through the whole conversation now have true messages."
+  },
+  {
+   "chapter": "reflection",
+   "task": "check_claims",
+   "right_tried": 12,
+   "right_refused_before_repair": 6,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before: instruction and both texts in one message, the tool results below CHECK, method function_calling, create_agent with response_format (circled until the time was up), and two ways of asking sentence by sentence. Accepted before: two texts without a word that says which is which, and the headings changed over. One sentence of the task text repaired too."
+  },
+  {
+   "chapter": "reflection",
+   "task": "revise_or_finish",
+   "right_tried": 10,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before: goto as a list with one name, the update as a list of pairs, a Pydantic model as the state. Accepted before: a bare list of the claims in place of the feedback, and a 2 written by hand in place of MAX_ROUNDS."
+  },
+  {
+   "chapter": "subgraphs",
+   "task": "add_subgraph",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Nothing was judged wrongly. The other office's graph, the whole state under verdict, another key and something that is no node now have true messages."
+  },
+  {
+   "chapter": "subgraphs",
+   "task": "map_state",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted before: REPAIRS run on a line of its own (for this or another ticket) and the two lines written by hand."
+  },
+  {
+   "chapter": "server",
+   "task": "server_graph",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused before: langgraph.json that names the function build_graph, which the server accepts."
+  },
+  {
+   "chapter": "server",
+   "task": "sdk_client",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Nothing was judged wrongly. create without waiting, a stream that nobody reads, another graph name, no message of the user, a run without the thread and a pair without a list now have true messages."
+  },
+  {
+   "chapter": "capstone",
+   "task": "route_intent",
+   "right_tried": 9,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Refused before: a Pydantic model as the state. An or that is always true, a look beside the form and an Intent made again now have their own messages."
+  },
+  {
+   "chapter": "capstone",
+   "task": "approve_over_api",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Nothing was judged wrongly. Command(...) over HTTP, another thread, another graph name and create without waiting ended in raw errors or a wrong reason."
+  }
+ ]
+}

@@ -1,4 +1,5 @@
 """Starts the real local server (langgraph dev) on this chapter's folder, with the fake model behind it."""
+import importlib
 import re
 import shutil
 import socket
@@ -51,15 +52,32 @@ def load_error() -> str:
     return next((line.strip()[:300] for line in text.splitlines() if "Error" in line), "the server did not start")
 
 
+def why_not_loaded(module) -> str:
+    """What is wrong with the app, in our words where the server's own words do not help."""
+    said = load_error()
+    if "JSONDecodeError" in said:
+        return f"The server cannot read langgraph.json: {said.split('JSONDecodeError: ')[-1]}. It should look as in the step before."
+    if "Could not find graph" in said:
+        return "langgraph.json names a variable in harsh/graph.py that holds the graph, and the server does not find it. In the file as it was, the last line makes it, under the name graph."
+    graph = getattr(module, "graph", "missing")
+    if graph is None:
+        return "The variable graph in harsh/graph.py holds nothing: build_graph has to return the compiled graph."
+    if getattr(graph, "__name__", "") == "compile":
+        return "build_graph returned the method compile itself. Without brackets behind its name it is never called."
+    return f"langgraph dev could not load the graph. It says: {said}"
+
+
 def test_server_graph(fake, server):
     def check():
         name = "server_graph"
-        from harsh.graph import graph
-        if getattr(graph, "checkpointer", None) is not None:
+        module = importlib.import_module("harsh.graph")
+        # langgraph.json may name a function that builds the graph too, so there need not be a variable graph.
+        mine = getattr(getattr(module, "graph", None), "checkpointer", None)
+        if mine:
             return r.failed(name, "The graph still brings its own checkpointer, and the server refuses such a graph: it saves every thread itself.",
-                            "no checkpointer", type(graph.checkpointer).__name__)
+                            "no checkpointer", type(mine).__name__)
         if not server:
-            return r.failed(name, f"langgraph dev could not load the graph. It says: {load_error()}")
+            return r.failed(name, why_not_loaded(module))
         from langgraph_sdk import get_sync_client
         fake.script = lambda b: Reply("Please tell me your phone number.")
         client = get_sync_client(url=server)
@@ -78,6 +96,7 @@ def test_sdk_client(fake, server):
         from client import ask
         if not server:
             return r.failed(name, f"The server could not load your graph, so there is nothing to talk to. Finish the first task of this chapter first. The server says: {load_error()}")
+        import httpx
         from langgraph_sdk import get_sync_client
         client = get_sync_client(url=server)
         thread = client.threads.create()["thread_id"]
@@ -85,20 +104,38 @@ def test_sdk_client(fake, server):
         for text in ("Any update?", "98220"):
             fake.reset()
             fake.script = lambda b: Reply("I have read: " + " | ".join(fake.texts(b, "user")))
-            answer = ask(client, thread, text)
+            try:
+                answer = ask(client, thread, text)
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code not in (404, 422):
+                    raise
+                return r.failed(name, f"The server refused the run: {e.response.status_code} {e.response.reason_phrase}. Does it know a graph with that name? In langgraph.json it is called harsh.", "a run of harsh", e.response.text[:200])
+            except KeyError as e:
+                if e.args[0] != "messages":
+                    raise
+                return r.failed(name, "The state had no messages in it yet, because the run was not finished. runs.create starts a run and comes back at once. The table names the method that waits for the end.", "the state at the end of the run", "KeyError: 'messages'")
+            except TypeError as e:
+                if "generator" not in str(e):
+                    raise
+                return r.failed(name, "runs.stream gives you the parts of a run one after the other, not the state. The table names the method that waits for the end and gives back the state.", "the state", f"TypeError: {e}")
             if not fake.chat_requests:
                 return r.failed(name, "ask returned, but nothing arrived at Harsh. Start a run on the server and wait for its end.", "one run for each message", f"no run, and ask returned {answer!r}")
+            heard = fake.texts(fake.chat_requests[-1], "user")
+            if not heard:
+                return r.failed(name, "Harsh was asked, and no word of the user reached him. The input is a dictionary with the key messages, and the message in it comes from the user.", f"a message of the user: {text}", "no message of the user")
+            if "user" in heard or "human" in heard:
+                return r.failed(name, "The role of the message arrived as a message of its own. JSON has no pairs, so a pair becomes a list of two texts. Write the message as a dictionary with role and content.", text, " | ".join(heard))
+            if text not in heard[-1]:
+                return r.failed(name, "Harsh answered, but he received another text than the one that ask was given.", text, heard[-1])
+            if not client.runs.list(thread):
+                return r.failed(name, "Harsh answered, but there was no run on the thread that ask was given. So he cannot know this message when the next one comes. Hand thread_id on to the server.", "a run on this thread", "none")
+            if answer is None:
+                return r.failed(name, "Harsh answered, and ask returned nothing. If it prints the answer, client.py still gets None: return the text.", f"I have read: {text}", "None")
             if isinstance(answer, dict):
                 return r.failed(name, "ask returns a dictionary, not the answer as text. The text of a message is under its key content.", "a text", str(answer)[:300])
             got.append(answer)
         want = ["I have read: Any update?", "I have read: Any update? | 98220"]
         if got != want:
-            if got[:1] == want[:1] and got[1:] == ["I have read: 98220"]:
-                why = "Both messages arrived, but not in one conversation: at the second one, Harsh did not know the first. Use the thread that ask was given."
-            elif str(got[0]).startswith("I have read: ") and got[0] != want[0]:
-                why = "Harsh answered, but he received another text than the one that ask was given."
-            else:
-                why = "Harsh answered, but ask did not return his answer: it is the last message in the state."
-            return r.failed(name, why, want, got)
+            return r.failed(name, "Harsh answered, but ask did not return his answer: it is the text of the last message in the state.", want, got)
         r.passed(name, "Two messages on one thread of the server, and Harsh knew the first one at the second.")
     r.task("sdk_client", check)

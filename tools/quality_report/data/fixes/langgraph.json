@@ -974,6 +974,146 @@
    "was": "'tools': [] got 'Its dict needs one more key'.",
    "now": "The message says whether the key is missing, the list is empty, or another tool is in it.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/reflection/test_ch14.py, task check_claims",
+   "was": "The system message had to be exactly CHECK. Instruction and texts in one message, or the tool results below CHECK, were refused with 'needs the instructions in CHECK as its system message'. The fake model never answered through a tool: method=\"function_calling\" stopped with 'NoneType has no attribute sentences', and create_agent with response_format went in circles until the time was up. One call for each sentence was refused too.",
+   "now": "Every call is accepted that carries CHECK, the tool results and the sentence, whichever message holds them. The fake answers in the way the form was asked for, and labels only the sentences it was sent.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/reflection/test_ch14.py, task check_claims",
+   "was": "Two texts without a word that says which is which, and the two headings changed over, both passed.",
+   "now": "Both are refused with the reason. Plain text in place of the class Verdict, a missing return and a loop over the whole object have their own sentences.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/14-reflection.md, step 'Your turn: label every sentence'",
+   "was": "'Put them into one human message, and write above each what it is.' Read strictly, this forbids right answers.",
+   "now": "Each text needs a heading that says what it is, and why; one human message with both is the simplest way.",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/reflection/test_ch14.py, task revise_or_finish",
+   "was": "goto as a list with one name and the update as a list of pairs, both allowed by LangGraph, were refused; so was a state that is a Pydantic model.",
+   "now": "Read as LangGraph reads them.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/reflection/test_ch14.py, task revise_or_finish",
+   "was": "A bare list of the claims in place of feedback, and a 2 written by hand in place of MAX_ROUNDS, passed.",
+   "now": "Both are refused with the reason (the check also runs the file with MAX_ROUNDS = 1). A text, a dictionary or nothing in place of a Command had ended in \"no attribute 'goto'\"; now the message says what is missing, and at which check.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/model-nodes/test_ch04.py, both tasks",
+   "was": "Instruction and text in one message were refused in both tasks. The whole state with the new keys got 'The severity should be the one that the table SEVERITY has'. A Command, and a state that is a dataclass or a Pydantic model, were refused.",
+   "now": "All accepted. Refused, because the task asks for the human message: the text inside the system message, and the two changed over. The messages say exactly that; 'did not reach the model' was untrue.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/model-nodes/test_ch04.py, both tasks",
+   "was": "A severity that the model gave passed as the table's. 'within 4 hours' for every ticket passed, because only the urgent ticket was tried.",
+   "now": "The fake model gives another severity than the table, and a second ticket has 24 hours.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-graphs/test_ch01.py, task first_graph",
+   "was": "Nodes with other names, one node that does both jobs, and a constant kind passed. Three wrong ways through the graph ended in KeyError 'kind' in the given function; a method or a state was called 'the builder'; edges added after compile() were asked for as if they were missing.",
+   "now": "The two names and a second complaint are checked. Each of these mistakes has a message of its own; START and END in quotes and an endless run too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-graphs/test_ch01.py, task trace_steps",
+   "was": "Names read with astream: 'they were not read from a run'.",
+   "now": "Every run is led to a second graph while steps works, so stream, astream and invoke all count, wherever the graph is built.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-graphs/test_ch01.py, task trace_steps",
+   "was": "The graph's list of nodes, a complaint of one's own in place of text, and a tuple passed. Names in another order were told 'still returned the old names'.",
+   "now": "The second graph has a node that this complaint does not meet, another order of add_node, and is run with two texts. The state's keys, print, a return in the loop have their own messages.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/durable/test_ch09.py, task retry_sms",
+   "was": "A loop by hand in the node, a handler that hides the last timeout, and a first wait of one second passed (with its random part by luck, 2 times out of 6).",
+   "now": "The node needs its policy, the planned wait is read without the random part, and the error has to come out. The class without settings and the error in quotes have their own messages.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/durable/test_ch09.py, task resume_job",
+   "was": "An except for every error, which starts the job over when the second run fails too, and a run_job that calls the last step itself and skips the parts, passed.",
+   "now": "A third job crashes twice, and the record must hold exactly crew, parts, SMS. An unfinished retry policy no longer fails this task.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/agent-graph/test_ch13.py, task agent_node",
+   "was": "Only the last message, only the citizen's messages, tools only in the first call, and tool_choice that forces a tool in every call (it could never answer) passed.",
+   "now": "The check sends a conversation of three messages, then one with a tool's result, and looks at tool_choice. A bound model that is never asked, or a whole agent inside the node, gets a clear message.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/agent-graph/test_ch13.py, task tool_loop",
+   "was": "content == \"\" passed for a request for tools. A right loop was refused beside an unfinished node agent. Missing ways in the conditional edges: KeyError '__end__'.",
+   "now": "A request that has a text too is tried, and an answer after a finished request. The task no longer depends on the first one. The three mistakes have true messages.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/interrupts/test_ch10.py, both tasks",
+   "was": "An update without approved ended in KeyError 'approved' in the given function. invoke(None) and Command(update=...) were told 'It ran again from the beginning', which is untrue. With a dataclass as the state the second task was refused ('Repair' object is not subscriptable).",
+   "now": "The messages name the update, and say that only the node approval started again. The dataclass passes.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/subgraphs/test_ch16.py, task map_state",
+   "was": "REPAIRS run on a line of its own and the two lines written by hand passed.",
+   "now": "For one ticket the check gives the repair office another way of working, and wants its line back. In both tasks the wrong office, the whole job, another job and something that is no node have their own messages.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/server/test_ch21.py, task server_graph",
+   "was": "langgraph.json that names the function build_graph (the server accepts it): 'cannot import name graph'.",
+   "now": "The server decides. A missing return, compile without brackets, a lost variable and a broken langgraph.json are explained in our words.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/server/test_ch21.py, task sdk_client",
+   "was": "create without waiting: KeyError 'messages'. A stream that nobody reads: 'generator' object is not subscriptable. Another graph name: 422. A run without the thread, or no message of the user: a wrong reason.",
+   "now": "Each has a message that names the cause, also the pair without a list, which JSON turns into two messages.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/test_ch24.py and desk.py, both tasks",
+   "was": "Nothing was judged wrongly, but Command(...) over HTTP, another thread and another graph name ended in raw errors, and kind == 'status' or 'rules' was only told that complaint should go to other. A state that is a Pydantic model was refused.",
+   "now": "Each has a message that names the cause, and the Pydantic model passes.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/r.py",
+   "was": "Checks that call a node by hand gave it a dictionary, also when the learner's state is a dataclass or a Pydantic model.",
+   "now": "Two small functions more, r.state and r.value: the state as LangGraph hands it to the node. Nothing that was there has changed.",
+   "kind": "check too strict"
   }
  ],
  "not_fixed": [
@@ -1378,5 +1518,11 @@
    "cmds": "45 commands of the six chapters; 3 end with exit 1, the tests that are meant to fail on the broken desks; the rest differs only in the model's words, times, ids and the width of the terminal; Check after every whole chapter passes. The changed sed command was run twice by hand afterwards.",
    "answers_tried_by_hand": "about 150 answers against the repaired checks: every right one of part 1 passes, also the three that were refused before; every wrong one is refused, also the two that passed before. The most important ones again with the real Check button."
   }
+ },
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid (strict); no em dash in the lab",
+  "test_lab": "why-graphs, model-nodes, durable, interrupts, agent-graph, reflection, subgraphs, server, capstone: starter 0/2 and solution 2/2 in each; 'langgraph: starter fails every task, solution passes every task'. The other 15 chapters too, because tests/common/r.py is shared: the same line.",
+  "cmds": "reflection (the only lesson changed): 7 commands, all exit 0, need the real model 0, lost folder 0, shown output lines matched 6/20; the 3 that differ differ only in the model's words",
+  "answers_tried_by_hand": "494 answers (176 right, 318 wrong) against the final checks, run with the lab's own run_checks.sh in its image: every right one passes, every wrong one is refused. The same answers were replayed against the checks as they were before (all but two, which would have gone in circles until the time was up): 22 right ones refused, 25 wrong ones accepted, and one more by luck, 2 times out of 6. One answer of each of the nine chapters also went through the real Check in a learner's machine: PASS for all 18 tasks."
  }
 }

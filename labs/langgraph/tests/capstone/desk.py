@@ -2,5 +2,12 @@
 import harsh.graph as desk
 
 KINDS = ("status", "rules", "repair")
-desk.route_intent = lambda state: state["intent"]["kind"] if state["intent"]["kind"] in KINDS else "other"
+
+
+def route_intent(state):
+    intent = state["intent"] if isinstance(state, dict) else state.intent  # an object, when Desk is a dataclass or a Pydantic model
+    return intent["kind"] if intent["kind"] in KINDS else "other"
+
+
+desk.route_intent = route_intent
 graph = desk.build_graph()

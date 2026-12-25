@@ -93,8 +93,8 @@ question   Can I send a photo of it?
 
 - The instructions for the model are ready in `CHECK`, and the form of its answer is ready in `Verdict`: a list
   `sentences`, each with a `text` and a `kind`.
-- The model has to compare two texts, so it needs both: the tool results and the answer. Put them into one human message, and
-  write above each what it is.
+- The model has to compare two texts, so it needs both: the tool results and the answer. Write above each of them what it is,
+  or the model cannot tell which is which. The simplest way is one human message that holds both.
 - Return a list with the texts of the sentences whose label is `new_claim`. An empty list means: the answer can be sent.
 
 **It works when** "The crew visits Wednesday 8:00 to 11:00. Your water will be back tomorrow. Happy to help!" gives back only
