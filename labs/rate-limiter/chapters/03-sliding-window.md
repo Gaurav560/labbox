@@ -163,7 +163,8 @@ into `_logs`, so every lookup finds an empty log and goes through.
 
 Press **Check**. It sends 8 lookups from one new key, and 6 more across a window edge, 1.3 seconds later. Once the first ones are
 more than 4 seconds old it sends the next 7: six must go through, and the refusal of the seventh must say the right Retry-After.
-That number comes from the oldest time in your log, so it also shows whether old times are really gone.
+That number comes from the oldest time in your log, so it also shows whether old times are really gone. A second key sends 3
+lookups and, 1.3 seconds later, 3 more. When only the first three are old, exactly 3 new ones fit.
 :::
 
 :::step{type=concept title="When may a refused partner come back?" file="03-sliding-window/limiter.py" line="22-27"}

@@ -296,7 +296,8 @@ If every lookup answers 500, look at the end of the two logs, `tail -n 3 /tmp/pi
 non-empty text is true, so `if wait:` treats every request as refused, and then `math.ceil("0")` fails.
 
 Press **Check**. It sends 40 lookups for one new key at the same moment, through both servers. After a rest of 2.5 seconds it
-sends 40 more for the same key: about 10 again, because the bucket is full, and not fuller.
+sends 40 more for the same key: about 10 again, because the bucket is full, and not fuller. Then it puts two buckets into Redis by
+hand, one that was counted 2 seconds ago, and one whose time lies ahead, as after a clock that was set back.
 :::
 
 :::step{type=task task=atomic_cost title="Your turn: bulk lookups pay inside the script"}
@@ -334,8 +335,8 @@ Captured before this task, when every request paid one token, and then after it:
 
 Before, all 10 got through: 50 lookups from a bucket of 10. Now 2 bulk lookups do, and they pay 10 tokens.
 
-Press **Check**. It sends a bulk of 10 and, right after it, another bulk of 10, which must be refused. Then it sends 10 bulk
-lookups of 5 at the same moment.
+Press **Check**. It sends a bulk of 10 and, right after it, another bulk of 10, which must be refused. A third bulk of 10 meets a
+bucket with 5 tokens, and must leave them there. Then it sends 10 bulk lookups of 5 at the same moment.
 :::
 
 :::step{type=history title="Interlocking"}

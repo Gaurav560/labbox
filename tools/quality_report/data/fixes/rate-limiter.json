@@ -524,6 +524,139 @@
    "was": "a right answer got '13.3 a second through' with a limit of 10, and the bar on the page said 'target at most 10, not yet' next to a passed task",
    "now": "the bar's target is what a right limiter reaches (13.3: three seconds of load touch four seconds on the clock); the message says 40 lookups and why; the task explains it before Check is pressed",
    "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py global_limit (02-global-limit), the gauge total_per_second",
+   "was": "target 50, although a right answer reaches 66.3: the page said 'not yet' beside a passed task",
+   "now": "the target is what a right limiter can let through in the time that the test really took (67.1 to 67.4): 'met' in 6 of 6 presses through the real button",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py count_per_key (why-limits)",
+   "was": "time.monotonic() was refused ('all 8 went through') on every computer whose monotonic seconds begin inside Check's burst, about one in five",
+   "now": "a wrong number is measured once more at another moment of the second",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py count_per_key; 01-why-limits.md",
+   "was": "a window named datetime.now().second or time % 10 passed: a minute (or ten seconds) later the key meets its old count",
+   "now": "refused, but only when the code never deletes a count, because then it is certain; the lesson names the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py answer_429",
+   "was": "a detail without the limit (the task asks for it), a detail with the braces in it, and a refusal after the lookup in the database passed",
+   "now": "each is refused with its reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py window_any_size, retry_after_exact; 02-fixed-window.md (fixed-window)",
+   "was": "the window's start for its number, a float, + 1, ceil, a 4 in the place of WINDOW, and the clock read twice (the lesson's own usual slip) passed: requests cannot show any of these",
+   "now": "Check also reads the two small functions and works out what they give, with WINDOW = 4 and 60: plain arithmetic only, nothing of the learner's is run, whatever is unclear counts as fine. The lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py sliding_log; 03-sliding-window.md (sliding-window)",
+   "was": "a log that is cleared as soon as its oldest time is old (clear(), pop() on the wrong side), and times cut to whole seconds passed",
+   "now": "a second key mixes old and young lookups: exactly 3 of 5 may go through, and none 0.2 seconds too early",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py token_bucket; 04-token-bucket.md (token-bucket)",
+   "was": "int() around the refill (a partner that asks five times a second never gets in again), a time cut to whole seconds, one bucket for all keys, and a wait of (1 - tokens) * RATE passed",
+   "now": "an empty bucket is asked every 0.2 seconds, two full seconds of the clock begin during the pause, two new keys come right after an emptied one, and the wait of a refusal is read; the lesson names int()",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py atomic_bucket, atomic_cost; 06-atomic-limits.md (atomic-limits)",
+   "was": "no math.max(0, ...) (a clock set back, which the task names), the refill after the decision, RATE before CAPACITY in args (both are 10), and, in some presses, one token after the other for a bulk passed",
+   "now": "Check puts buckets into Redis by hand (counted 2 seconds ago; a time that lies ahead; 5 tokens for a bulk of 10), and lets 40 requests reach Redis in the same instant",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py plan_limits (02-global-limit)",
+   "was": "everyone's bucket with the plan's numbers, args in the wrong half, and a plan guessed from the key's name passed",
+   "now": "bucket:all is looked at after a lookup of each plan; the test's keys say nothing about their plan",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py otp_per_phone, otp_per_ip; 09-one-time-codes.md (one-time-codes)",
+   "was": "a window of one minute in the place of ten passed in both tasks, and so did one shared count ('unknown') for all requests without the header",
+   "now": "the lifetime of both keys has a lower bound, the number is tried again after 9 minutes too, and a direct request has to be counted under the address of its connection",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py fail_open; 10-redis-down.md (redis-down)",
+   "was": "one more try, a missing socket_connect_timeout, and a log line without the error passed, although the task asks for all three settings and for the error",
+   "now": "the three settings are read from limiter.py (whatever is unclear counts as fine), and the log line needs the error",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py fail_closed; 10-redis-down.md",
+   "was": "log.warning for log.error, a 503 without a detail, and a number that is asked about although the address said no passed",
+   "now": "each is refused with its reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, messages in all nine chapters",
+   "was": "a limiter that sleeps in place of saying no was told 'This computer is very busy right now'; a missing return True got '0 of 8'; int(float(...)) and math.max for math.min got the story of the race; a wrong key name got 'does args hold them in that order?'; a returned HTTPException got 'first make count_per_key pass'",
+   "now": "each names its real cause: Check looks at the time of one request over the limit, at an empty bucket, at the key that the script really used, at the status and the body",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py per_key_limit (chapter 01-shared-limit)",
+   "was": "accepted the starter's dict in memory with LIMIT = 5: two copies give 10 together, and all parts of the test passed five times out of five, without Redis",
+   "now": "after the first 14 lookups there must be a counter rl:<api key>:<second> in Redis; without one, Check watches a single lookup and says what the app does instead",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py per_key_limit",
+   "was": "accepted counters with other names (rate:..., the second before the key, a hash), and then keys_expire said 'first make per_key_limit pass' beside a passed per_key_limit; accepted a _counts that is still filled beside Redis, one entry for each key and second for ever",
+   "now": "the name of the task is asked for in the task that gives it; _counts in a function is refused with its line, an empty _counts left in line 12 passes with a word",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py per_key_limit: messages",
+   "was": "a pause in allow() got 'This computer is very busy right now'; two INCR, a turned round answer and a name without its f got only numbers, or 'every second needs a counter of its own'",
+   "now": "the time of one lookup is compared with /health; the other slips are named",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py per_key_limit",
+   "was": "the gauge of p95_ms could say 'not yet' beside a passed task, when the computer was too busy for 50 ms; and an app that rounds the time (round, not int) could be refused when the 14 lookups crossed the half second",
+   "now": "a busy computer's time is shown without a target; a test that crosses from one counter to the next is done again",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py keys_expire",
+   "was": "accepted lifetimes up to 60 seconds, and the task says 2",
+   "now": "2 seconds at the most, and the message gives the number that was found",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py keys_expire: messages",
+   "was": "a lifetime of 0 or of 2 milliseconds, and an app that answers 500, got 'No rl: keys: first make per_key_limit pass'; EXPIRE for another name or without await got only 'counters never expire'",
+   "now": "Check watches one lookup and says which name the EXPIRE went to, that none arrived, or what the app's log says",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
@@ -552,6 +685,16 @@
    "what": "A visitor with some of its ten left can still ask three times for a stranger's number and block it for ten minutes.",
    "why": "Every limit per number has that price. The lesson says so.",
    "round": 2
+  },
+  {
+   "where": "tests/check.py token_bucket",
+   "what": "> for >=, and a wait that is always 1.0",
+   "why": "with a cost of 1 and 2 tokens a second nobody can see them from outside (the wait is always under a second); the next task, request_cost, refuses both"
+  },
+  {
+   "where": "tests/check.py daily_quota",
+   "what": "use_quota() that returns the used lookups in place of those left",
+   "why": "before the next task nothing shows that number; as soon as the headers are there, both checks name use_quota()"
   }
  ],
  "report_was_wrong": [
@@ -590,5 +733,17 @@
    "cmds": "17 commands; to look at 0; lost folder 0; shown output lines matched 37/40 = 92% (the rest: times, and a counter of the lesson's own try that has expired by then)",
    "answers_tried_by_hand": "right: the lab's solution, my own (INCR and EXPIRE in MULTI), INCREX, a Lua script, SET 0 NX EX 2 and INCR in MULTI, Redis's own clock with INCRBY (task 1 only). wrong: no int() around the time, the wrong one of the two results, _counts still used, SET 1 every time, EXPIRE before INCR, EXPIRE as a second await: each refused with a message that names it"
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ rate-limiter, 1 of 1 labs valid",
+  "test_lab": "✓ rate-limiter: starter fails every task, solution passes every task (9 chapters: 0/18 with the starter, 18/18 with the solution; the longest Check takes 15 seconds)",
+  "cmds": "81 commands (the 7 chapters whose lesson changed); to look at 0; lost folder 0; shown output lines matched 121/148 = 82%. The rest: times, random ids, addresses, and refusals that the finished chapter already answers with 429 or 503 where the lesson shows the step before",
+  "answers_tried_by_hand": "114 right and 279 wrong answers for 18 tasks. Before the repairs 1 right one was refused (on one computer in five) and 37 wrong ones accepted; now every right one passes, and every wrong one is refused except two that nobody can see from outside (see not_fixed: the next task refuses them). Every right answer was pressed at least five times, in all more than 570 presses, at a load of 20 to 40: none was refused by the final check. My own answer of every task also went through the real button"
+ },
+ "tests_round_4-2": {
+  "validate": "✓ rate-limiter, 1 of 1 labs valid",
+  "test_lab": "✓ rate-limiter: starter fails every task, solution passes every task (01-shared-limit, and atomic-limits, which shares its helpers)",
+  "cmds": "not needed: no lesson, starter or setup of this list changed",
+  "answers_tried_by_hand": "list B: 12 right and 26 wrong answers for 2 tasks, chosen for what the learner of round 3 had not tried. Before the repairs 0 right ones were refused and 7 wrong ones accepted, and 9 messages did not lead to the cause; now every right one passes and every wrong one is refused. Every right answer was pressed at least five times: none was refused. My own answers also went through the real button"
  }
 }

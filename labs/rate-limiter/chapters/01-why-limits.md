@@ -360,8 +360,9 @@ Correct such a line, or remove it, and run `run.sh` again. Check reads the same 
 the end of the same log: `tail -n 5 /tmp/pinpoint-8001.log`.
 
 The usual slips: one count for everybody (then one partner's flood blocks the bank too), leaving the second out of the
-window (then a key is blocked for ever after its first 5), comparing with `<` (only 4 get through), and forgetting to
-restart the app. Check notices the last one and tells you.
+window (then a key is blocked for ever after its first 5), naming the window by the second of the minute (`datetime.now().second`
+is back a minute later, and so is the old count), comparing with `<` (only 4 get through), and forgetting to restart the app.
+Check notices the last one and tells you.
 
 Press **Check**. It sends 8 lookups from one fresh key within one second, then 3 from another, and one more from the
 first key a second later.

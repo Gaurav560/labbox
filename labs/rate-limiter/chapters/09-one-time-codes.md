@@ -256,7 +256,8 @@ P=+9198$((RANDOM % 90000 + 10000))222; for i in 1 2; do curl -s -o /dev/null -H 
 The usual slip: refusing **after** sending. Check first; a refusal must cost nothing.
 
 Press **Check**. It asks for 5 codes for one new number, counts the messages, and reads the Retry-After of a refusal. Then it looks at
-the key: its lifetime, whether the refused requests left a trace, and whether the number may ask again when its 10 minutes are over.
+the key: its lifetime, whether the refused requests left a trace, and whether the number may ask again when its 10 minutes are over,
+and not after 9.
 Last, it sends 12 requests for one number at the same moment: only 3 codes may go out.
 :::
 

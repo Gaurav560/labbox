@@ -201,11 +201,13 @@ A burst of 10, and 1.1 seconds later the 2 tokens that have arrived since. The s
 at once go through, and 4 seconds later its bucket is full again. The bank is not, and you will come back to it.
 
 The usual slips: starting a new key with 0 tokens (its very first request is refused), forgetting the `min` (a key
-quiet for an hour can then burst thousands), and storing the old time with the new tokens (the same seconds are then
-refilled again on the next request).
+quiet for an hour can then burst thousands), storing the old time with the new tokens (the same seconds are then
+refilled again on the next request), and cutting the tokens or the time to whole numbers with `int()`. A partner that asks five
+times a second gets 0.4 of a token each time, and `int(0.4)` is 0: such a partner would never get in again.
 
-Press **Check**. It sends the same 12 and, 1.1 s later, 4 more. Then it lets another key rest for 2 seconds and sends 14 at
-once: a full bucket never holds more than 10.
+Press **Check**. It sends the same 12 and, 1.1 s later, 4 more, and reads the wait of a refusal. Then it lets another key rest for 2
+seconds and sends 14 at once: a full bucket never holds more than 10. Meanwhile a third key with an empty bucket asks every 0.2
+seconds, and has to get in when a whole token has come together.
 :::
 
 :::step{type=concept title="Some requests cost more" file="04-token-bucket/app.py" line="54-65"}

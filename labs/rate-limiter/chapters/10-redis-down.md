@@ -248,8 +248,9 @@ grep -h "calm" /tmp/pinpoint-800*.log | tail -1
 limiter unavailable, letting calm through: Timeout reading from redis:6379
 ```
 
-Press **Check**. It pauses Redis for 2.5 seconds, times a lookup, and looks for its key in the app's log. Then, with Redis healthy
-again, it makes sure that the limits still refuse.
+Press **Check**. It pauses Redis for 2.5 seconds, times a lookup, and looks for its key and the error in the app's log. Then, with Redis
+healthy again, it makes sure that the limits still refuse. A pause cannot show every setting, so Check also reads the three in
+`limiter.py`.
 :::
 
 :::step{type=task task=fail_closed title="Your turn: no codes without limits"}
@@ -303,7 +304,8 @@ Why 503 and not 429? 429 says "**you** sent too many". 503 says "**we** cannot d
 and partners' clients treat it as a temporary server problem, with Retry-After saying when to try again.
 
 Press **Check**. It pauses Redis, asks for a code, counts the messages after Redis wakes up, and looks for your line in the log. Then it
-asks for 4 codes for one number with Redis healthy: three are sent, the fourth gets a 429.
+asks for 4 codes for one number with Redis healthy: three are sent, the fourth gets a 429. Last, an address that has used up its ten asks
+for a new number, and that number must stay untouched.
 :::
 
 :::step{type=history title="Release It!, and circuit breakers in software"}

@@ -145,7 +145,8 @@ Six, then two refusals: one count for all 4 seconds.
 The usual slip: `int(now / WINDOW * WINDOW)`, which multiplies back and gives `int(now)` again. Read it aloud: the
 window **number** is how many windows, not when the window starts.
 
-Press **Check**. It sends 4 lookups at the start of a window and 4 more 2.2 seconds later, then one in the next window.
+Press **Check**. It sends 4 lookups at the start of a window and 4 more 2.2 seconds later, then one in the next window. Requests
+cannot show the number itself, so Check also reads your function and works out what it gives, with `WINDOW = 4` and with 60.
 :::
 
 :::step{type=concept title="The burst at the edge" file="02-fixed-window/edge.py" line="22-33"}
@@ -252,7 +253,8 @@ At 0.26 seconds into the window, 3.74 seconds are left, rounded up to 4.
 The usual slip: reading `time.time()` twice, once for the window and once for the subtraction. A new window can begin
 between the two readings, and then the difference is wrong. Read it once and use the same `now` for both.
 
-Press **Check**. It is refused at two different points in a window and reads Retry-After each time.
+Press **Check**. It is refused at two different points in a window and reads Retry-After each time. Then it reads your function,
+because two refusals cannot show a clock that is read twice, or a 4 in the place of `WINDOW`.
 :::
 
 :::step{type=concept title="Forgetting old windows" file="02-fixed-window/limiter.py" line="35-38"}
