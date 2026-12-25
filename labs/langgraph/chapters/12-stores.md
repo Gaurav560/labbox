@@ -303,14 +303,16 @@ place where each fact is kept. The course has shown you every piece that it need
 **From outside**, the desk is used like this:
 
 ```python
-app = build_graph(checkpointer, store)      # your compiled graph
+app = build_graph(checkpointer, store)   # your compiled graph
 chat = {"configurable": {"thread_id": "chat-1"}}
 
-state = app.invoke({"text": "Please send a tanker.", "house": "14 Tilak Nagar"}, chat)
-state["reply"]                              # what the citizen reads
-state["__interrupt__"][0].value             # the question for the engineer, if one waits
+message = {"text": "Please send a tanker.", "house": "14 Tilak Nagar"}
+state = app.invoke(message, chat)
+state["reply"]                    # what the citizen reads
+state["__interrupt__"][0].value   # the question for the engineer, if any
 
-app.invoke(Command(resume={"approve": True}), chat)     # her answer, True or False
+# her answer, True or False
+app.invoke(Command(resume={"approve": True}), chat)
 ```
 
 Every message asks for one tanker. `text` is only for people, so nothing in it has to be understood. `house` is the house that
