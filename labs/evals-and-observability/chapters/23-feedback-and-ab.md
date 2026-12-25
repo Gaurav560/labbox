@@ -11,7 +11,7 @@ a split of Ledgerline's week between v1 and the repaired v2.
 
 :::mission
 Compare the week's thumbs with the expert's labels: how often a thumbs-down means a real failure, and how many failures get one. Then
-split the week between v1 and v2 by a salted hash, check the split, and estimate the difference with an interval.
+split the week between v1 and v2 by a hash, check the split, and estimate the difference with an interval.
 :::
 :::
 
@@ -100,61 +100,102 @@ These are two different findings:
 If you try to get fewer downs, you teach Ledgerline to tell traders what they want to hear. Press **Check**.
 :::
 
-:::step{type=concept title="A split that you can trust" file="23-feedback-and-ab/ab.py" line="1-18"}
-**Assign by a salted hash.** You know from chapter 21 how a hash decides. Here it decides which version answers, and the text that is
-hashed also holds the name of the experiment: `EXPERIMENT`, a colon, and the id of the conversation. This extra text is the **salt**. The
-same conversation always lands in the same arm, and the next experiment, with another name, gets a new split. Without a salt every experiment
-would cut the traffic in the same way, and the effects of one would show up in the next.
+:::step{type=concept title="A split that you can trust" file="23-feedback-and-ab/ab.py" line="15-23"}
+Half of the conversations go to v1 and half to v2. The two halves of such a test are called its **arms**, here A and B. Which conversation
+lands in which arm?
 
-**Check the split before you read anything else.** You asked for half and half. When the two arms differ by more than luck allows,
-something loses or moves conversations: one arm crashes and its logs are gone, or a cache serves one arm more often. This is called a **sample ratio
-mismatch** (SRM).
+Fisher drew lots. You have something better, the hash of chapter 21. Its numbers look random too, but the same conversation always gets the
+same number, so the same version answers all its messages. An even number is arm A, an odd one arm B.
 
-The **chi-square test** tells such a loss from luck. Say that 6,000 conversations arrived as 3,200 and 2,800. A fair split expects 3,000 and
-3,000. The test takes the distance from the expected number, squares it, and divides by the expected number: 200² / 3,000 = 13.33. It adds this up
-over both arms: 26.67. That number is turned into a p-value, as in chapter 14: how often would a fair split be at least this uneven?
+What is hashed is not the id alone. It is the name of the experiment (`EXPERIMENT`, line 15), a colon, and then the id. Here is one
+conversation in two experiments:
+
+| Text | First 8 hex digits of its sha256 | As a number | Arm |
+|---|---|---|---|
+| `prompt-v2-fixed:c003` | `43476f7c` | 1128755068 | A |
+| `next-test:c003` | `db65187f` | 3680835711 | B |
+
+This extra text is the **salt**. It gives every experiment a split of its own. Without it, every experiment would cut the traffic in the
+same way, and the effects of one would show up in the next.
+
+Check yourself: v1 answers in the mornings and v2 in the afternoons. What is wrong with this split? (Mornings may bring other questions than
+afternoons. Then you compare the questions, not the versions.)
+:::
+
+:::step{type=concept title="Did you get the split that you asked for?" file="23-feedback-and-ab/ab.py" line="26-29"}
+You asked for half and half, and 100 conversations arrive as 60 and 40. Is that luck, or do conversations get lost? Perhaps one arm crashes and
+its logs are gone, or a cache serves one arm more often. Then the pass rates are wrong too. So look at the split **before** you read anything
+else.
+
+You expected 50 and 50. Each arm is 10 away from that. Square the distance and divide it by the expected number, because 10 matter less among
+thousands: 10² / 50 = 2. Both arms together make 4, and a perfect split makes 0.
+
+Is 4 a lot? Ask as in chapter 14: how often would a fair split be at least this uneven? scipy gives you this p-value. Here it is for 60 to 40, and
+for two splits of 6,000 conversations:
 
 ```bash run
 python3 - <<'EOF'
 from scipy import stats
-for arms in ([3200, 2800], [3050, 2950]):
+for arms in ([60, 40], [3200, 2800], [3050, 2950]):
     test = stats.chisquare(arms)
     print(arms, "chi-square", round(test.statistic, 2), "p", float(f"{test.pvalue:.3g}"))
 EOF
 ```
 
 ```text
+[60, 40] chi-square 4.0 p 0.0455
 [3200, 2800] chi-square 26.67 p 2.42e-07
 [3050, 2950] chi-square 1.67 p 0.197
 ```
 
-1. 3,200 against 2,800: a fair split is this uneven about twice in ten million times. So this is not luck. Stop, find the cause, do not read the results.
-2. 3,050 against 2,950: one fair split in five is this uneven. Go on.
+1. 60 to 40: one fair split in 22 is this uneven. That can be luck.
+2. 3,200 to 2,800: a fair split does this about twice in ten million times. This is not luck. Stop, find the cause, do not read the results.
+3. 3,050 to 2,950: one fair split in five. Go on.
 
-(`float(f"{x:.3g}")` keeps 3 significant digits of a number. `round(x, 3)` would make 0.0 of the first p-value.)
+This is the **chi-square test**, and a split that fails it has a **sample ratio mismatch** (SRM).
+
+(`float(f"{x:.3g}")` keeps 3 significant digits of a number. `round(x, 3)` would make 0.0 of the second p-value.)
 
 Check yourself: arm B has 3,200 conversations and arm A 2,800, and B has the better pass rate. What do you do? (Nothing with the pass rate yet. Find
 out where the conversations of A went. If A lost those in which it crashed, its pass rate is wrong too.)
 :::
 
-:::step{type=concept title="The difference: an interval and a p-value" file="23-feedback-and-ab/ab.py" line="26-29"}
-The split is fair. Now, which version is better, by how much, and could it be luck? Say that arm A passes 60 of 100 conversations and arm B 75 of 100:
+:::step{type=concept title="How much better is B?" file="23-feedback-and-ab/ab.py" line="26-29"}
+The split is fair, so now you may read the results. Say that arm A passes 60 of 100 conversations and arm B 75 of 100. How much better is B, and how
+far can this number move?
+
+You cannot compare pairs here, because no conversation has seen both versions. Each arm brings luck of its own, and you know how much:
+p(1 - p) / n, chapter 14's standard error before the root is taken. Add up both arms, and take the root at the end:
 
 | Step | With these numbers |
 |---|---|
 | The difference | 0.75 - 0.60 = 0.15 |
-| Its standard error, each arm with its own rate | √(0.60 x 0.40 / 100 + 0.75 x 0.25 / 100) = 0.0654 |
+| What arm A adds, with its own rate | 0.60 x 0.40 / 100 = 0.0024 |
+| What arm B adds, with its own rate | 0.75 x 0.25 / 100 = 0.001875 |
+| The standard error | √(0.0024 + 0.001875) = 0.0654 |
 | The 95% interval | 0.15 ± 1.96 x 0.0654, so 0.022 to 0.278 |
+
+B is better, by something between 2 and 28 points.
+
+Check yourself: the interval of a difference goes from -0.02 to 0.10. Is B better? (Perhaps. The data also fit "no difference" and "a little worse". You
+need more conversations to know.)
+:::
+
+:::step{type=concept title="Would two equal versions do this?" file="23-feedback-and-ab/ab.py" line="26-29"}
+Suppose that A and B were equally good. How often would luck alone put 15 points between them?
+
+Two equal versions share one rate. So the arms no longer keep their own: the best guess for the common rate comes from all 200 conversations. With it,
+count how many standard errors the difference is away from 0:
+
+| Step | With these numbers |
+|---|---|
 | The rate of both arms together | 135 of 200 = 0.675 |
-| The standard error if A and B were equally good | √(0.675 x 0.325 x (1/100 + 1/100)) = 0.0662 |
+| The standard error, with this one rate in both arms | √(0.675 x 0.325 / 100 + 0.675 x 0.325 / 100) = 0.0662 |
 | z, the difference in standard errors | 0.15 / 0.0662 = 2.26 |
 | The two-sided p-value of z | 0.024 |
 
-The interval and the p-value use different standard errors, because they answer different questions. The interval asks how big the difference is. The p-value
-asks how surprising it would be **if there were none**, and then both arms share one rate.
-
-The last row needs a word. If A and B were equally good, z would still not be 0 in every test: from test to test it moves around 0, in a bell curve.
-scipy knows how much of this curve lies above any point:
+The last row needs a word. With equal versions z moves around 0 from test to test, in the bell curve of chapter 14. scipy knows how much of this curve
+lies above any point:
 
 ```bash run
 python3 - <<'EOF'
@@ -170,11 +211,13 @@ above 2.26: 0.0119
 above 2.26 or below -2.26: 0.0238
 ```
 
-Why both ends? We did not know before which arm would win. A z of -2.26, with A as the winner, would have surprised us just as much. So both ends count, and the
-p-value is twice the area of one. That is what **two-sided** means.
+Why both ends? You did not know before which arm would win. A z of -2.26, with A as the winner, would have surprised you just as much. So both ends
+count, and the p-value is twice the area of one. That is what **two-sided** means, and all of this together is called a **z-test**.
 
-Check yourself: the interval of a difference goes from -0.02 to 0.10. Is B better? (Perhaps. The data also fit "no difference" and "a little worse". You need more
-conversations to know.)
+Two equal versions would do this in about 24 of 1,000 tests. That is rare, so B is probably better.
+
+Check yourself: z is -3. Which arm is better, and can it be luck? (Arm A, and hardly: p is 0.0027. `stats.norm.sf` gives what lies **above** a point,
+so ask it about 3, not about -3.)
 :::
 
 :::step{type=task task=ab_split title="Your turn: a split, checked and measured" file="23-feedback-and-ab/ab.py" line="21-29"}
@@ -183,8 +226,8 @@ for every id whether v1 passed all code checks, and `OUTCOME["B"]` the same for 
 
 In `ab.py`, write two functions.
 
-`arm(conversation_id)` returns `"A"` or `"B"`. Hash the text that is described above, and read the first 8 hex digits of its sha256 as a number. An even number
-is arm A, an odd one arm B.
+`arm(conversation_id)` returns `"A"` or `"B"`. Hash `EXPERIMENT`, a colon and the id as one text, and read the first 8 hex digits of its sha256 as a
+number. An even number is arm A, an odd one arm B. So `arm("c003")` has to be `"A"`, as in the table.
 
 `analyse()` puts every conversation into its arm and returns a dict:
 
@@ -262,6 +305,8 @@ The last line is a warning about the check of the split. All thousand splits are
 :::
 
 :::step{type=concept title="Offline first, A/B for what only traders show"}
+You now know two ways to compare versions. Which one do you take when?
+
 In chapter 14 both versions answered the **same** conversations, and you compared them pair by pair. For the two versions of this chapter
 that gives 12.3 points, plus or minus 3.7. The A/B test on the same week gives plus or minus 7.8, because each conversation saw only one version. To get
 an interval as narrow as the paired one, an A/B test needs about 1,300 conversations instead of 300.
@@ -272,8 +317,13 @@ So use each one for what it does best:
 - **A/B on live traffic**: what only real traders can show. Do they need fewer questions, finish an invoice sooner, tap thumbs-down
   less often, come back next week?
 
-And decide the measure and the number of conversations **before** you start. Do not look every day and stop when p falls below 0.05. This plays 10,000 tests of two
-versions that are equally good:
+Check yourself: what can an A/B test find that a golden set cannot? (The golden set holds the questions that you thought of. Live traffic holds the
+ones that traders really ask, and it shows what they do next.)
+:::
+
+:::step{type=concept title="Do not stop on a lucky day"}
+Your A/B test is planned for two weeks, and you look at it every evening. On the fifth day p is below 0.05. May you stop? This plays 10,000 tests of
+two versions that are equally good:
 
 ```bash run
 python3 - <<'EOF'
@@ -285,6 +335,7 @@ b = rng.binomial(per_day, 0.8, (tests, days)).cumsum(axis=1)
 n = per_day * np.arange(1, days + 1)
 pooled = (a + b) / (2 * n)
 z = (b - a) / n / np.sqrt(pooled * (1 - pooled) * 2 / n)
+# p is below 0.05 when z is beyond 1.96 or -1.96
 print(f"one look on the last day:  {np.mean(abs(z[:, -1]) > 1.96):.0%} of the tests find a difference")
 print(f"a look on each of 14 days: {np.mean((abs(z) > 1.96).any(axis=1)):.0%} of the tests find one on some day")
 EOF
@@ -295,10 +346,10 @@ one look on the last day:  5% of the tests find a difference
 a look on each of 14 days: 22% of the tests find one on some day
 ```
 
-There is nothing to find, and still more than one test in five shows a "win" on some day. Every look is another chance for luck.
+There is nothing to find, and still more than one test in five shows a "win" on some day. Every look is another chance for luck. This mistake is called
+**peeking**. So decide the measure and the number of conversations **before** you start, and read p once, at the end.
 
-Check yourself: what can an A/B test find that a golden set cannot? (The golden set holds the questions that you thought of. Live traffic holds the
-ones that traders really ask, and it shows what they do next.)
+Check yourself: after two weeks p is 0.07. May you go on until it falls below 0.05? (No. That is another look every day, and another chance for luck.)
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -343,7 +394,7 @@ You can now:
 - measure feedback as a detector, with precision and recall, and say why its number is not a score;
 - split traffic with a salted hash, and check the split before you read the results;
 - estimate the difference of an A/B test with an interval and a p-value, and say what they do not promise;
-- choose between a paired comparison offline and an experiment on live traffic.
+- choose between a paired comparison offline and an experiment on live traffic, and end the experiment on the planned day.
 
 Next, chapter 24: attacks. You test Ledgerline against hidden instructions, with canaries and an attack success rate.
 :::

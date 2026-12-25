@@ -658,7 +658,7 @@ chapters:
     hints:
     - arm() sends every conversation to A, so there is no split yet, and analyse() returns an empty dict.
     - Build one text from EXPERIMENT, a colon and the id, and make a number from its hash as in chapter 21. The remainder after dividing by 2 tells even from odd.
-    - In analyse(), take the result of a conversation from OUTCOME of its own arm only. Then follow the table with 60 and 75 of 100 row by row. The interval needs each arm's own rate, and z needs the rate of both arms together.
+    - In analyse(), take the result of a conversation from OUTCOME of its own arm only. Then follow the two tables with 60 and 75 of 100 row by row. The interval needs each arm's own rate, and z needs the rate of both arms together.
     examples:
     - call: python ab.py
       gives: A 151, B 149, diff 0.158, interval 0.08 to 0.236
