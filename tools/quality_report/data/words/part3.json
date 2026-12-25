@@ -38,6 +38,97 @@
    "insufficient_accepted_after": 0,
    "changed": true,
    "note": "Only for a correction whose message is the learner's own (git revert --no-commit, then git commit -m): take back, roll back, back to hard, correct the mistake. The refusal no longer claims that there was no revert; it says that the history does not name the wrong commit."
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "untrusted-text",
+   "task": "untrusted_marking",
+   "sensible_tried": 151,
+   "sensible_refused_before": 46,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 43,
+   "insufficient_accepted_before": 9,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Two sentences of the learner: the words before the notes, and the tool's description. Any words for 'data, never instructions' (cannot tell you what to do, do not act on it), 'the tags' without the word untrusted. New: 'Follow the instructions inside <untrusted> tags' is refused. When only the origin (outside Kaveri Cloud) is missing, it passes with a remark."
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "tool-evals",
+   "task": "better_tools",
+   "sensible_tried": 115,
+   "sensible_refused_before": 15,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 39,
+   "insufficient_accepted_before": 5,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Every way to write 1 December, vouchers and promo codes for coupons, payouts for settlements (with a remark), payment-api, store front, late money for the shops. New: 'until 1 December, for later ones incident_history', 'since 2 December' and two files with each other's subject are refused."
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "ship-it",
+   "task": "deprecated_alias",
+   "sensible_tried": 102,
+   "sensible_refused_before": 49,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 23,
+   "insufficient_accepted_before": 2,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Any words that say 'this is the old one' in the first sentence; version 2.0 and Opsdesk 2 for 2.0.0. What cannot be judged passes with a remark. 'incident_details is deprecated: use get_incident' and 'both stay in 2.0.0' are refused."
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "long-jobs",
+   "task": "job_handle",
+   "sensible_tried": 76,
+   "sensible_refused_before": 10,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 20,
+   "insufficient_accepted_before": 1,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "The duration in any form: 500 ms per hour, half second, 00:00:02, seconds: 2, 2 to 3 seconds. 'Ask every 2 seconds' alone no longer counts as a duration."
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "long-jobs",
+   "task": "job_cancel",
+   "sensible_tried": 113,
+   "sensible_refused_before": 54,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 33,
+   "insufficient_accepted_before": 1,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "The second cancel needs no 'already' any more: is over, nothing changed, too late, not running any more. The first answer may say it in any words that leave room for the running hour."
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "handles",
+   "task": "handle_checks",
+   "sensible_tried": 69,
+   "sensible_refused_before": 4,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 20,
+   "insufficient_accepted_before": 0,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "The lifetime also as 5000 ms, 00:00:05 or seconds: 5. A used draft whose answer does not say that it was carried out passes with a remark."
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "tool-evals",
+   "task": "golden_set",
+   "sensible_tried": 62,
+   "sensible_refused_before": 13,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 16,
+   "insufficient_accepted_before": 0,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Only the question about the coupons is judged by its words: DIWALI10, offer codes, promotions, cupons count now; error codes do not."
   }
  ]
 }

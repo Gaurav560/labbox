@@ -1,0 +1,17 @@
+{
+ "tasks": [
+  {
+   "lab": "docker-start-to-ship",
+   "chapter": "debugging",
+   "task": "fix_bind_address",
+   "sensible_tried": 55,
+   "sensible_refused_before": 12,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 14,
+   "insufficient_accepted_before": 0,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "cause.txt. A sentence that says where a server has to listen (0.0.0.0) was taken for the wrong way round, and loop back or local host in two words were not understood. Now only a plain statement about the past is refused (it listened on 0.0.0.0). 15 of the sensible sentences were written after the repair."
+  }
+ ]
+}
