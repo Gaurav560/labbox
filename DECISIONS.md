@@ -139,6 +139,31 @@ wrongly after some calls and did not help. 300 fit into 96 MB (40 MB used by 280
 - Considered: another proxy (nginx or HAProxy: one process for all calls, but a configuration file and an image for something
   that socat does in one line), and letting machines reach the gateway directly (they have no other way out on purpose).
 
+**16. Every coding task is tried with many right and many wrong answers, not only with ours.** A test that knows one right and
+one wrong answer says little about a learner's own code: a check that looks for our variable name passes it. So somebody wrote,
+for every task, answers in other styles and with other libraries, and the slips that beginners make, and pressed Check on each.
+A right answer that was refused and a wrong one that passed were both treated as faults of the lab. The numbers are in the
+quality report.
+
+- What follows for a new task: judge what the program does, with values that the lesson does not show and that change from one
+  Check to the next, so typed-in results do not pass; ask for work of the learner's own where the lesson promises it.
+- A hint may not hold a line of the solution, also not without its last sign (`labbox validate` refuses it).
+- Considered: a model that judges each answer (it costs money at every Check, it can be talked round, and it is sometimes wrong).
+
+**17. A server keeps an idle connection open for longer than any of its clients.** uvicorn closes one after 5 seconds, and that
+is also how long httpx keeps it: a question sent in that very moment failed (8 of 20). The AI gateway waits 120 seconds now
+(httpx waits 5, Java 30, Go 90), the backend 130 (Caddy waits 120). Where the server is not ours, in the Preview of a learner's
+own app, the client gives up first, after 2 seconds.
+
+- Considered: trying such a request again by itself (a second save or a second paid model call is worse than an error).
+
+**18. Quiz battles ask only the questions that make sense without their lesson, and give 20 seconds.** Two readers solved all
+1,580 questions without seeing the key. 192 lean on their lesson and stay there; `labs/.quiz-not-alone.json` names them, and
+`tools/authoring/quiz_alone.py` prints new questions that nobody has judged yet.
+
+- Considered: rewriting the 192 (they are good where they stand), and letting a model sort them at run time (a list that a person
+  read is cheaper and does not change its mind).
+
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 
 Decided by the owner ("go with caddy"), on this recommendation. Pre-launch item 3 (`ROADMAP.md`).
