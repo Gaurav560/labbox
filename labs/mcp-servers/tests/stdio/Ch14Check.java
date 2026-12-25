@@ -152,6 +152,18 @@ class Ch14Check {
         return s.silence("no answer to tools/call " + tool + " within 30 seconds");
     }
 
+    /** With the console switched off, the reason of a failed start stands in the log file. */
+    static String fromTheLog(Path log) {
+        try {
+            var lines = Files.readAllLines(log).stream().map(String::strip).toList();
+            String why = lines.stream().filter(l -> l.startsWith("Property:") || l.startsWith("Value:") || l.startsWith("Reason:")).reduce((a, b) -> a + " " + b)
+                    .orElse(lines.stream().filter(l -> l.startsWith("Caused by:")).reduce((a, b) -> b).orElse(""));
+            return why.isEmpty() ? " (" + log + " may say why.)" : " Its log says: " + cut(why);
+        } catch (Exception e) {
+            return " Look at the values in application-stdio.properties: a word that Spring Boot does not know ends the start.";
+        }
+    }
+
     @Test
     void cleanStdout() {
         R.task("clean_stdout", () -> {
@@ -170,7 +182,7 @@ class Ch14Check {
                     return;
                 }
                 if (problem != null) {
-                    R.fail("clean_stdout", problem + ".");
+                    R.fail("clean_stdout", problem + "." + fromTheLog(logFile));
                     return;
                 }
                 if (!text.toString().contains("Exported")) {
@@ -206,6 +218,22 @@ class Ch14Check {
                             "the log line of export_logs in " + logFile, Files.exists(logFile) ? "a log file without it" : "no such file");
                     return;
                 }
+                // The same settings in the main file would switch off the HTTP server for everybody.
+                var main = new java.util.Properties();
+                Path file = WORK.resolve("src/main/resources/application.properties");
+                if (Files.exists(file)) {
+                    try (var in = Files.newInputStream(file)) {
+                        main.load(in);
+                    }
+                }
+                var misplaced = List.of("spring.main.web-application-type", "logging.threshold.console").stream()
+                        .filter(k -> List.of("none", "off").contains(main.getProperty(k, "").strip().toLowerCase())).toList();
+                if (!misplaced.isEmpty()) {
+                    R.fail("clean_stdout", "over stdio everything is right, but " + String.join(" and ", misplaced) + (misplaced.size() > 1 ? " stand" : " stands") + " in application.properties, and that file counts for every start. The "
+                            + "Opsdesk on port 8080 would " + (misplaced.contains("spring.main.web-application-type") ? "open no port any more" : "write no log line on its console any more")
+                            + ". Settings for stdio alone belong in application-stdio.properties.", "in application-stdio.properties", "in application.properties");
+                    return;
+                }
                 R.pass("clean_stdout", "Started with the stdio profile, Opsdesk wrote only JSON-RPC on stdout: the hello, then export_logs's "
                         + "answer. Its log line, and an error line that the check made up, are in the log file. No port was opened.");
             }
@@ -224,7 +252,8 @@ class Ch14Check {
                 if (e instanceof tools.jackson.core.JacksonException j && j.getLocation() != null) {
                     where = " (line " + j.getLocation().getLineNr() + ", column " + j.getLocation().getColumnNr() + ": " + cut(j.getOriginalMessage()) + ")";
                 }
-                R.fail("host_config", "mcp.json is not valid JSON" + where + ". Look for a missing comma or quote just before that place.");
+                R.fail("host_config", "mcp.json is not valid JSON" + where + ". Look just before that place: a comma or a quote is missing there, or a comma stands behind "
+                        + "the last item.");
                 return;
             }
             if (!server.isObject() || server.path("command").asString("").isEmpty()) {

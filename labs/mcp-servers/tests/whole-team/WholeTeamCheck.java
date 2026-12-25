@@ -259,6 +259,12 @@ class WholeTeamCheck {
             }
             String last = lastLine(resp.body());
             String want = "Sources: search_incidents, get_incident";
+            String toModel = AI.chatRequests.size() > 1 ? String.join(" ", FakeOpenAi.texts(AI.chat(1), "tool")) : "";
+            if (!toModel.contains("INC-2041")) {
+                R.fail("cite_sources", "the model called search_incidents, and Opsdesk's answer never came back to it. The wrapper notes the name and then runs the real tool: it returns "
+                        + "what tool.call(input, context) gives.", "INC-2041 ...", toModel.isBlank() ? "(nothing)" : toModel);
+                return;
+            }
             if (last.equals("Sources: none")) {
                 R.fail("cite_sources", "the model used three tools, and the last line says none. Either Recorded.call leaves no note in used, or the model got the "
                         + "real tools and not the wrapped ones.", want, last);
@@ -269,6 +275,22 @@ class WholeTeamCheck {
                         + "name each tool once, in the order used, without the opsdesk_ prefix.", want, last);
                 return;
             }
+            var written = resp.body().strip().lines().toList();
+            if (written.size() < 3 || !written.get(written.size() - 2).isBlank()) {
+                R.fail("cite_sources", "the last line is right. Between the model's words and that line belongs a blank line, so that nobody takes it for a part of the answer.",
+                        "the answer, a blank line, the sources", resp.body().strip());
+                return;
+            }
+            // An error is an answer of Opsdesk too: the tool ran, so it is a source.
+            AI.script = b -> b.contains("\"role\":\"tool\"") ? FakeOpenAi.Reply.text("CHECK-UNKNOWN: there is no such incident.")
+                    : FakeOpenAi.Reply.tool("opsdesk_get_incident", "{\"id\":\"INC-1234\"}");
+            String unknownLast = lastLine(ask("What about INC-1234?").body());
+            if (!unknownLast.equals("Sources: get_incident")) {
+                R.fail("cite_sources", "the model asked get_incident for INC-1234, and Opsdesk answered with an error: there is no such incident. That is a fact from Opsdesk too, and the last line "
+                        + "leaves it out. An error ends tool.call with an exception, so note the name before the tool runs.", "Sources: get_incident", unknownLast);
+                return;
+            }
+            AI.script = b -> FakeOpenAi.Reply.text("CHECK-PLAIN: hello.");
             var plain = ask("CHECK-NO-TOOLS: say hello");
             String plainLast = lastLine(plain.body());
             if (!plainLast.equals("Sources: none")) {

@@ -238,7 +238,8 @@ notifications runs v20, its only version. There is nothing to roll back to.
 
 Two calls, two versions back: exactly why the label says not idempotent. (Run them once more, and checkout has only `v411`
 left. A restart brings `v413` back.) Press **Check**. It reads the annotations and the description, then calls the tool with
-an empty reason and with one of only spaces, twice for checkout, and for notifications.
+an empty reason and with one of only spaces, twice for checkout, and for notifications. And it looks for the two reasons in the
+deploy log.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

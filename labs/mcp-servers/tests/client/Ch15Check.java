@@ -84,6 +84,12 @@ class Ch15Check {
     void clientFilter() {
         R.task("client_filter", () -> {
             var names = toolNames();
+            var mine = context.getBeansOfType(McpToolFilter.class);
+            if (!names.contains("search_incidents") && mine.size() == 1 && ask(mine.values().iterator().next(), madeUp("oncall_rota", readOnly(true))).equals("left out")) {
+                R.fail("client_filter", "your filter leaves out search_incidents, a tool that says it only reads" + (names.isEmpty() ? ", and every other one." : ", and keeps " + names
+                        + ". It is the wrong way round.") + " It answers true for a tool that the model may be offered.", "search_incidents, ...", names.toString());
+                return;
+            }
             if (!names.contains("search_incidents")) {
                 R.fail("client_filter", "the assistant has none of Opsdesk's tools: it could not start Opsdesk over stdio. Check the connection in "
                         + "application.properties, and build opsdesk (cd opsdesk && mvn -q -o package -DskipTests).", "search_incidents, ...", names.toString());
@@ -167,6 +173,12 @@ class Ch15Check {
                         "the SYSTEM text", system.isEmpty() ? "(no system message)" : system);
                 return;
             }
+            String asked = String.join(" ", FakeOpenAi.texts(first, "user"));
+            if (!asked.contains("Is checkout broken?")) {
+                R.fail("assistant_answer", "the engineer asked \"Is checkout broken?\", and the model never saw that question. Send it as the user message.", "Is checkout broken?",
+                        asked.isEmpty() ? "(no user message)" : asked);
+                return;
+            }
             String toolResult = AI.chatRequests.size() > 1 ? String.join(" ", FakeOpenAi.texts(AI.chat(1), "tool")) : "";
             if (!toolResult.contains("INC-2041")) {
                 R.fail("assistant_answer", "the model asked for search_incidents, but Opsdesk's answer never came back to it.", "INC-2041 ...", toolResult);
@@ -174,6 +186,11 @@ class Ch15Check {
             }
             if (resp.statusCode() != 200 || !resp.body().contains("CHECK-ANSWER")) {
                 R.fail("assistant_answer", "/ask should return the model's final answer.", "CHECK-ANSWER: ...", "HTTP " + resp.statusCode() + ": " + resp.body());
+                return;
+            }
+            if (!resp.body().strip().equals("CHECK-ANSWER: checkout has two open incidents.")) {
+                R.fail("assistant_answer", "/ask should return the model's final words and nothing around them: content() gives exactly these.",
+                        "CHECK-ANSWER: checkout has two open incidents.", resp.body());
                 return;
             }
             R.pass("assistant_answer", "The model was offered " + offered.size() + " of Opsdesk's tools, asked for search_incidents, Spring AI ran it on Opsdesk over "

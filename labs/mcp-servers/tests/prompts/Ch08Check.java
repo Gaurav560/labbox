@@ -59,6 +59,16 @@ class Ch08Check {
         return null;
     }
 
+    /** The brief for one incident when the engineer named no audience; null, and the reason in why, when that is an error. */
+    static String withoutAudience(McpSyncClient c, String id, String[] why) {
+        try {
+            return firstText(c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", Map.of("incident_id", id))));
+        } catch (Exception e) {
+            why[0] = String.valueOf(e.getMessage());
+            return null;
+        }
+    }
+
     /** The first half of the task: the on-call policy as a document that a client can list and read. */
     static boolean policyIsThere(McpSyncClient c) {
         var policy = c.listResources().resources().stream().filter(x -> x.uri().equals("opsdesk://oncall-policy")).findFirst().orElse(null);
@@ -127,7 +137,13 @@ class Ch08Check {
                         return;
                     }
                 }
-                String brief = firstText(c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", Map.of("incident_id", "INC-2043"))));
+                String[] why = {null};
+                String brief = withoutAudience(c, "INC-2043", why);
+                if (brief == null) {
+                    R.fail("postmortem_prompt", "asked for INC-2043 without an audience, the prompt ends with an error. The argument is optional, so your method gets null for it: look at that "
+                            + "before you use it. (A list made with List.of throws an exception for contains(null), too.)", "a brief for engineers", why[0]);
+                    return;
+                }
                 var gaps = BRIEF.entrySet().stream().filter(e -> !java.util.regex.Pattern.compile("(?i)" + e.getValue()).matcher(brief).find())
                         .map(Map.Entry::getKey).toList();
                 if (!gaps.isEmpty()) {
@@ -144,7 +160,8 @@ class Ch08Check {
                 if (rb == null || !"opsdesk://runbooks/checkout".equals(rb.resource().uri())
                         || !(rb.resource() instanceof McpSchema.TextResourceContents t) || !t.text().contains("checkout runbook")) {
                     R.fail("postmortem_prompt", "embed checkout's runbook in the prompt (an EmbeddedResource with uri opsdesk://runbooks/checkout), "
-                            + "so the model writes the postmortem with it.");
+                            + "so the model writes the postmortem with it.", "opsdesk://runbooks/checkout, with the runbook's text", rb == null
+                                    ? "no embedded resource in " + r.messages().size() + (r.messages().size() == 1 ? " message" : " messages") : String.valueOf(rb.resource().uri()));
                     return;
                 }
                 String plain = firstText(c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", Map.of("incident_id", "INC-2041"))));
@@ -153,7 +170,8 @@ class Ch08Check {
                     return;
                 }
                 if (embedded(c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", Map.of("incident_id", "INC-2044")))) != null) {
-                    R.fail("postmortem_prompt", "INC-2044 is a search incident and search has no runbook: embed nothing.");
+                    R.fail("postmortem_prompt", "INC-2044 is a search incident, and search has no runbook, so nothing should be embedded. Take the service of the "
+                            + "incident itself (the argument service may be empty), and embed only when the store has a runbook for it.");
                     return;
                 }
                 for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of(), Map.of("incident_id", "INC-9999"))) {
@@ -220,6 +238,13 @@ class Ch08Check {
                 if (!small.equals(all)) {
                     R.fail("completions", "an engineer who types inc-204 in small letters should get the same suggestions as for INC-204.",
                             all.toString(), small.toString());
+                    return;
+                }
+                var six = complete(c, prompt, "incident_id", "INC-20", null);
+                if (!six.equals(List.of("INC-2030", "INC-2036", "INC-2038", "INC-2041", "INC-2043", "INC-2044"))) {
+                    boolean onlyOrder = Set.copyOf(six).equals(Set.of("INC-2030", "INC-2036", "INC-2038", "INC-2041", "INC-2043", "INC-2044"));
+                    R.fail("completions", onlyOrder ? "for INC-20 the right six ids come back, but not sorted." : "for INC-20 and no service, suggest every incident whose id starts with it, also "
+                            + "the resolved ones: a postmortem is mostly written about those.", "[INC-2030, INC-2036, INC-2038, INC-2041, INC-2043, INC-2044]", six.toString());
                     return;
                 }
                 var checkout = complete(c, prompt, "incident_id", "INC-20", Map.of("service", "checkout"));

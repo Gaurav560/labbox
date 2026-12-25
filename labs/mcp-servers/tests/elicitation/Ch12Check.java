@@ -112,6 +112,12 @@ class Ch12Check {
                     R.fail("confirm_rollback", "the engineer should also read why: put the reason that was given into the question.", "INC-2036 slow shop pages", msg);
                     return;
                 }
+                Object schema = p.forms.get(0).requestedSchema() == null ? null : p.forms.get(0).requestedSchema().get("properties");
+                if (!(schema instanceof Map<?, ?> fields) || !fields.keySet().equals(java.util.Set.of("confirm"))) {
+                    R.fail("confirm_rollback", "the engineer should see one checkbox, confirm, and nothing else to fill in. Ask with the form RollbackConfirmation.", "confirm",
+                            schema instanceof Map<?, ?> other ? String.join(", ", other.keySet().stream().map(String::valueOf).sorted().toList()) : "no form");
+                    return;
+                }
                 if (!deploys.current("storefront").equals("v301")) {
                     R.fail("confirm_rollback", "the engineer accepted with confirm ticked, but storefront was not rolled back.", "v301", deploys.current("storefront") + ": " + text(r));
                     return;
@@ -129,6 +135,11 @@ class Ch12Check {
                                 + "so it does not report a rollback that never happened.", "a text with v151", text(rr));
                         return;
                     }
+                    if (Boolean.TRUE.equals(rr.isError())) {
+                        R.fail("confirm_rollback", "on " + what + ", your answer is an error. Nothing went wrong: the tool asked, and the person decided. Return a normal result (Results.ok); "
+                                + "an error makes the model try again.", "a normal result", "an error: " + text(rr));
+                        return;
+                    }
                 }
                 // Nobody answers: Opsdesk gives up after its request timeout, and the tool must say what that means.
                 p.form.set(answer(ElicitResult.Action.DECLINE, null));
@@ -144,11 +155,22 @@ class Ch12Check {
                     return;
                 }
                 if (!text(unanswered).contains("v151")) {
-                    R.fail("confirm_rollback", "nobody answered the question, and the model got the words of a Java exception. Catch what ctx.elicit throws when "
+                    R.fail("confirm_rollback", !text(unanswered).matches("(?s).*(Exception|Did not observe|java\\.).*") ? "nobody answered the question. Your answer says so, but not which version "
+                            + "still runs. The model needs that too, as for the other answers." : "nobody answered the question, and the model got the words of a Java exception. Catch what ctx.elicit throws when "
                             + "no answer comes, and say that nothing changed and which version still runs, as for the other answers.", "a text with v151", text(unanswered));
                     return;
                 }
                 noAnswer = text(unanswered);
+                if (noAnswer.contains("Exception") || noAnswer.contains("Did not observe")) {
+                    R.fail("confirm_rollback", "nobody answered the question, and the answer still holds the words of a Java exception. They tell the model nothing that it can use. Say in your own "
+                            + "words what happened; the exception may go into the log.", "your own words", noAnswer);
+                    return;
+                }
+                if (!Boolean.TRUE.equals(unanswered.isError())) {
+                    R.fail("confirm_rollback", "nobody answered the question, and your tool calls that a normal result. A no is a decision; silence is not. The tool could not find out what the "
+                            + "person wants, so return Results.error.", "an error", "a normal result: " + noAnswer);
+                    return;
+                }
             }
             var q = new Person(false, false);
             try (var c = q.client) {
@@ -197,6 +219,11 @@ class Ch12Check {
                 if (u.url() == null || !u.url().contains("/approvals/") || u.elicitationId() == null || u.elicitationId().isBlank()) {
                     R.fail("url_approval", "the URL elicitation needs the approval page (approvals.url) and an elicitationId (the approval's id).",
                             "/approvals/CHG-...", u.url() + ", id " + u.elicitationId());
+                    return;
+                }
+                if (!text(r).contains(u.elicitationId()) || !text(r).matches("(?is).*(nothing|no change|\\bnot\\b|n't\\b|unchanged|still runs|v413).*")) {
+                    R.fail("url_approval", "the engineer has the page now. Your answer should tell the model two things: which request is open, and that nothing was changed yet. Without the second, "
+                            + "it may report a rollback that never happened.", u.elicitationId() + " is open, nothing was changed yet", text(r));
                     return;
                 }
                 if (!p.forms.isEmpty()) {

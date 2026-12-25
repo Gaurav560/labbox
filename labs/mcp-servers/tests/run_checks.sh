@@ -80,7 +80,7 @@ reached() { # work name
 }
 
 # Chapters whose task is to write tests: run the learner's own tests on the correct code, then with the faults of
-# tests/<chapter>/bug2 (each must be noticed by a test that reaches it), then with the fault of tests/<chapter>/bug.
+# tests/<chapter>/bug2 (each must be noticed by a test that reaches it) and their other half, then with the fault of tests/<chapter>/bug.
 own_tests() { # chapter work tasks
   local chapter=$1 work=$2 tasks=$3 log=/tmp/check/$1.log MIN_TESTS TASK_TESTS TASK_BUG PASS_TESTS PASS_BUG MISS_BUG PLANTED= LEFT_OVER=
   # shellcheck disable=SC1090
@@ -114,13 +114,24 @@ own_tests() { # chapter work tasks
     grep -q "COMPILATION ERROR" "$log.bug2" && PLANTED=""
     for name in $PLANTED; do
       read -r ran failed <<< "$(reached "$work.bug2" "$name")"
-      if [ "$ran" = 0 ]; then note=NONE_$name; why="$why ${!note}"
-      elif [ "$failed" = 0 ]; then note=BLIND_$name; why="$why ${!note}"; fi
+      if [ "$ran" = 0 ]; then note=NONE_$name; why="$why${why:+ Also:} ${!note}"
+      elif [ "$failed" = 0 ]; then note=BLIND_$name; why="$why${why:+ Also:} ${!note}"; fi
     done
   fi
+  # Then the other half of each promise is broken (other_half in own.env): in the same places, and in one label. A label prints
+  # nothing, so a test that failed there without having reached another fault has noticed it.
+  if [ -z "$why" ] && [ -n "$PLANTED" ]; then
+    other_half "$work.bug2"; rm -rf "$work.bug2/target/surefire-reports"
+    (cd "$work.bug2" && MAVEN_OPTS="-Xmx256m" mvn -o -q -B test -DargLine="-Xmx384m" -Dspring.main.banner-mode=off > "$log.half" 2>&1)
+    for name in $PLANTED; do
+      read -r ran failed <<< "$(reached "$work.bug2" "$name")"
+      if [ "$ran" -gt 0 ] && [ "$failed" = 0 ]; then note=HALF_$name; why="$why${why:+ Also:} ${!note}"; fi
+    done
+    failed=$(awk -v RS='<testcase ' 'FNR > 1 && !index($0, "PLANTED ") && /<(failure|error)[ >]/ { n++ } END { print n + 0 }' "$work.bug2"/target/surefire-reports/TEST-*.xml)
+    [ "$failed" = 0 ] && why="$why${why:+ Also:} $HALF_label"
+  fi
   if [ -n "$why" ]; then
-    # Both faults went unnoticed: one message after the other, with "Also:" between them.
-    result "$TASK_TESTS" false "Not yet:$(printf '%s' "$why" | sed -E 's/([.)]) your/\1 Also: your/')"
+    result "$TASK_TESTS" false "Not yet:$why"
   else
     result "$TASK_TESTS" true "$n $word. $PASS_TESTS"
   fi

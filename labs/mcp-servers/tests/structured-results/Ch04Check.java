@@ -63,7 +63,8 @@ class Ch04Check {
                     return;
                 }
                 if (tool.outputSchema() == null) {
-                    R.fail("output_schema", "service_status advertises no output schema. Set generateOutputSchema = true on its @McpTool.");
+                    R.fail("output_schema", "service_status advertises no output schema. That takes two things: generateOutputSchema = true on its @McpTool, and a method that returns a "
+                            + "ServiceStatus. (For a String there is nothing to describe.)");
                     return;
                 }
                 var props = (Map<String, Object>) ((Map<String, Object>) tool.outputSchema()).get("properties");
@@ -95,6 +96,13 @@ class Ch04Check {
                         || !"SEV2".equals(sc.get("worstSeverity")) || !ids.equals(List.of("INC-2041", "INC-2043"))) {
                     R.fail("output_schema", "for checkout: not healthy, 2 open, worst SEV2, and the incidents INC-2041 and INC-2043 in that order.",
                             "healthy=false, openIncidents=2, worstSeverity=SEV2, incidents=[INC-2041, INC-2043]", sc.toString());
+                    return;
+                }
+                // A healthy service has null as its worst severity for now, so its result may still be an error here. But a resolved incident is never an open one.
+                var done = status(c, "NOTIFICATIONS");
+                if (done.structuredContent() instanceof Map<?, ?> n && !Integer.valueOf(0).equals(n.get("openIncidents"))) {
+                    R.fail("output_schema", "checkout is right. But notifications has one incident, INC-2030, and that one is resolved; your tool counts it as open. store.open gives only the open ones.",
+                            "0 open incidents for notifications", String.valueOf(n));
                     return;
                 }
                 if (!text(r).startsWith("{")) {
@@ -139,7 +147,7 @@ class Ch04Check {
                             "healthy=true, openIncidents=0, worstSeverity=null, incidents=[]", String.valueOf(sc));
                     return;
                 }
-                for (var want : Map.of("SEARCH", "SEV4", "PAYMENTS_API", "SEV1").entrySet()) {
+                for (var want : Map.of("SEARCH", "SEV4", "PAYMENTS_API", "SEV1", "CHECKOUT", "SEV2").entrySet()) {
                     var x = (Map<String, Object>) status(c, want.getKey()).structuredContent();
                     if (x == null || !want.getValue().equals(x.get("worstSeverity"))) {
                         R.fail("optional_fields", "the worst severity should still be filled in when there are open incidents.",

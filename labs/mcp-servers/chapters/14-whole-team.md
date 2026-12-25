@@ -368,7 +368,8 @@ Read the last two slowly.
   `Sources: none` tells the engineer to look there before using it.
 
 Press **Check**. It plays the model with a fake that calls `search_incidents`, `get_incident`, and `search_incidents` again, and
-reads your last line. Then it asks a question that needs no tool, and two questions at the same time.
+reads your last line. Then it asks about an incident that does not exist (Opsdesk's no is an answer too, so it has a source), a
+question that needs no tool, and two questions at the same time.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

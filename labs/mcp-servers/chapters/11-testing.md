@@ -162,8 +162,9 @@ Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.500 s -- in co
 
 Four tests in 5.5 seconds, and most of that is Opsdesk starting. Press **Check**. It runs your tests on the correct Opsdesk,
 where all must pass. Then it runs them on a broken one. That Opsdesk says "Nothing was changed" and rolls search back all the
-same. And it answers `../pom.xml` with an error, and puts the text of the file into it. A test of yours must notice each. This
-takes about a minute.
+same. And it answers `../pom.xml` with an error, and puts the text of the file into it. Last, it runs them on an Opsdesk
+that refuses both, but with a normal result and not with an error, and that labels `search_incidents` as a tool that changes
+things. Your tests must notice each of these faults. This takes about a minute.
 :::
 
 :::step{type=concept title="A test is only as good as the bug it catches"}
@@ -171,7 +172,8 @@ A test that cannot fail is decoration. The way to know your tests are worth some
 and watch them fail. Large projects automate this as **mutation testing** (tools such as PIT change your code in small
 ways and report every change no test noticed).
 
-That is what Check just did with your second and third test. Your first one comes now: we plant the colleague's change.
+That is what Check just did with your second and third test, and with the label of `search_incidents` in your first one. The
+labels of `rollback_deploy` come now: we plant the colleague's change.
 Captured in this lab, the finished tests run against it, first without `as(...)` descriptions:
 
 ```text

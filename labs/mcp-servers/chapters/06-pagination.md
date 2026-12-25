@@ -167,7 +167,8 @@ That cursor does not belong to checkout's history. Pass back the cursor from the
 ```
 
 Press **Check**. It reads what your description says about the cursor, and walks every page of checkout's history like a
-client. Then it tries two made-up cursors, one of them no base64 at all, and search's.
+client. Then it tries cursors that Opsdesk never made: nonsense, a text that is no base64 at all, and your own cursor with
+another place in it. The last one is search's.
 :::
 
 :::step{type=concept title="Answers sized to the question" file="06-pagination/src/main/java/com/opsdesk/TimelineStore.java" line="15-25"}

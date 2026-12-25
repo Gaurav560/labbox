@@ -112,6 +112,11 @@ class Ch13Check {
                             "the summary, then a note like: written by a language model, details with incident_timeline", text(r));
                     return;
                 }
+                if (AI.chatRequests.size() > 1) {
+                    R.fail("summarise_logs", "one summary cost " + AI.chatRequests.size() + " requests to the model, and each one is paid for. content() asks the model every time it is called: call it once "
+                            + "and keep its text in a variable.", "1 request", AI.chatRequests.size() + " requests");
+                    return;
+                }
                 int asked = AI.chatRequests.size();
                 var unknown = call(c, "summarise_incident", Map.of("id", "INC-9999"));
                 if (!Boolean.TRUE.equals(unknown.isError()) || !text(unknown).contains("INC-9999") || AI.chatRequests.size() > asked) {
@@ -139,6 +144,12 @@ class Ch13Check {
                             + "the entries whose key() is true (there are five).", "five lines, from 09:12 to 13:00", shown);
                     return;
                 }
+                String words = t.lines().filter(l -> !l.matches("^\\W*\\d{2}:\\d{2} .*")).reduce("", (x, y) -> x + " " + y).strip();
+                if (words.split("\\s+").length < 4) {
+                    R.fail("summarise_logs", "with the model switched off, the key events came, and nothing says why there is no summary. Begin with a sentence: the summary model did not answer.",
+                            "a sentence, then the key events", shown);
+                    return;
+                }
                 if (Boolean.TRUE.equals(down.isError())) {
                     R.fail("summarise_logs", "with the model switched off, the key events came, but marked as an error (isError true). The engineer did get an answer: "
                             + "return it with Results.ok.", "isError false", "isError true");
@@ -156,12 +167,34 @@ class Ch13Check {
                             logged.lines().filter(l -> l.contains("INC-2041")).findFirst().orElse("").strip());
                     return;
                 }
+                if (takesContext("SummaryTools", "summarise_incident")) {
+                    R.fail("summarise_logs", "everything works, and the request context is still a parameter of the method. Nothing uses it any more: the tool's only parameter is id. Take it out, so that "
+                            + "nobody wonders what the client is asked for.", "only id", "McpSyncRequestContext and id");
+                    return;
+                }
                 R.pass("summarise_logs", "summarise_incident works from a client with no sampling: Opsdesk sent its own system prompt and INC-2041's "
                         + "timeline to its model. When the model was down, it answered with the key events, and the reason went to the log.");
             } finally {
                 AI.reset();
             }
         });
+    }
+
+    /** An answer without the refused name in it, and without the link, which may or may not stand in the list of files. */
+    static String withoutNames(String answer, String name) {
+        return answer.replace(name, "").replace(name.substring(name.lastIndexOf('/') + 1), "").replace("shortcut.md", "");
+    }
+
+    /** Does the method of this tool still take the context of a session? */
+    static boolean takesContext(String file, String tool) throws Exception {
+        try (var files = java.nio.file.Files.walk(java.nio.file.Path.of("src/main/java"))) {
+            for (var f : files.filter(p -> p.getFileName().toString().equals(file + ".java")).toList()) {
+                String code = java.nio.file.Files.readString(f).replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
+                int at = code.indexOf("\"" + tool + "\"");
+                if (at >= 0 && code.substring(at, Math.max(at, code.indexOf('{', code.indexOf("CallToolResult", at)))).contains("McpSyncRequestContext")) return true;
+            }
+        }
+        return false;
     }
 
     @Test
@@ -198,6 +231,25 @@ class Ch13Check {
                 if (!Boolean.TRUE.equals(miss.isError()) || !text(miss).contains("payments-api-settlement.md") || !text(miss).contains("checkout-gateway-timeouts.md")) {
                     R.fail("no_roots", "for a file that does not exist, list the files that do, so the model can pick the right one.",
                             "a list with checkout-gateway-timeouts.md and payments-api-settlement.md", text(miss));
+                    return;
+                }
+                if (text(miss).indexOf("checkout-gateway-timeouts.md") > text(miss).indexOf("payments-api-settlement.md")) {
+                    R.fail("no_roots", "the two files are there, but not in alphabetical order. Files.list gives them in any order it likes, so sort the names.",
+                            "checkout-gateway-timeouts.md, payments-api-settlement.md", text(miss));
+                    return;
+                }
+                String same = withoutNames(text(miss), "storefront.md");
+                for (String bad : new String[]{"../secret.txt", secret, "shortcut.md"}) {
+                    String said = text(call(c, "runbook_file", Map.of("name", bad)));
+                    if (!withoutNames(said, bad).equals(same)) {
+                        R.fail("no_roots", "the name " + bad + " gets other words than a file that does not exist. So a stranger learns which defence stopped them, and what is there. Give every refused name "
+                                + "one and the same answer.", text(miss), said);
+                        return;
+                    }
+                }
+                if (takesContext("RunbookFiles", "runbook_file")) {
+                    R.fail("no_roots", "everything works, and the request context is still a parameter of the method. Nothing uses it any more: the tool's only parameter is name. Take it out.",
+                            "only name", "McpSyncRequestContext and name");
                     return;
                 }
                 R.pass("no_roots", "runbook_file reads from the configured folder for any client, and refuses \"..\", an absolute path and a "

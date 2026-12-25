@@ -161,7 +161,8 @@ INC-2043 SEV3 acknowledged: Coupon codes rejected on the mobile app (team growth
 INC-2044 SEV4 open: Search shows yesterday's prices for some products (team growth, since 2026-12-03T11:05)
 ```
 
-Press **Check**. It sends a word, a date in another format and a reversed range, and reads each error as a model would.
+Press **Check**. It sends a word, a date in another format and a reversed range, and reads each error as a model would. Then it
+asks for one single day, with the same date as `from` and `to`: that is a good range.
 :::
 
 :::step{type=concept title="Did you mean...?" file="03-tool-errors/src/main/java/com/opsdesk/IncidentTools.java" line="47-66"}
@@ -213,7 +214,7 @@ No incident 2038. Incident ids look like INC-2041. The closest are: INC-2038, IN
 ```
 
 The second line is the case that matters most: someone typed the number without its prefix, and the right incident is
-first in the list. Press **Check**. It asks for INC-2042, for a bare "2038", and for a real id.
+first in the list. Press **Check**. It asks for INC-2042 and INC-2031, for a bare "2038", and for a real id.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

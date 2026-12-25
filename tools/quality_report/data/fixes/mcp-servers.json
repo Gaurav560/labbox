@@ -757,6 +757,181 @@
    "was": "The marked lines 32-42 began inside another method.",
    "now": "35-43, the whole of doFilterInternal.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/on-the-wire/Ch01Check.java (server_on)",
+   "was": "the transport STATELESS passed, although the chapter then takes the session apart; so did instructions of one word",
+   "now": "the answer to initialize must carry Mcp-Session-Id; the instructions must be a sentence",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch01Check.java (first_tool)",
+   "was": "worst incidents last, null and an exception when nothing is open, and checkout's incidents for every service passed",
+   "now": "all four refused, each with its reason; a List<String>, another parameter name and a second required parameter are named too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tool-errors/Ch05Check.java (helpful_errors), chapters/03",
+   "was": "one text for both arguments passed ('from and to must be ...'), and so did refusing one single day (from = to)",
+   "now": "the two errors are compared; one single day is asked for. The lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch05Check.java (close_matches), chapters/03",
+   "was": "the first three ids of the store, all ids, and a real id answered with its title only passed",
+   "now": "INC-2031 is asked for as well, and the details of a real id are compared",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/honest-writes/Ch06Check.java (idempotent_ack)",
+   "was": "read tools that kept the default destructiveHint true passed, although the task says 'destroys nothing'",
+   "now": "asked for; other parameter names have their own message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch06Check.java (destructive_rollback), chapters/04",
+   "was": "a reason that never reaches the deploy log passed. A blank reason answered with a normal result was told 'the rollback went through', which was untrue",
+   "now": "DeployStore.log() is read; the message is true; a rollback in front of the question for the reason is named. The lesson says that Check looks into the log",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/prompts/Ch08Check.java (completions)",
+   "was": "ids in the store's order, and only open incidents, passed",
+   "now": "INC-20 without a service is typed too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch08Check.java (postmortem_prompt)",
+   "was": "AUDIENCES.contains(null) ended in 'the check stopped with McpError ... Cause: null'",
+   "now": "'audience is optional, so your method gets null for it'; wrong runbook messages show what came",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/elicitation/Ch12Check.java (confirm_rollback)",
+   "was": "a no as an error, silence as a normal result, Java's words behind one's own, and a form with one more field passed",
+   "now": "each refused with its reason; an answer without the version is no longer called 'the words of a Java exception'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch12Check.java (url_approval)",
+   "was": "an answer that does not say that nothing was changed yet passed",
+   "now": "asked for, as the task does; wording stays free",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/stdio/Ch14Check.java (clean_stdout)",
+   "was": "spring.main.web-application-type=none in application.properties passed: Opsdesk on HTTP would open no port any more",
+   "now": "refused with the reason. When Opsdesk does not start, the message quotes the log file; a comma too many in mcp.json is no longer called a missing one",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/client/Ch15Check.java (assistant_answer)",
+   "was": "the engineer's question never sent to the model, and the whole ChatResponse as text passed",
+   "now": "both refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch15Check.java (client_filter)",
+   "was": "a filter the wrong way round was told that the assistant could not start Opsdesk",
+   "now": "'your filter leaves out search_incidents, a tool that says it only reads'",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/stateless/Ch17Check.java (discovery_cache)",
+   "was": "one hour for the lists passed, where the table says 5 minutes; other values were compared only roughly",
+   "now": "the values of the table are compared exactly",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/whole-team/WholeTeamCheck.java (cite_sources), chapters/14",
+   "was": "a wrapper that notes the name and never runs the tool passed; so did a note after the tool (an error leaves no source) and a missing blank line",
+   "now": "all three refused; an incident that does not exist is asked for, and the lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/structured-results/Ch04Check.java",
+   "was": "resolved incidents counted as open passed in the first task, the best severity in place of the worst in the second",
+   "now": "notifications is read in the first task, checkout in the second; the message about a missing schema names both things that it takes",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/pagination/Ch10Check.java (cursor_pages), chapters/06",
+   "was": "pages of five, and a cursor with a place beyond the end passed",
+   "now": "full pages are asked for; the learner's own cursor is tried with another place in it, whatever its format. The lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch10Check.java (cursor_pages)",
+   "was": "a last page that says 'Every resolved incident of checkout has been shown.' or 'No older incidents.' was refused ('the last page simply stops'); so was 'call it with just the service for page one' after a wrong cursor",
+   "now": "more ways of saying it are understood; 'There is no such cursor.' and 'Page 7.' are still refused",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "Ch10Check.java (token_budget)",
+   "was": "a fixed number of 40 entries, and INC-2041's address in every note passed",
+   "now": "the budget must be used up (400 characters may stay free), and INC-2038 is asked for",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/deprecated/Ch13Check.java (summarise_logs)",
+   "was": "key events without a word about the missing summary, content() called twice (two paid requests for one summary) and the unused request context passed",
+   "now": "all three refused with their reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "Ch13Check.java (no_roots)",
+   "was": "an unsorted list, another wording for a name outside the folder, and the unused request context passed, against the task's text",
+   "now": "refused; the answers to all refused names are compared without the names",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/08-deprecated.md (worked example)",
+   "was": "the lesson did not say that the request goes out each time content() is called, and the check now refuses two requests for one summary",
+   "now": "the comments of call() and content() are right and one paragraph says it, with the two requests that two calls made",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.sh (own_tests), tests/testing/own.env, chapters/11",
+   "was": "tests that forget the label of search_incidents, or do not ask whether the two refusals are errors (assertThat(r.isError()) with nothing behind it), passed, although the task's table names all three",
+   "now": "the learner's tests run once more on an Opsdesk with exactly these halves broken; a message for each. The lesson says so. The check runs Maven four times now, not three",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/testing/own.env (own_tests)",
+   "was": "a test that asked for checkout's version, or asked before the call, was told that it only believes the answer",
+   "now": "the message names all three causes",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/lock-the-door/Ch22Check.java (api_key), chapters/13",
+   "was": "a refusal that contains the real key, and WWW-Authenticate without its realm passed",
+   "now": "refused; a letter in front of the key and the right key behind the word Basic are sent too (seven wrong headers now)",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -797,6 +972,16 @@
    "where": "deprecated, summarise_logs",
    "what": "A request context that stays as an unused parameter passes.",
    "why": "No client can see it, and it does no harm."
+  },
+  {
+   "where": "client, assistant_answer",
+   "what": "defaultSystem and defaultTools called on the builder after build() work in Spring AI 2.1.1, by luck",
+   "why": "the behaviour is right, and the check looks at behaviour"
+  },
+  {
+   "where": "on-the-wire, server_on",
+   "what": "a missing version property passes",
+   "why": "Spring AI's own default is 1.0.0 too, so every client sees the right version"
   }
  ],
  "report_was_wrong": [
@@ -890,5 +1075,17 @@
    "cmds": "mcp-servers: 45 commands; need the real model 4; to look at 0; lost folder 0; shown output lines matched 74/75 = 99%. What differs: the model's own words (two summaries) and the time that a test run took.",
    "answers_tried_by_hand": "Against the repaired checks, in a real machine: for each of the ten tasks my answer of part 1 and at least one other right one passed beside the given solution (a loop with Optional.ofNullable; a cursor with the last id in plain Base64 and a StringBuilder; the whole exception in the log, another guard; JUnit's own assertions and another text of the pom; a header validator of my own, the whole header compared, the refusal first). 20 wrong answers were refused with the message meant for them: Optional.of(null), @Nullable, another name for the argument, a missing import, no try/catch round the cursor, a cursor on the last page, the note not counted, '0 more entries', a warning without its reason, no look at the incident, isError alone, assertThat with nothing behind it, the origin in the code, no @Bean, no hosts, no JSON text, the header for some refusals only, no return behind chain.doFilter and none behind the refusal."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ mcp-servers, 1 of 1 labs valid (strict)",
+  "test_lab": "all 14 chapters with real Maven: ✓ mcp-servers: starter fails every task, solution passes every task",
+  "cmds": "tool-errors, honest-writes, pagination, testing, lock-the-door: 38 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 85/85 = 100%. The commands of deprecated and whole-team were not run: only sentences changed there, and they call the paid model",
+  "answers_tried_by_hand": "list A: 85 right answers (0 refused before, all pass now), 278 wrong ones (27 accepted before, all refused now), 20 messages that led elsewhere repaired. My own answers of every chapter went through the real Check once, all passed."
+ },
+ "tests_round_4-2": {
+  "validate": "✓ mcp-servers, 1 of 1 labs valid (strict)",
+  "test_lab": "all 14 chapters with real Maven: ✓ mcp-servers: starter fails every task, solution passes every task; pagination once more after its last change: the same",
+  "cmds": "tool-errors, honest-writes, pagination, testing, lock-the-door: 38 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 85/85 = 100%. The commands of deprecated and whole-team were not run: only sentences changed there, and they call the paid model",
+  "answers_tried_by_hand": "list B: 44 right answers (2 refused before, all pass now), 108 wrong ones (18 accepted before, all refused now), 6 messages that led elsewhere repaired. My own answers of every chapter went through the real Check once, all passed."
  }
 }

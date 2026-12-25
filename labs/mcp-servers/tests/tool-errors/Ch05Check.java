@@ -65,12 +65,16 @@ class Ch05Check {
             try (McpSyncClient c = client()) {
                 var good = between(c, "2026-12-01", "2026-12-03");
                 String g = text(good);
+                if (Boolean.TRUE.equals(good.isError()) && g.startsWith("INC-2030")) {
+                    R.fail("helpful_errors", "a good range gives the right list, but marked as an error. Nothing went wrong there: return it with Results.ok.", "isError false", "isError true");
+                    return;
+                }
                 if (Boolean.TRUE.equals(good.isError()) || !g.startsWith("INC-2030") || !g.contains("INC-2036") || !g.contains("INC-2044")) {
                     R.fail("helpful_errors", "a good range should still list every incident opened in it, oldest first.", "INC-2030 first, then the rest", g);
                     return;
                 }
                 String today = LocalDate.now(ZoneId.of("Asia/Kolkata")).toString();
-                var bad = between(c, "yesterday", "2026-12-03");
+                var bad = between(c, "yesterday", "2026-11-19");
                 String b = text(bad);
                 if (!Boolean.TRUE.equals(bad.isError())) {
                     R.fail("helpful_errors", "from \"yesterday\" should come back as a tool error (isError true): return Results.error(...).", "an error", b);
@@ -86,7 +90,7 @@ class Ch05Check {
                             + "error.", "the argument, what was sent, the format with an example, and today's date", b);
                     return;
                 }
-                var badTo = between(c, "2026-12-01", "03/12/2026");
+                var badTo = between(c, "2026-11-17", "03/12/2026");
                 String t = text(badTo);
                 if (!Boolean.TRUE.equals(badTo.isError())) {
                     R.fail("helpful_errors", "to \"03/12/2026\" should come back as a tool error too, as from \"yesterday\" does.", "an error", t);
@@ -94,6 +98,11 @@ class Ch05Check {
                 }
                 if (doubled(t)) {
                     R.fail("helpful_errors", TWICE, "one clear message about to", t);
+                    return;
+                }
+                if (b.replace("yesterday", "<from>").replace("2026-11-19", "<to>").equals(t.replace("2026-11-17", "<from>").replace("03/12/2026", "<to>"))) {
+                    R.fail("helpful_errors", "a bad from and a bad to get one and the same text, so the model cannot tell which of the two it must repair. Look at each argument by itself, and name "
+                            + "the one that is wrong.", "an error about to alone", t);
                     return;
                 }
                 gap = missing(t, "to", "03/12/2026", today);
@@ -110,6 +119,12 @@ class Ch05Check {
                 }
                 if (doubled(w)) {
                     R.fail("helpful_errors", TWICE, "one clear message about the order", w);
+                    return;
+                }
+                var oneDay = between(c, "2026-12-01", "2026-12-01");
+                if (Boolean.TRUE.equals(oneDay.isError()) || !text(oneDay).contains("INC-2030") || text(oneDay).contains("INC-2036")) {
+                    R.fail("helpful_errors", "one single day is a good range too: from 2026-12-01 to 2026-12-01 means that day. Only a from that is later than to is an error.",
+                            "INC-2030, opened on 2026-12-01", text(oneDay));
                     return;
                 }
                 R.pass("helpful_errors", "Bad dates now come back once, as tool errors that say which argument, what was sent, the format "
@@ -141,9 +156,20 @@ class Ch05Check {
                     R.fail("close_matches", "for \"2038\" (no prefix), the suggestions should include INC-2038.", "INC-2038 among the suggestions", text(bare));
                     return;
                 }
+                String other = text(c.callTool(new McpSchema.CallToolRequest("get_incident", Map.of("id", "INC-2031"))));
+                if (!other.contains("INC-2030") || !other.contains("INC-2036") || other.contains("INC-2044")) {
+                    R.fail("close_matches", "for INC-2031 the closest real ids are INC-2030, INC-2036 and INC-2038. Suggest what closest(id) gives for the id that was sent: the same three, or "
+                            + "all there are, help nobody.", "INC-2030, INC-2036, INC-2038", other);
+                    return;
+                }
                 var hit = c.callTool(new McpSchema.CallToolRequest("get_incident", Map.of("id", "INC-2041")));
                 if (Boolean.TRUE.equals(hit.isError()) || !text(hit).contains("Card payments time out")) {
                     R.fail("close_matches", "a real id should still return its details, with isError false.", "INC-2041's details", text(hit));
+                    return;
+                }
+                if (!text(hit).contains("SEV2") || !text(hit).contains("checkout") || !text(hit).contains("2026-12-03T09:12")) {
+                    R.fail("close_matches", "a real id is a success, but its answer says less than before. Keep all the details: details(incident) writes them.",
+                            "INC-2041 (checkout, SEV2, open) ... Team: payments. Opened: 2026-12-03T09:12.", text(hit));
                     return;
                 }
                 R.pass("close_matches", "An unknown id is now an error that names it and offers the nearest real ones: INC-2042 led to "

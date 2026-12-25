@@ -148,6 +148,15 @@ class Ch22Check {
                         "401, WWW-Authenticate: Bearer ...", none.statusCode() + ", " + (challenge.isEmpty() ? "no WWW-Authenticate header" : "WWW-Authenticate: " + challenge));
                 return;
             }
+            if (!challenge.replace(" ", "").toLowerCase().contains("realm=\"opsdesk\"")) {
+                R.fail("api_key", "the header WWW-Authenticate says which way of signing in is meant, and for what: Bearer realm=\"opsdesk\". The realm is missing or has another name.",
+                        "Bearer realm=\"opsdesk\"", challenge);
+                return;
+            }
+            if (none.body().contains(KEY)) {
+                R.fail("api_key", "the refusal contains Opsdesk's real key, so whoever knocks can read it there. Say how to send a key, never which one.", "a text without the key", "a text with the key in it");
+                return;
+            }
             if (!none.body().strip().matches("(?s)[{\\[\"].+")) {
                 R.fail("api_key", "the refusal has its status and its header, but no JSON text that says what to send. Write a short one into the answer, like the filter in "
                         + "the lesson does.", "a JSON text, like {\"error\": ...}", none.body().isBlank() ? "(an empty body)" : none.body());
@@ -168,6 +177,8 @@ class Ch22Check {
             var wrongs = new java.util.LinkedHashMap<String, String>();
             wrongs.put("the key with one more character", "Bearer " + KEY + "x");
             wrongs.put("the first half of the key", "Bearer " + KEY.substring(0, KEY.length() / 2));
+            wrongs.put("one more character in front of the key", "Bearer x" + KEY);
+            wrongs.put("the right key, but behind the word Basic", "Basic " + KEY);
             wrongs.put("the key in capital letters", "Bearer " + KEY.toUpperCase());
             wrongs.put("another kind of sign-in (Basic ...)", "Basic b3BzOm9wcw==");
             wrongs.put("a header of three letters", "abc");

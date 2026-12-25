@@ -101,8 +101,8 @@ public CallToolResult shopNotice(@McpToolParam(description = "What happened, in 
         String notice = chat.prompt()
                 .system("You write one short, calm sentence for shop owners. No technical words.") // the rules
                 .user(event)                                                                       // the facts
-                .call()                                                                            // asks the model, waits
-                .content();                                                                        // the text of its answer
+                .call()                                                                            // the whole answer at once
+                .content();                                                                        // asks the model, waits
         return Results.ok(notice);
     } catch (RuntimeException e) {
         log.warn("shop_notice model failed: {}", e.getMessage());
@@ -122,6 +122,10 @@ A model call has two messages: the **system** message holds the rules, the same 
 this call's facts. The `catch` is there because **a model call can fail** (a quota, a timeout, an outage), and a person is
 waiting for the tool. So the tool stays useful without its model: it has a second-best answer ready, and the reason goes to
 the log.
+
+The request goes out when `content()` is called, and it goes out again each time you call it. We counted: two calls of
+`content()` on the same answer were two requests, and two are paid for. So call it once, as here, and keep the text in a
+variable.
 
 How long it waits is set in `application.properties`: one second try (`max-retries=1`), and 8 seconds at most for each
 (`timeout=8s`). Without these two lines, OpenAI's Java client, which Spring AI uses here, would try four times and give each

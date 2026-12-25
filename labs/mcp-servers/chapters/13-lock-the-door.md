@@ -246,7 +246,7 @@ HTTP 200
 <!doctype html><p>No approval request APR-0.</p> HTTP 200
 ```
 
-Press **Check**. It reads your setting, sends no key, five wrong ones and the right one to `/mcp`, looks whether a refused
+Press **Check**. It reads your setting, sends no key, seven wrong ones and the right one to `/mcp`, looks whether a refused
 request could still change something, and asks for another page and an approval page without a key.
 :::
 

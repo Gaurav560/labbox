@@ -19,6 +19,19 @@ class Ch06Check {
     @LocalServerPort
     int port;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.context.ApplicationContext context;
+
+    /** The deploy log (DeployStore.log()), or null when there is no such bean. */
+    List<?> deployLog() {
+        try {
+            Object store = context.getBean("deployStore");
+            return (List<?>) store.getClass().getMethod("log").invoke(store);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     McpSyncClient client() {
         var transport = HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + port).endpoint("/mcp").build();
         McpSyncClient c = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build();
@@ -34,6 +47,13 @@ class Ch06Check {
 
     static McpSchema.Tool tool(McpSyncClient c, String name) {
         return c.listTools().tools().stream().filter(t -> t.name().equals(name)).findFirst().orElse(null);
+    }
+
+    /** The names of the tool's parameters when they are not the wanted ones, or null when they are. */
+    static String otherParameters(McpSchema.Tool t, String... wanted) {
+        Object props = t.inputSchema() == null ? null : t.inputSchema().get("properties");
+        var names = props instanceof Map<?, ?> m ? m.keySet().stream().map(String::valueOf).sorted().toList() : List.<String>of();
+        return names.equals(java.util.Arrays.stream(wanted).sorted().toList()) ? null : names.isEmpty() ? "no parameter" : String.join(", ", names);
     }
 
     static String hints(McpSchema.Tool t) {
@@ -53,16 +73,22 @@ class Ch06Check {
                 for (String name : List.of("search_incidents", "get_incident", "service_status", "incidents_between")) {
                     var t = tool(c, name);
                     if (t == null || t.annotations() == null || !Boolean.TRUE.equals(t.annotations().readOnlyHint())
-                            || !Boolean.FALSE.equals(t.annotations().openWorldHint())) {
-                        R.fail("idempotent_ack", name + " only reads Opsdesk's own data, but its annotations do not say so. Set the hints with "
-                                + "annotations = @McpTool.McpAnnotations(...) on its @McpTool.",
-                                "readOnly=true, openWorld=false", t == null ? "(no tool)" : hints(t));
+                            || !Boolean.FALSE.equals(t.annotations().openWorldHint()) || !Boolean.FALSE.equals(t.annotations().destructiveHint())) {
+                        R.fail("idempotent_ack", name + " only reads Opsdesk's own data and destroys nothing, but its annotations do not say so. Set the hints with "
+                                + "annotations = @McpTool.McpAnnotations(...) on its @McpTool. A hint that you leave out keeps its cautious default.",
+                                "readOnly=true, destructive=false, openWorld=false", t == null ? "(no tool)" : hints(t));
                         return;
                     }
                 }
                 var ack = tool(c, "acknowledge_incident");
                 if (ack == null) {
                     R.fail("idempotent_ack", "the read tools are labelled; now add the tool acknowledge_incident.");
+                    return;
+                }
+                String parameters = otherParameters(ack, "id", "engineer");
+                if (parameters != null) {
+                    R.fail("idempotent_ack", "acknowledge_incident takes an id and an engineer, under exactly these names: Spring AI shows a client the names of the Java parameters.",
+                            "engineer, id", parameters);
                     return;
                 }
                 var a = ack.annotations();
@@ -126,6 +152,12 @@ class Ch06Check {
                     R.fail("destructive_rollback", "no tool named rollback_deploy yet.");
                     return;
                 }
+                String parameters = otherParameters(rb, "service", "reason");
+                if (parameters != null) {
+                    R.fail("destructive_rollback", "rollback_deploy takes a service and a reason, under exactly these names: Spring AI shows a client the names of the Java parameters.",
+                            "reason, service", parameters);
+                    return;
+                }
                 var a = rb.annotations();
                 if (a == null || !Boolean.FALSE.equals(a.readOnlyHint()) || !Boolean.TRUE.equals(a.destructiveHint())
                         || !Boolean.FALSE.equals(a.idempotentHint()) || !Boolean.FALSE.equals(a.openWorldHint())) {
@@ -142,16 +174,23 @@ class Ch06Check {
                 for (String reason : List.of("", "   ")) {
                     var noReason = call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", reason));
                     if (!Boolean.TRUE.equals(noReason.isError())) {
-                        R.fail("destructive_rollback", "Check sent " + (reason.isEmpty() ? "an empty reason (\"\")" : "a reason of only spaces (\"   \")") + ", and the rollback went "
-                                + "through. That should be a tool error: the reason goes in the deploy log.", "an error", text(noReason));
+                        R.fail("destructive_rollback", "Check sent " + (reason.isEmpty() ? "an empty reason (\"\")" : "a reason of only spaces (\"   \")") + ", and got a normal "
+                                + "result. Without a reason nothing may be rolled back, and the answer is a tool error (Results.error): the reason goes in the deploy log.", "an error", text(noReason));
                         return;
                     }
                 }
                 String one = text(call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", "INC-2041 card timeouts")));
                 String two = text(call(c, "rollback_deploy", Map.of("service", "CHECKOUT", "reason", "still failing")));
                 if (!one.contains("v413") || !one.contains("v412") || !two.contains("v412") || !two.contains("v411")) {
-                    R.fail("destructive_rollback", "each call should roll checkout back one version and say from what to what.",
+                    R.fail("destructive_rollback", "each call should roll checkout back one version and say from what to what." + (one.contains("v413") ? "" :
+                            " The first call did not start at v413. Either the current version was read after the rollback, or the two calls without a reason, which got an error, rolled back all the same."),
                             "v413 to v412, then v412 to v411", one + " | " + two);
+                    return;
+                }
+                var log = deployLog();
+                if (log != null && (log.size() < 2 || !log.toString().contains("INC-2041 card timeouts") || !log.toString().contains("still failing"))) {
+                    R.fail("destructive_rollback", "checkout went back, but the reason is not in the deploy log. It is asked for only for that: pass it on to deploys.rollBack.",
+                            "... (INC-2041 card timeouts)", log.toString());
                     return;
                 }
                 var only = call(c, "rollback_deploy", Map.of("service", "NOTIFICATIONS", "reason", "test"));

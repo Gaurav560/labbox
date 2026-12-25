@@ -79,20 +79,20 @@ class Ch17Check {
                 R.fail("discovery_cache", "server/discover has no caching hints yet: finish modern_on first.");
                 return;
             }
-            if (d.path("ttlMs").asLong() < 3_600_000 || !"public".equals(d.path("cacheScope").asString())) {
+            if (d.path("ttlMs").asLong() != 3_600_000 || !"public".equals(d.path("cacheScope").asString())) {
                 R.fail("discovery_cache", "server/discover should be fresh for an hour and public: spring.ai.mcp.server.modern.discover-ttl=1h and "
                         + "discover-cache-scope=PUBLIC.", "ttlMs 3600000, public", "ttlMs " + d.path("ttlMs") + ", " + d.path("cacheScope"));
                 return;
             }
             var t = m.call("tools/list").result();
-            if (t.path("ttlMs").asLong() < 60_000 || t.path("ttlMs").asLong() > 3_600_000 || !"public".equals(t.path("cacheScope").asString())) {
+            if (t.path("ttlMs").asLong() != 300_000 || !"public".equals(t.path("cacheScope").asString())) {
                 R.fail("discovery_cache", "lists should be public and fresh for five minutes (list-ttl=5m, list-cache-scope=PUBLIC): long enough to "
                         + "save requests, short enough that a changed list reaches clients soon.", "ttlMs 300000, public", "ttlMs " + t.path("ttlMs") + ", " + t.path("cacheScope"));
                 return;
             }
             for (String uri : new String[]{"opsdesk://runbooks/checkout", "opsdesk://oncall-policy"}) {
                 var r = m.call("resources/read", Map.of("uri", uri), uri).result();
-                if (r.path("ttlMs").asLong() < 3_600_000 || !"public".equals(r.path("cacheScope").asString())) {
+                if (r.path("ttlMs").asLong() != 3_600_000 || !"public".equals(r.path("cacheScope").asString())) {
                     R.fail("discovery_cache", uri + " is the same for everyone and changes rarely: add ttlMs = 3600000 and cacheScope PUBLIC to its "
                             + "@McpResource.", "ttlMs 3600000, public", "ttlMs " + r.path("ttlMs") + ", " + r.path("cacheScope"));
                     return;
@@ -100,7 +100,7 @@ class Ch17Check {
             }
             String timeline = "opsdesk://incidents/INC-2041/timeline";
             var story = m.call("resources/read", Map.of("uri", timeline), timeline).result();
-            if (story.path("ttlMs").asLong() > 60_000) {
+            if (story.path("ttlMs").asLong() != 0) {
                 R.fail("discovery_cache", "an incident's timeline grows while people work on the incident, so a copy that is kept for long hides the "
                         + "newest entries. Leave the timeline's @McpResource without caching hints.", "ttlMs 0", "ttlMs " + story.path("ttlMs"));
                 return;
@@ -109,6 +109,10 @@ class Ch17Check {
             if (!"private".equals(shot.path("cacheScope").asString())) {
                 R.fail("discovery_cache", "incident screenshots can show customers' details: they must stay private, never cached for other callers.",
                         "private", shot.path("cacheScope").asString());
+                return;
+            }
+            if (shot.path("ttlMs").asLong() != 0) {
+                R.fail("discovery_cache", "the screenshots stay as they are: their @McpResource needs no ttlMs.", "ttlMs 0", "ttlMs " + shot.path("ttlMs"));
                 return;
             }
             R.pass("discovery_cache", "Discovery is public for an hour, lists for five minutes, the runbooks and the on-call policy for an hour; "
