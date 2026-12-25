@@ -114,7 +114,7 @@ EOF
 ['1 2 3 4', '3 4 5 6', '5 6 7 8', '7 8 9 10']
 ```
 
-When both lines are right, press **Check**. It tries the last two rows, too.
+When both lines are right, press **Check**. It tries the last two rows, too, and a text with a line break in it.
 :::
 
 :::step{type=concept title="Cutting along the document's own lines" file="04-chunking/fieldbook.py" line="119-125"}

@@ -1,0 +1,203 @@
+{
+ "lab": "mcp-production",
+ "tasks": [
+  {
+   "chapter": "opsdesk-today",
+   "task": "desk_overview",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: the lesson's table copied as a text, and a table built once and kept. Check now opens one more incident and reads again. A method that throws for a quiet service was told 'there is no resource yet'; now the exception and its line are named"
+  },
+  {
+   "chapter": "opsdesk-today",
+   "task": "clean_start",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "refused before: a comment of one's own that names rollback_deploy. Accepted before: another tool deleted as well (only two of the eleven names were looked at) and DeployStore or ApprovalStore deleted, which the task says stay. A forgotten askForApproval was called 'the method of rollback_deploy'"
+  },
+  {
+   "chapter": "handles",
+   "task": "draft_handle",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: hexadecimal, a UUID and 22 bytes (the table asks for 22 characters), a time with parts of a second, and drafts that the answer describes rightly but the store does not: without an end, marked as used, or not saved at all. A draft that rolled back at once was told to answer with a handle"
+  },
+  {
+   "chapter": "handles",
+   "task": "handle_checks",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: 'expired' without the time, an expired draft told as an unknown one, a question that uses the draft up, an unknown handle answered with the latest draft of somebody else, no word on how long drafts last, and a wrong end time. A crash, a refusal with isError false and one without draft_rollback were told about another case"
+  },
+  {
+   "chapter": "round-trips",
+   "task": "input_required",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: the answer of rollBack not read (another copy was faster, and the tool said 'rolled back'), a tool that any client may call although it needs a form, rollback_deploy labelled harmless or read-only, a success that does not say what runs now, and a retry without an answer that crashes. The check now brings a DeployStore that is overtaken once. Decline and a service kept as state were told about something else; so were refusals with isError false"
+  },
+  {
+   "chapter": "round-trips",
+   "task": "two_replicas",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: OPSDESK_API_KEY used as the sealing key (every client has that key). A name without ${...} and a slip in the variable's name were told that the key must have 32 bytes; the check reads the setting itself now and says what is in it"
+  },
+  {
+   "chapter": "long-jobs",
+   "task": "job_handle",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 8,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: 0 hours, 24 hours refused, failed without the reason, a thread of its own for every export (the pool has two), an answer without the time or without job_status, progress without service and hours, a job kept for ever. Failed with isError false, a status that is not the first word, a job without expiresAt and completed without the result have their own sentences now"
+  },
+  {
+   "chapter": "long-jobs",
+   "task": "job_cancel",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: an expired job with another answer than an unknown one, the whole pool shut down (no later export ever ran), cancelled without the hour, and cancel_job promising an end that had not come. A crash on expiresAt null was told that the export never asks for the wish, and a missing job_status that an unknown id gets the wrong answer"
+  },
+  {
+   "chapter": "oauth",
+   "task": "resource_metadata",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: /admin/change-stop open to strangers (only /mcp was knocked at), the old opsdesk.api-key left in the settings, and issuer-uri or jwk-set-uri missing or wrong in application.properties (the check puts its own addresses over them and never looked at the file). A rule that opens only a part of /approvals/** was told that CSRF protection is on, CSRF protection that sessions are on, and permitAll that the metadata is missing"
+  },
+  {
+   "chapter": "oauth",
+   "task": "audience_check",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing wrong was accepted. While ApiKeyFilter was still there, the sentence blamed the audiences setting; it says now that the first task comes first. The message also shows the value of the setting, or that there is none (audience without s, a comment)"
+  },
+  {
+   "chapter": "scopes-and-tenants",
+   "task": "tool_scopes",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: start_log_export asking for incidents:write as well, and all scopes in the metadata, which the task says stays as it is. A 401 in place of the 403 was told that the read token got through. New: a caller without a token at each write tool, the link and a JSON body in the 403"
+  },
+  {
+   "chapter": "scopes-and-tenants",
+   "task": "team_isolation",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: the owner of the service in place of the incident's team (INC-2043 is on checkout and belongs to growth, as the lesson says), a caller without a team let through, or crashing the tool on an empty Optional, refusals that do not name the team (two), an incident acknowledged first and refused afterwards, and rollback_deploy looking at the owner on its first call only, so that a stranger could send the confirmation. A refusal with isError false was told that the incident was acknowledged; the person's name compared with the team was told about the Optional"
+  },
+  {
+   "chapter": "tool-evals",
+   "task": "golden_set",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: the November question that also accepts incidents_between, the very tool that has nothing before December: such a case passes with the bad description too. A coupon or gateway question that was there with another expectation was told to be missing, and missing minus signs that a colon needs quotes. Vouchers, promo codes and discounts now count as the coupon question"
+  },
+  {
+   "chapter": "tool-evals",
+   "task": "better_tools",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: coupons given to storefront, settlements given to checkout, and both runbook files named without a word on what they are about. A tool renamed on the way ended as NullPointerException. The day and the tool for older incidents are asked for one by one now"
+  },
+  {
+   "chapter": "observability",
+   "task": "otel_spans",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "nothing wrong was accepted, but a sampling of one half could pass by luck; the check reads the setting now. Only two tools wrapped was told that error.type is missing, @PostConstruct in place of ApplicationReadyEvent that the tool did no work, and tools taken out and not put back that the wrapper never ran: each has its own sentence"
+  },
+  {
+   "chapter": "observability",
+   "task": "trace_context",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "nothing to repair: seven wrong ways (as it was, extracted and thrown away, no parent, a new trace without a traceparent, another key, the current span always, a tag in place of a parent) were refused with trace and parent shown"
+  },
+  {
+   "chapter": "ship-it",
+   "task": "server_json",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 42,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the lab's own secret written into the description of the variable. An entry is public, so the key's text is refused anywhere in the file. The other 41 wrong entries, labels and versions were refused with the real cause"
+  },
+  {
+   "chapter": "ship-it",
+   "task": "deprecated_alias",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: another description on incident_details (the task: it has the description that get_incident had) and 1.1.0 only in application.properties (the task: in all four places). An argument renamed along with the tool was told that the old name gives another answer"
+  }
+ ]
+}

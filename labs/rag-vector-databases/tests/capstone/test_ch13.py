@@ -68,7 +68,8 @@ def test_ask_endpoint(fake):
         import fieldbook as fb
         getattr(app.client, "cache_clear", lambda: None)()
         calls, found = [], [HITS]
-        app.find = lambda q, kind=None, zone=None, k=5: calls.append((q, kind, zone)) or [dict(h) for h in found[0]]
+        asked = []
+        app.find = lambda q, kind=None, zone=None, k=5: asked.append(k) or calls.append((q, kind, zone)) or [dict(h) for h in found[0]]
         fake.script = lambda body: "Keep people back and call Vanrai Base [1]."
         q = "A leopard is in the village. What do we do?"
         web = TestClient(app.app)
@@ -76,6 +77,9 @@ def test_ask_endpoint(fake):
             res = web.post("/ask", json={"question": q})
         except (AttributeError, KeyError, TypeError) as e:
             last = traceback.extract_tb(e.__traceback__)[-1]
+            if last.filename.endswith("/fieldbook.py") and str(e) == "'rerank'":
+                return r.failed("ask_endpoint", "answer() looks at the score of the best source, and yours have no \"rerank\" score. Give it the chunks just as find() returned them, not the short results of /search and not all the chunks of the index.",
+                                "the chunks that find() returned", "chunks without \"rerank\"")
             if last.filename.endswith("/fieldbook.py"):
                 return r.failed("ask_endpoint", f"answer() stopped with {type(e).__name__}: {e}. It wants three things, in this order: the text of the question, the chunks that find() returned, "
                                 "and a model client. client is a function here, so it needs its brackets: client().")
@@ -91,6 +95,9 @@ def test_ask_endpoint(fake):
             return r.failed("ask_endpoint", "find() got the whole request (body) and not the text of the question. With the real search, every question would end in a 500. The text is body.question.", repr(q), repr(calls[0][0]))
         if calls[0] != (q, None, None):
             return r.failed("ask_endpoint", "find() should get the question exactly as the phone sent it, and no filters.", (q, None, None), calls[0])
+        if isinstance(asked[0], int) and asked[0] < 5:
+            return r.failed("ask_endpoint", f"find() was asked for {asked[0]} chunk{'' if asked[0] == 1 else 's'} only. Leave k as it is. Chapter 12 measured it: the first chunk is a right one for 88% of the questions, and among the first five "
+                            "there is one for all of them.", "k=5", f"k={asked[0]}")
         got = res.json()
         if len(fake.chat_requests) != 1:
             return r.failed("ask_endpoint", "For a question with good chunks, answer() calls the model once. Call answer() once and return what it gives you.", "1 call to the model", f"{len(fake.chat_requests)} calls; the endpoint returned {str(got)[:120]}")

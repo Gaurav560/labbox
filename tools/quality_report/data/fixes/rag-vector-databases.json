@@ -677,6 +677,160 @@
    "was": "The full question: hit@1 73 to 77%, MRR 0.83 to 0.88. expand: MRR 0.78 to 0.83. answer: MRR 0.83 to 0.85.",
    "now": "73 to 81% and 0.83 to 0.89; 0.78 to 0.84; 0.82 to 0.85, after one or two more runs of each.",
    "kind": "model"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-rag/test_ch01.py, keyword_search",
+   "was": "passed: title + text without a space between (the last word of the title was lost), the better of title and text, a sort of the caller's own list",
+   "now": "two new questions and a watched list; the message names the slip that explains every result",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-rag/test_ch01.py, keyword_search",
+   "was": "11 slips got a sentence about ties or about scoring each section, and None was shown as Expected [] Got []",
+   "now": "each slip has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/why-rag/test_ch01.py, context_prompt",
+   "was": "passed: two empty lines between the pieces; with no sections only the question, or a sentence of one's own",
+   "now": "refused; missing section, changed order and a wrong header are told apart",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/01-why-rag.md, task context_prompt",
+   "was": "with an empty list the text left open how the prompt looks, and the course's own build_prompt leaves a wider gap there",
+   "now": "one sentence: the number of empty lines does not matter then",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/embeddings/test_ch02.py, embed_texts",
+   "was": "passed: the model loaded again at every call, a set or dictionary of the texts (rows of repeated texts lost), the longest text first",
+   "now": "the check counts how often the model is loaded and embeds one text twice, in another order",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/embeddings/test_ch02.py, cosine",
+   "was": "passed: NumPy's number for two rows of embed. The distance, the angle, b with itself and a whole-number division were all called '1 minus the cosine'",
+   "now": "rows of float32 tried; the sentence is the one that explains all six results",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chunking/test_ch04.py, word_chunks",
+   "was": "passed: split(' '), and a window range that loses a text of 20 words or fewer",
+   "now": "a text with a line break and double spaces, and one shorter than the overlap",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chunking/test_ch04.py, section_chunks",
+   "was": "passed: a cut at '## ' in the middle of a line. A dictionary ended as KeyError: 0, a sorted list as 'Expected 31, got 31'",
+   "now": "the small text has such a line; lost first or last section, sorted list and other shapes have their own sentences",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/04-chunking.md, task word_chunks",
+   "was": "the text did not say what else the check tries",
+   "now": "it also names a text with a line break in it",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/ivf/test_ch05.py, build_lists",
+   "was": "refused: the right rows in another order inside a list",
+   "now": "any order is right, and the lesson says so",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/ivf/test_ch05.py, ivf_search; tests/common/pairs.py (new)",
+   "was": "passed: six ways to score all 5,000 vectors (.dot, np.dot, einsum, one by one, ...) and one that opens more lists until it has k rows; only @ was watched",
+   "now": "every multiplication with the vectors is counted; rows with equal scores may change places",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/05-ivf.md, task build_lists",
+   "was": "'the row numbers of that centroid's vectors'",
+   "now": "'..., in any order'",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/quantization/test_ch07.py, quantize_int8",
+   "was": "passed: a tiny number in place of the scale 1 for a column of zeros",
+   "now": "refused, with the row of the table that says 1; the usual slips have their own sentences",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/quantization/test_ch07.py, binary_rescore",
+   "was": "passed: every full vector scored with np.dot, a shortlist one row too short or too long, NumPy's numbers in the pairs",
+   "now": "every multiplication is counted, and a call in which the whole shortlist comes back",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/07-quantization.md, task binary_rescore",
+   "was": "it did not say which kind of number the pairs hold",
+   "now": "ordinary int and float, as in top_k",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/hybrid/test_ch09.py, bm25_scores",
+   "was": "passed: parts of words, k1 and b fixed in the code, a word that no chunk has ending the whole loop",
+   "now": "a new document, a question with unknown words and a call with other k1 and b; 12 slips with their own sentence",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/hybrid/test_ch09.py, rrf_fuse",
+   "was": "11 different slips got one general sentence",
+   "now": "each has its own; a ranking may be empty",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/rerank/test_ch10.py, rerank",
+   "was": "passed: a chunk that comes back without its other keys, NumPy's number as score",
+   "now": "refused: every key of the chunk must still be there, chapter 11 needs them",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/rerank/test_ch10.py, two_stage",
+   "was": "candidates cut before the reading were told about the order of hybrid; ids alone ended as TypeError",
+   "now": "own sentences",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/grounded-answers/test_ch11.py, refuse_unsure",
+   "was": "passed: <= at the limit, weak sources left out, a client of one's own, sources hidden when the model finds nothing, only the ids of good sources",
+   "now": "a score exactly at the limit, a mixed list and a model that finds nothing are tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/grounded-answers/test_ch11.py, grounded_prompt",
+   "was": "always [1], a lost source and a changed order were told about the layout",
+   "now": "own sentences",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/test_ch13.py, ask_endpoint",
+   "was": "passed: one or three chunks asked from find(). A chunk without its rerank score ended as KeyError: 'rerank'",
+   "now": "five chunks, as in the lesson; the message names the missing key",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -792,5 +946,11 @@
    "cmds": "22 commands, 0 to look at, shown output lines matched 87/97 = 90%; the rest are times and the model's wording.",
    "answers_tried_by_hand": "For every task: the starter fails, the given solution passes, my own answer from part 1 passes, two or three more right answers pass, and 64 wrong ones are refused (34 of them tried again on the repaired checks, among them every one that had passed before)."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ rag-vector-databases / 1 of 1 labs valid",
+  "test_lab": "9 chapters: starter 0/2 passed, solution 2/2 passed; ✓ rag-vector-databases: starter fails every task, solution passes every task",
+  "cmds": "chunking, ivf, quantization, why-rag: nothing failed; 2 of 72 commands of why-rag show other words of the model",
+  "answers_tried_by_hand": "147 right and 483 wrong; after the repair every right one passes, every wrong one is refused; my own answers for all 18 tasks also went through learner check (starter refused, answer accepted)"
  }
 }

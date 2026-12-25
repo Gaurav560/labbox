@@ -227,7 +227,8 @@ What must hold:
 
 - `score` is the exact score, the dot product of the question with the **full** vector. The number of differing bits only
   chooses the shortlist; it is never returned.
-- `row` is a row of the whole collection, not a place inside the shortlist.
+- `row` is a row of the whole collection, not a place inside the shortlist. As in `top_k`, it is an ordinary `int`, and
+  the score an ordinary `float`.
 - For distances, small is good. For scores, large is good.
 
 `binary_codes` and `hamming`, right above your function, do the work with the bits.

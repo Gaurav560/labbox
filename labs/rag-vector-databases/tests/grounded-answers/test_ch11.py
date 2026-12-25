@@ -6,6 +6,10 @@ SOURCES = [
 ]
 
 
+def head(n, s):
+    return f"[{n}] {s['id']}: {s['title']}"
+
+
 def test_grounded_prompt():
     def check():
         import fieldbook as fb
@@ -21,16 +25,25 @@ def test_grounded_prompt():
             return r.failed("grounded_prompt", "The second message has the role \"user\".", "user", got[1].get("role"))
         if not isinstance(text, str) or not text.startswith("Sources:"):
             return r.failed("grounded_prompt", "The user message is one text that starts with \"Sources:\".", "Sources:", str(text)[:40])
+        if "{" in text:
+            return r.failed("grounded_prompt", "The curly braces came through as they are, so Python put no value in. The text needs an f before its opening quote.", head(1, SOURCES[0]), text[text.index("{") - 1:][:60])
+        places = [text.find(f"{s['id']}: {s['title']}\n{s['text']}") for s in SOURCES]
+        if places[0] > places[1] >= 0:
+            return r.failed("grounded_prompt", "The sources stand in another order than they were given. The best one comes first and gets the number 1, so keep their order.", head(1, SOURCES[0]), text.split("\n")[2] if text.count("\n") > 1 else text[:80])
+        if places[0] >= 0 and places[1] < 0 and SOURCES[1]["id"] not in text:
+            return r.failed("grounded_prompt", "Only the first source is in the text, and it was given two. Is the return inside the loop?", head(2, SOURCES[1]), text[:120])
         for n, s in enumerate(SOURCES, start=1):
-            want = f"[{n}] {s['id']}: {s['title']}\n{s['text']}"
+            want = f"{head(n, s)}\n{s['text']}"
             if want not in text:
-                if f"[{n - 1}] {s['id']}" in text:
+                if n == 1 and f"[0] {s['id']}" in text:
                     return r.failed("grounded_prompt", "Number the sources from 1 (enumerate(sources, start=1)): people and models count from 1.", want, text[:80])
+                if n == 2 and f"[1] {s['id']}" in text:
+                    return r.failed("grounded_prompt", "Two sources have the number 1. The number has to grow from source to source, or nobody can tell which one a [1] in the answer means.", want, text[:120])
                 return r.failed("grounded_prompt", "Each source as \"[1] FM-5.3: Fighting a ground fire\" on one line, its text on the next.", want, text[:120])
         if not text.rstrip().endswith(f"Question: {q}"):
             return r.failed("grounded_prompt", "End with \"Question: \" and the question.", f"Question: {q}", text.rstrip()[-60:])
         lines = [line.rstrip() for line in text.rstrip().split("\n")]
-        want = ["Sources:", ""] + [line for n, s in enumerate(SOURCES, start=1) for line in (f"[{n}] {s['id']}: {s['title']}", s["text"], "")] + [f"Question: {q}"]
+        want = ["Sources:", ""] + [line for n, s in enumerate(SOURCES, start=1) for line in (head(n, s), s["text"], "")] + [f"Question: {q}"]
         if lines != want:
             first = next((i for i, (a, b) in enumerate(zip(lines, want)) if a != b), min(len(lines), len(want)))
             if [x for x in lines if x] == [x for x in want if x]:
@@ -42,13 +55,31 @@ def test_grounded_prompt():
     r.task("grounded_prompt", check)
 
 
+def wrong_result(got, text, sources):
+    """(message, expected, actual) when the result is not the model's text with the ids of all the sources, or None."""
+    want = {"answer": text, "sources": [s["id"] for s in sources]}
+    if got == want:
+        return None
+    if not isinstance(got, dict) or set(got) != {"answer", "sources"}:
+        return "Return a dict with two keys, \"answer\" and \"sources\": the model's text, and the ids of all the sources.", want, got
+    if type(got["answer"]).__name__.startswith("ChatCompletion"):
+        return ("\"answer\" holds the model's whole reply. The text is deeper inside: the first of its choices has a message, and the text is the content of this message.",
+                text, type(got["answer"]).__name__)
+    if isinstance(got["sources"], list) and any(isinstance(s, dict) for s in got["sources"]):
+        return "\"sources\" holds the chunks. Return their ids alone, in the same order.", want["sources"], [s.get("id") if isinstance(s, dict) else s for s in got["sources"]][:3] + ["..."]
+    if got["sources"] != want["sources"]:
+        return "\"sources\" has the ids of all the sources that the function was given, in the order in which they came: the app needs them to know what [1] and [2] mean.", want["sources"], got["sources"]
+    return "\"answer\" is the model's text, just as it came.", text, got["answer"]
+
+
 def test_refuse_unsure(fake):
     def check():
         from openai import OpenAI
         import fieldbook as fb
-        client = OpenAI()
+        client = OpenAI(default_headers={"X-Client": "given"})
         weak = [dict(SOURCES[0], rerank=fb.MIN_RERANK - 1)]
         for sources, what in (([], "With an empty list of sources"), (weak, "With a best source that scores " + str(fb.MIN_RERANK - 1))):
+            r.trying(what[0].lower() + what[1:])
             try:
                 got = fb.answer("What is the entry fee for a foreign tourist?", sources, client)
             except IndexError as e:
@@ -57,25 +88,35 @@ def test_refuse_unsure(fake):
                 return r.failed("refuse_unsure", f"{what}, the model was called. Return NOT_FOUND before that: no cost, and no invented answer.", "0 calls", f"{len(fake.chat_requests)} call")
             if got != {"answer": fb.NOT_FOUND, "sources": []}:
                 return r.failed("refuse_unsure", f"{what}, return {{\"answer\": NOT_FOUND, \"sources\": []}}.", {"answer": fb.NOT_FOUND, "sources": []}, got)
-        fake.script = lambda body: "Open the tailgate first [1]."
-        low = [dict(SOURCES[0], rerank=-7.6), dict(SOURCES[1], rerank=-10.2)]          # a real question in everyday words
-        got = fb.answer("What do I do with the jeep?", low, client)
-        if len(fake.chat_requests) != 1:
-            return r.failed("refuse_unsure", f"A best source of -7.6 is above MIN_RERANK ({fb.MIN_RERANK}), so the model must be asked, even if another source scores -10.2. "
-                            "Compare the first source's score with MIN_RERANK, not with 0.", "1 call", f"{len(fake.chat_requests)} calls")
-        fake.reset()
-        fake.script = lambda body: "Move the crew to a fire line and wait [1]."
         q = "What should the crew do when the treetops are burning?"
-        got = fb.answer(q, SOURCES, client)
-        if len(fake.chat_requests) != 1:
-            return r.failed("refuse_unsure", "With a good best source, call the model once.", 1, len(fake.chat_requests))
-        req = fake.chat_requests[0]
-        if req.get("model") != "lab-chat" or req.get("temperature") != 0:
-            return r.failed("refuse_unsure", "Use model \"lab-chat\" with temperature 0.", "lab-chat, 0", f"{req.get('model')}, {req.get('temperature')}")
-        if req.get("messages") != fb.grounded_messages(q, SOURCES):
-            return r.failed("refuse_unsure", "Send the messages that your grounded_messages builds from this question and all of these sources.")
-        if got != {"answer": "Move the crew to a fire line and wait [1].", "sources": ["FM-5.3", "FM-5.1"]}:
-            return r.failed("refuse_unsure", "Return the model's text and the ids of the sources, in order.",
-                            {"answer": "Move the crew ...", "sources": ["FM-5.3", "FM-5.1"]}, got)
+        everyday = [dict(SOURCES[0], rerank=-7.6), dict(SOURCES[1], rerank=-10.2)]          # a real question in everyday words
+        exact = [dict(SOURCES[0], rerank=fb.MIN_RERANK), dict(SOURCES[1], rerank=-10.2)]
+        for question, sources, text in (("What do I do with the jeep?", everyday, "Open the tailgate first [1]."), (q, SOURCES, "Move the crew to a fire line and wait [1]."),
+                                        ("Where may I cook?", exact, "Only at the camp [1]."), (q, SOURCES, fb.NOT_FOUND)):
+            fake.reset()
+            fake.script = lambda body, text=text: text
+            best = sources[0]["rerank"]
+            r.trying(f"with a best source that scores {best}")
+            got = fb.answer(question, sources, client)
+            if len(fake.chat_requests) > 1:
+                return r.failed("refuse_unsure", f"The model was called {len(fake.chat_requests)} times for one question. Every call costs: keep the reply of the first one, and take from it what you need.", "1 call",
+                                f"{len(fake.chat_requests)} calls")
+            if not fake.chat_requests:
+                why = (f"A best source that scores exactly {best} is not below MIN_RERANK ({fb.MIN_RERANK}), so the model must be asked." if best == fb.MIN_RERANK else
+                       f"A best source of {best} is above MIN_RERANK ({fb.MIN_RERANK}), so the model must be asked, even if another source scores -10.2. Compare the first source's score with MIN_RERANK, not with 0.")
+                return r.failed("refuse_unsure", why, "1 call", "0 calls")
+            if "x-client" not in fake.headers[-1]:
+                return r.failed("refuse_unsure", "The call did not go through the client that your function was given. Use client, as it is, and do not make another one: the caller decides about its settings.")
+            req = fake.chat_requests[0]
+            if req.get("model") != "lab-chat" or req.get("temperature") != 0:
+                return r.failed("refuse_unsure", "Use model \"lab-chat\" with temperature 0.", "lab-chat, 0", f"{req.get('model')}, {req.get('temperature')}")
+            if req.get("messages") != fb.grounded_messages(question, sources):
+                if req.get("messages") == fb.grounded_messages(question, [s for s in sources if s["rerank"] >= fb.MIN_RERANK]):
+                    return r.failed("refuse_unsure", "The model did not get all the sources: the ones that score below MIN_RERANK were left out. Only the best source decides, and then all of them go to the model.")
+                return r.failed("refuse_unsure", "Send the messages that your grounded_messages builds from this question and all of these sources.")
+            wrong = wrong_result(got, text, sources)
+            if wrong:
+                also = " The model itself found nothing this time, and that changes nothing here: the app decides what it shows." if text == fb.NOT_FOUND else ""
+                return r.failed("refuse_unsure", wrong[0] + also, *wrong[1:])
         r.passed("refuse_unsure", "An assistant that knows when it does not know: no source, no answer, and no model call to pay for.")
     r.task("refuse_unsure", check)

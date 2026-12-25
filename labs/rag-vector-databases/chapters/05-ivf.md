@@ -110,7 +110,7 @@ A card catalogue at a public library in Nashua, New Hampshire.
 :::step{type=task task=build_lists title="Your turn: the inverted lists" file="05-ivf/fieldbook.py" line="171-176"}
 **The goal:** `build_lists(vectors, centroids)` files every vector under its nearest centroid, the one it has the highest
 dot product with. It returns a list with one NumPy array per centroid, in the order of the centroids. Each array holds the
-row numbers of that centroid's vectors.
+row numbers of that centroid's vectors, in any order.
 
 Here is a case small enough to check in your head, with four vectors and three centroids:
 

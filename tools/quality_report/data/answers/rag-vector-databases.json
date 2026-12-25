@@ -1,0 +1,203 @@
+{
+ "lab": "rag-vector-databases",
+ "tasks": [
+  {
+   "chapter": "why-rag",
+   "task": "keyword_search",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 35,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 11,
+   "repaired": true,
+   "note": "accepted before: title and text put together without a space (the last word of a title was lost), the better of title and text in place of both together, and a sort of the very list it was given (the check compared with the changed list). New calls: 'snakebite' and 'safari guide'. The sentence about ties was told to people whose ties were right (parts of words, split(), a score divided by the length); 'score each section' to those who only had not sorted; None for no match was shown as Expected [] Got []. The check now works out what the usual slips give and names the one that explains every result"
+  },
+  {
+   "chapter": "why-rag",
+   "task": "context_prompt",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 34,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: two empty lines between the pieces, and with no sections only the question, or a sentence of its own. A missing section and a changed order were told as a layout or as missing empty lines. The course's own version leaves a wider gap when nothing was found: the text now says that this does not matter"
+  },
+  {
+   "chapter": "embeddings",
+   "task": "embed_texts",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: the model loaded again at every call (half a second each time, the lesson warns of it), a set or a dictionary of the texts (repeated texts lose their row), the longest text first. New call with one text twice, in another order. The sentence now says what the wrong shape means"
+  },
+  {
+   "chapter": "embeddings",
+   "task": "cosine",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "accepted before: a plain Python sum without float(): an ordinary float for lists, NumPy's number for two rows of embed (new call with float32 rows). The distance, the angle, a whole-number division and b with itself were all told 'that is 1 minus the cosine', because only the first wrong value was looked at; a text and a whole array were told about NumPy's kind of number. The sentence is now the one that explains all six results"
+  },
+  {
+   "chapter": "chunking",
+   "task": "word_chunks",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: split(' '), which breaks on line breaks and double spaces, and a range that ends before the overlap: a text of 20 words or fewer got no window with the default values (compare_chunks.py has this form for the long manual). New calls for both. return in the loop was told that the last window may be shorter"
+  },
+  {
+   "chapter": "chunking",
+   "task": "section_chunks",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "accepted before: a cut at '## ' anywhere in a line, not only at its start (the small text has such a line now). A sorted list was told 'Expected 31, got 31', a dictionary 'KeyError: 0', and a lost first or last section, one dict filled again and again, and the manual read in place of the given text all got a sentence about something else"
+  },
+  {
+   "chapter": "ivf",
+   "task": "build_lists",
+   "right_tried": 10,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "refused before: the right rows in another order inside a list (the small example compared the order, the text never asked for one; the lesson now says 'in any order'). np.where without [0] was told that the lists hold the vectors. Plain Python lists were told about decimal numbers; now the message asks for NumPy arrays"
+  },
+  {
+   "chapter": "ivf",
+   "task": "ivf_search",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: more lists opened until there are k rows, and six ways to score all 5,000 vectors (.dot, np.dot, einsum, a product and a sum, one by one, query first): only @ was watched, and the task calls such an index useless. Every multiplication is counted now. Filing all the vectors again was told about lists with too few rows; one fixed list, k ignored, pairs turned round and a missing score each have their own sentence now. Rows with equal scores may change places"
+  },
+  {
+   "chapter": "quantization",
+   "task": "quantize_int8",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a tiny number in place of the scale 1 for a column of zeros (the table says 1), written in two ways. New sentences: one scale for both columns, the largest value itself, the scale turned round, the type changed before the division"
+  },
+  {
+   "chapter": "quantization",
+   "task": "binary_rescore",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: every full vector scored with np.dot or with a product and a sum (only @ was watched), a shortlist one row too short or too long (new call in which the whole shortlist comes back), NumPy's numbers in the pairs (the lesson now says ordinary int and float, as in top_k and in chapter 5). Pairs turned round were called places in the shortlist; differing bytes in place of bits were told 'a better row was left out'"
+  },
+  {
+   "chapter": "hybrid",
+   "task": "bm25_scores",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: parts of words ('camera' found in 'cameras'), fixed k1 and b, and a word that no chunk has ending everything (return or break). New document, a question with unknown words, a call with other k1 and b. TF-IDF was told that the length is missing; 12 more slips have their own sentence, chosen by all seven results"
+  },
+  {
+   "chapter": "hybrid",
+   "task": "rrf_fuse",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "every wrong answer was refused before, 11 of them with one general sentence. Now each slip has its own, and a ranking can be empty (BM25 finds nothing for some questions)"
+  },
+  {
+   "chapter": "rerank",
+   "task": "rerank",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: a chunk that comes back without its other keys (two forms), which chapter 11 needs for its sources, and NumPy's number as the score. A list cut before it was turned round, only the first chunks read, the title alone as text and a number of one's own were told about another mistake; each has its own sentence now"
+  },
+  {
+   "chapter": "rerank",
+   "task": "two_stage",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "candidates cut to `final` before the reading were told about the order of the hybrid search; ids alone gave a TypeError; an index of one's own now has its own sentence"
+  },
+  {
+   "chapter": "grounded-answers",
+   "task": "grounded_prompt",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "every wrong answer was refused before. Always [1], a lost source and a changed order were told about the layout of the text; each has its own sentence now"
+  },
+  {
+   "chapter": "grounded-answers",
+   "task": "refuse_unsure",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 34,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: refusing at the limit itself (<=), weak sources left out of the prompt, a client of one's own in place of the given one, the sources hidden when the model finds nothing, and only the ids of the good sources. An answer that calls the model twice for one question was told to compare the score with MIN_RERANK"
+  },
+  {
+   "chapter": "capstone",
+   "task": "search_endpoint",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "nothing to repair: all 29 wrong answers (status, limits, filters, shape of the answer) were refused with the real cause"
+  },
+  {
+   "chapter": "capstone",
+   "task": "ask_endpoint",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: only the best chunk, or three, asked from find(), although the lesson works with five. A chunk without its rerank score ended as KeyError: 'rerank'; the message now says which key is missing and who adds it"
+  }
+ ]
+}

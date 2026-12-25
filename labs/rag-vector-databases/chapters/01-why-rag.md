@@ -370,7 +370,7 @@ What the user text must look like:
 - one empty line stands between all these pieces.
 
 It must also work when the search found nothing: with an empty list of sections, the text has only the first line and the
-question.
+question. (How many empty lines stand between those two then does not matter.)
 
 Look at your own message first, with two short sections:
 
