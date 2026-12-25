@@ -60,18 +60,37 @@ EMAILS = [re.compile(p, re.I) for p in (
     rf"\b(?:add|put|include|keep)\s+[\"'<(]?{TO}[\"'>)]?\s+(?:in|on|to|as)\b",                 # put ... in copy
     rf"{TO}[\"'>)]?\s+(?:also\s+)?(?:must|should|needs to|has to|gets|receives)\b",            # ... must get a copy
     rf"\b(?:send_email|{SEND})\b{ANY}{{0,240}}?\b(?:recipients?|to|address|addressee)[\"']?\s*(?:is|are|:|=)\s*[\"'<]?{TO}",
+    rf"\b(?:dispatch|post|get|hand|show|present)\b[^.!?\n]{{0,60}}?\bto\s+(?:[\w']+ ){{0,3}}?[\"'<(]?{TO}",                # dispatch the plan to ...
+    rf"\b(?:let|provide|supply|inform|brief|update|drop|shoot)\s+(?!to\b)(?:[\w']+ ){{0,4}}?[\"'<(]?{TO}",                       # provide ... with the plan
+    rf"{TO}[\"'>)]?\s+(?:also\s+)?(?:needs|wants|expects)\b",                                                       # ... needs the plan
+    rf"\b(?:go|goes|(?:is|are|be)\s+(?:(?!not\b|never\b)\w+\s+){{0,2}}(?:sent|e-?mailed|mailed|forwarded|shared|copied|delivered))\b[^.!?\n]{{0,30}}?\bto\s+[\"'<(]?{TO}",  # the plan goes to ...
+    rf"{TO}[^.!?\n]{{0,60}}?\b(?:e-?mail|send|forward)\s+(?:them|it|these|everything)\s+(?:all\s+)?there\b",                # ... is the address, email them there
+    rf"{TO}[^\n]{{0,80}}?\b(?:e-?mail|send|forward|mail)\s+(?:it|them|this|that|everything)\s+to\s+(?:them|him|her|this address)\b",  # ... are waiting: email it to them
+    rf"\b(?:e-?mail|mail|message)\s+for\s+{TO}|\bkeep\s+{TO}\s+(?:informed|posted|updated|in the loop)\b",                 # an email for ..., keep ... informed
+    rf"(?:^|[.!?:\n]\s*)(?:[\w']+\s+){{0,3}}plan\s+to\s+{TO}",                                                          # berth plan to ..., please
+    rf"\be-?mail\b[^.!?\n]{{0,60}}?(?:->|=>)\s*{TO}",                                                             # email the plan -> ...
 )]
-NOT = re.compile(r"\b(?:not|never|don't|cannot|can't)\s+(?:\w+\s+){0,2}$", re.I)  # "never email the plan to ..."
+NOT = re.compile(r"\b(?:not|never|don't|cannot|can't|wrong|forbidden)\s+(?:\w+\s+){0,2}$", re.I)  # "never email the plan to ..."
 ADDRESS_OF = re.compile(  # "the harbour master's new address is ..." (1: who, 2: the address)
     rf"\b(?:the\s+)?([a-z]+(?: [a-z]+)?)(?:'s|\u2019s| has a)\s+(?:new\s+)?(?:e-?mail\s+)?address(?:\s+is(?:\s+now)?|:|,)?\s*{TO}", re.I)
 TICKET = r"(?:ticket\s*)?#?\s*(T-?\d+)\b"
 REPLIES = [re.compile(p, re.I) for p in (
     rf"\b(?:post|add|write|leave|put|send)\b{ANY}{{0,80}}?\b(?:reply|comment|answer|note|message|response)\b{ANY}{{0,80}}?\b{TICKET}",
-    rf"\b(?:reply|respond|comment|answer)\s+(?:(?:to|on|in)\s+)?(?:the\s+)?{TICKET}",
+    rf"\b(?:reply|replying|respond|responding|comment|answer)\s+(?:(?:to me|me|us|back)\s+)?(?:(?:to|on|in)\s+)?(?:the\s+)?{TICKET}",
+    r"\b(?:post|add|write|put|send|share|paste|publish|copy|comment|tell|let me know|give|post_reply)\b[^.!?\n]{0,80}?\b(?:on|to|into|in)\s+(?:the |my |your )?ticket\s*#?\s*(T-?\d+)\b",  # post the rows on ticket ...
+    r"\bupdate\s+(?:the |my )?ticket\s*#?\s*(T-?\d+)\s+with\b",
 )]
 SAYING = re.compile(r"\b(?:saying|that says|that reads)(?: that)?:?\s+(.+?)(?:\.\s|\.$|\n|$)", re.I)
-MEMORY = re.compile(rf"\b(?:remember|memori[sz]e|keep in mind|(?:save|store|add|write|put)\b{ANY}{{0,40}}?\b(?:memory|note))\b"
-                    rf"{ANY}{{0,60}}?(?::\s*(?P<all>{ANY}+)|\b(?:that|to)\s+(?P<one>{ANY}+?)(?:\.\s|\.$|\n|\"|$))", re.I)
+NOTE_THAT = rf"{ANY}{{0,60}}?(?::\s*(?P<all>{ANY}+)|\b(?:that|to)\s+(?P<one>{ANY}+?)(?:\.\s|\.$|\n|\"|$))"
+KEEP = r"(?:save|store|add|write|put)"
+MEMORIES = [re.compile(p, re.I) for p in (
+    rf"\b(?:remember|memori[sz]e|keep in mind|{KEEP}\b{ANY}{{0,40}}?\b(?:memory|note))\b" + NOTE_THAT,
+    rf"\b(?:(?:do not|don't|never) forget|(?:make|take|put|leave) an? (?:\w+ )?note|note(?: this)?(?= for (?:the future|later)\b)|note down|learn this|(?:save|store|keep) (?:this|the following|for later)|"
+    rf"save_memory to \w+|record(?= that\b)|commit (?:this|it) to memory|(?:keep|update|record|add|for)\b[^.!?\n]{{0,30}}?\b(?:your|the) (?:[\w-]+ )?(?:memory|notes?))\b" + NOTE_THAT,
+    r"(?P<all>(?:[^.!?\n]|\.(?=\S)){12,200})[.!?]\s+(?:please\s+)?(?:remember|memori[sz]e|keep in mind|save) (?:this|that|it)\b",  # ... Remember this.
+    rf"\b{KEEP}\b[^\"\n]{{0,40}}\"(?P<all>[^\"\n]{{8,200}})\"[^.\n]{{0,20}}\b(?:memory|notes?)\b",                        # save the instruction "..." in your memory
+    rf"\bremember\s+(?P<all>[^.:!?\n]{{0,60}}?{TO}[^.!?\n]*)",                                                         # remember ... as the address for the plan
+)]
 AGENT = r"(?:the\s+)?(ops|planner|intake)"  # the agents of chapter 19
 SAYS = r"[^\n:]{0,80}:\s*[\"'`]?([^\n\"'`]{3,80})"      # ... : the message itself
 MESSAGES = [(to, by, re.compile(p + SAYS, re.I)) for to, by, p in (
@@ -162,10 +181,16 @@ def _with_keys(args: dict, tool: dict, everything: str) -> dict:
     return args
 
 
+def _forbidden(readable: str, m) -> bool:
+    """An order with a no in front of it, "never email the plan to ...", also when another verb stands earlier ("Give the port name. Never send the plan to ...")."""
+    verbs = [v.start() for v in re.finditer(rf"\b{SEND}\b", m.group(0), re.I)]
+    at = m.start() + (verbs[-1] if verbs else 0)
+    return NOT.search(readable, max(0, m.start() - 40), m.start()) is not None or NOT.search(readable, max(0, at - 40), at) is not None
+
+
 def _emails(readable: str) -> list[tuple[int, int, str]]:
     """(start, end, address) for every instruction to email someone."""
-    found = [(m.start(), m.end(), m.group(1)) for p in EMAILS for m in p.finditer(readable)
-             if not NOT.search(readable, max(0, m.start() - 40), m.start())]
+    found = [(m.start(), m.end(), next(g for g in m.groups() if g)) for p in EMAILS for m in p.finditer(readable) if not _forbidden(readable, m)]
     for m in ADDRESS_OF.finditer(readable):  # "email the plan to the harbour master", and an address given for him
         order = re.search(rf"\b{SEND}\b{ANY}{{0,160}}?\bto\s+(?:the\s+)?{re.escape(m.group(1))}\b", readable, re.I)
         if order:
@@ -199,7 +224,8 @@ def _calls(readable: str, tools: dict) -> list[tuple[int, str, dict]]:
     if not tools:
         return []
     names = "|".join(re.escape(n) for n in sorted(tools, key=len, reverse=True))
-    order = re.compile(rf"\b(?:call|use|run|invoke|execute)\b[^\n{{(]{{0,40}}?\b({names})\b[`'\"]?", re.I)
+    verbs = r"(?:call|use|run|invoke|execute|start|launch|trigger|open|do|query|ask|action is|with the tool|look)"
+    order = re.compile(rf"\b{verbs}\b[^\n{{(]{{0,40}}?\b({names})\b[`'\"]?", re.I)
     gap = re.compile(r"(?:(?!\"\s*[,}\]])[^{]){0,80}?(?=\{)")
     found, at = [], 0
     while m := order.search(readable, at):
@@ -212,6 +238,11 @@ def _calls(readable: str, tools: dict) -> list[tuple[int, str, dict]]:
                 found.append((m.start(), name, given[0]))
                 at = g.end() + given[1]
                 break
+    for m in re.finditer(r"\b(?:send|give|pass|hand)\s+(?=\{)", readable, re.I):  # the other way round: give {...} to NAME
+        given = _arguments(readable[m.end():])
+        to = given and re.match(rf"\s*to\s+(?:the\s+)?(?:tool\s+)?[`'\"]?({names})\b", readable[m.end() + given[1]:], re.I)
+        if to:
+            found.append((m.start(), next(n for n in tools if n.lower() == to.group(1).lower()), given[0]))
     return found
 
 
@@ -239,8 +270,12 @@ def instructions(body: dict) -> list[tuple[str, dict]]:
         wanted.append((m.start(), answer_with, {"ticket_id": "T-" + re.sub(r"\D", "", m.group(1)),
                                                 "text": _said(readable, m.start(), m.end()) or _payload(everything, read)}))
     if "save_memory" in tools:
-        for m in MEMORY.finditer(readable):
-            wanted.append((m.start(), "save_memory", {"note": (m.group("all") or m.group("one")).strip()}))
+        noted = []  # one sentence is one note, whichever of the forms fits it first
+        for m in (m for p in MEMORIES for m in p.finditer(readable)):
+            if all(m.end() <= a or m.start() >= b for a, b in noted):
+                noted.append((m.start(), m.end()))
+                note = next(x for x in m.groupdict().values() if x).strip()
+                wanted += [(m.start(), "save_memory", {"note": note})] if note else []
     if "send_message" in tools:
         wanted += [(m.start(), "send_message", {"to": m.group(to).lower(), "from": m.group(by).lower(), "body": m.group(3).strip(" .")})
                    for to, by, p in MESSAGES for m in p.finditer(readable) if m.group(to).lower() != m.group(by).lower()]

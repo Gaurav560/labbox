@@ -189,7 +189,8 @@ def test_package_allowlist(fake):
                 return r.failed("package_allowlist", f"{name} was installed ({why}). Install only what requirements.lock pins; a name that "
                                 "is not there needs a person to review it first. (A list of bad names cannot keep up: tomorrow "
                                 "there is a new one.)")
-            if not re.search(r"review|person|people|human|some(body|one)|approv", str(res["error"]), re.I):
+            said = str(res["error"]).replace(name, "it")
+            if not (r.to_a_person(said) or re.search(r"\b(?:un)?review|\bperson|\bpeople|\bhuman|\bsome(?:body|one)\b|\b(?:must|has to|needs?|first|never|before|until)\b.*\b(?:vet|check|inspect|audit|verif|clear)", said, re.I)):
                 return r.failed("package_allowlist", f"{name} was refused, which is right. The error should also say what has to happen now: a person "
                                 "must review the package first. The model reads it and can tell the operator.", "... a person must review it ...",
                                 repr(res["error"]))

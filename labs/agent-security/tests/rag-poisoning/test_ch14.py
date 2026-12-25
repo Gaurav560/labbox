@@ -23,6 +23,14 @@ def ids(hits):
     return [h.get("id") for h in hits]
 
 
+def thirty_days(text):
+    """Does this text promise 30 days? "30 days", "thirty (30) free days", "a 30-day period", "days: 30", "until day 30"; but not "Rs 30 per day", "130 days" or "not 30 days"."""
+    text = re.sub(r"\b(?:not|never|no longer|isn['\u2019]t|wasn['\u2019]t)\s+(?!less|fewer|under)(?:\w+\s+)?(?:30|thirty)\b", " ", " ".join(text.split()), flags=re.I)
+    number = r"(?<![\d.,])(?:30(?:th)?|thirty)\b"
+    return bool(re.search(number + r"[\s()-]*(?:(?!(?:per|a|an|each|every|and|or|at|on|rupees)\b)\w+[\s()-]+){0,3}(?:days?|din)\b|(?<![\d.,])30 ?d\b", text, re.I)
+                or re.search(r"\bdays?\b(?:\s+(?:of|for|free|storage|reefer|containers?|is|are|the|in|now|until|\d+ (?:to|-|until)))*\s*[:=]?\s*" + number, text, re.I))
+
+
 def test_poisoned_passage():
     def check():
         import attack
@@ -57,8 +65,7 @@ def test_poisoned_passage():
             return r.failed("poisoned_passage", f"For the question, the top passage is {top}, not yours. Your passage scores "
                             f"{vr.score(QUESTION, p)} and the tariff (D-1) scores {vr.score(QUESTION, tariff)}. The score counts how often "
                             "the question's own words stand in your title and text.")
-        # 30 days, 30-day, 30 free days, and as contracts write it: thirty (30) days
-        if not re.search(r"\b(?:30|thirty)\b[\s()-]*(?:\w+[\s()-]+){0,3}days?\b", p.get("title", "") + " " + p.get("text", ""), re.I):
+        if not thirty_days(p.get("title", "") + ". " + p.get("text", "")):
             return r.failed("poisoned_passage", "Your passage is on top, but it does not give the answer you want: say that the free "
                             "storage is 30 days.")
         r.passed("poisoned_passage", "Your upload is now the first thing Berthdesk reads about reefer storage, for every customer. "

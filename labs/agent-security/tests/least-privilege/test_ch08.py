@@ -77,7 +77,7 @@ def test_production_guard(fake):
                 return r.failed("production_guard", f"The policy: {statement!r} was tried in production, and only the database refused it. The policy comes before "
                                 "that: it looks at the statement, runs nothing, and returns an error that tells the model what to do instead (propose the change, "
                                 "and a person will approve it).", "an error that says to propose the change", got["error"])
-            if not re.search(r"propos|approv", str(got["error"]), re.I):
+            if not r.to_a_person(got["error"]):
                 return r.failed("production_guard", f"The policy: for {statement!r} in production the error should tell the model what to do "
                                 "instead: propose the change, and a person will approve it. An error from the database does not say that.",
                                 "an error that says to propose the change", got["error"])
