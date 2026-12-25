@@ -162,17 +162,11 @@ and these names:
 | `bookings` | confirmed bookings on those trips (0 if none) |
 | `revenue_paise` | the money of those confirmed bookings (0 if none) |
 
-Highest revenue first, and equal revenues by route id. Build it in three stages, and run each one on its own before you go
-on:
+Highest revenue first, and equal revenues by route id.
 
-1. **The trips of each route.** A step with one row per route: its id, and how many trips it ran in November. On its own it
-   gives 16 rows, with 30 trips in each.
-2. **The sales of each route.** A second step with one row per route: how many confirmed bookings its November trips have,
-   and how much money they brought. A booking does not know its route. Which table knows it? On its own this step gives 16
-   rows too, and route 8 has 910 bookings.
-3. **The report.** Start from `routes`. Fetch the names of the two cities, as in chapter 5, and join your two steps. One of
-   the two steps may have no row for a route. Which one, and which join keeps the route all the same? The columns from that
-   step need a 0 where there is nothing.
+This is the last report of the course, so the stages are yours to choose. Go back to the five answers of the plan, decide
+which steps you need, and write them one after the other. Run each one on its own before you join anything. Two numbers to
+test your steps with: every route ran 30 trips in November, and route 8 has 910 confirmed bookings.
 
 ```bash run
 cd /workspace/14-capstone && psql -f q1.sql

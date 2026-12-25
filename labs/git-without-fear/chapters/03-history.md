@@ -176,8 +176,8 @@ To look at what you wrote, print the file: `cat /workspace/03-history/answer-aut
 And note the hash at the start of that line, too. `git show` with that hash tells you what the person was doing, which is
 what you would want to know before you write to them.
 
-The usual slip: **writing the file inside `trails`**, with `echo NAME > answer-author.txt` while you are in the
-repository. Check looks next to the folder, and tells you how to move the file. The full path above avoids it.
+Why the full path? With `echo NAME > answer-author.txt`, typed while you are in the repository, the file lands inside
+`trails`. Check finds it there too. But then `git status` shows a new file that has nothing to do with the trails.
 
 Press **Check**.
 :::

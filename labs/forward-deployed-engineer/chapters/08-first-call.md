@@ -238,9 +238,6 @@ OpenAI's price list for gpt-6-luna, December 2026 (lines 7 and 8):
 - **$0.10 per million input tokens** (`prompt_tokens`);
 - **$0.50 per million output tokens** (`completion_tokens`): writing costs five times as much as reading.
 
-If your file still says 0.15 and 0.60, you started this chapter when the lab used the older model. Change the two numbers
-now.
-
 Deccan Shield thinks in rupees, so line 9 holds the rate from their finance sheet, `RS_PER_USD = 88.0` (an assumption:
 write down where it came from, and update it).
 

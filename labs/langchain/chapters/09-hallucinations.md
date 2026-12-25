@@ -143,8 +143,7 @@ notes are in it too (chapter 8), and they cost the same.
 `gpt-6-luna` costs **$0.10 per million input tokens** and **$0.50 per million output tokens**: an output token
 costs five times as much (OpenAI's list prices, December 2026). A large part of the reason: the question is read in one pass, but each
 output token needs its own pass through the model (chapter 4). The two prices stand at the top of `honest.py`, so that a
-new price needs one change. (If your file still says 0.15 and 0.60, you started this chapter with the earlier model.
-Change the two numbers.)
+new price needs one change.
 
 The answer to "What is today's onion rate?" took 223 tokens in and 16 out:
 

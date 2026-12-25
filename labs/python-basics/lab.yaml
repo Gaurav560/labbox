@@ -308,8 +308,8 @@ chapters:
           - "Start with an empty dictionary and add each amount to its category's running total."
           - "get with a default of 0 handles a category you have not seen before."
         examples:
-        - call: "total_by_category(the three expenses in the lesson)"
-          gives: "{\"food\": 200, \"travel\": 40}"
+        - call: "total_by_category([{'category': 'food', 'amount': 7}, {'category': 'food', 'amount': 5}])"
+          gives: "{\"food\": 12}"
         - call: "total_by_category([])"
           gives: "{}"
   - id: 08-tuples-and-sets

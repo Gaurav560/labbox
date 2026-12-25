@@ -162,8 +162,16 @@ def local(repo, path):
 
 
 def answer(folder, name):
-    text = local(folder, name)
+    """What an answer file holds: next to the trails folder, as the task says, or inside it, where `>` puts it when the learner stands there."""
+    text = next((t for t in (local(folder, name), local(f"{folder}/trails", name)) if t is not None), None)
     return text.strip() if text is not None else None
+
+
+def inside(folder, name):
+    """A sentence for an answer file that lies inside the repository. The answer counts all the same."""
+    if local(folder, name) is not None or local(f"{folder}/trails", name) is None:
+        return ""
+    return f" ({name} lies inside the repository, so git status shows it as untracked. mv {name} .. takes it out.)"
 
 
 # ---------- reading texts ----------
@@ -394,15 +402,6 @@ def stage_part():
 
 # ---------- chapter 3: history ----------
 
-def misplaced(task, folder, name):
-    """Reports and returns True if the answer file was written inside the repository, not next to it."""
-    if local(f"{folder}/trails", name) is None:
-        return False
-    report(task, False, f"{name} is inside the trails repository, but it belongs next to the trails folder. This moves it: "
-           f"mv /workspace/{folder}/trails/{name} /workspace/{folder}/")
-    return True
-
-
 def the_hash(text):
     """The hash in an answer, also from a copied line such as "1a2b3c4 Add Lohagad"; None if there is none, or more than one."""
     hashes = re.findall(r"\b[0-9a-f]{7,40}\b", (text or "").lower())
@@ -415,8 +414,6 @@ def find_author():
         return
     got = answer("03-history", "answer-author.txt")
     if not got:
-        if misplaced("find_author", "03-history", "answer-author.txt"):
-            return
         return report("find_author", False, "Write the name into /workspace/03-history/answer-author.txt (next to the trails folder).")
     if got.strip(" .<>").upper() == "NAME":
         return report("find_author", False, "NAME only holds the place. Write the first name that git blame shows on the line with 51 km.",
@@ -424,7 +421,8 @@ def find_author():
     words = set(re.findall(r"[a-z]+", got.lower()))
     names = words & {"ravi", "asha", "meera", "learner"}
     if names == {"ravi"}:
-        return report("find_author", True, "Ravi changed it, in \"Update Rajmachi's distance\": blame shows who touched a line last.")
+        return report("find_author", True, "Ravi changed it, in \"Update Rajmachi's distance\": blame shows who touched a line last."
+                      + inside("03-history", "answer-author.txt"))
     if "learner" in words or "committed" in words:
         return report("find_author", False, "That is you: you have already changed the line yourself. The question is who wrote 51 km "
                       "before you. git log -S '51 km' shows that commit, and git show with its hash shows its author.", "a first name", got)
@@ -442,8 +440,6 @@ def find_commit():
     added = by_message(r, "Add a water point to Rajmachi")
     text = answer("03-history", "answer-commit.txt")
     if not text:
-        if misplaced("find_commit", "03-history", "answer-commit.txt"):
-            return
         return report("find_commit", False, "Write the commit's hash (the first 7 characters are enough) into "
                       "/workspace/03-history/answer-commit.txt.")
     got = the_hash(text)
@@ -456,7 +452,8 @@ def find_commit():
         return report("find_commit", False, "That is the commit that added the water point. You need the one that removed it: "
                       "git log -S shows both, newest first.")
     if removed and removed.startswith(got):
-        return report("find_commit", True, "Found it: Meera's \"tidy up\" removed the water point. git log -S finds when text came or went.")
+        return report("find_commit", True, "Found it: Meera's \"tidy up\" removed the water point. git log -S finds when text came or went."
+                      + inside("03-history", "answer-commit.txt"))
     report("find_commit", False, "That hash is not the commit that removed the water point line.", "a hash from git log -S", got)
 
 
@@ -1300,9 +1297,7 @@ def hash_answer(task, file, path, what):
         return
     text = answer(folder, file)
     if not text:
-        if not misplaced(task, folder, file):
-            report(task, False, f"Write the hash of the {what} into /workspace/{folder}/{file} (next to the trails folder).")
-        return
+        return report(task, False, f"Write the hash of the {what} into /workspace/{folder}/{file} (next to the trails folder).")
     got = the_hash(text)
     if not got:
         return report(task, False, "Write just the hash, at least 7 characters.", "a hash", text)
@@ -1311,7 +1306,7 @@ def hash_answer(task, file, path, what):
         """True if the answer is the hash of this object, in the newest commit or in the one that the chapter began with."""
         return any(git(r, "rev-parse", "-q", "--verify", commit + ref)[1].startswith(got) for commit in ("HEAD", INSIDE))
     if is_(path):
-        return report(task, True, f"Right: {got[:12]}, the name of the {what}, computed from its content.")
+        return report(task, True, f"Right: {got[:12]}, the name of the {what}, computed from its content.{inside(folder, file)}")
     if is_(""):
         return report(task, False, f"That is the commit's hash. You need the hash of the {what}: git cat-file -p HEAD shows the way.")
     if is_("~1"):
