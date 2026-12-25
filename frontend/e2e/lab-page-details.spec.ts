@@ -87,7 +87,7 @@ test("Check never judges the old file when the last change could not be saved", 
   await page.keyboard.press("Control+End");
   await page.keyboard.type("# right at last");
   await page.locator(".footer-actions").getByRole("button", { name: "Check", exact: true }).click();
-  await expect(page.locator(".toast", { hasText: "is not saved yet, so Check would look at the old file" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".toast", { hasText: "is not saved, so Check would look at the old file" })).toBeVisible({ timeout: 20_000 });
   expect(checks).toBe(0);
 });
 

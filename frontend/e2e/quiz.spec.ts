@@ -64,6 +64,7 @@ test("quick match with nobody there: after 20 seconds it says so, and the learne
   await skipAddressQuestion(request, await loginToken(page));
   await page.goto("/quiz");
   // Any course, so that nobody else waits in it (an open quick match is joined for ten minutes).
+  await expect(page.getByLabel("Topic").locator("optgroup option").first()).toBeAttached(); // the list comes a moment after the page
   const courses = await page.getByLabel("Topic").locator("optgroup option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   await page.getByLabel("Topic").selectOption(courses[Math.floor(Math.random() * courses.length)]);
   await page.getByRole("button", { name: "Quick match" }).click();
