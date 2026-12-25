@@ -11,7 +11,7 @@ language: sql
 track: databases
 tags: [postgres, sql, performance, transactions, operations]
 level: advanced
-estimated_minutes: 1150
+estimated_minutes: 1105
 story:
   company: Gridpay
   character: { name: Gridpay, role: "The prepaid electricity recharge platform of a power company" }
