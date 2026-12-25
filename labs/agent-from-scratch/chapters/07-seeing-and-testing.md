@@ -221,12 +221,8 @@ Then, in `test_agent.py`, write two tests:
 | `test_recovers_from_an_error` | the model asks for 5 stretchers on 2026-12-05, reads the error, and asks for 2 | the error reached the model, and there are exactly 2 new bookings, both for stretchers |
 | `test_stops_after_max_steps` | the model asks for a tool again and again | the agent gives up with its message, and has called the model exactly as often as it was allowed to |
 
-Three things you will need:
-
-- `store.reservations()` gives all bookings as a list, and there are some before your test begins. Each is a dictionary
-  with `gear_id` (stretchers begin with `STR-`), `date` and `mission`.
-- Without a `confirm` function the gate says no (chapter 6). A test that should write hands one over that says yes.
-- `agent.run(..., max_steps=3)` sets the limit for one run.
+How your tests find that out is up to you. You know the files that they need: what a booking looks like, when a tool may write, and
+how one run gets its own limit.
 
 ```bash run
 cd /workspace/07-seeing-and-testing && python -m pytest -q test_agent.py

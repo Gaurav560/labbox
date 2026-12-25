@@ -15,7 +15,7 @@ many-tools|04-many-tools|registry error_results
 context-and-memory|05-context-and-memory|trim_context notes_memory
 asking-before-acting|06-asking-before-acting|confirm_writes dry_run
 seeing-and-testing|07-seeing-and-testing|step_trace scripted_tests
-gearlog|08-gearlog|gearlog_cli final_run
+gearlog|08-gearlog|gearlog_cli final_run gearlog_chat
 "
 
 fail_all() { # tasks message

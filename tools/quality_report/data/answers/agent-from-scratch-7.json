@@ -1,0 +1,27 @@
+{
+ "lab": "agent-from-scratch",
+ "tasks": [
+  {
+   "chapter": "gearlog",
+   "task": "gearlog_chat",
+   "right_tried": 9,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "seeing-and-testing",
+   "task": "scripted_tests",
+   "right_tried": 0,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 0,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded: only the way moved into the hints, the check is the same"
+  }
+ ]
+}

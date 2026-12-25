@@ -37,9 +37,14 @@ def ask(name: str, args) -> bool:
         return False
 
 
-def run(task: str, max_steps: int = MAX_STEPS, confirm=None, dry_run: bool = False) -> str:
+def run(task: str, max_steps: int = MAX_STEPS, confirm=None, dry_run: bool = False, messages: list[dict] | None = None) -> str:
+    """Answers one question. Whoever hands in a list of messages gets a conversation: the list keeps everything that was said, and the next
+    question goes on from there (chat.py). Without one, every question begins with an empty memory."""
     tracelog.start(task)
-    messages = [{"role": "system", "content": notes.system_prompt(SYSTEM)}, {"role": "user", "content": task}]
+    messages = [] if messages is None else messages
+    if not messages:
+        messages.append({"role": "system", "content": notes.system_prompt(SYSTEM)})
+    messages.append({"role": "user", "content": task})
     for step in range(1, max_steps + 1):
         sent = context.trim(messages, BUDGET)
         if len(sent) < len(messages):
@@ -52,6 +57,7 @@ def run(task: str, max_steps: int = MAX_STEPS, confirm=None, dry_run: bool = Fal
                       "tokens": llm.USAGE["prompt_tokens"] + llm.USAGE["completion_tokens"] - used})
         show(step, reply)
         if not calls:
+            messages.append({"role": "assistant", "content": reply["content"]})
             return reply["content"]
         messages.append({"role": "assistant", "content": reply.get("content"), "tool_calls": calls})
         for call in calls:
@@ -60,7 +66,9 @@ def run(task: str, max_steps: int = MAX_STEPS, confirm=None, dry_run: bool = Fal
             tracelog.record({"kind": "tool", "name": name, "arguments": arguments, "result": result,
                           "ms": round((time.perf_counter() - t0) * 1000, 1)})
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
-    return f"Stopped after {max_steps} steps without an answer."
+    stopped = f"Stopped after {max_steps} steps without an answer."
+    messages.append({"role": "assistant", "content": stopped})  # in a conversation, Gearlog must know that it said this
+    return stopped
 
 
 if __name__ == "__main__":

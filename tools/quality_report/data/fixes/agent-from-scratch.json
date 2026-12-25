@@ -682,6 +682,24 @@
    "was": "the start of a wrong conversation was shown as 'Expected: system, user, Got: system, user'; false, true and null of JSON and messages = messages.append(...) got Python's bare error",
    "now": "exact messages",
    "kind": "other"
+  },
+  {
+   "where": "chapter 8, new task gearlog_chat (chat.py)",
+   "was": "gearlog.py takes one question and ends, so when Gearlog asks back, the person cannot answer.",
+   "now": "A third task: a conversation with Gearlog. A table says what must hold (it remembers, asks before it writes, keeps to its budget and its steps, ends politely), and the way is the learner's. Check has five short conversations with the program; tried with nine kinds of right answers and 28 wrong ones, and with the real model.",
+   "round": 4
+  },
+  {
+   "where": "chapter 7, scripted_tests",
+   "was": "The text named three things that the tests need.",
+   "now": "They stand in the hints; the text says what each test must prove.",
+   "round": 4
+  },
+  {
+   "where": "chapter 8, What you built",
+   "was": "The table of where a change goes stood in the main path.",
+   "now": "It stands in Go deeper, so the chapter still takes an hour.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1048,5 +1066,8 @@
   "test_lab": "agent-from-scratch: starter fails every task, solution passes every task (all 8 chapters)",
   "cmds": "one-call, first-tool, many-tools, gearlog: 40 commands, 0 to look at, 131 of 157 shown lines matched. 39 ended with exit 0; one ends with 1 on purpose (many-tools, 'One mistake, and the program stops': the lesson shows this crash). The 26 lines that differ stand in 15 commands: the model's words and counts, ids and times. Two small text edits in 08-gearlog.md came after this run. Outside cmds, one more run on the real model: python repeat.py 10 next_days (ten agent runs), to check a number of the lesson",
   "answers_tried_by_hand": "91 right answers, 0 refused; 411 wrong answers, 0 accepted; my own answer of every chapter also in a learner's machine through check: all passed"
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task (chapters 7 and 8); validate strict; by hand on a learner's machine with the real model"
  }
 }

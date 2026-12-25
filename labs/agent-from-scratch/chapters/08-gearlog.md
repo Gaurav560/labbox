@@ -7,7 +7,8 @@ This chapter finishes Gearlog, measures it, and looks back at what you have buil
 
 :::mission
 Give Gearlog its command line (confirm, `--yes`, `--dry-run`, a cost footer), then grade it on five real requests, each
-on fresh records, by its answers and by the records it changed. Then count how often a request passes, not only whether.
+on fresh records, by its answers and by the records it changed. Count how often a request passes, not only whether. And at the
+end, make it something that the team can talk with.
 :::
 :::
 
@@ -314,6 +315,54 @@ that a person sees a wrong booking **before** it is written is chapter 6's gate,
 5,800 of your tokens for the day. To count a request of your own, add it to `MORE`.)
 :::
 
+:::step{type=task task=gearlog_chat title="Your turn: talk with Gearlog" file="08-gearlog/chat.py" line="5"}
+Sometimes Gearlog cannot do what it is asked, because something is missing. Then it asks back, for example: "Which gear and how many
+pieces should I release?" That is the right thing to do. Only the command has ended by then, and nobody can answer.
+
+So the quartermaster wants to **talk** with Gearlog. Write that program, `chat.py`:
+
+| What the person does | What happens |
+|---|---|
+| types a question | Gearlog answers, with its tools and its notes as always, and waits for the next line |
+| asks "And on the day after?" | Gearlog knows what it is about: everything that was said before goes along, the person's words and its own |
+| wants something booked | a person says yes or no first, as with the command. `y` books it once, `n` books nothing, and the talk goes on |
+| talks for so long that it no longer fits into `agent.BUDGET` | no call to the model is ever bigger, as `context.tokens` counts. The oldest part stays behind first, and only when there is no room for it. The instructions always go along |
+| asks something that takes too many steps | after `agent.MAX_STEPS` calls Gearlog stops and says so. The next question has all its steps again |
+| presses Enter on an empty line | nothing is sent to the model |
+| types only `bye`, or presses **Ctrl+D** | a goodbye, and the program ends without an error |
+
+The two commands stay what they are: for `gearlog.py` and `evaluate.py`, every question still begins with an empty memory.
+
+This time you choose the way. Nearly everything stands in the files of this folder already, and you have written it yourself. You may
+change these files, too, as long as the chapter's commands still work.
+
+`printf` types a short conversation for you. The second question means nothing without the first:
+
+```bash run
+cd /workspace/08-gearlog && rm -rf state && printf '%s\n' "How many ropes are free on 2026-12-06?" "And on the day after?" bye | python chat.py
+```
+
+Captured in this lab with the finished code and gpt-6-luna. (`printf` types without showing it, so the questions are missing on the
+screen. `You:` is what our program prints before each line, and yours may look different.)
+
+```text
+Gearlog is listening. An empty line does nothing, bye ends the conversation.
+You:   step 1: check_stock {"kind":"rope","date":"2026-12-06"}
+  step 2: answers
+Gearlog: 8 ropes are free on 2026-12-06.
+You:   step 1: check_stock {"kind":"rope","date":"2026-12-07"}
+  step 2: answers
+Gearlog: 10 ropes are free on 2026-12-07.
+You: Goodbye. Come back safely.
+```
+
+Look at the second question. It never says "ropes", and no date. The model asked for `rope` on the 7th all the same, because it could read
+the first one.
+
+Then talk with it yourself, with `python chat.py`. Book something, and say no when it asks. When every row of the table holds, press
+**Check**. It has five short conversations with your Gearlog, and plays the model itself.
+:::
+
 :::step{type=concept title="What you built, and what frameworks add"}
 Gearlog is about 300 lines of Python, and every agent framework is built from the same parts:
 
@@ -326,36 +375,7 @@ Gearlog is about 300 lines of Python, and every agent framework is built from th
 | 5 | trimming, notes in the prompt | memory, context management |
 | 6 | a gate, a dry run | human in the loop, interrupts, approvals |
 | 7 | a trace, a scripted model | tracing, observability, fake models for tests |
-| 8 | a command, an evaluation on records | deployment, evals |
-
-**Where a change goes.** Each file of Gearlog has one job, and the parts meet in a few functions only. That is why it
-can grow without becoming a knot:
-
-| You want | You change |
-|---|---|
-| another model, or another provider | `llm.py`. The rest only knows `llm.chat(messages, tools)`, and gets one message back |
-| one more tool | `tools.py`: one function with `@tool`. If it writes, its name goes into `WRITES` |
-| a real database in place of the files | `store.py`: the same functions with the same results |
-| other rules for what a person must approve | `guard.py` |
-| a shorter conversation, or summaries | `context.py` |
-| other instructions | `SYSTEM` in `agent.py` |
-
-The loop itself knows nothing about ropes, and nothing about OpenAI. You can see that without spending a token. This
-command puts chapter 7's scripted model in the place of the real one, and the loop does not notice:
-
-```bash run
-cd /workspace/08-gearlog && python -c "import agent, llm, scripted; llm.chat = scripted.ScriptedModel([scripted.call('check_stock', kind='rope', date='2026-12-05'), scripted.text('I am another model, and ten ropes are free.')]); print(agent.run('How many ropes are free tomorrow?'))"
-```
-
-```text
-  step 1: check_stock {"kind": "rope", "date": "2026-12-05"}
-  step 2: answers
-I am another model, and ten ropes are free.
-```
-
-With a real one it is the same. If its API has another shape, like OpenAI's Responses API (chapter 2), then `chat()`
-translates: other names in the request, and still one message with `content` and `tool_calls` as the result. After such
-a change, run your tests first, because they cost nothing. Then run the evaluation, several times.
+| 8 | a command, an evaluation on records, a conversation | deployment, evals, sessions |
 
 What frameworks add on top is real and worth having when you need it: retries and streaming, many model providers behind
 one interface, durable state that survives a crash in the middle of a task, parallel tool calls, standard protocols for
@@ -440,6 +460,35 @@ The model proposes; your code decides. That division is what makes an agent safe
 :::
 
 :::step{type=deep-dive title="Go deeper: after this course"}
+**Where a change goes.** Each file of Gearlog has one job, and the parts meet in a few functions only. That is why it
+can grow without becoming a knot:
+
+| You want | You change |
+|---|---|
+| another model, or another provider | `llm.py`. The rest only knows `llm.chat(messages, tools)`, and gets one message back |
+| one more tool | `tools.py`: one function with `@tool`. If it writes, its name goes into `WRITES` |
+| a real database in place of the files | `store.py`: the same functions with the same results |
+| other rules for what a person must approve | `guard.py` |
+| a shorter conversation, or summaries | `context.py` |
+| other instructions | `SYSTEM` in `agent.py` |
+
+The loop itself knows nothing about ropes, and nothing about OpenAI. You can see that without spending a token. This
+command puts chapter 7's scripted model in the place of the real one, and the loop does not notice:
+
+```bash run
+cd /workspace/08-gearlog && python -c "import agent, llm, scripted; llm.chat = scripted.ScriptedModel([scripted.call('check_stock', kind='rope', date='2026-12-05'), scripted.text('I am another model, and ten ropes are free.')]); print(agent.run('How many ropes are free tomorrow?'))"
+```
+
+```text
+  step 1: check_stock {"kind": "rope", "date": "2026-12-05"}
+  step 2: answers
+I am another model, and ten ropes are free.
+```
+
+With a real one it is the same. If its API has another shape, like OpenAI's Responses API (chapter 2), then `chat()`
+translates: other names in the request, and still one message with `content` and `tool_calls` as the result. After such
+a change, run your tests first, because they cost nothing. Then run the evaluation, several times.
+
 **One way to give gear back.** Look here after your own try. Yours may look different and be just as good. First `store.py`,
 where the bookings are kept:
 
@@ -542,7 +591,8 @@ You can now:
 - give an agent a command with confirmation, a trusted mode, a dry run and a cost footer;
 - evaluate an agent on real requests by the records it leaves, not only its words;
 - run a request several times, count how often it passes, and judge a change by those numbers;
-- say in which file a change belongs, and name every part of an agent framework, because you wrote each one.
+- turn a command into a conversation that remembers, and still keeps to its budget, its steps and its manners;
+- name every part of an agent framework, because you wrote each one.
 
 Gearlog started as one HTTP request and ends as an equipment desk a rescue team could use. Well done.
 :::

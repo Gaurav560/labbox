@@ -231,10 +231,14 @@ chapters:
     title: tests with a scripted model
     xp: 25
     hints:
-    - ScriptedModel returns an empty answer, and two of the three tests are not written yet.
-    - Pop the first reply left from the list, after saving a copy of the messages.
-    - Look at more than the answer. What reached the model on its second call? How many new bookings are there, and for
-      which gear? How often was the model called? The test that writes hands agent.run a confirm function that says yes.
+    - Play each story in your head first, one reply after the other. What does the model say, and what does the program do then? If all
+      went well, what is different at the end, in the records and in the list of requests? That is what your test looks at.
+    - store.reservations() gives all bookings as a list, and there are some before your test begins. The gear_id of a stretcher begins
+      with STR-. Without a confirm function the gate says no (chapter 6), so a test that should write hands one over that says yes. And
+      agent.run takes max_steps, the limit for one run.
+    - ScriptedModel saves a copy of the messages first, and then gives back the first reply that is left. For the tests, look at more than
+      the answer. What reached the model on its second call? How many new bookings are there, and for which gear? How often was the
+      model called?
     examples:
     - call: python -m pytest -q test_agent.py
       gives: 3 passed
@@ -265,3 +269,20 @@ chapters:
     examples:
     - call: python evaluate.py
       gives: 5 of 5 passed
+  - id: gearlog_chat
+    title: talk with Gearlog
+    xp: 25
+    hints:
+    - What did the model know in chapter 1, when you asked it a second question? In agent.run, the whole conversation stands in one list.
+      Where is that list made, and what becomes of it when the function gives its answer back?
+    - The list has to live longer than one question, so it belongs to the loop that reads the lines, and not to the function that answers one.
+      There are two good ways. Give agent.run such a list, if somebody has one, or write the steps of agent.run once more in chat.py. In both,
+      Gearlog's own answer goes into the list as well.
+    - Three parts. A loop reads a line with input(), and ends at bye or at an EOFError, which is what Ctrl+D makes. For each question, at most
+      MAX_STEPS calls, with agent.ask before a tool writes, and a word of its own when they are used up. And context.trim chooses for every call
+      what still fits, so nothing has to be deleted from the list.
+    examples:
+    - call: a first question, then "And on the day after?"
+      gives: an answer that knows which day is meant
+    - call: bye
+      gives: a goodbye, and the program ends
