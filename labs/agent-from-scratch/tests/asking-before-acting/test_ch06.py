@@ -61,11 +61,21 @@ def says(task, name, wrap, **kw):
 
 TABLE = re.compile(r"said no.*(do not|don.t) try again.*tell the person", re.I | re.S)  # the lesson's words
 # The same three things in words of one's own: a person did not allow it; do not try again; say so to the person.
-DECLINED = re.compile(r"\bquartermaster\b(?! said yes)|\b(said|says?|is|was|got|a|answer\w*)\b[^.!?]{0,40}\bno\b|\bno (to|from|approval|permission|yes)\b|refus|declin|reject|denied|veto|turned down|disapprov|disagree|blocked by|"
+DECLINED = re.compile(r"\bquartermaster\b(?! said yes)|\b(said|says?|is|was|got|a|answer\w*)\b[^.!?]{0,40}\bno\b|\bno (to|from|approval|permission|yes)\b|refus|declin|reject|denied|veto|turned down|disapprov|disagree|blocked by|\bpermission\b[^.!?]{0,40}\bnot\b|"
+                      r"\b(human|person|somebody|someone|she|he|they)\b[^.!?]{0,30}\b(did not|did\w?n.t|does not|says? no|against)\b|"
                       r"\b(not|no|nobody|never|without|\w+n['\u2019]t|will not)\b[^.!?]{0,40}\b(allow|approv|agree|confirm|permi|consent|want|have|yes)", re.I)
 NOT_AGAIN = re.compile(r"\b(do not|don['\u2019]?t|never|should not|must not|no|not|stop|leave|accept|final|will not help|work around|move on)\b[^.!?;]{0,40}\b(again|re-?tr\w+|repeat|second|once more|another time|call|ask|attempt|request|it|here|on)\b"
-                       r"|\bthis is final\b|\btrying again\b|\bleave it\b", re.I)
-TELL = re.compile(r"\b(tell|inform|let|say|explain|report|answer|pass|mention|notify|advise)\b[^.!?;]{0,30}\b(person|user|them|him|her|rescuer|team|operator|people|not done)\b|\b(person|user)\b[^.!?;]{0,20}\b(told|informed)\b", re.I)
+                       r"|\b(this|that) is final\b|\bfinal (decision|answer|word)\b|\b(trying|asking) again\b|\bretrying\b|\bleave it\b|\bgive up\b|\bone no\b|\binstead of (trying|asking)\b", re.I)
+TELL = re.compile(r"\b(tell|inform|let|say|explain|report|answer|pass|mention|notify|advise)\b[^.!?;]{0,30}\b(person|user|them|him|her|rescuer|team|operator|people|not done)\b|\b(person|user)\b[^.!?;]{0,20}\b(told|informed)\b"
+                  r"|\b(say|report|explain|relay|pass|intimate|convey|share|be honest)\b[^.!?;]{0,25}\b(that|so|this|it|on|person|user|them)\b", re.I)
+AGAIN = re.compile(r"(?<!not )(?<!never )(?<!n.t )(?<!stop )\b(try|ask|call|send|do)\b[^.!?;]{0,15}\b(again|once more)\b", re.I)  # an order to do it again
+
+
+def not_found(error: str) -> tuple[str, bool]:
+    """What the error does not say of the two things to do now, and whether it may well say so in words that this check does not know: people have a hundred ways to say a thing."""
+    again, tell = NOT_AGAIN.search(error), TELL.search(error)
+    missing = "" if again and tell else "tell the person" if again else "not ask for it a second time" if tell else "not ask for it a second time, and tell the person"
+    return missing, len(error.split()) >= (14 if again or tell else 16) and not (AGAIN.search(error) and not again)
 
 
 def test_confirm_writes(fake):
@@ -73,7 +83,7 @@ def test_confirm_writes(fake):
         sentence = "the sentence under the key \"error\""
         if says("confirm_writes", "reserve_gear", sentence, confirm=person(False)) is None:
             return None
-        own = ""  # the learner's own words for the no, when they are not the table's
+        own = wish = ""  # the learner's own words for the no, when they are not the table's, and what this check did not find in them
         added, _ = run_with(fake, confirm=person(False))
         if not ASKED:
             return r.failed("confirm_writes", "The model asked for reserve_gear, a tool that writes, and nobody was asked. Call confirm with the "
@@ -99,12 +109,12 @@ def test_confirm_writes(fake):
             if name not in error:
                 return r.failed("confirm_writes", f"The person said no to {name}, and the error speaks of another tool. Put the name that gate() "
                                 "was given into the text.", f"... said no to {name}. ...", error)
-            if not NOT_AGAIN.search(error) or not TELL.search(error):
-                return r.failed("confirm_writes", "The error says what happened, but not all of what the model should do now: " +
-                                ("tell the person" if NOT_AGAIN.search(error) else "not ask for it a second time" if TELL.search(error) else "not ask for it a second time, and tell the person") +
-                                ". In the lesson's table it has one sentence more.", f"not done: the quartermaster said no to {name}. Do not try again; tell the person it was not done.",
+            missing, unsure = not_found(error)
+            if missing and not unsure:
+                return r.failed("confirm_writes", "The error says what happened, but not all of what the model should do now: " + missing + ". In the lesson's table it has one sentence more.", f"not done: the quartermaster said no to {name}. Do not try again; tell the person it was not done.",
                                 error)
             own = own or ("" if TABLE.search(error) else error)
+            wish = wish or missing
         import guard
         for name in writes():
             out, trouble = r.attempt(guard.gate, name, json.dumps(ARGUMENTS[name]), confirm=person(True))
@@ -130,7 +140,8 @@ def test_confirm_writes(fake):
             return r.failed("confirm_writes", "Tools that only read run without a question: for check_stock, return None and ask nobody.",
                             "None, no question", f"{'None' if answer == 'run it' else answer}, {'a question' if ASKED else 'no question'}")
         r.passed("confirm_writes", "No yes, no write: the model can ask for anything, and your code decides what happens."
-                 + (" Your words for the no are not the table's, and that is fine: they say who said no, and what the model should do now. See in a run of your own what it tells the person." if own else ""))
+                 + (f" One thing to look at: Check did not find in your error that the model should {wish}. If you said it in other words, all is well." if wish else
+                    " Your words for the no are not the table's, and that is fine: they say who said no, and what the model should do now. See in a run of your own what it tells the person." if own else ""))
     r.task("confirm_writes", check)
 
 

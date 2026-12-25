@@ -55,7 +55,7 @@ def test_rate_card_judge():
         system = str(judge.SYSTEM).lower().replace("\u2019", "'")
         if not system.strip():
             return r.failed("rate_card_judge", "SYSTEM is empty. The judge's instructions belong there, and build_messages() sends them as the first message.")
-        for word, why in (("json", "ask for JSON, so that code can read the verdicts"), ("critique", "ask for a critique before the verdict, under the name that parse() reads"),
+        for word, why in (("json", "have the word JSON in it: the call in this file asks for a JSON answer, and the API refuses such a call when its messages do not have that word"), ("critique", "ask for a critique before the verdict, under the name that parse() reads"),
                           ("verdict", "ask for a verdict, under the name that parse() reads"), ("fail", "name the verdicts pass and fail"),
                           ("unknown", "say when the verdict is \"unknown\"")):
             if word not in system:

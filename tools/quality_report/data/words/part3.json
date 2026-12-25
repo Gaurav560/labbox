@@ -129,6 +129,97 @@
    "insufficient_accepted_after": 0,
    "changed": true,
    "note": "Only the question about the coupons is judged by its words: DIWALI10, offer codes, promotions, cupons count now; error codes do not."
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "on-the-wire",
+   "task": "server_on",
+   "sensible_tried": 77,
+   "sensible_refused_before": 15,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 19,
+   "insufficient_accepted_before": 0,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Outages, what is broken, trouble with a service count as well as the word incident; three words are a sentence. What does not say what Opsdesk is for ('This is an MCP server') is refused."
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "tool-errors",
+   "task": "helpful_errors",
+   "sensible_tried": 93,
+   "sensible_refused_before": 6,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 25,
+   "insufficient_accepted_before": 2,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "The form of a date in any words (ISO format, 'the way today's date does'), the argument's name also in capitals. New: 'The date has to be written ...' no longer counts as naming the argument to."
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "honest-writes",
+   "task": "destructive_rollback",
+   "sensible_tried": 101,
+   "sensible_refused_before": 29,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 24,
+   "insufficient_accepted_before": 9,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "One version at a time, not idempotent, do not retry, two calls are two versions. New: 'Every rollback needs a reason' and 'calling it again changes nothing' are refused. In idempotent_ack, 'was not acknowledged by kabir' no longer reads as if kabir had it."
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "prompts",
+   "task": "postmortem_prompt",
+   "sensible_tried": 107,
+   "sensible_refused_before": 43,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 28,
+   "insufficient_accepted_before": 10,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Looks for the instruction itself. 'Do not go beyond the facts' passes; 'Write only these sections' and 'make a good guess' are refused now. What cannot be judged passes with a remark."
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "pagination",
+   "task": "cursor_pages",
+   "sensible_tried": 210,
+   "sensible_refused_before": 87,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 50,
+   "insufficient_accepted_before": 1,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Three sentences of the learner: what to do with the cursor, that the last page is the last, how to go on after a wrong cursor. A heading that also stands on the first page no longer counts as 'this is all'."
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "elicitation",
+   "task": "url_approval",
+   "sensible_tried": 90,
+   "sensible_refused_before": 49,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 19,
+   "insufficient_accepted_before": 2,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "On hold until, waits for, not before the approval. New: an answer that sounds as if the rollback had happened is refused, although it names v413."
+  },
+  {
+   "lab": "mcp-servers",
+   "chapter": "deprecated",
+   "task": "summarise_logs",
+   "sensible_tried": 98,
+   "sensible_refused_before": 25,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 26,
+   "insufficient_accepted_before": 8,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "A machine, a bot, generated, gpt: any word for 'no person wrote this'. 'Model unavailable.' is enough above the key events; 'Here are the key events' alone is refused, because it does not say why there is no summary."
   }
  ]
 }
