@@ -616,6 +616,7 @@ button.status-item:hover { background: var(--hover); color: var(--text); }
 .res-upcoming .res-message { margin: 0; }
 .res-head { display: flex; align-items: center; gap: var(--space-2); }
 .res-message { margin: var(--space-1) 0 0 24px; white-space: pre-line; }
+.res-message code { white-space: pre-wrap; } /* two spaces in an input must be seen as two */
 .expected-got { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-2) 0 var(--space-1) 24px; }
 .expected-got > div { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: var(--space-2) var(--space-3); min-width: 0; }
 .expected-got code { white-space: pre-wrap; word-break: break-word; }
@@ -1403,7 +1404,7 @@ button.status-item:hover { background: var(--hover); color: var(--text); }
 .task-card-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
 .task-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .task-card li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
-.task-card code { font-size: 13px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); font-variant-ligatures: none; overflow-wrap: anywhere; }
+.task-card code { font-size: 13px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); font-variant-ligatures: none; overflow-wrap: anywhere; white-space: pre-wrap; }
 .task-card .tc-gives { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); }
 .tc-arrow { color: var(--muted); font-weight: 700; }
 .tc-note { font-size: 12px; color: var(--muted); }
