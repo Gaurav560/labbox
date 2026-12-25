@@ -13,6 +13,19 @@ def part(d, key):
     return d[key] if isinstance(d.get(key), dict) else {}
 
 
+LESSON = re.compile(r"mountain road|name of the road|road is open|kind of vehicle|\bRohtang\b", re.I)  # the words of ROAD_STATUS, copied and not changed
+
+
+def date_form(about):
+    """Do these descriptions say that a date is written 2026-12-05? "yes", "perhaps" (year, month, day, and nothing about what stands between them), or "no"."""
+    if re.search(r"yyyy[-\u2010-\u2015]mm[-\u2010-\u2015]dd|(?<!\d)\d{4}[-\u2010-\u2015]\d\d[-\u2010-\u2015]\d\d(?!\d)|\biso\b|%y-%m-%d", about, re.I):
+        return "yes"
+    parts = re.search(r"yyyy(\W{1,3})mm(\W{1,3})dd|\byear\b([^.]{1,25})\bmonth\b([^.]{1,25})\bday\b", about, re.I)
+    if not parts or re.search(r"[/.]", "".join(x or "" for x in parts.groups())):  # another form: 2026/12/05
+        return "no"
+    return "yes" if re.search(r"hyphen|dash|year[-\u2010-\u2015]month|\s[-\u2010-\u2015]\W*$|[\"'`(][-\u2010-\u2015][\"'`)]", about, re.I) else "perhaps"
+
+
 def test_tool_schema(fake):
     def check():
         import store
@@ -32,10 +45,10 @@ def test_tool_schema(fake):
         if short and len(re.findall(r"[^\W_]+", texts[0])) < 3:
             return r.failed("tool_schema", "CHECK_STOCK has no description yet, or a very short one. The model chooses a tool by this text: say in a "
                             "sentence what check_stock tells you.", "a sentence", texts[0] or "an empty text")
-        if re.search(r"\b(road|vehicle)s?\b", " ".join(texts), re.I) or re.match(r"\W*a description of what", texts[0], re.I):
+        if LESSON.search(" ".join(texts)) or re.match(r"\W*a description of what", texts[0], re.I):
             return r.failed("tool_schema", "One of the descriptions in CHECK_STOCK is still the text of the lesson. The model believes what it reads "
                             "there, so say in your own words what check_stock is about.", "a description of check_stock",
-                            next((x for x in texts if re.search(r"\b(road|vehicle)s?\b", x, re.I)), texts[0]))
+                            next((x for x in texts if LESSON.search(x)), texts[0]))
         inside = [k for k in ("required", "additionalProperties") if k in props]
         if inside:
             return r.failed("tool_schema", f"{' and '.join(inside)} inside \"properties\" would look like an argument of the tool. The place is one "
@@ -51,7 +64,8 @@ def test_tool_schema(fake):
         if date.get("type") != "string":
             return r.failed("tool_schema", "date is a string (YYYY-MM-DD).", "string", date.get("type"))
         about = f"{texts[2]} {texts[0]}"
-        if date.get("format") != "date" and not re.search(r"yyyy.?mm.?dd|\d{4}-\d\d-\d\d|\biso\b", about, re.I):
+        form = "yes" if date.get("format") == "date" else date_form(about)
+        if form == "no":
             return r.failed("tool_schema", "Say in the description of date which form it has: YYYY-MM-DD. The store looks for bookings with "
                             "exactly that text. With \"5 December 2026\" it would find none, and call all three stretchers free.",
                             "a description with YYYY-MM-DD in it", props["date"])
@@ -71,7 +85,9 @@ def test_tool_schema(fake):
                             "holds the old one. The line SCHEMAS = [CHECK_STOCK] belongs below your CHECK_STOCK.")
         r.passed("tool_schema", "The model will see a tool called check_stock, with five kinds to choose from and a date to give."
                  + (f" One thing to improve: the description of check_stock, \"{texts[0]}\", is very short. The model chooses a tool by this text, so "
-                    "a whole sentence about what check_stock tells you helps it." if short else ""))
+                    "a whole sentence about what check_stock tells you helps it." if short else "")
+                 + (" One thing to improve: your description of date names year, month and day, and not what stands between them. The store knows only the form 2026-12-05: "
+                    "with an example like that, no model can miss it." if form == "perhaps" else ""))
     r.task("tool_schema", check)
 
 
