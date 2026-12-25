@@ -127,8 +127,9 @@ Run it with `psql -f bloat.sql` in `/workspace/14-vacuum`. The order of the tabl
 `last_autovacuum` is filled for `wallets` as soon as the chapter has been open for a minute or two: autovacuum notices the
 400,000 dead versions, comes every minute, and still does not remove any. The next step shows why.
 
-Press **Check**. It runs your report twice, the second time with one new, empty table among the others. You can run the report
-again after the next task: the numbers change, and Check always compares them with the live statistics.
+Press **Check**. It runs your report three times: as it is, with one new, empty table among the others, and with a copy of the view in
+which more tables than `wallets` have dead versions. You can run the report again after the next task: the numbers change, and Check
+always compares them with the live statistics.
 :::
 
 :::step{type=try title="The horizon: why VACUUM removed nothing"}

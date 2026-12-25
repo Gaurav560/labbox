@@ -128,7 +128,9 @@ Read it before you go on:
   spent your day on it.
 - The same wallet lookup appears **twice**, with 37,065 calls between them. More on both in a moment.
 
-The usual slip: **sorting by the mean**, which answers the other question. Check says so.
+The usual slips: **sorting by the mean**, which answers the other question, and **the share of the five lines alone**, worked out
+after `LIMIT` has cut the list: the task asks for the share of all statements. Tonight the two are close together, so Check also
+runs your file with a copy of the statistics in which they are far apart.
 
 Press **Check**.
 :::
@@ -303,7 +305,8 @@ The query prints 249 rows, and the page:
 
 The usual slips: **leaving the balance test to Python** (one query, but 7,414 rows travel to show 249), and **no `ORDER BY`**.
 Without it the rows come back in whatever order the join produced. Tonight that happens to be the order of the serial, and
-nothing promises it for tomorrow. Check looks for both.
+nothing promises it for tomorrow. Check looks for both. Then it sets one wallet to exactly 5,000 paise and gives one meter to another
+consumer, both for a moment: under 5,000 is under 5,000, and tonight every meter has the same number as its consumer.
 
 Press **Check**.
 :::

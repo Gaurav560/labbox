@@ -237,8 +237,9 @@ ERROR:  permission denied for table circles
 (`password authentication failed` means that the password is not set yet. In an interactive psql, the prompt shows the
 difference too: it ends in `=#` for a superuser and in `=>` for everyone else.)
 
-The usual slip is `GRANT SELECT ON ALL TABLES` alone, which covers today's tables only. Check creates a new table in a
-transaction that it rolls back, and tries to read it as the auditor.
+The usual slips: **`GRANT SELECT ON ALL TABLES` alone**, which covers today's tables only (Check creates a new table in a
+transaction that it rolls back, and tries to read it as the auditor), and **the password in an SQL statement**. Then it stands in the
+statistics, as you saw, and Check finds it there: set it again with `\password`, and clear them with `SELECT pg_stat_statements_reset();`.
 
 Press **Check**.
 :::
@@ -390,6 +391,8 @@ The usual slips:
 
 - **Only the office policy**: the recharge API and the auditor see 0 consumers. Check names whichever it finds first.
 - **Policies without `ENABLE ROW LEVEL SECURITY`**: they do nothing, and every office still sees 50,000.
+- **The circle's number in the policy** (`circle_id = 3`, and one more policy with a 4): right for the two offices of today. Check opens a
+  third office for a moment, with its line in `staff_circles`, and it has to see its own consumers without a new policy.
 - **Running the file again** says `policy ... already exists`. Put `DROP POLICY IF EXISTS name ON consumers;` before each
   `CREATE POLICY`, and you can run it as often as you like.
 

@@ -1,0 +1,203 @@
+{
+ "lab": "postgres-transactions-and-locks",
+ "tasks": [
+  {
+   "chapter": "on-call",
+   "task": "find_sessions",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "A second, idle session named statement-export hid the real one. After pg_terminate_backend on everybody, Check spoke only of the export; now it says at once that the pools are gone and how to start over."
+  },
+  {
+   "chapter": "on-call",
+   "task": "size_report",
+   "right_tried": 15,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Passed before: ORDER BY the indexes' size (a tie, right by luck), the two size functions swapped, typed rows, no column names. Now the file runs once more while wallets has one more index (rolled back). public.recharges as a name was refused."
+  },
+  {
+   "chapter": "configuration",
+   "task": "work_mem_fix",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "12MB passed with 95 kB of room, and the task asks for some room for next month. Measured with the rows of 31 days: 12 and 13 MB spill, 14 MB holds, so 13MB is refused too. Not run, only for the role postgres, in another database, 64 without a unit: each has its own message, with the statement that takes a wrong setting back."
+  },
+  {
+   "chapter": "configuration",
+   "task": "setting_source",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "IN ('command line', 'configuration file') passed, although the task also asks for the database and the role: now the file also reads a copy of pg_settings that has two such settings. boot_val for setting, and setting and unit swapped, passed as well."
+  },
+  {
+   "chapter": "index-kinds",
+   "task": "partial_index",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "A full index left beside the partial one passed. One run over 5 ms could refuse a right index on a busy computer: now the fastest of up to ten counts. IF NOT EXISTS keeps an old index of that name: the message says so."
+  },
+  {
+   "chapter": "index-kinds",
+   "task": "brin_readings",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "A BRIN index for the day of the example only passed; now a second hour, in October, is asked as well."
+  },
+  {
+   "chapter": "01-all-or-nothing",
+   "task": "no_negative",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Passed before: an UPDATE without WHERE (every wallet at 0, or 25 rupees more for everybody), abs(), the bad wallet left out of the rule, > 0 with NOT VALID, a trigger in the place of the constraint. Check makes the seeded balances again and counts the wallets that differ."
+  },
+  {
+   "chapter": "01-all-or-nothing",
+   "task": "atomic_transfer",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "With the INSERT in front, the lesson's own example (meter 418777) ended in a foreign key error in the place of 'no wallet for meter 418777', and passed."
+  },
+  {
+   "chapter": "isolation",
+   "task": "lost_update",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Now a credit also meets a change of the same wallet that has not been committed yet: an advisory lock, a lock on the wrong table and a read behind the gateway's wait are refused every time, not by chance. The gateway's wait, the answer, updated_at and the error for a missing wallet have to stay."
+  },
+  {
+   "chapter": "isolation",
+   "task": "serializable_retry",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "An open credit left from the learner's own run of desk.py made a right answer fail; Check now sets it aside for a moment."
+  },
+  {
+   "chapter": "connections",
+   "task": "conn_limit",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Passed before: a limit of 3, NOLOGIN, the recharge API's sessions ended as well, its limit from the example left in place, a limit of 5 for the whole database. Check waits up to 10 seconds for sessions that are still ending."
+  },
+  {
+   "chapter": "connections",
+   "task": "use_pooler",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "With the report tool's 70 sessions still there (first task skipped, or after a break) the pool cannot grow: pools of 20 and of 100 passed. Check now says that the server is full. The test no longer measures seconds: 40 clients stay connected, and at most ten may be in a transaction at the same moment."
+  },
+  {
+   "chapter": "pitr",
+   "task": "archive_on",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "A base backup that was started as a server made Check fall over (backup_label is gone). receivewal.log, which the task asks for, is looked for."
+  },
+  {
+   "chapter": "pitr",
+   "task": "recover_point",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "50,000 invented wallets with the right total passed. When gridpay is still empty, the message now reads restore.log: the segment was not closed, or the target is after the DELETE."
+  },
+  {
+   "chapter": "security",
+   "task": "readonly_role",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Rights are now looked up for every table: UPDATE on consumers alone, or SELECT on recharges alone, passed. A password sent in an SQL statement is found in pg_stat_statements, as the lesson warns."
+  },
+  {
+   "chapter": "security",
+   "task": "row_security",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Two consumers added by the recharge API made a right answer fail (50002 is not 50000). A number in the policy for each office passed; now Check opens a third office for a moment, with its line in staff_circles. UPDATE for the offices passed."
+  },
+  {
+   "chapter": "capstone",
+   "task": "capstone_fix",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "An index on one meter only, the columns turned round, or CREATE INDEX CONCURRENTLY inside BEGIN all got 'still reads the whole table'; now the reason is named, as in chapter 5. One slow run on a busy computer could refuse a right index."
+  },
+  {
+   "chapter": "capstone",
+   "task": "capstone_prevent",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "lock_timeout on the role passed although the same setting was still on the whole database. One second for the idle transaction and half a second for the lock passed ('about a minute', 'a few seconds'). The TODO's question with only the word TODO taken out passed as an answer. The report was judged by two words: causes told without 'transaction' or 'index', and 'at 2 a.m.', were refused. Now the idea counts: 21 wordings pass and 9 poor reports do not (tried without a machine)."
+  }
+ ]
+}

@@ -220,7 +220,9 @@ The usual slips, each with its own message from Check:
   the file ends, the setting is gone, and the next session of `reports` starts with 4 MB again.
 - **`ALTER SYSTEM`.** On this server it changes nothing at all: the command line's `-c work_mem=4MB` wins over
   `postgresql.auto.conf`. And on a server where it did work, every connection would get the bigger value for every sort.
-- **A value that is still too small**: the sorts still spill.
+- **A value that is still too small**: the sorts still spill, or they fit with nothing to spare. With 12 MB the bigger one took
+  12,193 of the 12,288 kB. Tonight that fits. We tried it with the rows of a whole month of 31 days as well: then 12 MB and 13 MB went to
+  disk, and 14 MB was enough.
 
 Press **Check**. It runs the statement as reports and reads the plan.
 :::
@@ -275,8 +277,9 @@ Run it with `psql -f settings.sql` in `/workspace/04-configuration`. It should p
 
 `setting` is in the unit shown: `work_mem` 4096 **kB**, `shared_buffers` 16384 pages of **8kB**, which is 128 MB.
 
-The usual slip: **leaving out only the defaults**, which brings in your own connection's settings (`application_name`,
-`client_encoding` and more). Check names them.
+The usual slips: **leaving out only the defaults**, which brings in your own connection's settings (`application_name`,
+`client_encoding` and more), and **listing the two sources that you see tonight**. The next server may have a setting for a database
+or for a role, and your list must show it: Check runs your query once more with one of each. Name the sources that do not count.
 
 Press **Check**.
 :::

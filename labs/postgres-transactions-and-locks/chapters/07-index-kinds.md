@@ -384,7 +384,7 @@ BRIN is a little slower than the B-tree, at a thousandth of the size, and it cos
 from `pg_relation_size`. `\di+` also counts the small map of free space next to a BRIN index, and shows 48 kB.)
 
 The usual slip: **`CREATE INDEX ... (read_at)` without naming a kind.** That builds a B-tree, the default. It is fast, takes
-20 MB, and every new reading must be written into it. Check asks for the small one.
+20 MB, and every new reading must be written into it. Check asks for the small one, and tries two different hours.
 
 Press **Check**.
 :::

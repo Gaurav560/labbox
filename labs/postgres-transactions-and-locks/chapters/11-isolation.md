@@ -236,7 +236,8 @@ Time: 457.886 ms
 
 The usual slips: **changing the file and not loading it**, and **locking the whole table**. A table lock gives the right
 numbers too, and makes every recharge of the company wait in one queue. Check calls `credit` twice at once for one meter, as
-the recharge API would, then for two different meters, and puts the wallets back afterwards.
+the recharge API would. Then it calls it once more while another session takes money from the same wallet, as the meter does all
+day, and at last for two different meters. It puts the wallets back afterwards.
 
 Press **Check**.
 :::

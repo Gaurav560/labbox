@@ -257,7 +257,7 @@ pointer. Remember the number of pages: chapter 5's slow query reads a whole tabl
 
 The usual slips: **reading `relpages` and `reltuples` from `pg_class`**, which are estimates (1704 pages and 200,000
 rows tonight), and `117.0` instead of `117.4`: the division threw the rest away before `round` saw it. Check tells you
-which of them it sees.
+which of them it sees. It also runs your file while 2,000 rows of `recharges` are gone for a moment, so the rows have to be counted.
 
 Press **Check**.
 :::

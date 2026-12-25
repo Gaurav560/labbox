@@ -311,8 +311,13 @@ psql -f daily.sql
 The report still says `5290 | 3029100`. The plan has an `Index Scan using recharges_created_at_idx` and touches 624 pages
 instead of 8,521; ours took 1 ms instead of 329.
 
-The usual slip: **a range without the offset**. It is fast, and wrong: that is 27 November in UTC, from 05:30 to 05:30
-India time, and it gives `4089 | 2367500`. Check catches it.
+The usual slips:
+
+- **A range without the offset.** It is fast, and wrong: that is 27 November in UTC, from 05:30 to 05:30 India time, and it gives
+  `4089 | 2367500`.
+- **The end of the day.** `BETWEEN` takes both of its limits, so a recharge at exactly 00:00 on the 28th would count for the 27th; and
+  a limit of `23:59:59` leaves out the last second. Tonight nobody recharged in these moments, so the totals look right. Check adds four
+  recharges at the edges of the day for a moment, and sees the difference.
 
 Press **Check**. It runs your file and reads its plan.
 :::

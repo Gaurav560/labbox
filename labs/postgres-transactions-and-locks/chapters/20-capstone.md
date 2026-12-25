@@ -461,6 +461,81 @@ server stopped
 ```
 :::
 
+:::step{type=try title="On your own: a recharge of ₹2.5 crore"}
+08:05. Nandini is off the train. She reads your report and nods. Then the phone rings: a steel works wants to pay for its whole
+quarter at once, and Gridpay refuses the money.
+
+```bash run
+PGUSER=recharge_api psql -c "INSERT INTO recharges (meter_id, amount_paise, channel, status, created_at)
+  VALUES (4998, 2500000000, 'netbanking', 'success', now())"
+```
+
+```text
+ERROR:  integer out of range
+```
+
+`amount_paise` is an `integer`, and that type ends at 2,147,483,647, a little under ₹2.15 crore. The column has to become a
+`bigint`, and nobody wants to wait for the night. But the table has a million rows, and fifty recharges a second are coming in.
+**None of them may fail, and none may get lost.**
+
+This time there is no Check, no TODO and no recipe. You are done when this is true:
+
+| What you look at | What it must say |
+|---|---|
+| the rush of recharges, while you change the table | 0 failed, and nothing `aborted` |
+| the count afterwards | every recharge of the rush is there, with its 10,000 paise |
+| the recharge of the steel works, once more | `INSERT 0 1` |
+| a recharge of 0 paise, and one without an amount | refused, as before |
+| `\d recharges` | the column still has the name `amount_paise`: the app gets no new version today |
+| the size of the table | 67 MB before, and less than 100 MB afterwards |
+
+This is the rush, for a second terminal: `-R 50` sends fifty recharges a second, for one minute. Its app is in a hurry. It waits one
+second for a lock, and then gives up.
+
+```bash
+cd /workspace/20-capstone
+cat > rush.sql <<'SQL'
+\set meter random(1, 50000)
+INSERT INTO recharges (meter_id, amount_paise, channel, status, created_at) VALUES (:meter, 10000, 'upi', 'success', now());
+SQL
+PGUSER=recharge_api PGOPTIONS="-c lock_timeout=1s" pgbench -n -c 4 -R 50 -T 60 -f rush.sql gridpay
+```
+
+When both are finished, count the recharges and their money:
+
+```bash
+psql -c "SELECT count(*) - 1000000 AS new_recharges, sum(amount_paise) - 57517040000 AS new_paise,
+  pg_size_pretty(pg_relation_size('recharges')) AS size FROM recharges"
+```
+
+With our solution, this came out (without the other lines of pgbench):
+
+```text
+number of transactions actually processed: 3053
+number of failed transactions: 0 (0.000%)
+
+ new_recharges | new_paise | size  
+---------------+-----------+-------
+          3053 |  30530000 | 69 MB
+(1 row)
+```
+
+A wrong result tells you where to look:
+
+| You see | Look here |
+|---|---|
+| `canceling statement due to lock timeout`, and the rush is `aborted` | one statement did all the work while it held the strongest lock (chapters 5 and 12) |
+| the right number of recharges, and too few paise | what came in while you were working has been forgotten |
+| `null value in column`, and the rush is `aborted` | a new rule holds already, and the app cannot keep it yet (chapter 10) |
+| 130 MB or more | every changed row leaves its old version behind (chapters 2 and 14) |
+
+Put your work into a file, because after a break this database starts again from its beginning. Take as long as you like, tomorrow
+too. Chapters 5, 10, 12 and 14 have what you need. (To begin again, take away what you have added, and then:
+`psql -c "DELETE FROM recharges WHERE id > 1000000" -c "ALTER TABLE recharges ALTER COLUMN amount_paise TYPE integer"`.)
+
+One way to do it is further down, in "Go deeper: beyond this course".
+:::
+
 :::step{type=history title="On call, and blameless reports"}
 The words come from medicine and from operations teams, and the practice was shaped by the big web companies. In 2016,
 Google published "Site Reliability Engineering", a book about how it runs production systems, including on-call
@@ -513,6 +588,63 @@ than asking people to be more careful. A report that blames someone teaches the 
 :::
 
 :::step{type=deep-dive title="Go deeper: beyond this course"}
+**One way to make room for ₹2.5 crore.** Look here after your own try. Yours may look different and be just as good.
+
+```sql
+-- bigger.sql: amounts beyond ₹2.14 crore, while recharges go on. If it stops, run it again:
+--   psql -v ON_ERROR_STOP=1 -f bigger.sql
+SET lock_timeout = '500ms';   -- what has to wait gives up soon, instead of holding up every recharge behind it
+
+-- 1. A second column, empty. It needs the strongest lock, but only for a moment.
+ALTER TABLE recharges ADD COLUMN IF NOT EXISTS amount_new bigint;
+
+-- 2. Fill it in small steps, each a transaction of its own, with a pause for the recharges.
+DO $$
+BEGIN
+  FOR i IN 0 .. (SELECT max(id) / 20000 FROM recharges) LOOP
+    UPDATE recharges SET amount_new = amount_paise
+    WHERE id BETWEEN i * 20000 AND i * 20000 + 19999 AND amount_new IS DISTINCT FROM amount_paise;
+    COMMIT;
+    PERFORM pg_sleep(0.1);
+  END LOOP;
+END $$;
+-- An index of the rows that are still to do, so that the last search need not read the whole table.
+DROP INDEX CONCURRENTLY IF EXISTS recharges_to_do_idx;
+CREATE INDEX CONCURRENTLY recharges_to_do_idx ON recharges (id) WHERE amount_new IS DISTINCT FROM amount_paise;
+
+-- 3. The change. From LOCK to COMMIT nobody can write, so no recharge slips through.
+BEGIN;
+LOCK TABLE recharges;
+UPDATE recharges SET amount_new = amount_paise WHERE amount_new IS DISTINCT FROM amount_paise;
+ALTER TABLE recharges DROP COLUMN amount_paise;   -- its rules and the small index go with it
+ALTER TABLE recharges RENAME COLUMN amount_new TO amount_paise;
+ALTER TABLE recharges
+  ADD CONSTRAINT recharges_amount_paise_check CHECK (amount_paise > 0) NOT VALID,
+  ADD CONSTRAINT recharges_amount_paise_not_null NOT NULL amount_paise NOT VALID;
+COMMIT;
+
+-- 4. Without the lock: check the old rows, then write the table anew without a million old versions.
+ALTER TABLE recharges VALIDATE CONSTRAINT recharges_amount_paise_check;
+ALTER TABLE recharges VALIDATE CONSTRAINT recharges_amount_paise_not_null;
+REPACK (CONCURRENTLY) recharges;
+```
+
+- **The work first, the lock last.** The obvious line, `ALTER TABLE recharges ALTER COLUMN amount_paise TYPE bigint`, gives the right
+  table. But it writes a million rows anew under the strongest lock. Here that took 2.6 seconds at best, and after one second the whole
+  rush had given up. With a few hundred million rows it is half an hour or more. In our file the long part, step 2, takes no such
+  lock. From `LOCK` to `COMMIT` we measured 66 milliseconds.
+- **No recharge slips through.** The last `UPDATE` finds the ones that came in after their step was done: 82 in our run. (`IS DISTINCT
+  FROM` is a `<>` that also works with NULL. So it even finds an old amount that somebody has corrected in the meantime.) We left this
+  line out once. There were 1,301 new recharges, the right number, and 791 of them had no amount. Only the sum showed it.
+- **It may stop anywhere.** In another try, a forgotten transaction stood in the way. The file gave up after half a second, five times,
+  and not one of 3,611 recharges failed. When the transaction was gone, the same file went through.
+- **The rules come with the new name.** `NOT VALID` makes them hold for new recharges at once, and `VALIDATE` reads the old rows later,
+  without the strong lock (chapter 10). At the end, `REPACK` brings the table from 161 MB back to 69 (chapter 14).
+- **Two other ways are just as right.** One is a new table beside the old one, and a change of names as in chapter 9. Then take care of
+  the recharges that arrive meanwhile, of the numbers for `id`, and of the rights of `recharge_api`. The other is a **trigger**, a
+  function that Postgres runs at every INSERT: it fills the second column from the first moment, and the old one can stay until you
+  are sure.
+
 **High availability.** Tonight you were the one who decided. Patroni and similar tools do chapter 18's failover without a person:
 they need at least two servers and a small shared store such as etcd, and they are the next thing to learn if Gridpay may not wait
 until you are awake. Practise it on virtual machines at home, and switch the primary off.

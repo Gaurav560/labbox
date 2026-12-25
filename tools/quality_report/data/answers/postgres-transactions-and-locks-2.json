@@ -1,0 +1,247 @@
+{
+ "lab": "postgres-transactions-and-locks",
+ "tasks": [
+  {
+   "chapter": "inside-a-table",
+   "task": "page_count",
+   "right_tried": 4,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Typed numbers, the server's counter n_live_tup, no rounding and no column names passed. The columns in another order were refused although their names were right. A third table in the list passes, with a remark."
+  },
+  {
+   "chapter": "inside-a-table",
+   "task": "toast_size",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 6,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "meters copied by hand with CREATE TABLE AS passed without its keys and references; one size in the place of three passed."
+  },
+  {
+   "chapter": "wal",
+   "task": "wal_bytes",
+   "right_tried": 3,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "The columns in another order were refused although their names were right; no names passed. The file now also reads a copy of the statistics with other numbers."
+  },
+  {
+   "chapter": "wal",
+   "task": "commit_setting",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Verdicts were right. A setting that is too wide now comes with the statement that takes it back; not run, SET, another database and another role are named."
+  },
+  {
+   "chapter": "01-slow-checkout",
+   "task": "add_index",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Verdicts were right. A partial index, BRIN, the columns turned round and a file that was not run got no reason. One slow run on a busy computer could refuse a right index: now the fastest of ten counts."
+  },
+  {
+   "chapter": "01-slow-checkout",
+   "task": "plan_read",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "BETWEEN two midnights, <= 23:59:59 and > at the start passed, because nobody recharged in these moments. Check adds four recharges at the edges of the day for a moment. The message names the limit without an offset, the wrong sign, the wrong day."
+  },
+  {
+   "chapter": "reading-plans",
+   "task": "fix_estimate",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Verdicts were right. A file that was not run is named."
+  },
+  {
+   "chapter": "reading-plans",
+   "task": "join_plan",
+   "right_tried": 6,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "c.id = m.id and r.meter_id = c.id passed, because every meter has the same number as its consumer. One meter now belongs to another consumer for a moment. The columns in another order were refused. The message showed the first row even when that one was right."
+  },
+  {
+   "chapter": "top-queries",
+   "task": "top_query",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "The share of the five lines only passed or not by chance (half a per cent apart). The file now also reads a copy of the statistics that stands still, in which the two are far apart. No names, and a share without its decimal, passed."
+  },
+  {
+   "chapter": "top-queries",
+   "task": "fix_n_plus_1",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "<= 5000 passed (no wallet holds exactly 5000), and so did joins on the wrong pair of ids (every meter has its consumer's number). Both are tried for a moment."
+  },
+  {
+   "chapter": "partitioning",
+   "task": "partition_readings",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 6,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "The index on November's partition only, columns without NOT NULL and kwh without its size, the swap without a transaction, and readings_2026_9 passed. Partitions by meter, and one for the whole autumn, were told that only the names are wrong."
+  },
+  {
+   "chapter": "partitioning",
+   "task": "drop_old",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 4,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "September detached and only renamed passed: Check looked for the name readings_2026_09, and 72 MB stayed on the disk. Now it looks for any table with these three columns."
+  },
+  {
+   "chapter": "02-checkout-frozen",
+   "task": "kill_blocker",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 4,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Verdicts were right. A press right after the root's end waits for the queue behind it, up to 8 seconds, on a busy computer."
+  },
+  {
+   "chapter": "02-checkout-frozen",
+   "task": "idle_timeout",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Verdicts were right. The database postgres, the value 0, SET and a file that was not run are named."
+  },
+  {
+   "chapter": "deadlocks",
+   "task": "read_deadlock",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 4,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "meter_b in front of meter_a, with the right names, was refused. The two ids without names still pass, now with a remark."
+  },
+  {
+   "chapter": "deadlocks",
+   "task": "ordered_updates",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "ORDER BY balance_paise (an order that changes with every settlement), an advisory lock, and the half second taken out passed. A swallowed deadlock was called 'no longer moves the money'."
+  },
+  {
+   "chapter": "vacuum",
+   "task": "find_bloat",
+   "right_tried": 3,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Only wallets has dead versions, so nearly every ORDER BY with wallets in front passed: the percentage, the size, a typed CASE. The report now also reads a copy of the view in which four tables have some. The columns in another order were refused."
+  },
+  {
+   "chapter": "vacuum",
+   "task": "vacuum_blocker",
+   "right_tried": 3,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "VACUUM (FULL, VERBOSE) was refused: it leaves the counter n_dead_tup as it was. Now the size of the file decides. If only the session was ended and autovacuum did the rest, Check says so."
+  },
+  {
+   "chapter": "backups",
+   "task": "dump_restore",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "CREATE DATABASE ... TEMPLATE gridpay (a copy that never saw the dump) passed, and a restore without keys and indexes. A dump of another database was told to back up everything."
+  },
+  {
+   "chapter": "backups",
+   "task": "restore_check",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 7,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Verdicts were right. A nightly.dump in the plain format was called a dump without recharges."
+  },
+  {
+   "chapter": "replication",
+   "task": "replica_query",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 6,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Verdicts were right. A replica that is still catching up just after its start is waited for (10 s), and the replay 25 s in the place of 10."
+  },
+  {
+   "chapter": "replication",
+   "task": "standby_feedback",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 6,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Verdicts were right. The first feedback may take 10 seconds, and Check waited 12: now 30, for a busy computer."
+  }
+ ]
+}

@@ -429,7 +429,8 @@ The usual slips, each caught by Check:
 - **`ORDER BY` lost on the way**: tonight the list still comes out in order, because this plan sorts the rows for the
   `GROUP BY`. Another plan would not. Only `ORDER BY` promises an order.
 
-Press **Check**. It compares your rows and reads your plan.
+Press **Check**. It compares your rows and reads your plan. It also gives one meter to another consumer for a moment: in this
+database every meter has the same number as its consumer, so a join on the wrong pair of numbers would look right.
 :::
 
 :::step{type=history title="The cost-based optimizer"}

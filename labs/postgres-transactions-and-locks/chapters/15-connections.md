@@ -180,7 +180,8 @@ report connection 7 is in
 
 Five get in. The other two get an error that the analytics team can see and understand, and the recharge API keeps its places.
 
-The usual slip: **setting the limit and stopping there.** The 70 old connections stay until they end. Check counts them.
+The usual slip: **setting the limit and stopping there.** The 70 old connections stay until they end. Check counts them, and also the 20
+of the recharge API, which have to stay.
 
 Press **Check**.
 :::
@@ -284,8 +285,8 @@ instance running?`, the file is a leftover from before the break: `rm pgbouncer.
 The usual slips, each with its own message from Check: **leaving `pool_mode` at `session`**, so that every client keeps its server
 connection while it is idle and 40 clients take turns on 10 connections; and **leaving the pool at its default size**.
 
-Press **Check**. It connects 40 clients to your machine's port 6432 at once. Each one runs two transactions with a pause between
-them, and Check watches how many server connections appear.
+Press **Check**. It connects 40 clients to your machine's port 6432. Each one runs a transaction and stays connected. Then one after
+the other begins a second transaction and stays in it, and no more than ten may get a server connection at the same moment.
 :::
 
 :::step{type=try title="Two hundred clients, ten connections"}

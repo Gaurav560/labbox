@@ -203,7 +203,8 @@ DETAIL:  Failing row contains (1, -1, 2026-11-28 17:30:00+00).
 ```
 
 The usual slips: **adding the rule first** (refused, as you saw with the prices), and **deleting the bad wallet** to make the
-rule fit. Meter 3171 belongs to a real consumer, and Check counts the wallets.
+rule fit. Meter 3171 belongs to a real consumer, and Check counts the wallets. The slip that costs most is **an `UPDATE` without its
+`WHERE`**: it empties fifty thousand wallets, not one, so Check looks at the others as well.
 
 Press **Check**.
 :::
@@ -347,7 +348,9 @@ Ojas's money has arrived, and his new meter switches on again. The other three c
 already taken 500 paise from meter 1 in its first UPDATE. Then it failed, and the failure undid that: meter 1 has 90,125, as before.
 
 The usual slip: **one `FOUND` check for two UPDATEs.** A meter without a wallet can stand on either side. Check tries meter 50001
-as the receiver and as the payer, and each time it expects an error with the number 50001, and nothing changed.
+as the receiver and as the payer, and then the typing error, 418777. Each time it expects an error with that number, and nothing
+changed. (If the `INSERT` comes first, the foreign key stops 418777 before your own error can: the support desk then reads about a
+constraint, and not `no wallet for meter 418777`. Record the move last.)
 
 Press **Check**. It runs every transfer inside a transaction that it rolls back, so your balances stay as they are.
 :::

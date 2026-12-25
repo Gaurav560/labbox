@@ -697,6 +697,545 @@
    "was": "The limits of REPACK (CONCURRENTLY) left out the dangerous one: a transaction with an older snapshot finds the table empty, without an error.",
    "now": "Added, with what we measured (0 rows against 50,000) and that the plain REPACK does not do it.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 1: tests/check.py, find_sessions",
+   "was": "The state came from any one session named statement-export; a second, idle one of the learner's hid the running export. After every session was terminated, Check asked only to cancel the export",
+   "now": "The active one counts. Missing recharge-api or meter-feed sessions are named first, with the way to start over",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 1: tests/check.py, size_report",
+   "was": "ORDER BY pg_indexes_size passed: tonight consumers and wallets have indexes of the same size, so the order fits by luck. Rows typed with VALUES passed",
+   "now": "The file runs a second time while wallets has one more index (rolled back): by its total size, by its indexes and by its own data it then stands in three different places",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 1: tests/check.py, size_report",
+   "was": "pg_relation_size AS indexes_size and pg_indexes_size AS table_size passed; so did a report without column names",
+   "now": "Each value has to stand under its own name (columns may come in any order); without names Check says that every value is right and what AS is for",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 1: tests/check.py, size_report",
+   "was": "public.recharges as a table's name was refused",
+   "now": "Accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 1: tests/check.py, size_report",
+   "was": "Every wrong order was explained with the text order of pg_size_pretty; table plus indexes got 'should show its total size (table and indexes)', which is what the learner had written",
+   "now": "The message names the order that was used (text, smallest first, own size, none), the helper files that pg_total_relation_size also counts, indexes and system tables in the list, bytes",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 1: tests/check.py, run_sql_file (every task with a query file)",
+   "was": "Every SQL error got the same advice",
+   "now": "The usual slips are named: double quotes round a text, a semicolon before ORDER BY, a comma before FROM, a psql command in the file",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 4: tests/check.py, work_mem_fix",
+   "was": "12MB passed: the bigger sort takes 12,193 of 12,288 kB. The task and the TODO ask for some room for next month",
+   "now": "Refused when a sort takes more than 90% of work_mem. That is measured: with the rows of a month of 31 days 12 and 13 MB spill and 14 MB holds both sorts. The lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 4: tests/check.py, work_mem_fix",
+   "was": "ALTER ROLE postgres was called 'changed for every session'; 64 without a unit showed 'work_mem 0 MB'; a file that was never run, a setting for another database and ALTER ROLE ... IN DATABASE that wins over the role's own all got 'still sorts on disk'",
+   "now": "Each cause is named, with the statement that takes the setting back",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 4: tests/check.py, setting_source; chapters/04-configuration.md",
+   "was": "source IN ('command line', 'configuration file') passed, although the task asks for changes to the database and to the role as well",
+   "now": "The file also reads a copy of pg_settings with one setting of each kind (a temporary table, rolled back); the lesson names the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 4: tests/check.py, setting_source",
+   "was": "boot_val in the place of setting passed, and so did setting and unit swapped: only name and source were compared",
+   "now": "All four columns are compared; the message names the setting and the column",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 4: lab.yaml, work_mem_fix, hint 2",
+   "was": "'Try SET work_mem in your own session', while the lesson does it with PGOPTIONS and warns of SET",
+   "now": "The hint names PGOPTIONS",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "chapter 7: tests/check.py, partial_index",
+   "was": "A full index of 30 MB beside the partial one passed, although the lesson says to drop it",
+   "now": "Named, with DROP INDEX",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 7: tests/check.py, partial_index, brin_readings (and the History page of chapters 5 and 20)",
+   "was": "One run of the query decided: over 5 ms on a busy computer meant 'It uses the index, but slowly'",
+   "now": "The fastest of up to ten runs counts",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 7: tests/check.py, brin_readings; chapters/07-index-kinds.md",
+   "was": "A BRIN index WHERE read_at >= '2026-11-27' passed; the team asks for any hour",
+   "now": "A second hour, on 15 October, is asked too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 7: tests/check.py, partial_index, brin_readings",
+   "was": "NULLS LAST was told to 'index the column that the desk sorts by', which it did; BRIN on meter_id got no reason; nor did an INVALID index, a file that was not run, or IF NOT EXISTS that keeps an old index of the same name",
+   "now": "Each has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 7: lab.yaml, brin_readings, hint 3",
+   "was": "The hint held the line of the solution (CREATE INDEX ... ON readings USING brin (read_at))",
+   "now": "Described in words",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "chapter 10: tests/check.py, no_negative; chapters/10-all-or-nothing.md",
+   "was": "An UPDATE without WHERE passed: 50,000 wallets at 0, and Check praised the rule. So did abs(balance_paise), 2,500 paise more for everybody, and a rule with OR meter_id = 3171",
+   "now": "Check makes the seeded balances again and counts the wallets that differ; meter 3171 must have 0; -1 and 0 are tried for two wallets. The lesson names the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 10: tests/check.py, no_negative",
+   "was": "A trigger made Check fall over ('could not finish: RaiseException') or, with ERRCODE check_violation, passed without any constraint",
+   "now": "The task's constraint has to be on the table; the message shows what stopped the balance",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 10: tests/check.py, atomic_transfer; chapters/10-all-or-nothing.md",
+   "was": "With the INSERT in front, transfer(1, 418777, 500) ends in a foreign key error; the task's example says 'no wallet for meter 418777'. It passed",
+   "now": "Check tries 418777 and expects that message; the lesson explains it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 10: tests/check.py, atomic_transfer",
+   "was": "RAISE NOTICE, an EXCEPTION block that swallows the error, FOUND asked after the INSERT, COMMIT in the function and an UPDATE without WHERE got no reason, or 'check FOUND', which the learner had done",
+   "now": "Each is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 11: tests/check.py, lost_update; chapters/11-isolation.md",
+   "was": "Two credits at the same moment were the only test. An advisory lock, a lock on the row of meters, and an unlocked read behind the gateway's wait passed, or passed by chance",
+   "now": "One more credit begins while another session has changed the wallet and not committed; that session commits when the credit waits, so the two always meet, however busy the computer is",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 11: tests/check.py, lost_update",
+   "was": "The gateway's wait taken out, the old balance returned, updated_at or the error for a missing wallet lost: all passed",
+   "now": "Refused, each with its reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 11: tests/check.py, serializable_retry",
+   "was": "One credit left from the learner's own run of desk.py made Check refuse the right setting",
+   "now": "Check sets it aside for the test and puts it back",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 11: tests/check.py, serializable_retry; lab.yaml, hint 3",
+   "was": "REPEATABLE READ, SET, a file that was not run, another role: one message for all. The hint held the finished statement",
+   "now": "Each has its reason, and a setting that is too wide comes with the statement that takes it back. The hint describes the statement",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 15: tests/check.py, conn_limit; chapters/15-connections.md",
+   "was": "Passed: a limit of 3 (the task gives five), NOLOGIN, the 20 sessions of the recharge API ended as well, the limit of 5 from the example left on recharge_api, a limit of 5 on the whole database beside the right one",
+   "now": "Refused, with the statement that repairs it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 15: tests/check.py, conn_limit",
+   "was": "Check counted the sessions once: one that was still ending on a busy computer counted as held",
+   "now": "It waits up to 10 seconds",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 15: tests/check.py, use_pooler; chapters/15-connections.md",
+   "was": "When the report tool still holds its 70 connections (first task skipped, or after a break), PgBouncer gets only six places: pools of 20 and of 100 passed",
+   "now": "Check says that the server is full and that the first task comes first",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 15: tests/check.py, use_pooler",
+   "was": "Session mode was told from transaction mode by a time limit of 6 seconds, and the size of the pool by looking 20 times a second",
+   "now": "No clock any more: 40 clients run a transaction and stay connected (in session mode number 11 waits for ever); then eleven begin a transaction and stay in it (the eleventh must wait). Wrong passwords, another port, 127.0.0.1, max_client_conn and a reserve pool have their own messages",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 17: tests/check.py, archive_on",
+   "was": "A base backup that was started as a server made Check fall over (FileNotFoundError: backup_label). Messages of pg_receivewal that go nowhere passed, although the task asks for receivewal.log",
+   "now": "Both are named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 17: tests/check.py, recover_point",
+   "was": "50,000 invented wallets with the right total passed",
+   "now": "The balances are compared with the seeded ones",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 17: tests/check.py, recover_point",
+   "was": "An empty table got the same advice whatever had happened",
+   "now": "Check reads restore.log: the segment with the DELETE was not closed, or the target is after the DELETE",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 19: tests/check.py, readonly_role",
+   "was": "Only recharges was read, and three fixed statements were tried: SELECT on recharges with default privileges passed, and so did UPDATE on consumers",
+   "now": "Every table is looked up, for reading and for changing; the message names the first right that is too much and the group it may come from",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 19: tests/check.py, readonly_role; chapters/19-security.md",
+   "was": "A password set with ALTER ROLE ... PASSWORD 'labpass' passed, although the task asks for \\password and the lesson shows why",
+   "now": "Check finds it in pg_stat_statements and says how to clear it; the lesson names the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 19: tests/check.py, row_security",
+   "was": "The recharge API may add consumers, and after a learner tried that, Check said that a role with no policy sees no rows (50001 is not 50000)",
+   "now": "Compared with the real number; the test row gets a free id",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 19: tests/check.py, row_security; chapters/19-security.md",
+   "was": "circle_id = 3 and circle_id = 4 in two policies passed, although the TODO asks for one policy for the group with the help of staff_circles. UPDATE for the offices passed",
+   "now": "A third office is opened for a moment and has to see its own consumers; the lesson names the slip. The offices may only read",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 19: tests/check.py, row_security",
+   "was": "session_user, a policy without TO, a subquery without WHERE, one circle for everybody: only two numbers",
+   "now": "Each has its reason",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 20: tests/check.py, capstone_fix (and add_index of chapter 5)",
+   "was": "A partial index, meter_id as the second column, BRIN, CONCURRENTLY inside BEGIN and a file that was not run: 'still reads the whole recharges table'",
+   "now": "The message looks at the indexes that are there, and at the file, and names the reason",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 20: tests/check.py, capstone_prevent",
+   "was": "lock_timeout on recharge_api passed while the first try, lock_timeout on the whole database, was still in force",
+   "now": "Refused, with the statement that takes it back",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 20: tests/check.py, capstone_prevent",
+   "was": "1 second for 'about a minute' and 500 ms for 'a few seconds' passed",
+   "now": "10 seconds to 5 minutes, and 1 to 10 seconds",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 20: tests/check.py, capstone_prevent",
+   "was": "A section that is the TODO's own question, with only the word TODO taken out, passed as an answer (Prevention)",
+   "now": "Refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 20: tests/check.py, capstone_prevent",
+   "was": "The Cause section needed the words 'index' and 'transaction', the Timeline a time such as 02:04, and each section 15 words: 'read the whole table', 'never committed', 'at 2 a.m.' and '0204 hrs' were refused",
+   "now": "Judged by the idea, in many wordings; ten words are enough",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 20: tests/check.py, main and name_remark (chapters 2, 4, 6, 8, 13)",
+   "was": "A right answer with a small flaw could only pass in silence or be refused",
+   "now": "It passes with a remark in the pass message (names of columns where the job does not need them, a row too many), as CONTENT_STANDARD asks since today",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 20: tests/check.py, good_timeout (chapters 12 and 20)",
+   "was": "SET in the file, a file that was not run, the setting for one role only, idle_session_timeout: one message for all",
+   "now": "Each is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 2: tests/check.py, page_count; chapters/02-inside-a-table.md",
+   "was": "Typed numbers and n_live_tup (a counter of the server) passed, although the task says counted now. No rounding and no column names passed",
+   "now": "The file runs once more while 2,000 rows are deleted (rolled back; a rolled-back INSERT would have made the table's file longer, and the learner counts its pages). One decimal and the names are looked at; a third table passes with a remark",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 2: tests/check.py, page_count",
+   "was": "SELECT table_name, rows, pages, rows_per_page was refused ('recharges fills 1746 pages', because Check went by the place)",
+   "now": "Columns are found by their names",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 2: tests/check.py, toast_size",
+   "was": "CREATE TABLE ... AS, DROP, RENAME passed: the space is back, and the primary key, the unique serial and the references of recharges and wallets are gone",
+   "now": "Refused, with what is missing",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 2: tests/check.py, toast_size",
+   "was": "One size printed passed; the task asks for three. REPACK in front of DROP COLUMN was told to use REPACK",
+   "now": "Three measurements are asked for; the message speaks of the order",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 3: tests/check.py, wal_bytes",
+   "was": "Columns in another order, with the right names, were refused; no names passed",
+   "now": "Columns are found by their names, and the names have to be there",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 3: tests/check.py, commit_setting",
+   "was": "A setting that also reaches recharge_api or billing was refused without the way back; a feed setting in another database, SET and a file that was not run got one message",
+   "now": "Each is named, with the statement that takes the setting back",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 5: tests/check.py, plan_read; chapters/05-slow-recharge.md",
+   "was": "BETWEEN '... 00:00' AND '... 00:00', <= '23:59:59' and > at the start passed: tonight no recharge lies in these moments, so the totals fit by luck",
+   "now": "Four recharges at the edges of the day are added for a moment (rolled back); the message names the limit, and the lesson the slips",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 5: tests/check.py, plan_read",
+   "was": "One limit without its offset, -05:30, and the day before got 'yesterday in India time had other totals'; / 100.0 in the SELECT too, although the numbers were right",
+   "now": "Each is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 5: lab.yaml, add_index, hint 3",
+   "was": "The hint held a statement that runs as it stands (CREATE INDEX CONCURRENTLY on recharges (meter_id, created_at DESC))",
+   "now": "Described in words",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "chapter 6: tests/check.py, join_plan; chapters/06-reading-plans.md",
+   "was": "JOIN consumers c ON c.id = m.id, and recharges joined by the consumer's id, passed: in this database every meter has the same number as its consumer",
+   "now": "One meter belongs to another consumer for a moment (rolled back), and the lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 6: tests/check.py, join_plan and fix_n_plus_1 (chapter 8)",
+   "was": "With min() or a filter on recharges the message showed the first row on both sides, and that one was the same",
+   "now": "It shows the first row that differs, and says when only the order is wrong",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapter 6: tests/check.py, join_plan",
+   "was": "Columns in another order, with the right names, were refused",
+   "now": "Found by their names",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 6: lab.yaml, fix_estimate, hint 3",
+   "was": "The hint held nearly the finished CREATE STATISTICS",
+   "now": "Described in words",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "chapter 8: tests/check.py, top_query; chapters/08-top-queries.md",
+   "was": "A share computed among the five lines alone passed whenever it was less than one per cent away (named as not repaired in round 3), and Check's own statements move the numbers",
+   "now": "The file also reads a temporary copy of pg_stat_statements with fixed numbers (9000 ms, 9000/2, 9000/3 ...): every column of every line is compared there. The lesson names the slip",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 8: tests/check.py, fix_n_plus_1; chapters/08-top-queries.md",
+   "was": "balance_paise <= 5000 passed, and wallets joined by the consumer's id, or consumers by the meter's",
+   "now": "One wallet has exactly 5000 and one meter another consumer for a moment (rolled back)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 8: tests/check.py, top_query",
+   "was": "No column names passed; the task says 'with these names'",
+   "now": "Asked for, after the values. (For low_balance.sql, which the page reads by position, other names pass with a remark.)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 9: tests/check.py, partition_readings; chapters/09-partitioning.md",
+   "was": "A BRIN index on November's partition alone passed: only one hour of November was looked at",
+   "now": "Every partition needs one; the message says to create it on the partitioned table",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 9: tests/check.py, partition_readings",
+   "was": "A new table without NOT NULL and with kwh numeric (no size) passed, although the task asks for the same three columns",
+   "now": "Compared, with the first column that differs",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 9: tests/check.py, partition_readings",
+   "was": "Two renames without BEGIN passed, although the task asks for one transaction",
+   "now": "Named (the file does not have to run again); readings_2026_9 for September is named too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 9: tests/check.py, partition_readings",
+   "was": "PARTITION BY RANGE (meter_id), and one partition for four months: 'The months are right. The task gives their partitions names'",
+   "now": "The key and the shared partition are named",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "chapter 9: tests/check.py, drop_old",
+   "was": "DETACH and RENAME TO archive_2026_09 passed: Check looked only for the old name, and September's 72 MB stayed on the disk",
+   "now": "Any table with these three columns that is left over is named, with its size",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 5: tests/check.py, plan_read",
+   "was": "SELECT 5290, 3029100 was told that its WHERE computes a value from created_at",
+   "now": "The message says that the query does not look at recharges",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "chapter 12: tests/check.py, kill_blocker",
+   "was": "One try of two seconds: pressed at once on a busy computer, the queue behind the ended session could still be there",
+   "now": "Up to four tries, as long as the root is gone",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 13: tests/check.py, ordered_updates",
+   "was": "ORDER BY balance_paise FOR UPDATE passed: no deadlock in this test, by luck, because no balance changes while it runs",
+   "now": "Refused, with the reason: every settlement changes that order",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 13: tests/check.py, ordered_updates",
+   "was": "pg_advisory_xact_lock passed, although the task asks for the two rows; so did settle without its half second",
+   "now": "Both refused, with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 13: tests/check.py, ordered_updates",
+   "was": "EXCEPTION WHEN deadlock_detected ... was told that settle no longer moves the money and to keep the two UPDATEs, which it had",
+   "now": "The message says that one settlement is lost and the function hides it",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "chapter 13: tests/check.py, read_deadlock",
+   "was": "SELECT 3388 AS meter_b, 1207 AS meter_a was refused ('the other way round')",
+   "now": "Columns are found by their names; without names the right ids pass with a remark",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 14: tests/check.py, find_bloat; chapters/14-vacuum.md",
+   "was": "ORDER BY dead_pct, ORDER BY the size and CASE relname WHEN 'wallets' THEN 0 passed: tonight only wallets has dead versions",
+   "now": "The report also reads a temporary copy of the view in which four tables have some; the percentage is looked at there too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 14: tests/check.py, find_bloat",
+   "was": "Columns in another order, with the right names, were refused; no names passed",
+   "now": "Columns are found by their names",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 14: tests/check.py, vacuum_blocker",
+   "was": "VACUUM (FULL, VERBOSE) wallets was refused ('still carries its dead row versions'): it rewrites the table and leaves the counter as it was",
+   "now": "A table that has been rewritten counts by its size",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapter 14: tests/check.py, vacuum_blocker",
+   "was": "Only the session ended: refused in the first minute, praised after autovacuum had come",
+   "now": "Refused as long as horizon.sql has no VACUUM and autovacuum did the work, with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 16: tests/check.py, dump_restore",
+   "was": "CREATE DATABASE gridpay_restore TEMPLATE gridpay passed as a tested backup, and so did a restore with --section=pre-data and data only (no keys, no indexes)",
+   "now": "The object ids tell a copy from a restore; five primary keys have to be there",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapter 16: tests/check.py, dump_restore and restore_check",
+   "was": "A dump of another database: 'back up everything'; a nightly.dump in the plain format: 'still has no data for recharges'",
+   "now": "The message names the database in the dump, and the format",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "chapter 18: tests/check.py, replica_query and standby_feedback (and the waits of chapters 1, 12, 15, 17 and 20)",
+   "was": "Fixed waits close to what Postgres needs: feedback comes every 10 seconds, Check waited 12; 'catchup' just after the start counted as not streaming",
+   "now": "30 seconds for the feedback, 25 for the replay, and a wait while the replica catches up; elsewhere about 15 seconds where speed is not the subject",
+   "kind": "check too strict"
   }
  ],
  "not_fixed": [
@@ -739,6 +1278,36 @@
    "where": "chapter 18",
    "what": "The longest of my chapters: with every block run it fills the hour.",
    "why": "Nothing in it is wrong or superfluous, and steps may not be added or removed."
+  },
+  {
+   "where": "chapter 1, size_report",
+   "what": "The five table names written into the WHERE pass.",
+   "why": "On purpose: 'one row per table of Gridpay' is true for them, and the sizes are measured."
+  },
+  {
+   "where": "chapter 11, lost_update",
+   "what": "SET balance_paise = balance_paise + p_amount with RETURNING, without FOR UPDATE, passes, although the task says that the read locks the row.",
+   "why": "On purpose: it is way 1 of the lesson, nothing is ever lost, and the lesson's own quiz calls it right."
+  },
+  {
+   "where": "chapter 19, readonly_role",
+   "what": "GRANT SELECT ON ALL TABLES with ALTER DEFAULT PRIVILEGES passes in the place of pg_read_all_data.",
+   "why": "On purpose: every table of Gridpay is created by postgres, so the auditor reads them all, next month's too, and Check's own message names this way."
+  },
+  {
+   "where": "chapter 15, use_pooler",
+   "what": "Check takes about 10 seconds for a right answer.",
+   "why": "The eleventh client has to wait for a while before it is clear that it waits for ever (4 seconds, or eight times the slowest of the first ten)."
+  },
+  {
+   "where": "chapter 12, idle_timeout",
+   "what": "One second passes.",
+   "why": "The lesson promises it ('Check accepts anything from 1 second to 5 minutes'). The capstone asks for 'about a minute' and takes 10 seconds to 5 minutes."
+  },
+  {
+   "where": "chapter 6, join_plan and chapter 8, fix_n_plus_1",
+   "what": "ORDER BY m.id passes in the place of the serial.",
+   "why": "On purpose: the serial is the id with zeros in front, so the order is always the same."
   }
  ],
  "report_was_wrong": [],
@@ -810,5 +1379,17 @@
    "cmds": "86 commands of the 10 changed chapters: 43 (shown lines matched 350/376 = 93%) and 43 (271/300 = 90%). What differs is times, ids, pids and planner estimates. One command ends with exit 1 by the tool's way of working: it applies the finished files before the step 'TOAST', where the column diagnostics is still needed; a learner has it there (I ran it in the lesson's order). One more exit 1 is the lock timeout that the lesson shows.",
    "answers_tried_by_hand": "For every changed check on real machines: my own answer from part 1, at least one other right answer and the typical wrong ones, about 100 trials; also the way back after wrong bounds that the new message names, and a run without ANALYZE. In part 1: 22 tasks, 22 passed at the first try."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ postgres-transactions-and-locks / 1 of 1 labs valid (strict); no em dash in the lab",
+  "test_lab": "All 20 chapters after the last change of the check, in four runs of fix.sh test: every starter 0/2 passed, every solution 2/2 passed, each run '✓ postgres-transactions-and-locks: starter fails every task, solution passes every task'. The slowest check is connections with 5.1 to 8.6 seconds.",
+  "cmds": "fix.sh cmds for the 13 chapters whose lesson I changed: 136 commands, shown output lines matched 1114/1168 = 95%. Three commands end with a code other than 0, and the lessons show each of them: the refused connection (chapter 15), permission denied (chapter 19), and the column diagnostics in chapter 2, which the tool has dropped before that step (its way of working, noted in round 3). After it only sentences changed (chapter 4: the measured 12, 13 and 14 MB).",
+  "answers_tried_by_hand": "A last run over all chapters pressed Check three times on every right answer. One was refused, by a rule that I had just added (a query between BEGIN and COMMIT in chapter 1: Check looked for ORDER BY in COMMIT); repaired, and it passed three times. The repairs after that run were tried again with the answers that they concern, and none was refused. In its last try every wrong answer was refused, and its message read. The check as it was before this round got the wrong answers as well, for the numbers in answers_4 (chapters 1 and 4 met it first)."
+ },
+ "tests_round_4-2": {
+  "validate": "✓ postgres-transactions-and-locks / 1 of 1 labs valid (strict); no em dash in the lab",
+  "test_lab": "All 20 chapters after the last change of the check, in four runs of fix.sh test: every starter 0/2 passed, every solution 2/2 passed, each run '✓ postgres-transactions-and-locks: starter fails every task, solution passes every task'. The slowest check is connections with 5.1 to 8.6 seconds.",
+  "cmds": "fix.sh cmds for the 13 chapters whose lesson I changed: 136 commands, shown output lines matched 1114/1168 = 95%. Three commands end with a code other than 0, and the lessons show each of them: the refused connection (chapter 15), permission denied (chapter 19), and the column diagnostics in chapter 2, which the tool has dropped before that step (its way of working, noted in round 3). After it only sentences changed (chapter 4: the measured 12, 13 and 14 MB).",
+  "answers_tried_by_hand": "As for list A: three presses on every right answer, none refused in the last run; in its last try every wrong one was refused, and its message read; the check as it was before got them too, for the numbers in answers_4."
  }
 }

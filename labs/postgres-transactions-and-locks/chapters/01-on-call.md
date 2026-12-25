@@ -434,7 +434,8 @@ also counts three small helper files, which chapter 2 names.
 If `circles`, the smallest, comes out first, your query sorts the text (`8` is the highest first character in the
 column).
 
-Press **Check**. It runs your file read-only and compares it with the real sizes.
+Press **Check**. It runs your file read-only and compares it with the real sizes. Then it gives `wallets` one more index for a
+moment and runs your file again: the order has to follow.
 :::
 
 :::step{type=history title="From Ingres to Postgres 19"}

@@ -164,7 +164,7 @@ chapters:
         title: "memory.sql: sort in memory, for reports only"
         hints:
           - "statement.sql's plan shows two sorts with Sort Method external merge: they spill to temporary files."
-          - "Try SET work_mem in your own session until both sorts say quicksort; a sort needs more memory than its file on disk."
+          - "Try values on one connection, as the lesson does with PGOPTIONS, until both sorts say quicksort; a sort needs more memory than its file on disk."
           - "Give that value to the reports role alone with ALTER ROLE ... SET; ALTER SYSTEM would not even win against this server's command line."
         examples:
           - call: "PGUSER=reports psql -f statement.sql"
@@ -192,7 +192,7 @@ chapters:
         hints:
           - "Run history.sql: the plan reads the whole recharges table (Seq Scan) to find one meter's 16 recharges."
           - "An index that starts with meter_id lets Postgres jump to one meter; adding created_at DESC also gives the page's order."
-          - "CREATE INDEX CONCURRENTLY on recharges (meter_id, created_at DESC), outside any BEGIN."
+          - "One index on both columns: the meter first, then the time, newest first. Build it with CONCURRENTLY, outside any BEGIN."
         examples:
           - call: "psql -f history.sql"
             gives: "Index Scan using recharges_meter_created_idx ... Execution Time: 0.035 ms"
@@ -217,7 +217,7 @@ chapters:
         hints:
           - "outage.sql's plan expects about 12 meters and finds 250: the planner multiplies the two conditions as if unrelated."
           - "Extended statistics of the kind dependencies, on the two columns of meters, describe a column that determines another."
-          - "CREATE STATISTICS ... (dependencies) ON substation_id, feeder_id FROM meters, then ANALYZE meters to fill it."
+          - "CREATE STATISTICS takes a name, the kind in brackets, the two columns after ON and the table after FROM, as for the PIN codes. ANALYZE of that table fills it."
         examples:
           - call: "psql -f outage.sql"
             gives: "rows=250 ... actual rows=250.00"
@@ -251,7 +251,7 @@ chapters:
         hints:
           - "readings grows in time order and is never updated; pg_stats shows a correlation near 1 for read_at."
           - "A block range index keeps only the lowest and highest value of every 128 pages."
-          - "CREATE INDEX ... ON readings USING brin (read_at); a B-tree would be 20 MB and is not what Check wants."
+          - "Write it like any other index, with USING and the name of the kind in front of the bracket with the column. Without USING you get a B-tree of 20 MB, which is not what Check wants."
         examples:
           - call: "psql -f grid_load.sql"
             gives: "Bitmap Index Scan on readings_read_at_brin ... about 1 ms"
@@ -354,7 +354,7 @@ chapters:
         hints:
           - "Two requests for the same consumer each read 'no open credit' and each insert a row: write skew."
           - "Only SERIALIZABLE tracks what transactions read; REPEATABLE READ lets write skew through."
-          - "ALTER ROLE credit_desk SET default_transaction_isolation to serializable; the service already retries on 40001."
+          - "ALTER ROLE can give one role its own default for a setting: here the role is credit_desk, and the value is the strictest level. The service already retries on 40001."
         examples:
           - call: "PGUSER=credit_desk psql -c 'SHOW default_transaction_isolation'"
             gives: "serializable"

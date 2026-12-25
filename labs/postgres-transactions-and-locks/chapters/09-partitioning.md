@@ -294,7 +294,8 @@ The usual slip: **bounds without the offset, and then a partition for August to 
 every month begins at 05:30 in India. In the next task September would take the first 11,000 readings of October with it.
 
 Press **Check**. It counts October and November, looks where the first and the last minute of each month land, and reads the
-hour's plan.
+hour's plan. It also looks at every partition (an index on `readings_p` reaches all of them, one on a single partition does not), and
+in your file for the one transaction around the swap.
 :::
 
 :::step{type=concept title="Retention by dropping a partition"}
