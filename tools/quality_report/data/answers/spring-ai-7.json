@@ -1,0 +1,38 @@
+{
+ "lab": "spring-ai",
+ "tasks": [
+  {
+   "chapter": "live",
+   "task": "rewrite_query",
+   "right_tried": 23,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 41,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "new task. Judged by which cards come along in whole conversations, with a stand-in for the model that writes a question out in full only when it has really read the conversation, and with another exhibit every time. Right: the framework's parts as a bean, in AtlasConfig (the repair that the lesson had shown until today), a transformer, a retriever or an advisor of one's own (cards in the user or in the system message), the small call in the controller, a search tool for the model, a record as its answer, the ChatModel itself, a second ChatClient, a clone of the builder, a small call only when the plain search finds nothing, and more. Before the repair of the draft: the search tool was refused; the old search left beside the new one and four chunks in place of three passed; eight messages named another cause than the real one, above all for Atlas's own builder (its length limit refuses the small call, and the search then looks for the guard's sentence). The 51 earlier answers to the chapter's other two tasks are judged as before."
+  },
+  {
+   "chapter": "evaluation",
+   "task": "retrieval_eval",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded: the text no longer tells to search with three chunks and a threshold for each question, nor shows anyMatch; a table says what counts as a hit and what as a miss. The check let a sorted list of misses pass, because its three misses stood in alphabetical order; the text asks for the order of the golden set."
+  },
+  {
+   "chapter": "agents",
+   "task": "improve_loop",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "reworded: the text no longer tells who is asked first and next, when to stop and what to send back in which step; one table has the three outcomes (text, drafts, calls), one who has to know what. Two reviews of the same draft now have a message of their own."
+  }
+ ]
+}

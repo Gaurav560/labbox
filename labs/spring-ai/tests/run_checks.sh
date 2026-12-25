@@ -28,7 +28,7 @@ evaluation|16-evaluation|retrieval_eval judge_answer
 guardrails|17-guardrails|question_limit private_words
 production|18-production|answer_cost ai_metrics
 agents|19-agents|route_question improve_loop
-live|20-live|assemble_atlas live_chat
+live|20-live|assemble_atlas live_chat rewrite_query
 "
 
 fail_all() { # tasks message

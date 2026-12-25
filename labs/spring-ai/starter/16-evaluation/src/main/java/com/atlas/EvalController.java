@@ -50,7 +50,7 @@ public class EvalController {
     /** GET /eval/retrieval: for every golden question, is its card among the 3 chunks retrieved? */
     @GetMapping("/eval/retrieval")
     public RetrievalReport retrieval() {
-        // TODO (task retrieval_eval): search each golden question (top 3, similarity at least 0.35); a hit when its file is among them.
+        // TODO (task retrieval_eval): for how many golden questions does Atlas find the right card? Count them, and name the others.
         return new RetrievalReport(Golden.QUESTIONS.size(), 0, List.of());
     }
 

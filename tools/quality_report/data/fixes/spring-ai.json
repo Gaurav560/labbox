@@ -1137,6 +1137,60 @@
    "was": "both held the finished expression",
    "now": "they say what to use and leave the line to the learner",
    "kind": "task"
+  },
+  {
+   "where": "chapters/20-live.md, new task rewrite_query (step 'Your turn, your design: the follow-up question'); lab.yaml (25 xp, three hints, two examples); starter and solution 20-live/.../FollowUpSearch.java; solution AtlasConfig.java and LiveController.java; tests/live/Ch20Check.java, tests/run_checks.sh",
+   "was": "The most valuable step of the chapter, the repair of the follow-up question, was a paste into three places, without a task and without Check.",
+   "now": "A task that says only what must come out: one conversation of six messages with the card that has to come along, and four things that must hold (the limits, the guards, one question to Atlas for each message and a clean conversation, only the visitor's own conversation). The learner chooses the way.",
+   "round": 4
+  },
+  {
+   "where": "chapters/20-live.md, step 'A search made of parts'",
+   "was": "The scene gave the finished code of the new search, 14 lines and five imports.",
+   "now": "Five lines with three empty places, a table of the parts that fit into them, and four facts that nobody can guess. Which part, which client for the small call, and what happens to a question without a card is the learner's decision. The imports stand in the new starter file.",
+   "round": 4
+  },
+  {
+   "where": "chapters/20-live.md, step 'The small call, and its price'",
+   "was": "The real run, its log and its price stood below the code to paste.",
+   "now": "The same real output, word for word, after the task. New, counted with a stand-in: a question for which the model needs three tools is written out and searched four times.",
+   "round": 4
+  },
+  {
+   "where": "chapters/20-live.md: 'Open the doors' shorter; 'Break it on purpose: the guard in the wrong place' and the launch checklist now in Go deeper; mission, 'Guess first', recap",
+   "was": "4,437 words before Go deeper, with two small tasks.",
+   "now": "4,327 words before Go deeper, with three tasks; still 60 minutes.",
+   "round": 4
+  },
+  {
+   "where": "lab.yaml, card of live_chat, and the text of the task",
+   "was": "Nothing said that assemble_atlas must be done first.",
+   "now": "Both say it.",
+   "round": 4
+  },
+  {
+   "where": "tests/live/Ch20Check.java, checks of assemble_atlas and live_chat",
+   "was": "They knew a small call before the search only by the words of Spring AI's own template, so another way of rewriting would have counted as a second question to Atlas.",
+   "now": "Any request without the museum's tools counts as a small call; cards in the system message count, too; a small call that goes through Atlas itself has a message that names this cause; code that never comes back is ended after 30 seconds, with a message.",
+   "round": 4
+  },
+  {
+   "where": "tests/common/FakeOpenAi.java",
+   "was": "The stand-in for the embeddings knew eight words.",
+   "now": "A check may add words of its own. Without them nothing changes; all 20 chapters were tested again.",
+   "round": 4
+  },
+  {
+   "where": "chapters/16-evaluation.md, task retrieval_eval; its three hints; TODO in starter 16-evaluation/.../EvalController.java; tests/evaluation/Ch16Check.java",
+   "was": "The text named the search, its two limits and anyMatch with an example.",
+   "now": "Two tables: what stands in the three fields, and what counts as a hit or a miss. The way stands in the hints. Check also sees whether the misses keep the order of the golden set.",
+   "round": 4
+  },
+  {
+   "where": "chapters/19-agents.md, task improve_loop; its three hints; TODO in starter 19-agents/.../AgentController.java; tests/agents/Ch19Check.java",
+   "was": "Four points told the loop step by step, with its usual slips.",
+   "now": "A table with the three outcomes and one with who has to know what. Check names two reviews of the same draft.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1334,5 +1388,13 @@
   "test_lab": "prompts,options,tools,tool-safety,mcp,embeddings,vector-store,rag,evaluation,guardrails,production: ✓ spring-ai: starter fails every task, solution passes every task",
   "cmds": "not run, for the same reason as in the first list. The one new quoted line (chapter 10, the bean museumTools) was seen in a learner's machine: The bean 'museumTools', defined in class path resource [com/atlas/McpConfig.class], could not be registered.",
   "answers_tried_by_hand": "22 tasks, 108 right answers (2 refused before), 250 wrong ones (46 accepted before). All right ones pass and all wrong ones are refused by the checks as they stand now. My own answer of every chapter also went through start, check and stop of fix.sh learner: 22 of 22 tasks pass"
+ },
+ "tests_round_4-7": {
+  "validate": "✓ spring-ai, 1 of 1 labs valid",
+  "test_lab": "all 20 chapters, because tests/common/FakeOpenAi.java changed: every starter 0 of 2 (chapter 20: 0 of 3), every solution 2 of 2 (3 of 3); afterwards evaluation, agents and live once more: ✓ spring-ai: starter fails every task, solution passes every task",
+  "answers_tried_by_hand": "in learner's machines: chapter 20 with the untouched starter (0 of 3), as a learner who had finished before today (the two old tasks pass, the new one is open), with the repair pasted from yesterday's lesson (3 of 3); chapters 16 and 19 with answers of my own (2 of 2 each)",
+  "real_model": "one run through fix.sh, 14 chat calls and the embeddings of the cards: the six messages of the new task and Sam's first sentence bring exactly the cards that the text promises",
+  "cmds": "not run: every command of these chapters asks the real model. The only new command (Kabir's conversation) was run by hand; left to the coordinator's last check",
+  "first_failures_that_went_away": "none"
  }
 }

@@ -236,6 +236,11 @@ class Ch19Check {
                 return;
             }
             if (badReview(reviews.get(0), 1)) return;
+            for (int i = 1; i < reviews.size(); i++) {
+                if (reviews.get(i) != reviews.get(i - 1) + 1) continue;
+                R.fail("improve_loop", "the same draft was reviewed twice in a row. That is one paid call too many, and the second verdict can be another one than the first. Keep the Review in a variable: it has both, approved and feedback.", "one review for each draft", "two");
+                return;
+            }
             if (writes.size() < 2) {
                 R.fail("improve_loop", "the reviewer rejected the first draft, and nobody rewrote it.");
                 return;

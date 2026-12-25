@@ -2,13 +2,11 @@ package com.atlas;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.SafeGuardAdvisor;
-import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.session.compaction.TurnCountTrigger;
 import org.springframework.ai.session.compaction.WindowCompactionStrategy;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -23,7 +21,7 @@ public class AtlasConfig {
             + "I am the museum's guide: ask me about the exhibits!";
 
     @Bean
-    ChatClient atlas(ChatClient.Builder builder, MuseumTools tools, VectorStore store, SessionService sessions) {
+    ChatClient atlas(ChatClient.Builder builder, MuseumTools tools, Advisor cardSearch, SessionService sessions) {
         return builder
                 .defaultSystem("""
             You are Atlas, the friendly visitor guide of the Deccan Science Museum in Pune.
@@ -40,9 +38,7 @@ public class AtlasConfig {
                 .defaultAdvisors(
                         SafeGuardAdvisor.builder().sensitiveWords(PRIVATE_WORDS).failureResponse(PRIVACY_REPLY).order(Ordered.HIGHEST_PRECEDENCE).build(),
                         new QuestionLimitAdvisor(300),
-                        QuestionAnswerAdvisor.builder(store)
-                                .searchRequest(SearchRequest.builder().topK(3).similarityThreshold(0.35).build())
-                                .build())
+                        cardSearch)
                 .build();
     }
 }

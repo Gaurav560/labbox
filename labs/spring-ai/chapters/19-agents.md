@@ -255,27 +255,31 @@ while (title.length() > 20 && tries < 3) {
 :::
 
 :::step{type=task task=improve_loop title="Your turn: review and rewrite" file="19-agents/src/main/java/com/atlas/AgentController.java" line="83"}
-Finish `GET /agent/label?exhibit=...`. The first draft is written already. Now let a reviewer and the writer work on it:
+`GET /agent/label?exhibit=...` writes a first draft already, and hands it out unread. The education team wants a label that a reviewer has
+approved. If three drafts are not enough for that, it takes the third. So the answer, a `Label`, depends on what the reviewer says:
 
-- The **reviewer** (system prompt `REVIEWER`) gets the `RULES` and the draft, and answers with a `Review`: `approved`, and `feedback` that
-  says what to change.
-- If the draft is approved, it is finished.
-- If not, the **writer** (system prompt `WRITER`) rewrites it. It needs the rules, its last draft, and the feedback.
-- After **three drafts** it ends in any case, approved or not.
+| The reviewer | `text` | `drafts` | Calls to the model |
+|---|---|---|---|
+| approves the first draft | the first draft, unchanged | 1 | 2 |
+| rejects the first, approves the second | the second draft | 2 | 4 |
+| never approves | the third draft | 3 | 6 at most |
 
-Return a `Label` with the last draft and the number of drafts, the first one included. These cases must work: approved at once gives 1
-draft; rejected once gives 2; never approved gives 3.
+The last line is no rare case: in our tries 3 labels out of 12 were never approved.
 
-The usual slips:
+This time you choose the way. A model remembers nothing between two calls, so everybody has to get all that the job needs, every time:
 
-- `while (!review.approved())` with no limit. In our tries 3 labels out of 12 were never approved. Such a loop does not end, and every round is two
-  paid calls.
-- Sending the feedback without the draft. The writer then writes a new label instead of repairing this one.
-- `.user(u -> u.text(...).param(...))` inside the loop. It does not compile here: "local variables referenced from a lambda expression must
-  be final or effectively final". A lambda may only use a variable that never gets a second value, and `draft` gets one in every round. So
-  join the text with `+`, as the first draft does.
+| Who | System prompt | Has to know |
+|---|---|---|
+| the reviewer | `REVIEWER` | the `RULES`, and the draft that was written last |
+| the writer who rewrites | `WRITER` | the `RULES`, the draft that was written last, and what the reviewer has said about it |
 
-To watch the two at work, print every draft and every review in your loop with `System.out.println`. They appear in Terminal 1.
+And your code has to know for sure whether a draft was approved. The record `Review` is there for that, so that you never have to search for a
+word in a text.
+
+If the compiler says "local variables referenced from a lambda expression must be final or effectively final": a lambda may only use a variable
+that never gets a second value. Join the text with `+` instead, as the first draft does.
+
+To watch the two at work, print every draft and every review with `System.out.println`. They appear in Terminal 1.
 
 Restart the app: **Ctrl+C** in Terminal 1, then
 

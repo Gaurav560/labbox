@@ -4,8 +4,8 @@ import java.util.List;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClientResponse;
-import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -39,7 +39,7 @@ public class LiveController {
                 .call()
                 .chatClientResponse();
         @SuppressWarnings("unchecked")
-        List<Document> used = (List<Document>) response.context().get(QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS);
+        List<Document> used = (List<Document>) response.context().get(RetrievalAugmentationAdvisor.DOCUMENT_CONTEXT);
         List<String> sources = used == null ? List.of()
                 : used.stream().map(d -> (String) d.getMetadata().get("file")).distinct().toList();
         return new Reply(response.chatResponse().getResult().getOutput().getText(), sources);

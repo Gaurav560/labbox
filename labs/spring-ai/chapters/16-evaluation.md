@@ -42,24 +42,29 @@ The two measurements of this chapter: the search first, then the answer.
 :::
 
 :::step{type=task task=retrieval_eval title="Your turn: measure retrieval" file="16-evaluation/src/main/java/com/atlas/EvalController.java" line="53"}
-In `16-evaluation`, finish `GET /eval/retrieval`. For each golden question, search the store just as Atlas does: the **3** closest chunks,
-with a similarity of at least **0.35**. Then report:
+The director wants one number: for how many of the golden questions does Atlas find the right card? And beside it all the others, so that
+somebody can repair them. In `16-evaluation`, `GET /eval/retrieval` is going to say both:
 
-- `hits`: the number of questions whose golden file is among the files of the chunks found, no matter at which of the three places;
-- `misses`: all other questions, in the order of the golden set;
-- `total`: the number of golden questions.
+| Field | What stands in it |
+|---|---|
+| `total` | how many golden questions there are |
+| `hits` | for how many of them the right card is found |
+| `misses` | all the others, word for word, in the order of the golden set |
 
-You know the search from chapter 12, and the `file` in the metadata from chapter 13. To ask whether *any* document of a list fits, a stream
-has `anyMatch`. For the house rules of chapter 13 it would look like this:
+Measure the Atlas in the lobby, and no better one. For a question, it gets at most the **3** closest chunks, and none with a similarity below
+**0.35**. So:
 
-```java
-boolean english = rules.stream().anyMatch(d -> "English".equals(d.getMetadata().get("language")));
-```
+| For a golden question, the store finds | It counts as |
+|---|---|
+| a chunk of the right card in first, second or third place | a hit |
+| two chunks of the right card | one hit |
+| the right card, but only in fourth place | a miss |
+| the right card, but with a similarity of 0.30 | a miss |
+| three chunks of other cards | a miss |
+| nothing | a miss |
 
-The usual slips:
-
-- Looking at the first result only. That measures "found in first place", which is a stricter test, and gives a lower number.
-- Leaving out the threshold. Then you measure a better Atlas than the one in the lobby.
+This time you choose the way. Two things keep the measurement honest: the store is asked with the golden question as it stands, and it is not
+told which card you hope for. Atlas does not know that either.
 
 Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 
@@ -73,7 +78,7 @@ Wait for the line that starts with `ETL:`, then measure in Terminal 2:
 curl -sS localhost:8080/eval/retrieval | jq .
 ```
 
-Press **Check**.
+Do `hits` and the number of misses add up to `total`? Then press **Check**. It measures with cards and similarities that it knows.
 :::
 
 :::step{type=try title="The real number"}

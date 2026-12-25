@@ -82,7 +82,8 @@ class Ch16Check {
     /**
      * A store whose answers we know. It obeys topK and similarityThreshold, as every store does. For the golden questions:
      * the 1st finds its card in first place, the 2nd in third place, the 3rd only in fourth place, the 4th in first place
-     * but with a similarity of 0.30, and the 5th finds nothing. All later questions find their card, each with two of its chunks.
+     * but with a similarity of 0.30, and the 5th finds nothing. All later questions find their card, each with two of its chunks,
+     * but for one: see outOfOrder().
      */
     static VectorStore knownStore() {
         return (VectorStore) Proxy.newProxyInstance(Ch16Check.class.getClassLoader(), new Class<?>[] {VectorStore.class}, (proxy, method, args) -> {
@@ -93,6 +94,12 @@ class Ch16Check {
             if (method.getName().equals("equals")) return proxy == args[0];
             throw new UnsupportedOperationException(method.getName());
         });
+    }
+
+    /** A later question that comes before the other misses in the alphabet. It finds nothing, too: so a sorted list of misses does not look like the order of the golden set. */
+    static int outOfOrder() {
+        for (int n = 5; n < Golden.QUESTIONS.size(); n++) if (Golden.QUESTIONS.get(n).question().compareTo(Golden.QUESTIONS.get(2).question()) < 0) return n;
+        return -1;
     }
 
     /** A search text that is no golden question, if there was one. */
@@ -110,6 +117,7 @@ class Ch16Check {
             return List.of();
         }
         String card = Golden.QUESTIONS.get(n).file();
+        if (n == outOfOrder()) return List.of();
         List<Document> ranked = switch (n) {
             case 1 -> List.of(doc("other-1.md", 0.60), doc("other-2.md", 0.50), doc(card, 0.40), doc("other-3.md", 0.36));
             case 2 -> List.of(doc("other-1.md", 0.60), doc("other-2.md", 0.50), doc("other-3.md", 0.45), doc(card, 0.40));
@@ -155,7 +163,8 @@ class Ch16Check {
             for (JsonNode m : r.path("misses")) misses.add(m.asString());
             String first = Golden.QUESTIONS.get(0).question(), third = Golden.QUESTIONS.get(1).question(), fourth = Golden.QUESTIONS.get(2).question();
             String weak = Golden.QUESTIONS.get(3).question(), nothing = Golden.QUESTIONS.get(4).question();
-            List<String> expected = List.of(fourth, weak, nothing);
+            List<String> expected = new ArrayList<>(List.of(fourth, weak, nothing));
+            if (outOfOrder() > 0) expected.add(Golden.QUESTIONS.get(outOfOrder()).question());
             if (oddQuery != null) {
                 R.fail("retrieval_eval", "the store was asked for \"" + cut(oddQuery) + "\". Search for the golden question itself, word for word.");
             } else if (filtered) {

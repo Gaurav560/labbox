@@ -127,8 +127,13 @@ public final class FakeOpenAi {
 
     /** A tiny, predictable embedding: one number for each of a few keywords, and a last one for "none of them". Similar texts get similar vectors. */
     static final String[] WORDS = {"pendulum", "planetarium", "show", "gallery", "dinosaur", "robot", "ticket", "hours"};
+    /** The keywords of this server. A check may add its own, before the app starts and embeds its cards. */
+    public volatile String[] words = WORDS;
+    /** Pieces of sentences that stand on no card. A text with nothing else is close to no card; beside a keyword they count little. */
+    public volatile String[] asides = {};
 
-    private static String embeddings(String body) {
+    private String embeddings(String body) {
+        String[] words = this.words, asides = this.asides;
         JsonNode input = JSON.readTree(body).path("input");
         List<String> inputs = new java.util.ArrayList<>();
         if (input.isArray()) for (JsonNode one : input) inputs.add(one.asString(""));
@@ -136,12 +141,17 @@ public final class FakeOpenAi {
         StringBuilder data = new StringBuilder();
         for (int i = 0; i < inputs.size(); i++) {
             String t = inputs.get(i).toLowerCase();
-            double[] v = new double[WORDS.length + 1];
-            v[WORDS.length] = 1;
-            for (int k = 0; k < WORDS.length; k++) {
-                boolean has = t.contains(WORDS[k]);
+            double[] v = new double[words.length + 1 + asides.length];
+            v[words.length] = 1;
+            for (int k = 0; k < words.length; k++) {
+                boolean has = t.contains(words[k]);
                 v[k] = has ? 1 : 0.01;
-                if (has) v[WORDS.length] = 0.01;
+                if (has) v[words.length] = 0.01;
+            }
+            for (int k = 0; k < asides.length; k++) {
+                if (!t.contains(asides[k])) continue;
+                v[words.length + 1 + k] = 0.4;
+                v[words.length] = 0.01;
             }
             double norm = 0;
             for (double x : v) norm += x * x;

@@ -455,9 +455,9 @@ chapters:
     title: measure retrieval
     xp: 20
     hints:
-    - Loop over Golden.QUESTIONS; each has question() and file().
-    - 'Search the store with SearchRequest.builder(): the question, topK 3, similarityThreshold 0.35.'
-    - A hit when any found document's "file" metadata equals the golden file; otherwise add the question to misses.
+    - 'Do it for one question first. What do you ask the store, what does it give back, and how do you see from that whether the right card is among it? Every golden question brings two things along: one is for the search, and one is for afterwards.'
+    - 'The search is the one of chapter 12: a SearchRequest with a query, a topK and a similarityThreshold. Each document that comes back knows the name of its file, in its metadata (chapter 13).'
+    - 'Go through Golden.QUESTIONS in their order. Search with question() and the two limits. If any document that was found has file() as its "file", count one hit, else put the question into the misses. A stream has anyMatch(...) for "is there any that fits?".'
     examples:
     - call: /eval/retrieval
       gives: '{total: 15, hits: 10, misses: [5 questions]}'
@@ -543,9 +543,9 @@ chapters:
     title: review and rewrite
     xp: 20
     hints:
-    - 'In a loop, the reviewer comes first: its system prompt is REVIEWER, its user message holds RULES and the draft, and its answer comes back as a Review.'
-    - Stop when review.approved() is true or drafts has reached 3.
-    - 'Otherwise the writer rewrites it: the system prompt is WRITER, and the user message holds RULES, the draft and review.feedback(). The new text takes the place of the old draft, and it counts as one more.'
+    - 'Play it on paper for a label that is never approved. Who is asked first, who is asked next, and what does each of them hold in the hand? Which part of it comes again, and what are the two reasons to stop?'
+    - 'It is the loop of the short title in the step before, with a model in the place of title.length(). Ask the reviewer with entity(...) and the record Review, as in chapter 5: then approved() is a true or a false, and feedback() is the text for the writer.'
+    - 'One round: the reviewer (REVIEWER) reads RULES and the draft. Approved, or already the third draft? Then the label is finished. If not, the writer (WRITER) reads RULES, the draft and the feedback, and its new text takes the place of the draft. Count it, and begin the next round.'
     examples:
     - call: /agent/label?exhibit=the prism room
       gives: '{text: ..., drafts: 1 to 3}'
@@ -577,5 +577,19 @@ chapters:
     examples:
     - call: 'POST /chat {visitor: ria, text: How long is the wire of the Foucault pendulum?}'
       gives: 'sources: [foucault-pendulum.md]'
+      note: do assemble_atlas first, it brings the cards
     - call: 'POST /chat {visitor: ria, text: Do you have a robot?}'
       gives: 'sources: []'
+  - id: rewrite_query
+    title: a follow-up question finds its card
+    xp: 25
+    hints:
+    - 'The conversation says what "it" is, and the search never reads the conversation. Who in Atlas has both, the earlier messages and the new one, before the search begins? The table with the order numbers, at the start of this chapter, tells you.'
+    - 'Between the session and the search there is room for one small call to the model: it reads the conversation and gives back one full question, and this text goes into the search. One of the parts in the table does just that. The call needs a ChatClient of its own, made from the ChatModel, as the judge of chapter 16 had: the builder in AtlasConfig becomes Atlas, with all its rules and guards.'
+    - 'The plan: a RetrievalAugmentationAdvisor, with the transformer that reads the conversation, a retriever with the two limits of your first task, and an augmenter that also lets a question without cards through. It takes the place of the QuestionAnswerAdvisor. Then LiveController has to look for the documents under the name that the new advisor uses.'
+    examples:
+    - call: 'What did India find on the Moon?, then: And when did it land there?'
+      gives: 'chandrayaan-3.md stands in sources, both times'
+      note: do the other two tasks of the chapter first
+    - call: 'How long is the wire of the Foucault pendulum?, then: And how heavy is the ball?'
+      gives: 'foucault-pendulum.md stands in sources, both times'

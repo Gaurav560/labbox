@@ -80,8 +80,8 @@ public class AgentController {
                 .user("Write a label for this exhibit: " + exhibit + ". Rules: " + RULES)
                 .call()
                 .content();
-        // TODO (task improve_loop): review the draft (REVIEWER, RULES, as a Review); if not approved, rewrite it with the
-        // feedback and review again. Stop when approved or after 3 drafts.
+        // TODO (task improve_loop): nobody has read this draft yet. Return a label that a reviewer has approved. If three drafts
+        // are not enough for that, return the third.
         return new Label(draft, 1);
     }
 }
