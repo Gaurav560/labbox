@@ -238,10 +238,14 @@ corrected; what a whole new chapter would need is in `COURSE_GAPS.md`)
 - **Spring Boot**: 4.2.1 on Java 25; three chapters refused what the lesson itself says; checks test what the task says; nine more
   steps, and the app packed into a Docker image.
 - **Postgres on call**: four tasks could not be done in the terminal at all, and one chapter did not open now and then; sizes and
-  plans measured again; the last chapters fit the learner's disk space.
+  plans measured again; the last chapters fit the learner's disk space. Check had praised dangerous files: an `UPDATE` that emptied 50,000
+  wallets, a table copied without its keys, 50,000 invented wallets, a copy sold as a "tested backup". It runs a file again on slightly changed
+  data now, and takes everything back.
 - **System design, a rate limiter**: Redis 8.12, k6 2.4; Check refused right answers now and then (it does not any more: every
   right answer, pressed five times); the start script said that a crashed app was running.
-- **Linux on call**: a watchdog that also cures a frozen app; every command starts in its own folder.
+- **Linux on call**: a watchdog that also cures a frozen app; every command starts in its own folder. In chapter 14 the learner's files no
+  longer just lie there: `systemd-analyze verify` (systemd's own reader, no running systemd needed) says what is wrong with a service file,
+  and supercronic runs a crontab line as a normal user while the learner watches. Both are in the image (38 MB).
 - **Docker from zero to ship** and **Kubernetes from zero**: Docker comes back after every break; every chapter works when it is
   opened first; k3s 1.37.
 - **Your own AI agent from scratch**: a grader that catches wrong answers, a trim that keeps the question, a dry run that saves nothing,
