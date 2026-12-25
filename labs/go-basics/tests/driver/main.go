@@ -8,6 +8,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -158,14 +159,28 @@ func (c chapter) wrongPackage() string {
 		}
 		return fmt.Sprintf("%s/%s is not in your workspace. Check reads your answer from that file.", c.dir, c.file)
 	}
-	pkg, ignored := kind(path)
+	return c.notInPackage(c.file)
+}
+
+// notInPackage says why the functions of this file are hidden from Check. "" when they are not.
+func (c chapter) notInPackage(file string) string {
+	pkg, ignored := kind(filepath.Join(workspace, c.dir, file))
 	if pkg != "" && pkg != c.pkg {
-		return fmt.Sprintf("%s begins with \"package %s\", but it must stay \"package %s\": run.go and Check find your functions by that name.", c.file, pkg, c.pkg)
+		return fmt.Sprintf("%s begins with \"package %s\", but it must stay \"package %s\": other programs and Check find your functions by that name.", file, pkg, c.pkg)
 	}
 	if ignored {
-		return fmt.Sprintf("the line //go:build ignore at the top of %s hides the file from run.go and from Check. Delete that line.", c.file)
+		return fmt.Sprintf("the line //go:build ignore at the top of %s hides the file from other programs and from Check. Delete that line.", file)
 	}
 	return ""
+}
+
+// noFile: a task whose function has a file of its own, and the file is gone. "" when it is there.
+func (c chapter) noFile(t task) string {
+	if _, err := os.Stat(filepath.Join(workspace, c.dir, t.file)); err == nil {
+		return ""
+	}
+	name, _, _ := strings.Cut(t.calls, "(")
+	return fmt.Sprintf("%s/%s is not in your workspace, and no other file there has a function %s. Make the file again. It begins with the line package %s, and the lesson shows the first line of the function.", c.dir, t.file, name, c.pkg)
 }
 
 // strays are files of the learner's own that belong to another package. Check leaves them out, but `go run` will not.
@@ -173,6 +188,9 @@ func (c chapter) strays() []remark {
 	files, _ := filepath.Glob(filepath.Join(workspace, c.dir, "*.go"))
 	for _, path := range files {
 		name := filepath.Base(path)
+		if slices.ContainsFunc(c.tasks, func(t task) bool { return t.file == name }) {
+			continue // the task itself says it: see notInPackage
+		}
 		if pkg, ignored := kind(path); !ignored && pkg != "" && pkg != c.pkg && !strings.HasSuffix(name, "_test.go") {
 			return []remark{{note: fmt.Sprintf("One more thing: %s in the same folder is package %s, and Go wants one package in a folder, so go run run.go will stop. Write //go:build ignore in the first line of %s, and leave the second line empty.", name, pkg, name)}}
 		}
@@ -214,8 +232,14 @@ func (c chapter) checkFunctions(results map[string]*result) bool {
 			bin, out = c.build([]task{t})
 			os.Remove(standIn)
 		}
+		hidden := ""
+		if bin == "" && t.file != "" {
+			hidden = cmp.Or(c.noFile(t), c.notInPackage(t.file))
+		}
 		if bin != "" {
 			results[t.id] = c.ask(bin, t)
+		} else if hidden != "" {
+			results[t.id] = fail("%s", hidden)
 		} else {
 			say("Check could not call your function:", out)
 			results[t.id] = fail("%s", explainNames(c, t, out))
@@ -299,7 +323,7 @@ var nothing = map[string]bool{"": true, "0": true, "0 0": true, "false": true, "
 // ask runs one task's check. It answers through a file, so nothing the learner prints can get in the way.
 func (c chapter) ask(bin string, t task) *result {
 	file := filepath.Join(root, t.id+".json")
-	p := runProgram(filepath.Join(root, "work"), []string{"LABBOX_RESULT=" + file}, bin, t.id)
+	p := runFor(max(stopAfter, t.patience), filepath.Join(root, "work"), []string{"LABBOX_RESULT=" + file}, bin, t.id)
 	name, _, _ := strings.Cut(t.calls, "(")
 	if p.stdout != "" {
 		say("What your code printed while Check called "+name+":", p.stdout)

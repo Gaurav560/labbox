@@ -57,17 +57,28 @@ type Report struct {
 }
 ```
 
-This is the biggest function in the course, and that is exactly when to stop and plan, in plain words, before any code:
+And the office has decided which rows it does not want to count. A row is **bad** when it does not have exactly four values, when it
+has no depot, or when its weight or its minutes are not a whole number.
 
-1. Open the file (chapter 15) and read it line by line, counting line numbers as you go.
-2. Skip the header and blank lines. Split each other line into its four parts (chapter 8).
-3. A row is **bad** when it does not have exactly four parts, when it has no depot, or when its weight or its minutes are
-   not a whole number (`strconv.Atoi` refuses them, chapter 7). Note its line number and move on.
-4. For a good row: count it, add its weight and minutes, and add its weight to its depot (chapter 10).
-5. After the loop, ask the scanner whether it really got to the end of the file (chapter 15). Then the average: 0 when
-   nothing was delivered (chapter 3's guard), otherwise rounded to one decimal.
+This is the biggest function in the course, and that is exactly when to stop and plan, in plain words, before any code. A plan
+is a handful of sentences. This one belongs to a tool that you know, the summary of chapter 15:
 
-Every step is a chapter you have done. The only new trick is keeping the line numbers.
+1. What does the user want? The number behind `-top`, and the name of the file.
+2. Read the totals. No such file? Say so, and stop.
+3. Put the categories in order, the biggest total first.
+4. Print the first ones. When there are fewer, print them all.
+
+There is no Go in it. But every sentence became a few lines of code, and after each one you could run the program and look. And you
+see at once where something can go wrong: in the second one.
+
+Now write a plan for the depot report, on paper, or as comments in `report.go`. Three questions help:
+
+- What has to be there **before** the first line is read?
+- What happens with **one line**? Some are good, some are bad, and some are neither.
+- What can you only do **after** the last line?
+
+Every sentence of your plan will be something that you have done in an earlier chapter. The only new trick is keeping the line
+numbers, and the next step shows that one.
 
 Why read lines and split them with `strings.Split`, when chapter 15 used Go's CSV reader? This file has no quoted
 values, so splitting at commas is safe here, and reading line by line makes the line numbers easy to keep. For a CSV
@@ -133,22 +144,25 @@ so it is never a bad line.
 :::
 
 :::step{type=task task=depot_report title="Your turn: the depot report" file="18-capstone/report.go" line="13-18"}
-Now build it. `DepotReport(path)` in `report.go` reads the file and gives back one `Report` and an error. The plan above
-is your guide, and these are the exact rules:
+Now build it. `DepotReport(path)` in `report.go` reads the file and gives back one `Report` and an error. Your own plan is your
+guide, and these are the exact rules:
 
-- For the five lines of "Guess first", the report has 2 delivered, 10 kg, an average of `40` minutes, `PerDepot`
-  `map[Goa:6 Pune:4]` and the bad lines `[3 4]`. (Save them in a file of your own, such as `try.csv`, and give its name to
-  `DepotReport` in `run.go`. With so few lines you can follow every step.)
-- Every line counts for the line numbers: the header is line 1, and a blank line has a number too, although it is neither
-  a delivery nor a bad line.
-- The average is rounded to one decimal: 10, 11 and 11 minutes give `10.7`.
-- A file with only the header gives an **empty** map and an **empty** slice, never `nil` (chapters 9 and 14), and an
-  average of 0.
-- When the file is not there, or cannot be read to its end, the function gives back the error.
+| In the file | In the report |
+|---|---|
+| a good row | one more delivery. Its weight belongs to the total, and to its depot |
+| a bad row, whatever is wrong with it, and also when two things are wrong | only its line number, once, in `BadLines` |
+| a blank line | nothing. But it is a line of the file, so it counts for the numbers of all lines after it |
+| the header | nothing. It is line 1 |
+| not a single good row | an average of 0, and an **empty** map, never `nil` (chapters 9 and 14) |
+| not a single bad row | an **empty** slice, never `nil` |
+| there is no such file, or it cannot be read to its end | the function gives back the error |
 
-It is the longest function of this course, so do not write it in one go. Build it in small steps, and run it after each
-one. First only open the file and count the good rows. When that number is right, add the bad lines, then the weights,
-then the average.
+The average is rounded to one decimal: 10, 11 and 11 minutes give `10.7`. And the five lines of "Guess first" give 2 delivered,
+10 kg, an average of `40` minutes, `PerDepot` `map[Goa:6 Pune:4]` and the bad lines `[3 4]`. (Save them in a file of your own, such
+as `try.csv`, and give its name to `DepotReport` in `run.go`. With so few lines you can follow everything by hand.)
+
+It is the longest function of this course, so do not write it in one go. Take one sentence of your plan after the other, and run the
+program after each one. The hints of this task have our plan. Look at it when you are stuck, or afterwards, to compare.
 
 ```bash run
 cd /workspace/18-capstone && go run run.go

@@ -1,5 +1,7 @@
 package main
 
+import "time"
+
 // A task is checked in one of two ways: by calling the learner's function (tests/chapters/<package>/<task id>.go), or,
 // for whole programs and for the learner's own tests, by a function of this driver.
 type task struct {
@@ -9,6 +11,8 @@ type task struct {
 	check func(c chapter, t task) (*result, []remark) // nil: call the function
 	file  string                                      // for whole programs and tests: the learner's file
 	uses  string                                      // another task of the chapter that this one builds on
+	// How long the check may take when it asks for more than the usual time (kit.Patience): a little more than that.
+	patience time.Duration
 }
 
 // own is a function or a method that the learner writes from its first line on. As long as it is not there, a stand-in
@@ -77,7 +81,8 @@ var chapters = []chapter{
 		{id: "summary_cli", check: summaryCLI, file: "summary/main.go", uses: "read_totals"}}},
 	{"13-goroutines", "16-goroutines", "concurrent", "concurrent.go", []task{
 		{id: "fetch_all", calls: "FetchAll(items []string, fetch func(string) string) []string"},
-		{id: "word_counts", calls: "CountWords(texts []string) map[string]int"}}},
+		{id: "word_counts", calls: "CountWords(texts []string) map[string]int"},
+		{id: "ask_all", calls: "AskAll(ctx context.Context, vans []string, phones int, ask func(van string) string) []string", file: "phones.go", patience: 45 * time.Second}}},
 	{"testing", "17-testing", "eta", "stops.go", []task{
 		{id: "fix_next_stop", calls: "NextStop(index, count int) int"},
 		{id: "test_eta", check: testETA, file: "eta_test.go"}}},

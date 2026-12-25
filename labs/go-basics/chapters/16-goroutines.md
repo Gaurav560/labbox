@@ -16,7 +16,8 @@ the two tools that make them reliable: **WaitGroups** and **channels**.
 
 :::mission
 Make `FetchAll` call every fetch at the same time while keeping the results in order, and make `CountWords` count
-words with one goroutine per text, without crashing.
+words with one goroutine per text, without crashing. At the end you run Parcel's office: many vans, a few phones, and a time
+when the office closes.
 :::
 :::
 
@@ -414,8 +415,10 @@ no answer, we try again later
 ```
 
 **`select`** looks like a `switch`, but its cases are channels. It waits for all of them at once, and the first one that has
-something wins. `time.After` is an alarm clock: it gives you a channel, and when the time is over, a value comes out. So
-each question ends after half a second at the latest, with an answer or without one.
+something wins. (And when several have something at the same moment, Go picks one of them **by chance**. We asked 1,000 times
+with two cases that were both ready: the first one won 513 times, the second one 487 times.) `time.After` is an alarm clock: it
+gives you a channel, and when the time is over, a value comes out. So each question ends after half a second at the latest, with
+an answer or without one.
 
 Now the last line of the output. One question seldom comes alone. For one page, a server may ask a driver, a map and a
 database, and the customer wants to wait for half a second in all, not half a second for each. So the limit has to travel
@@ -455,6 +458,52 @@ there were 3. This is called a **goroutine leak**, and a server that loses one w
 
 Now you: let the second driver answer after 400 milliseconds, in line 31 and in line 42. What do the three lines say now?
 Say it before you run it. We got the place three times, the last time as `"at MG Road" <nil>`.
+:::
+
+:::step{type=task task=ask_all title="Your turn: many vans, few phones" file="16-goroutines/phones.go" line="6-9"}
+Every evening, Parcel's office calls the vans that are still out: is everything fine? There are many vans and only a few phones, every
+call takes a while, and at some moment the office closes, whether everybody was called or not. Write `AskAll` in `phones.go`:
+
+```go
+func AskAll(ctx context.Context, vans []string, phones int, ask func(van string) string) []string
+```
+
+`ask(van)` is one call. It comes back with the van's answer when the call is over. And this has to be true, whatever happens:
+
+| | |
+|---|---|
+| **The phones** | There are never more than `phones` calls at the same moment. |
+| **No idle phone** | As long as a van is waiting, a phone that has become free makes the next call. It waits for no other phone. |
+| **The answers** | One for every van, in the order of `vans`. The answer of a van that nobody called is `""`. No van is called twice. |
+| **Closing time** | As soon as `ctx` is over, no new call begins, not even the first one. But a call that is going on is finished, and its answer counts. |
+| **The end** | `AskAll` comes back when no call is going on any more, and it leaves no goroutine behind. |
+
+This time you choose the way. The chapter has shown you every part of it, but never together.
+
+`office.go` tries your function: eight vans, two phones, 200 milliseconds for a call, and an office that closes after half a second.
+
+```bash run
+cd /workspace/16-goroutines && go run office.go
+```
+
+When all five lines of the table are true, it prints something like this:
+
+```text
+0s calling V1
+0s calling V2
+200ms calling V3
+200ms calling V4
+400ms calling V5
+400ms calling V6
+["V1 is fine" "V2 is fine" "V3 is fine" "V4 is fine" "V5 is fine" "V6 is fine" "" ""]
+took 600ms
+```
+
+At 500 milliseconds the office closes. V5 and V6 are on the phone then, so their calls go on until 600. Nobody calls V7 and V8 any
+more. (Two calls that begin at the same moment may print their lines in the other order.)
+
+Then press **Check**. It holds the other end of the phones itself, and decides which call is over and when the office closes. So a
+function that is only lucky does not pass.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -519,6 +568,7 @@ You can now:
 - Send and receive through channels, knowing results arrive in the order goroutines finish.
 - Share work between a few workers: a channel with a buffer, `close` at the end, and `range` to take the work out.
 - Put a limit on waiting with `select` and `time.After`, or with a `context` that travels from function to function.
+- Put all of it together: many jobs, a few workers, and an end that leaves nobody behind.
 - Keep results in order with one slot per goroutine, and guard shared maps with a `sync.Mutex`.
 
 :::photo{src="/lesson-images/go/go-16-notes.webp" alt="Handwritten notes about goroutines: go starts a goroutine, main returning ends everything, WaitGroup Add Done Wait, channels send and receive, results arrive in finish order, one slot each keeps order, Mutex guards a shared map" ai="true"}

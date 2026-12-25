@@ -485,9 +485,9 @@ chapters:
   - id: summary_cli
     title: 'summary/main.go: the top categories'
     hints:
-    - "Begin with the first lines of args.go: declare the flag, then let the flag package read the words. The path is flag.Arg(0). Print what ReadTotals gives you, just to see it."
+    - "Begin with the first lines of args.go: declare the flag, then let the flag package read the words. (Without that second step, the path in flag.Arg(0) stays empty.) Print what ReadTotals gives you, just to see it."
     - "Then the missing file: errors.Is(err, fs.ErrNotExist) finds it. Print your line with fmt.Fprintf to os.Stderr, and end the program with exit code 1 (the os package has a function for it)."
-    - "Then the order: collect the names in a slice, sort them with slices.SortFunc and cmp.Compare, with the two totals the other way round than in the example. Print the first *top names, or fewer, with %s: %.2f."
+    - "Then the order: collect the names in a slice, as in the worked example, but sort them by your own rule: slices.SortFunc and cmp.Compare (chapter 10, the rule with km). Which of the two totals has to come first in it, so that the bigger one wins? Print the first *top names, or fewer, with %s: %.2f."
     examples:
     - call: "go run ./summary -top 2 expenses.csv"
       gives: "rent: 18000.00 / shopping: 4095.00"
@@ -526,6 +526,19 @@ chapters:
     - call: "CountWords(nil)"
       gives: "map[]"
       note: "empty, not nil"
+  - id: ask_all
+    title: 'phones.go: AskAll(ctx, vans, phones, ask)'
+    hints:
+    - "Two things limit you: a number (the phones) and a moment (the end of ctx). Begin with the number. In which program of this chapter did a few workers share the work, and whoever was free took the next piece?"
+    - "Hand out the places 0, 1, 2 and so on, not the names. Then every worker knows which van to call and where the answer belongs. When all the places are in a channel before the first worker starts, nobody is left behind who still wants to send."
+    - "Now the moment. Each worker takes the next place out of the closed channel, and right before it calls, it looks whether ctx.Err() is still nil. If not, it ends. And AskAll waits for its workers, not for ctx."
+    examples:
+    - call: "8 vans, 2 phones, ctx never over"
+      gives: "8 answers, in the order of the vans"
+      note: "never more than 2 calls at the same moment"
+    - call: "ctx over during the calls of V5 and V6"
+      gives: "6 answers, then \"\" and \"\""
+      note: "both calls are finished, and no new one begins"
 - id: testing
   title: Testing with go test
   file: chapters/17-testing.md
@@ -566,9 +579,9 @@ chapters:
   - id: depot_report
     title: 'report.go: DepotReport(path)'
     hints:
-    - "Begin with the frame: open the file, give back Report{} and the error when that fails, defer the closing, and make a report whose map and slice are empty and not nil. Return it with nil. Then write the loop of the worked example into it."
-    - "In the loop, split the line at the commas. First come all reasons for a bad line: not exactly 4 parts, an empty depot, a weight or minutes that strconv.Atoi refuses. Each time, append the line number and go on with the next line. What is left is a good row: add it to the four totals (you need one more variable for the minutes)."
-    - "After the loop, give back the error of scanner.Err() if there is one. Then, only when something was delivered: turn both numbers into float64, divide, and round to one decimal with 10 as in chapter 3."
+    - "Before the first line: open the file, give back Report{} and the error when that fails, defer the closing, and make a report whose map and slice are empty and not nil. Return it with nil. Then write the loop of the worked example into it, and only count the good rows. When that number is right, go on."
+    - "One line: split it at the commas. First come all reasons for a bad line: not exactly 4 parts, an empty depot, a weight or minutes that strconv.Atoi refuses. Each time, append the line number and go on with the next line. What is left is a good row: add it to the four totals (you need one more variable for the minutes)."
+    - "After the last line: give back the error of scanner.Err() if there is one. Then, only when something was delivered: turn both numbers into float64, divide, and round to one decimal with 10 as in chapter 3."
     examples:
     - call: "DepotReport of the five lines in Guess first"
       gives: "2 delivered, 10 kg, 40 min"

@@ -669,6 +669,7 @@ var (
 	panicLine     = regexp.MustCompile(`(?m)^panic: (.*)$`)
 	recovered     = regexp.MustCompile(` \[recovered.*\]$`)
 	fatalLine     = regexp.MustCompile(`(?m)^fatal error: (.*)$`)
+	stoppedAfter  = regexp.MustCompile(`(?m)^stopped after (\d+) seconds$`) // kit.stop
 )
 
 // goroutines reads a trace. For each goroutine it keeps the first and the last line that is in the learner's folder.
@@ -729,11 +730,14 @@ func explainCrash(dir, call string, p process) string {
 	all := goroutines(dir, p.stderr)
 	switch {
 	case p.code == exitTooLong:
-		g := blamed(all)
-		if g.line != 0 && !busy(g.state) {
-			return fmt.Sprintf("%s was still waiting after 10 seconds%s, so Check stopped it. %s", call, g.where(), waiting(g.state))
+		g, after := blamed(all), "10"
+		if m := stoppedAfter.FindStringSubmatch(p.stderr); m != nil {
+			after = m[1]
 		}
-		return fmt.Sprintf("%s was still running after 10 seconds%s, so Check stopped it. Look at the loop there: what makes it end?%s", call, g.where(), plusBehind(dir, g))
+		if g.line != 0 && !busy(g.state) {
+			return fmt.Sprintf("%s was still waiting after %s seconds%s, so Check stopped it. %s", call, after, g.where(), waiting(g.state))
+		}
+		return fmt.Sprintf("%s was still running after %s seconds%s, so Check stopped it. Look at the loop there: what makes it end?%s", call, after, g.where(), plusBehind(dir, g))
 	case p.code == exitTooMuch:
 		return fmt.Sprintf("%s had already filled 100 MB of memory%s, so Check stopped it. Something grows there in a loop that does not end.", call, blamed(all).where())
 	case p.tooLong:
@@ -867,6 +871,10 @@ func panicMeaning(text string) string {
 		return "A pointer there is nil: it points to nothing."
 	case strings.Contains(text, "divide by zero"):
 		return "Look at the number you divide by before you divide."
+	case strings.Contains(text, "send on closed channel"):
+		return "After close, nothing more can go into a channel. The one who sends closes it, after the last value."
+	case strings.Contains(text, "close of closed channel"):
+		return "A channel can be closed only once. The one who sends closes it, after the last value."
 	case strings.HasPrefix(text, "interface conversion"):
 		return "The brackets after the dot name one type, and another one was in there. What the interface promises, you can ask every item for, without naming its type."
 	}

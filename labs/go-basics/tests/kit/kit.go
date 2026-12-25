@@ -10,6 +10,7 @@ import (
 	"runtime/debug"
 	"runtime/metrics"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 )
@@ -23,9 +24,11 @@ type Result struct {
 }
 
 const (
-	limit     = 10 * time.Second // the right answers need less than a thousandth of this
+	usual     = 10 * time.Second // the right answers need less than a thousandth of this
 	maxMemory = 100 << 20        // and hardly any memory
 )
+
+var limit atomic.Int64 // how long the learner's code may run: the usual time, or what Patience says
 
 // What the process ends with when the kit stops the learner's code (the driver knows these numbers).
 const (
@@ -36,10 +39,16 @@ const (
 
 // Run runs the check of the task named on the command line.
 func Run(checks map[string]func()) {
+	limit.Store(int64(usual))
 	debug.SetMaxStack(32 << 20) // endless recursion ends quickly, long before the memory is full
 	go watch()
 	checks[os.Args[1]]()
 	Fail(nil, nil, "Check itself stopped too early. Please tell us.") // every check ends with Pass or Fail
+}
+
+// Patience gives the check of a task more time than usual. (The driver has to wait longer than this: task.patience.)
+func Patience(d time.Duration) {
+	limit.Store(int64(d))
 }
 
 // Call notes what Check is about to ask, so that a crash can be told with it: "SumTo(5) stopped with a panic".
@@ -79,17 +88,28 @@ func watch() {
 		time.Sleep(25 * time.Millisecond)
 		metrics.Read(heap)
 		code := 0
-		if time.Since(start) > limit {
+		if time.Since(start) > time.Duration(limit.Load()) {
 			code = ExitTooLong
 		} else if heap[0].Value.Uint64() > maxMemory {
 			code = ExitTooMuch
 		}
 		if code != 0 {
-			trace := make([]byte, 1<<20)
-			os.Stderr.Write(trace[:runtime.Stack(trace, true)])
-			os.Exit(code)
+			stop(code, time.Since(start))
 		}
 	}
+}
+
+// Stuck ends the check of code that will never come back, because everybody in it waits for somebody else. after is how
+// long nothing has moved. The driver names the line where it waits.
+func Stuck(after time.Duration) {
+	stop(ExitTooLong, after)
+}
+
+func stop(code int, after time.Duration) {
+	fmt.Fprintf(os.Stderr, "stopped after %d seconds\n\n", int(after.Seconds()))
+	trace := make([]byte, 1<<20)
+	os.Stderr.Write(trace[:runtime.Stack(trace, true)])
+	os.Exit(code)
 }
 
 // Differ says in a few words how two texts differ when the difference is hard to see. "" when it is easy to see.

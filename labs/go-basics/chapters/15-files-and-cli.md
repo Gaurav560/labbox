@@ -265,8 +265,9 @@ sort that, as in the next step.
 :::
 :::
 
-:::step{type=example title="Worked example: names in the order of their numbers"}
-Which two depots have the fewest parcels waiting? The numbers are in a map (only to read, it is not in your folder):
+:::step{type=example title="Worked example: a map, in the same order every time"}
+How many parcels are waiting at each depot? The numbers are in a map, and the office wants a list that looks the same every time
+(only to read, it is not in your folder):
 
 ```go
 waiting := map[string]int{"Pune": 12, "Goa": 3, "Agra": 7, "Kochi": 5}
@@ -274,28 +275,28 @@ cities := []string{}
 for city := range waiting {
 	cities = append(cities, city)
 }
-slices.SortFunc(cities, func(a, b string) int {
-	return cmp.Compare(waiting[a], waiting[b])
-})
-for _, city := range cities[:min(2, len(cities))] {
-	fmt.Printf("%s: %d\n", city, waiting[city])
+slices.Sort(cities)
+for i, city := range cities {
+	fmt.Printf("%d. %s: %d\n", i+1, city, waiting[city])
 }
 ```
 
 ```text
-Goa: 3
-Kochi: 5
+1. Agra: 7
+2. Goa: 3
+3. Kochi: 5
+4. Pune: 12
 ```
 
-1. The first loop puts the names, the keys of the map, into a slice.
-2. `slices.Sort` (chapter 9) would sort the names by the alphabet. `slices.SortFunc` (chapter 10) lets **you** decide. It
-   shows two names, `a` and `b`, to your function, again and again, until all are in order. A negative answer puts `a`
-   first, a positive one puts `b` first, and 0 means that the two are equal.
-3. `cmp.Compare(x, y)`, from the package `cmp`, gives exactly such an answer: -1 when `x` is smaller, 1 when it is bigger,
-   0 when both are the same. It works for ints, for floats and for strings. Here it compares the two **numbers**, not the
-   names.
-4. The function has no name. It stands right where it is needed, and so it can use `waiting`: a closure, as in chapter 10.
-5. `cities[:min(2, len(cities))]` takes the first two, or all of them when there are fewer (chapter 9).
+1. A map has no order of its own, and it cannot be sorted (chapter 10). So the first loop puts the names, the keys of the map, into
+   a slice.
+2. A slice can be sorted. `slices.Sort` puts the names in the order of the alphabet.
+3. The second loop walks through the **slice**, and asks the map for each number.
+
+We took the line with `slices.Sort` out and ran the program ten times: the depots came in three different orders.
+
+So the slice decides who comes first, and the map knows the rest. This works for every order that you may need, not only for the
+alphabet: chapter 10 has shown how you give a sort your own rule.
 :::
 
 :::step{type=task task=summary_cli title="Your turn: the summary tool" file="15-files-and-cli/summary/main.go" line="1-7"}
@@ -310,36 +311,33 @@ rent: 18000.00
 shopping: 4095.00
 ```
 
-- `-top N` says how many categories to print. Without it, three. When the file has fewer than N, all of them.
-- The categories with the biggest totals come first, one on each line, as `category: amount` with two decimals.
-- A missing file gives `File not found: <the path>` on standard error, no panic and no stack trace, and the program ends
-  with exit code 1.
+| They type | The tool |
+|---|---|
+| `-top 2 expenses.csv` | prints the two categories with the biggest totals, the biggest one first. One on each line: the name, a colon, a space, and the amount with two decimals |
+| `expenses.csv` | prints three, because that is what most people want |
+| `-top 10 expenses.csv` | prints all of them, when the file has fewer than ten |
+| `nope.csv`, and there is no such file | writes one line, `File not found: nope.csv`, to standard error. No panic and no stack trace. It ends with exit code 1 |
 
-This file has no `//go:build ignore` line: it is a real `package main` in its own folder, so you run the folder,
-`go run ./summary`, not a file. It can import your `ReadTotals` from the package one folder up, by its import path
-`labbox/lab/15-files-and-cli` (chapter 14).
+Your `ReadTotals` from the first task does the reading. It lives in the package one folder up, and you import that by its path,
+`labbox/lab/15-files-and-cli` (chapter 14). And `summary/main.go` has no `//go:build ignore` line: it is a real `package main` in its
+own folder, so you run the folder, `go run ./summary`, and not a file.
 
-`ReadTotals` does the reading, so three jobs are left for `main`. It finds out what the user wants (as in `args.go`). It
-says what went wrong, when something did. And it puts the categories in order and prints them. The worked example has the
-smallest numbers first. What do you change to get the biggest first?
-
-Try your tool without `-top` as well; the third line is `fun: 3250.00`. Then try a file that is not there:
+How you get from the totals to these lines is yours to decide. Try your tool without `-top` as well; the third line is
+`fun: 3250.00`. Then try a file that is not there:
 
 ```bash run
 cd /workspace/15-files-and-cli && go run ./summary nope.csv
 ```
 
 It should print `File not found: nope.csv`. The line `exit status 1` below it comes from `go run`. Then press **Check**. It
-builds your tool with `go build` and runs it on a CSV file of its own, which has five categories, also with `-top 10`.
+builds your tool with `go build` and runs it on a CSV file of its own, which has five categories.
 
-The usual slips, each one tried on this lab's machine:
+Two slips that we tried on this lab's machine:
 
 - `log.Fatal(err)` or `panic(err)` for the missing file. Both stop the program, but the user reads
   `2026/12/23 22:10:43 read totals: open nope.csv: no such file or directory`, or a whole stack trace, instead of your one
   friendly line.
 - `go run ./summary expenses.csv -top 2` prints three lines and not two: the flag stands behind the file name.
-- No `flag.Parse()`: nobody has read the words that the user typed, so `flag.Arg(0)` is empty. The tool says
-  `File not found:` with nothing behind it, although the file is there.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

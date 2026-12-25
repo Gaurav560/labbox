@@ -804,6 +804,42 @@
    "was": "Odd English in about 95 sentences: Behind the name stands its type; In the imports stands the whole path; $1 is no number",
    "now": "Plain English: The type comes after the name; The import needs the whole path; is not a number. Only words changed, no check",
    "kind": "other"
+  },
+  {
+   "where": "chapter 16, new task ask_all",
+   "was": "Channels, a worker pool, close, range, select and context were taught over three scenes, but both tasks needed only a WaitGroup and a mutex.",
+   "now": "A third task states only results: call many vans with a few phones until ctx is over, with every answer in its place and no goroutine left behind. The learner chooses the way. Check holds the other end of the phones itself, so nothing depends on luck or on a fast computer: answers that rely on select's chance were refused in 75 of 75 runs, and right ones passed on a machine with a fifth of the usual processor.",
+   "round": 4
+  },
+  {
+   "where": "chapter 16, office.go",
+   "was": "",
+   "now": "A program that shows each call with its time, so the learner sees two phones, the closing time and the two vans that nobody called.",
+   "round": 4
+  },
+  {
+   "where": "chapter 16, Do not wait for ever",
+   "was": "Nothing was said about a select with several ready cases.",
+   "now": "Go picks one of them by chance, with our own numbers (513 to 487).",
+   "round": 4
+  },
+  {
+   "where": "chapter 15, summary_cli",
+   "was": "The scene before it showed the same program with the smallest numbers first, and the text led through main in three steps.",
+   "now": "The scene teaches a map in a fixed order on another problem, and a table says what the tool does for four command lines; the way stands in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 18, depot_report",
+   "was": "The plan scene spelled out every step of the function.",
+   "now": "It shows a plan for a program that learners know, and they write their own; the rules stand in a table, and our plan in the hints.",
+   "round": 4
+  },
+  {
+   "where": "all chapters, messages",
+   "was": "A send on a closed channel and a channel closed twice were named without a reason.",
+   "now": "Check says who closes a channel, and when.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -907,5 +943,8 @@
   "test_lab": "✓ go-basics: starter fails every task, solution passes every task (whole lab, 18 chapters)",
   "cmds": "02-numbers-and-text,03-decisions: 11 commands; to look at 0; lost folder 0; shown output lines matched 14/14 = 100%",
   "answers_tried_by_hand": 461
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task (chapters 15, 16, 18); validate strict; 24 commands of the three lessons; the new task by hand on a learner's machine"
  }
 }

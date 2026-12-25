@@ -26,8 +26,12 @@ func goTool(dir string, args ...string) process {
 }
 
 func runProgram(dir string, env []string, name string, args ...string) process {
+	return runFor(stopAfter, dir, env, name, args...)
+}
+
+func runFor(most time.Duration, dir string, env []string, name string, args ...string) process {
 	os.MkdirAll(dir, 0o755)
-	ctx, cancel := context.WithTimeout(context.Background(), stopAfter)
+	ctx, cancel := context.WithTimeout(context.Background(), most)
 	defer cancel()
 	return start(ctx, dir, env, name, args...)
 }

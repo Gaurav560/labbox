@@ -1,0 +1,38 @@
+{
+ "lab": "go-basics",
+ "tasks": [
+  {
+   "chapter": "13-goroutines",
+   "task": "ask_all",
+   "right_tried": 17,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 44,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "12-files-and-cli",
+   "task": "summary_cli",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  },
+  {
+   "chapter": "capstone",
+   "task": "depot_report",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 4,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}
