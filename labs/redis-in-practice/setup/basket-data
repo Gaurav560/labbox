@@ -141,13 +141,19 @@ def chapter_14():
 
 
 def chapter_15():
-    """Somebody "made Redis faster" by switching off everything that writes to disk."""
+    """Somebody "made Redis faster" by switching off everything that writes to disk. And this morning one cart was deleted by mistake: last night's
+    backup, 15-persistence/backup.rdb, still has it. Since then the other customers have gone on, and a coupon has ended."""
     drop_cached_pages()
     for _ in range(100):  # a save that is still running would count as a new one
         info = r.info("persistence")
         if not info["rdb_bgsave_in_progress"] and not info["aof_rewrite_in_progress"]:
             break
         time.sleep(0.1)
+    with room():
+        r.delete("cart:58", "cart:59", "cart:60", "coupon:monsoon")
+        r.hset("cart:59", mapping={"bread": 2, "eggs": 6, "milk": 1})
+        r.hset("cart:60", mapping={"oats": 1, "honey": 1})
+        r.set("coins:58", 145)
     r.config_set("appendonly", "no")
     r.config_set("save", "")
     r.config_resetstat()

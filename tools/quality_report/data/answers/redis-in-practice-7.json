@@ -1,0 +1,38 @@
+{
+ "lab": "redis-in-practice",
+ "tasks": [
+  {
+   "chapter": "11-persistence",
+   "task": "restore_cart",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "11-persistence",
+   "task": "aof_on",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 3,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  },
+  {
+   "chapter": "11-persistence",
+   "task": "fresh_snapshot",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}

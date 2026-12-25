@@ -596,6 +596,21 @@ chapters:
       gives: rdb_last_bgsave_status:ok
     - call: LASTSAVE
       gives: a moment ago
+  - id: restore_cart
+    title: bring back one cart from last night's backup
+    xp: 25
+    hints:
+    - A backup file cannot be read with cat. Who can read it? And why must that not be Basket's Redis, which is running and full of this
+      morning's changes?
+    - A small Redis of your own reads the file when it starts, as in the step before. Its folder is /workspace/15-persistence, and the file
+      is called backup.rdb. Look into it with -h localhost and its port. What else is in there, and must not come along?
+    - One command of the small server sends a single key to another server, and needs the host redis, the port 6379 and the name of the key. Or read
+      the fields of the cart there, and write them into Basket's Redis with HSET. Shut your small server down with NOSAVE afterwards.
+    examples:
+    - call: redis-cli HGETALL cart:58
+      gives: the four items of last night
+    - call: redis-cli EXISTS coupon:monsoon
+      gives: '0'
 - id: 12-scaling
   title: Replication and clusters
   file: chapters/16-replication-and-clusters.md

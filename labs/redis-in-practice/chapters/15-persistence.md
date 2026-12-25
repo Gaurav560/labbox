@@ -19,7 +19,8 @@ A flight data recorder: everything written down as it happens.
 
 :::mission
 Lose a cart in a crash, then crash again and keep it. After that, repair Basket's own Redis, where somebody has switched
-persistence off: log every write to disk, take a fresh snapshot, and plan the next ones.
+persistence off: log every write to disk, take a fresh snapshot, and plan the next ones. At the end, bring one lost cart back from
+last night's backup, and nothing else.
 :::
 :::
 
@@ -243,17 +244,20 @@ while, and they start again with the log switched on. `basket-data 15` in the te
 :::
 
 :::step{type=task task=aof_on title="Your turn: log every write"}
-Turn the append-only file of Basket's Redis back on, **while it is running**, flushed to disk **once a second**.
+Somebody has "made Basket's Redis faster": it writes nothing to disk any more. If it crashes now, every cart and every coin since the
+last snapshot is gone. The team has decided what it can live with:
 
-Two settings decide this: `appendonly`, and `appendfsync` with one of the three names from this chapter's first table. Ask
-for both afterwards to see that they are in place, then press **Check**.
+| | |
+|---|---|
+| after a crash | about **one second** of writes may be lost, and not more |
+| a customer who writes | never has to wait for the disk |
+| the shop | stays open: a restart now would lose everything that is only in memory |
 
-You need plain `redis-cli` here, without `-h` and `-p`: this is about Basket's Redis, not about your small one. As soon as
-the log is on, Redis writes everything it already holds into it, in the background, so nothing that is there now stays
-unprotected.
+Change Basket's Redis so that all three are true, **while it is running**. Redis will then also write down everything it already holds,
+by itself, in the background.
 
-The usual slip is to choose `always` because it sounds safest. It is, but then every write waits for the disk. The task
-asks for the usual balance, about one second.
+(This is about Basket's Redis, so plain `redis-cli` is right, without `-h` and `-p`.) Look at your settings afterwards, and press
+**Check**.
 :::
 
 :::step{type=concept title="Snapshots without stopping: BGSAVE"}
@@ -301,15 +305,17 @@ busy Redis this can be gigabytes, which is why chapter 14 said to leave memory h
 :::
 
 :::step{type=task task=fresh_snapshot title="Your turn: a snapshot now, and a plan for the next ones"}
-The newest snapshot of Basket's Redis is old, and no new one would ever follow. Repair both:
+Every write is logged now. But a snapshot is what you copy into a backup, and the newest one of Basket's Redis is old. By itself, no other
+would ever follow. The team wants both, and the shop must not stand still for a moment:
 
-1. Take a fresh snapshot **without blocking** Redis, and confirm that it finished: `LASTSAVE` should show a time from a
-   moment ago, and `INFO persistence` should say `rdb_last_bgsave_status:ok`.
-2. Give Redis a schedule again: a snapshot after an hour if there was at least 1 change, after five minutes if there were
-   at least 100, and after a minute if there were at least 10,000. One setting holds all three pairs (a value with spaces
-   goes in quotes).
+| A snapshot | When |
+|---|---|
+| the first one | now |
+| the next ones, by themselves | after an hour, if there was at least 1 change |
+| | after five minutes, if there were at least 100 changes |
+| | after a minute, if there were at least 10,000 changes |
 
-Press **Check**.
+`LASTSAVE` and `INFO persistence` tell you when your snapshot was finished, and whether it went well. Then press **Check**.
 
 It may happen that Redis refuses the snapshot with this answer:
 
@@ -446,20 +452,49 @@ OK
 `MIGRATE` sends a key to another server: its host and port, the key, `0` for the first database there, and 5000 milliseconds
 as the longest wait. `COPY` leaves the key here as well. So the cart is back, and nothing else in Basket's Redis was touched.
 
-**When the whole server is lost**, a new one must start with the backup. Remember the trap from the step before: with
-`appendonly yes`, Redis starts from the log and does not look at `dump.rdb`. Since version 8.10 one line in the configuration
-file goes around it: `preload-file rdb:/tmp/basket.rdb` loads exactly this file, whatever else is switched on. Take the line out
-again after the first start. We left it in and restarted once more: Redis loaded the backup again, and everything written
-since the restore was gone. (On an older server, start without the log and with the backup as `dump.rdb`, then switch the log on
-with `CONFIG SET appendonly yes`.)
-
-**How often, and where to?** Redis's own advice is a snapshot every hour, kept for two days, and one every day, kept for a month
-or two. At least one copy a day goes to a place outside the building, such as the storage of a cloud provider. And restore one
-now and then, as you have just done. A backup that nobody has ever read is only a hope.
-
 (Does the small server not answer? Look at the end of `/tmp/restore.log`. If it speaks of `AUX module data`, the documents of
 chapter 5 are still in Basket's Redis, and this small server has neither JSON nor search. Type
 `redis-cli FT.DROPINDEX idx:orders DD`, and take the backup once more.)
+:::
+
+:::step{type=task task=restore_cart title="Your turn: the cart of customer 58" file="15-persistence/redis.conf"}
+Nine o'clock in the morning. A customer writes: "My cart was full last night, and now it is empty!" It is customer 58. Somebody has tidied up
+in Basket's Redis by hand, and deleted one key too many.
+
+Last night's backup lies in your folder: `/workspace/15-persistence/backup.rdb`. But since last night, the shop has gone on. So when you
+are done, this must be true in Basket's Redis:
+
+| Key | What must be true |
+|---|---|
+| `cart:58` | it is there again, exactly as it was last night |
+| `cart:59` and `cart:60` | they are as they are now. These two customers have gone on shopping this morning |
+| `coins:58` | as it is now. The customer has earned some coins since |
+| `coupon:monsoon` | it is still not there. It ended at midnight, and the backup does not know that |
+| everything else | nothing has changed, and nobody in the shop has noticed anything |
+
+This time you choose the way. Nobody can tell you by heart what was in that cart, so the backup has to say it.
+
+```bash run
+ls -lh /workspace/15-persistence/backup.rdb
+redis-cli HGETALL cart:58
+redis-cli HGETALL cart:59
+```
+
+```text
+-rw-r--r-- 1 learner learner 357 Dec 25 09:05 /workspace/15-persistence/backup.rdb
+(empty array)
+1) "bread"
+2) "2"
+3) "eggs"
+4) "6"
+5) "milk"
+6) "1"
+```
+
+(No cart 59 either? Then you opened this chapter before the task was here. Type `basket-data 15`: it puts this morning into Redis.
+It also sets the chapter's first two tasks back, and what you have passed stays passed.)
+
+Did more come back than you wanted? `basket-data 15` sets the morning up again. Then press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -499,6 +534,19 @@ Why would a team run both RDB snapshots and AOF, instead of only one of them?
 :::ask{id=fsync_always}
 A payments team asks for `appendfsync always`. What do they gain, what does it cost, and is Redis the right place for that data?
 :::
+:::
+
+:::step{type=deep-dive title="Go deeper: when the whole server is lost"}
+**When the whole server is lost**, a new one must start with the backup. Remember the trap from the step before: with
+`appendonly yes`, Redis starts from the log and does not look at `dump.rdb`. Since version 8.10 one line in the configuration
+file goes around it: `preload-file rdb:/tmp/basket.rdb` loads exactly this file, whatever else is switched on. Take the line out
+again after the first start. We left it in and restarted once more: Redis loaded the backup again, and everything written
+since the restore was gone. (On an older server, start without the log and with the backup as `dump.rdb`, then switch the log on
+with `CONFIG SET appendonly yes`.)
+
+**How often, and where to?** Redis's own advice is a snapshot every hour, kept for two days, and one every day, kept for a month
+or two. At least one copy a day goes to a place outside the building, such as the storage of a cloud provider. And restore one
+now and then, as you have just done. A backup that nobody has ever read is only a hope.
 :::
 
 :::step{type=recap}

@@ -752,6 +752,57 @@ def fresh_snapshot():
            + (" The task asks for three pairs, and yours has more: every pair can start a snapshot, so there will be some more of them." if len(pairs) > 6 else ""))
 
 
+# What basket-data 15 leaves of this morning, and what last night's backup (15-persistence/backup.rdb) holds of the same keys.
+LAST_NIGHT = {"cart:58": {"rice": "2", "lentils": "1", "soap": "3", "mango pickle": "1"}, "cart:59": {"bread": "1", "eggs": "6"}, "cart:60": {"oats": "1"}}
+THIS_MORNING = {"cart:59": {"bread": "2", "eggs": "6", "milk": "1"}, "cart:60": {"oats": "1", "honey": "1"}}
+
+
+def as_words(cart):
+    return ", ".join(f"{n} {item}" for item, n in cart.items()) or "nothing"
+
+
+def restore_cart():
+    t, want = "restore_cart", LAST_NIGHT["cart:58"]
+    kinds = {k: r.type(k) for k in ("cart:58", *THIS_MORNING, "coins:58", "coupon:monsoon")}
+    if all(kinds[k] == "none" for k in (*THIS_MORNING, "coins:58")):
+        return report(t, False, "Basket's Redis knows nothing of this morning: the carts of the customers 59 and 60 are missing, too. Type basket-data 15, and everything is as it "
+                      "was at nine o'clock (also the settings of this chapter's first two tasks). Then bring the cart back.", "cart:59 and cart:60", "no such keys")
+    old = [k for k in THIS_MORNING if kinds[k] == "hash" and r.hgetall(k) == LAST_NIGHT[k]]
+    if old:
+        lost = " and ".join(f"customer {k[5:]} has lost {as_words({i: n for i, n in THIS_MORNING[k].items() if LAST_NIGHT[k].get(i) != n})}" for k in old)
+        return report(t, False, f"{' and '.join(old)} {'is' if len(old) == 1 else 'are'} as last night again: {lost}, put into the cart since then. More came back than was asked for: only cart:58 was deleted by "
+                      f"mistake. {again(15)}", as_words(THIS_MORNING[old[0]]), as_words(LAST_NIGHT[old[0]]))
+    changed = [k for k, now in THIS_MORNING.items() if kinds[k] != "hash" or r.hgetall(k) != now]
+    if changed:
+        got = "it is gone" if kinds[changed[0]] == "none" else "it holds " + (as_words(r.hgetall(changed[0])) if kinds[changed[0]] == "hash" else f"a {kinds[changed[0]]}")
+        return report(t, False, f"The cart of another customer has changed: {changed[0]} held {as_words(THIS_MORNING[changed[0]])}, and now {got}. {again(15)}", as_words(THIS_MORNING[changed[0]]), got)
+    if kinds["coupon:monsoon"] != "none":
+        return report(t, False, "coupon:monsoon is back, and it ended at midnight: customers can use it again now. The backup is from yesterday, so it knows many things that are over. Take out "
+                      "what you did not want (redis-cli DEL coupon:monsoon).", "no coupon:monsoon", str(r.get("coupon:monsoon") if kinds["coupon:monsoon"] == "string" else kinds["coupon:monsoon"]))
+    if kinds["coins:58"] != "string" or r.get("coins:58") != "145":
+        now = r.get("coins:58") if kinds["coins:58"] == "string" else None
+        return report(t, False, ("Customer 58 has 120 coins again, as last night, and had 145 this morning. The cart was lost, and not the coins: only one key has to come back."
+                                 if now == "120" else "coins:58 has changed. The cart was lost, and not the coins.") + " (redis-cli SET coins:58 145 puts it right.)", "145", now or "nothing")
+    if kinds["cart:58"] == "none":
+        return report(t, False, "Customer 58 still has no cart. (Basket's Redis is the one that plain redis-cli talks to. A server of your own is another one: redis-cli -h localhost -p, and its port.)",
+                      "cart:58 as last night", "no such key")
+    if kinds["cart:58"] != "hash":
+        return report(t, False, f"cart:58 is a {kinds['cart:58']} now. A cart is a hash, with one field for each item, as chapter 4 made it.", "a hash", kinds["cart:58"])
+    got = r.hgetall("cart:58")
+    if got != want:
+        missing, more = [i for i in want if i not in got], [i for i in got if i not in want]
+        other = [i for i in want if i in got and got[i] != want[i]]
+        why = (f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} missing." if missing else f"{more[0]} was not in it last night." if more else
+               f"Last night it held {want[other[0]]} {other[0]}, and now {got[other[0]]}.")
+        return report(t, False, f"cart:58 is there, but not as last night: {why} The backup has the whole cart.", as_words(want), as_words(got))
+    left = r.ttl("cart:58")
+    if left >= 0:
+        return report(t, False, f"The cart is back, and it goes away again in {many(left, 'second')}: it has a lifetime, and last night it had none. (redis-cli PERSIST cart:58 takes it off.)", "no lifetime",
+                      many(left, "second"))
+    report(t, True, "Customer 58 has the cart of last night, and nobody else has noticed anything: the other carts, the coins and the coupon are as they were this morning. A backup is good "
+           "for the one thing that was lost, too.")
+
+
 # ---------- chapter 16: replication and clusters ----------
 
 def replica_sync():
@@ -2006,7 +2057,7 @@ def scan_not_keys():
 REDIS_TASKS = [measure_latency, measure_redis, first_keys, cups_counter, clean_up, otp_expiry, session_ttl, keep_forever,
                menu_hash, customer_profile, order_queue, unique_visitors, common_customers, top_sellers, orders_stream,
                kitchen_group, reclaim_stuck, slow_key_found, slowlog_config, find_big_key, eviction_policy, aof_on,
-               fresh_snapshot, replica_sync, hash_tags, unlink_culprit]
+               fresh_snapshot, restore_cart, replica_sync, hash_tags, unlink_culprit]
 APP_TASKS = [profile_api, bulk_import, price_cache, price_invalidate, hit_counter, savings_report, stampede_lock, jitter_ttl,
              otp_limit, redeem_points, book_once, safe_unlock, scan_not_keys]
 

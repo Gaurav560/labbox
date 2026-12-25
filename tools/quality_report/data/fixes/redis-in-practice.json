@@ -963,6 +963,30 @@
    "was": "'There is no key named ...' to a learner who had made it under a name one letter away; 'Got None' for a key of another type; all names in one pair of quotes; SINTER, which only shows; five packets given to another member; SET for CONFIG SET",
    "now": "the key that is there, the type, the quotes, and the member that got the packets are named",
    "kind": "other"
+  },
+  {
+   "where": "chapter 15, new task restore_cart",
+   "was": "The chapter's tasks asked for settings that the lesson had just shown.",
+   "now": "A third task starts like a real morning: one customer's cart was deleted by mistake, last night's backup still has it, and the shop has gone on since. Bring back that one cart and nothing else; the learner chooses the way, and Check looks at the carts, the coins and the ended coupon.",
+   "round": 4
+  },
+  {
+   "where": "chapter 15, aof_on",
+   "was": "The text named the two settings and the lesson's table to read them from.",
+   "now": "A table says what the team can live with (about one second of writes, nobody waits for the disk, no restart); the settings stand in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 15, fresh_snapshot",
+   "was": "The text named the commands and the form of the setting.",
+   "now": "A table says when a snapshot must be taken; the commands stand in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 15",
+   "was": "The restore of a whole server stood in the middle of the step about one lost key.",
+   "now": "It is a step of its own behind the tasks (Go deeper: when the whole server is lost).",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1129,5 +1153,8 @@
   "test_lab": "✓ redis-in-practice: starter fails every task, solution passes every task (all 17 chapters, list A's again too, because both lists share helpers in check.py)",
   "cmds": "25 commands (the 3 chapters of list B whose lesson or setup changed); to look at 0; lost folder 0; shown output lines matched 42/48 = 88%. The rest: times, random lifetimes, memory numbers, the count of evicted keys",
   "answers_tried_by_hand": "list B: 115 right and 254 wrong answers for 20 tasks, chosen for what the learner of round 3 had not tried. Before the repairs 2 right ones were refused and 22 wrong ones accepted, and 75 messages did not lead to the cause; now every right one passes and every wrong one is refused, except one that nobody can see (not_fixed). Right answers with time, races or random numbers (hit_counter, stampede_lock, jitter_ttl, otp_limit, redeem_points) were pressed five times each on the final check at a load of 30 to 40: none was refused. My own answer of every task also went through the real button"
+ },
+ "tests_round_4-7": {
+  "last": "starter fails all 3 tasks, solution passes all 3; validate strict; 23 answers for the new task and 12 for the two reworded ones on a learner's machine; every command of the lesson"
  }
 }
