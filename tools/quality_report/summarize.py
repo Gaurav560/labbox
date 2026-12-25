@@ -115,7 +115,7 @@ def fair_words() -> str:
     """Somebody read every message that the checks got in these days, as the learner's advocate."""
     labs = [x for f in sorted((DATA / "fair").glob("*.json")) for x in json.loads(f.read_text())["labs"]]
     now = Counter("text" if "text" in c["now"] else "message" if "message" in c["now"] else "pass" for x in labs for c in x["changed"])
-    return (f"{sum(x['messages_read'] for x in labs):,} messages read in {len(labs)} labs. {now['pass']} answers that work, and were refused for a small thing, pass now with a remark. "
+    return (f"{sum(x['messages_read'] for x in labs):,} messages read in {len(labs)} labs. {now['pass']} kinds of answers that work, and were refused for a small thing, pass now, most of them with a remark. "
             f"{now['text']} demands stand in the task's text now, where the learner can read them first. {now['message']} messages were reworded.") if labs else "not run yet"
 
 
