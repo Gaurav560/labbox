@@ -334,6 +334,62 @@ That is the shape of most real APIs, in any language: the same questions (who is
 the database is slow or down, how do we know it still works) come back in every project.
 :::
 
+:::step{type=try title="On your own: one bar of signal" file="21-capstone/routes/harvests.js" line="18-49"}
+Chapter 10 left something open: two POSTs make two hives. On Manghar Ridge, with one bar of signal, they make two harvests.
+It is April 2027, and Ravi saves 5 kg from MR-01. The answer gets lost on the way back, so his phone sends the request again. Be
+that phone (this chapter's Hivelog runs in the first terminal):
+
+```bash run
+TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
+HARVEST='{"hiveId":1,"date":"2027-04-10","kg":5}'
+save() { curl -s -w "\n" -X POST localhost:3000/harvests -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$HARVEST"; }
+save; save
+curl -s -H "Authorization: Bearer $TOKEN" "localhost:3000/reports/season?year=2027"; echo
+```
+
+```text
+{"id":14,"hiveId":1,"date":"2027-04-10","kg":5}
+{"id":15,"hiveId":1,"date":"2027-04-10","kg":5}
+{"year":2027,"apiaries":[{"apiary":"Manghar Ridge","village":"Manghar","hives":3,"harvests":2,"kg":10},{"apiary":"Bhilar Orchard","village":"Bhilar","hives":2,"harvests":0,"kg":0},{"apiary":"Tapola Lakeside","village":"Tapola","hives":2,"harvests":0,"kg":0}],"totalKg":10}
+```
+
+The report says 10 kg. The keepers wish that one press on Save counts once, however often the phone has to send it.
+
+Hivelog cannot do that alone: a repeat and a second box of honey look the same, letter by letter. But whatever you want the phone
+to send with a harvest, the people who write the app will add it.
+
+| On the ridge | Afterwards |
+|---|---|
+| Ravi saves 5 kg, and the phone sends it twice | one harvest of 5 kg, and both answers have the same `id` |
+| the phone sends it five times in the same moment, or once more after Hivelog was restarted | the same |
+| he saves 5 kg from a second box of MR-01, on the same day | two harvests, 10 kg |
+| the phone sends the first one again, but by now Ravi has made a 6 of the 5 | the answer is 409, and nothing has changed |
+| an old phone, which sends nothing new, saves a harvest | it counts, as it does today |
+
+Put the records back before you begin:
+
+```bash run
+bash /lab/setup/season.sh
+```
+
+This time there is no Check and no TODO. To see whether it works, write what the phone sends now into `HARVEST` (or into `save`, if
+it is a header), and be an impatient phone. (In a new terminal, run the lines with `TOKEN` and `save()` from above first.)
+
+```bash
+HARVEST='...'
+(save & save & save & save & save & wait)
+curl -s -H "Authorization: Bearer $TOKEN" "localhost:3000/reports/season?year=2027"; echo
+```
+
+The goal: five answers with one `id`, and `"harvests":1,"kg":5` for Manghar Ridge. Then write a test that keeps it so.
+
+One warning, in case your way changes a table. `season.sh` builds all tables anew, so make your change again after it. The tests
+build theirs from `test/data.sql`, so write it in there, too.
+
+Chapters 8, 11, 12 and 13 hold pieces that fit. Take an hour, or come back tomorrow. One way to do it is further down, in "Go
+deeper: where to go from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why does the report's test compare the whole answer with `assert.deepEqual` instead of checking a few fields?
@@ -361,6 +417,73 @@ right-hand table's columns turns the LEFT JOIN back into an inner join.
 :::
 
 :::step{type=deep-dive title="Go deeper: where to go from here"}
+**One way to count a harvest once.** Look here after your own try. Yours may look different and be just as good. When Ravi
+presses Save, the phone makes up a random id, such as `"saveId":"6f1d1c0e-93b1-4a37-8f5e-2b7c1f0a9d11"`, and sends the same one
+with every repeat. A new file, `migrations/003_harvest_save_id.sql`, gives the table a column for it. The same line goes to the
+end of `test/data.sql`:
+
+```sql
+ALTER TABLE harvests ADD COLUMN save_id uuid UNIQUE;
+```
+
+In `routes/harvests.js`, `HarvestInput` gets one more field, `saveId: z.uuid().optional()`. The INSERT writes it, and the `catch`
+knows what a double means:
+
+```js
+  const { hiveId, date, kg, saveId } = parsed.data;
+  // ... the connection, BEGIN and the UPDATE of the hive stay as they are ...
+    const { rows } = await client.query(
+      `INSERT INTO harvests (hive_id, harvested_on, kg, save_id) VALUES ($1, $2, $3, $4)
+       RETURNING id, hive_id AS "hiveId", harvested_on::text AS date, kg::float`,
+      [hiveId, date, kg, saveId],
+    );
+```
+
+```js
+    await client.query("ROLLBACK"); // this takes the kilograms off the hive again
+    if (err.code === "23505") return await answerAgain(client, res, parsed.data);
+```
+
+```js
+// This press on Save is in the table already: answer with the harvest it made, or 409 when it says something else now.
+async function answerAgain(client, res, { saveId, hiveId, date, kg }) {
+  const { rows } = await client.query(
+    `SELECT id, hive_id AS "hiveId", harvested_on::text AS date, kg::float,
+            hive_id = $2 AND harvested_on = $3 AND kg = round($4, 2) AS same
+     FROM harvests WHERE save_id = $1`,
+    [saveId, hiveId, date, kg],
+  );
+  const { same, ...saved } = rows[0]; // saved: every column except same
+  if (!same) return res.status(409).json({ error: "this harvest is saved already, with other numbers", saved });
+  res.json(saved);
+}
+```
+
+And the test, in `test/harvests.test.js` (it begins with the same `require` lines as `reports.test.js`):
+
+```js
+test("one press on Save is one harvest, also when it arrives five times at once", async () => {
+  const harvest = { hiveId: 1, date: "2027-04-10", kg: 5, saveId: "6f1d1c0e-93b1-4a37-8f5e-2b7c1f0a9d11" };
+  const send = () => request(app).post("/harvests").set(authAs("keeper")).send(harvest);
+  const answers = await Promise.all([send(), send(), send(), send(), send()]);
+  assert.deepEqual(answers.map((a) => a.status).sort(), [200, 200, 200, 200, 201]);
+  const report = await request(app).get("/reports/season?year=2027").set(authAs("keeper"));
+  assert.equal(report.body.totalKg, 5);
+});
+```
+
+Postgres decides whether it is a repeat, and not our code. Our first try asked with a SELECT before it wrote, and by hand that
+worked. With five requests at once, most of them had looked before the first one wrote. We tried 40 rounds: 35 made more than one
+harvest, and 16 of these made all five. With the `UNIQUE` column it was one harvest in every round. (A `Map` in the program has the
+same hole as the SELECT, and forgets everything at a restart.)
+
+The id stands in the harvest's own row, so the transaction of chapter 12 covers it, too. It is optional, and a `UNIQUE` column
+takes any number of rows without a value, so old phones go on as before. `answerAgain` keeps to the connection that the request
+holds already. A version that asked the pool for a second one stood still when ten repeats came together (chapter 12 warned of it).
+
+A header would be just as right. Payment services such as Stripe call such an id an **idempotency key**, and take it in a header of
+that name, `Idempotency-Key`. So would a table of its own for the ids, once hives and apiaries need them as well.
+
 **TypeScript.** The same Express code with types: an editor that knows `req.body` after zod has a `name` and a
 `frames`, and mistakes caught before running. zod's `z.infer<typeof HiveInput>` turns a schema into a type, so the
 checks and the types never drift apart.

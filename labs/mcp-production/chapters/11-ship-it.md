@@ -580,6 +580,68 @@ Check yourself: one day `released-tools.txt` has to change. When? (As soon as 1.
 is a promise too.)
 :::
 
+:::step{type=try title="On your own: one stop for both copies" file="11-ship-it/src/main/java/com/opsdesk/ChangeStop.java" line="16-49"}
+The checklist ends with two open lines, and a piece of the first one is yours now. Start the sign-in service in the first terminal, and the platform
+in the second:
+
+```bash run
+cd /workspace/11-ship-it/signin && mvn -q -o spring-boot:run
+```
+
+```bash run
+rm -rf /tmp/opsdesk-shared && cd /workspace/11-ship-it && mvn -q -o package -DskipTests && bash platform.sh
+```
+
+When Opsdesk is running, be the platform lead in the third, and stop all changes. The switch reaches one copy, here 8081. Then ask both what they
+offer:
+
+```bash run
+cd /workspace/11-ship-it
+export OPSDESK_TOKEN=$(OPSDESK_CLIENT=platform-lead bash token.sh "incidents:read opsdesk:admin" https://opsdesk.kaveri.cloud/mcp)
+switch() { curl -sS -X $1 localhost:8081/admin/change-stop -H "Authorization: Bearer $OPSDESK_TOKEN"; echo; }
+offered() { for p in 8081 8082; do echo "$p $(MCP_URL=http://localhost:$p/mcp bash modern.sh tools/list | jq -c '[.result.tools[].name | select(test("rollback"))]')"; done; }
+switch POST; sleep 2; offered
+```
+
+```text
+Change stop is ON: changes to production are not offered.
+8081 []
+8082 ["draft_rollback","rollback_deploy"]
+```
+
+Everybody believes that the changes have stopped, and every second call can still roll back. The platform team wishes for one switch that holds for
+every copy:
+
+| What happens | Afterwards |
+|---|---|
+| the lead stops all changes, once | two seconds later, no copy offers the two tools, and clients that listen to the other copy have heard `tools/list_changed` |
+| right after the switch, an engineer confirms a rollback on the other copy | nothing is rolled back |
+| a copy dies during the stop, and comes back | it does not offer the two tools either |
+| the lead ends the stop | both copies offer them again, and a draft on the copy that came back stands in the audit file, like every other |
+| the pipeline asks `ready.sh` | three times `ok`, as before |
+
+This time there is no Check and no TODO. You can see for yourself whether it works. Start the platform again with the same command, because it builds
+your code first. Then, in the third terminal (in a new one, run the block above before: it defines `switch` and `offered`):
+
+```bash
+export OPSDESK_TOKEN=$(OPSDESK_CLIENT=platform-lead bash token.sh "incidents:read opsdesk:admin" https://opsdesk.kaveri.cloud/mcp); switch DELETE
+growth() { OPSDESK_TOKEN=$(OPSDESK_CLIENT=growth-oncall bash token.sh "incidents:read incidents:write" https://opsdesk.kaveri.cloud/mcp) MCP_URL=http://localhost:8082/mcp bash rollback.sh "$@"; }
+growth draft SEARCH "INC-2044 old prices"; growth ask > /dev/null
+switch POST; growth answer yes; sleep 2; offered
+kill -9 $(cat /tmp/opsdesk-platform/copy-8082.pid); until curl -s localhost:8082/actuator/health/readiness | grep -q UP; do sleep 1; done; offered
+switch DELETE; sleep 2; offered
+growth draft SEARCH "INC-2044 old prices"; tail -n 1 /tmp/opsdesk-audit.jsonl | jq -c '{time, who, tool}'
+bash ready.sh
+```
+
+The answer `yes` is refused. Twice both copies answer `[]`, and then both offer the two tools again. The last draft is the last line of the audit file,
+seconds old, and `ready.sh` comes to its end.
+
+One warning: do not stop when the lists are right. In our first two versions they were, and the audit file and `ready.sh` told another story.
+
+Chapters 3, 4 and 7 hold pieces that fit. Take an hour, or come back tomorrow. One way to do it is further down, in "Go deeper: shipping in practice".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Opsdesk 1.1.0 is in the registry, and somebody finds a typo in the entry's description. The image is fine. What do you publish?
@@ -608,6 +670,80 @@ keeps only a share of its traces.
 :::
 
 :::step{type=deep-dive title="Go deeper: shipping in practice"}
+**One way to stop both copies.** Look here after your own try. Yours may look different and be just as good. The switch becomes a row in the folder
+that all copies share, and each copy makes its own tool list fit. In `ChangeStop`, `CHANGE_TOOLS`, `tools` and `removed` stay as they are, and the
+constructor asks for two more things, `SharedFolder shared` and `ApplicationAvailability opsdesk`:
+
+```java
+public boolean active() {
+    return shared.read("switches", "change-stop").equals(Optional.of(List.of("on")));
+}
+
+public void start() {
+    shared.write("switches", "change-stop", List.of("on"));
+}
+
+public void end() {
+    shared.write("switches", "change-stop", List.of("off"));
+}
+
+/** Makes the tool list of this copy fit the switch. */
+public synchronized void follow() {
+    if (opsdesk.getReadinessState() != ReadinessState.ACCEPTING_TRAFFIC) {
+        return; // the audit record, the numbers and the spans are still being wrapped around the tools
+    }
+    boolean on = active();
+    if (on && removed.isEmpty()) {
+        for (String name : CHANGE_TOOLS) {
+            removed.add(tools.find(null, name));
+            tools.remove(name);
+        }
+    } else if (!on) {
+        removed.forEach(tools::add);
+        removed.clear();
+    }
+}
+```
+
+A new class says when a copy looks at the switch:
+
+```java
+@Component
+@EnableScheduling
+@ConditionalOnWebApplication
+public class SwitchWatch extends OncePerRequestFilter {
+
+    private final ChangeStop changeStop;
+
+    public SwitchWatch(ChangeStop changeStop) {
+        this.changeStop = changeStop;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        changeStop.follow();
+        chain.doFilter(request, response);
+    }
+
+    @Scheduled(fixedDelay = 1000)
+    void everySecond() {
+        changeStop.follow();
+    }
+}
+```
+
+- **Before every request,** so that no answer is older than the switch. When we looked only once a second, 9 of 10 rollbacks that were confirmed right
+  after the switch still went through on the other copy. The look every second is for clients that only listen.
+- **Not before the copy is ready.** While Opsdesk starts, three classes put a layer around its tools: the audit record, the numbers and the spans
+  (chapters 7 and 10). Our first version took the two tools out before that. When they came back, they had no layers, and a rollback in production
+  stood in no audit file.
+- **Only where there is a web server.** Our second version had the timer in `ChangeStop`, and so in the image's program, too. A timer keeps a Java
+  program alive. The host hung up, and Opsdesk never ended. `ready.sh` waited with it.
+
+A message to all copies, over a queue, would be just as right, and faster. But a copy that starts later has missed it, so it must be able to ask for the
+state all the same. The acknowledged incidents, the jobs and the counts can move out of one copy's memory in the same way.
+
 **The same platform on Kubernetes.** What `Platform.java` does in code, you write there into files, and each part has a name. (The LabBox
 course *Kubernetes from zero* runs them on a real cluster, all but the HTTPS.)
 

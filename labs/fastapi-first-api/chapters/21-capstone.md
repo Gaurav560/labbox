@@ -588,6 +588,70 @@ And if you would rather have no server of your own: `fastapi deploy` sends an ap
 people who make FastAPI.
 :::
 
+:::step{type=try title="On your own: the tiger is on the other bag" file="21-capstone/main.py" line="48-53"}
+One more grey laptop bag comes in, this time from Airport, and Meera sees a tiger sticker on it. So the claim that she made this
+morning names the wrong bag. Play it through, with an empty database of its own. Stop the server in the first terminal, and start it
+like this:
+
+```bash run
+cd /workspace/21-capstone && rm -f saturday.db && LOSTDESK_DATABASE_URL=sqlite:///saturday.db fastapi dev main.py --port 8000
+```
+
+In the second terminal, `as meera` asks with Meera's token, and prints the status code behind the answer:
+
+```bash run
+sign_in() { curl -s localhost:8000/token -d "username=$1&password=$2" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/$1; }
+as() { curl -s -w " %{http_code}\n" -H "Authorization: Bearer $(cat /tmp/$1)" localhost:8000$2 "${@:3}"; }
+sign_in meera riverside-umbrella-42; sign_in arjun airport-keys-77
+as meera /items --json '{"title": "grey laptop bag", "station": "Tech Park"}'
+as meera /reports --json '{"title": "laptop bag, tiger sticker", "contact": "98200 11111"}'
+as meera /claims --json '{"item_id": 1, "report_id": 1}'
+as meera /items --json '{"title": "grey laptop bag", "station": "Airport"}'
+as meera /claims --json '{"item_id": 2, "report_id": 1}'
+```
+
+```text
+{"station":"Tech Park","title":"grey laptop bag","id":1,"status":"held"} 201
+{"id":1,"title":"laptop bag, tiger sticker","status":"open"} 201
+{"collected_on":null,"report_id":1,"item_id":1,"made_by":"meera","id":1} 201
+{"station":"Airport","title":"grey laptop bag","id":2,"status":"held"} 201
+{"detail":"Report 1 is not open any more"} 409
+```
+
+The right bag is here, and Lostdesk says no: it only moves forward. The desk wishes for a way back, `DELETE /claims/1`:
+
+| At the desk | Afterwards |
+|---|---|
+| Arjun, the supervisor, takes claim 1 back | both bags are `held`, and a claim for bag 2 gives 201 |
+| Meera, who is a clerk, tries it | 403, and nothing has changed |
+| the owner has collected the bag already | 409, and nothing has changed |
+| Arjun's browser sends it once more, after the right claim was made; or somebody still presses "collected" for claim 1 | refused; the right claim stays, and bag 1 stays `held` |
+| taking back and collecting come in the same moment | one of them works and the other does not, in ten races out of ten |
+| in January, the office asks which claims were wrong | Lostdesk still knows the claim, who made it, and who took it back |
+
+This time there is no Check and no TODO. You can see for yourself whether it works. Play the story once more, with both commands
+from above, and go on:
+
+```bash
+as arjun /claims/1 -X DELETE
+as meera /items
+as meera /claims --json '{"item_id": 2, "report_id": 1}'
+as arjun /claims/1 -X DELETE
+as meera /claims/1/collect -X POST
+as meera /claims
+```
+
+Two bags are `held`, the new claim ends with 201, the next two lines are refused, and at the end the right claim is still in the
+list. Our first version ended with an empty list. (The number of the new claim told us why.) The race needs a test:
+`test_claims.py` shows how two clerks can start at the same moment.
+
+One warning. `create_all` never changes a table that exists (chapter 12). If one of yours gets a new column, begin with a new
+file: the first command does that. The old `lostdesk.db` can go, too.
+
+Chapters 9, 15 and 17 hold pieces that fit, and so does this one. Take an hour, or come back tomorrow. One way to do it is further
+down, in "Where to go from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 The server loses power after the item was changed to `claimed`, but before `session.commit()`. What is in the database?
@@ -628,13 +692,78 @@ start, there is nothing left to race for. SQLite can serve several processes; it
 :::
 
 :::step{type=deep-dive title="Where to go from here"}
+**One way to take a claim back.** Look here after your own try. Yours may look different and be just as good. In `main.py`, a
+claim remembers one thing more:
+
+```python
+class Claim(SQLModel, table=True):
+    ...
+    taken_back_by: str | None = None  # the supervisor, when it was the wrong item
+```
+
+The guard is the one from chapter 17, and the route follows the pattern of this chapter:
+
+```python
+def require_supervisor(user: CurrentUser) -> dict:
+    if user["role"] != "supervisor":
+        raise HTTPException(status_code=403, detail="Only a supervisor can do this")
+    return user
+
+
+@desk.delete("/claims/{claim_id}")
+def take_back(claim_id: int, session: SessionDep, user: Annotated[dict, Depends(require_supervisor)]) -> Claim:
+    claim = session.get(Claim, claim_id)
+    if claim is None:
+        raise HTTPException(status_code=404, detail="No claim with that id")
+    undone = session.exec(
+        update(Claim)
+        .where(Claim.id == claim_id, col(Claim.collected_on).is_(None), col(Claim.taken_back_by).is_(None))
+        .values(taken_back_by=user["username"])
+    )
+    if undone.rowcount == 0:
+        raise HTTPException(status_code=409, detail=f"Claim {claim_id} is closed already")
+    session.exec(update(Item).where(Item.id == claim.item_id).values(status="held"))
+    session.exec(update(Report).where(Report.id == claim.report_id).values(status="open"))
+    session.commit()
+    session.refresh(claim)
+    return claim
+```
+
+The `where` in `collect` gets the same third question, `col(Claim.taken_back_by).is_(None)`, and its 409 now says `is closed already`,
+too. And the race, in `test_claims.py`:
+
+```python
+def test_a_claim_is_taken_back_or_collected_but_never_both():
+    with TestClient(app) as client, ThreadPoolExecutor(2) as desks:
+        meera = sign_in(client, "meera", "riverside-umbrella-42")
+        arjun = sign_in(client, "arjun", "airport-keys-77")
+        for number in range(1, 11):
+            item = client.post("/items", json={"title": "grey laptop bag", "station": "Airport"}, headers=meera).json()["id"]
+            report = client.post("/reports", json={"title": "laptop bag", "contact": "98200 11111"}).json()["id"]
+            claim = client.post("/claims", json={"item_id": item, "report_id": report}, headers=meera).json()["id"]
+            back = desks.submit(client.delete, f"/claims/{claim}", headers=arjun)
+            fetched = desks.submit(client.post, f"/claims/{claim}/collect", headers=meera)
+            codes = back.result().status_code, fetched.result().status_code
+            shelf = {i["id"]: i["status"] for i in client.get("/items", headers=meera).json()}
+            assert (*codes, shelf[item]) in [(200, 409, "held"), (409, 200, "returned")], f"race {number}"
+```
+
+The route is called DELETE, and it deletes nothing. Our first version did. Then SQLite gave the next claim the number 1 again, and
+Arjun's second click threw the right claim away. (SQLite takes the highest number in the table plus one. PostgreSQL counts on.) A
+row that stays keeps its number, and it can answer January's question. Chapter 9 called that a soft delete.
+
+One `UPDATE` decides who was first, and it asks both questions: not collected, and not taken back. The version that looked first
+said yes to both people in 47 of 120 races. The owner went home with the bag, and in Lostdesk it still lay on the shelf.
+
+Deleting the row can be just as right. Then a second table has to keep what was deleted, and SQLite has to be told, with
+`__table_args__ = {"sqlite_autoincrement": True}` in `Claim`, that no number may come back. We tried it, and `collect` needed no
+change. One thing does not go with our way: the unique column of the next paragraph. Bag 1 will get a second claim one day, and the
+first one is still there.
+
 **A second belt.** You can also let the table itself refuse a second claim, with
 `item_id: int = Field(foreign_key="item.id", unique=True)`. Then even a route that forgets the rule cannot save two
 claims for one item: the database raises an `IntegrityError`, and the route turns it into a 409. Many teams use both, the
 conditional update for a clear answer and the unique column for safety.
-
-**Try it yourself.** Clerks make mistakes. Write `DELETE /claims/{claim_id}`, for supervisors only (chapter 17), which
-puts the item back to `held` and the report back to `open`, and add a test for it to `test_claims.py`.
 
 You know the FastAPI that real services are made of. Next steps, in LabBox and beyond:
 

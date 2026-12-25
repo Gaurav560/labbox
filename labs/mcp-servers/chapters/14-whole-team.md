@@ -372,6 +372,64 @@ reads your last line. Then it asks about an incident that does not exist (Opsdes
 question that needs no tool, and two questions at the same time.
 :::
 
+:::step{type=try title="On your own: whom do I call?" file="14-whole-team/src/main/resources/application.properties" line="10-15"}
+It is 3 a.m., and Opsdesk and the assistant are still running. Ask the question that comes after every incident:
+
+```bash run
+curl -s -G localhost:8090/ask --data-urlencode "q=Whom do I call about INC-2041?"; echo
+```
+
+Captured in this lab with the finished code (your words may differ):
+
+```text
+Call the **payments team** about INC-2041.
+
+Sources: get_incident
+```
+
+A team has no telephone. The names stand in the on-call roster, and no assistant can read it:
+
+| Team | On call this week |
+|---|---|
+| payments | Meera, extension 214 |
+| growth | Arjun, extension 231 |
+| platform | nobody, the place is empty |
+
+This list belongs to the people who plan the shifts, and they want to keep it in their own hands: on **an MCP server of its
+own**. Nobody has written it yet. Its name is `roster`, its port is 9000, its key comes from the variable `ROSTER_API_KEY`, and
+it gets a folder of its own, `14-whole-team/roster/`.
+
+| What happens | The result |
+|---|---|
+| the same question again | Meera, extension 214. The last line names two tools, one from each server |
+| "Whom do I call about INC-2036?" | nobody is on call for platform, and the answer makes no name up |
+| `curl -s localhost:8090/tools` | 11 tools, and none that changes anything |
+| a program asks the roster for the team `PAYMNETS` | an error that names the three teams |
+| somebody comes without a key, or with Opsdesk's | 401 |
+| the roster is switched off, and an engineer asks "Is anything broken in checkout right now?" | the same answer as today |
+
+This time there is no Check and no TODO. The questions above show what the assistant has learned. For the roster alone,
+`modern.sh` will do:
+
+```bash
+cd /workspace/14-whole-team/opsdesk
+roster() { OPSDESK_API_KEY=$1 MCP_URL=http://localhost:9000/mcp bash modern.sh "${@:2}"; }
+roster "$ROSTER_API_KEY" tools/list | jq -c '.result.tools[] | {name, annotations}'
+roster "$ROSTER_API_KEY" tools/call '{"name":"on_call","arguments":{"team":"PAYMNETS"}}' on_call   # with the names that you chose
+roster "$OPSDESK_API_KEY" tools/list
+```
+
+The first of the three calls shows your tool with its labels, the second an error with the three teams in it, and the last one
+ends with `HTTP 401`.
+
+One warning. When the roster refuses the assistant, **every** question ends with 500, also those about incidents. So try the
+roster alone first, and connect the assistant last. (And a variable lives in one tab only: set `ROSTER_API_KEY` in each tab
+that needs it.)
+
+Chapters 1, 3, 12 and 13 hold pieces that fit, and so does this one. Take an hour, or come back tomorrow. One way to do it is
+further down, in "Go deeper: the client side in production".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 An engineer copies the `McpToolFilter` of chapter 10 into a new assistant that connects to a 2026 server. What happens?
@@ -400,6 +458,80 @@ name of the tool would stand there.
 :::
 
 :::step{type=deep-dive title="Go deeper: the client side in production"}
+**One way to build the roster.** Look here after your own try. Yours may look different and be just as good. Four files are
+copies from `opsdesk/`, with the roster's names in them: `pom.xml`, the application class, `DoorConfig`, and `ApiKeyFilter`
+without its exception for the approval pages. New are the settings and the tool:
+
+```properties
+spring.application.name=roster
+server.port=9000
+spring.ai.mcp.server.protocol=MODERN
+spring.ai.mcp.server.name=roster
+spring.ai.mcp.server.version=1.0.0
+roster.allowed-origins=
+roster.allowed-hosts=localhost:9000,127.0.0.1:9000
+roster.api-key=${ROSTER_API_KEY}
+```
+
+```java
+/** This week's on-call roster. In a real company this would be a database; here it stands in the code. */
+@Component
+public class RosterTools {
+
+    public enum Team { PAYMENTS, GROWTH, PLATFORM }
+
+    @McpTool(name = "on_call", title = "Who is on call",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false),
+            description = "Who of one team is on call this week, and the phone extension. Use it when somebody asks whom to call. "
+                    + "The team of an incident stands in the incident.")
+    public String onCall(@McpToolParam(description = "The team that owns the incident") Team team) {
+        String who = switch (team) {
+            case PAYMENTS -> "Meera, extension 214";
+            case GROWTH -> "Arjun, extension 231";
+            case PLATFORM -> "nobody, the place is empty";
+        };
+        return "On call this week for " + team.name().toLowerCase() + ": " + who + ".";
+    }
+}
+```
+
+In the assistant, `application.properties` gets a second connection:
+
+```properties
+spring.ai.mcp.client.streamable-http.connections.roster.url=http://localhost:9000
+spring.ai.mcp.client.streamable-http.connections.roster.protocol=MODERN
+```
+
+And `OpsdeskKey.java` now looks where a request goes:
+
+```java
+@Bean
+McpHttpRequestCustomizer apiKeyHeader(@Value("${OPSDESK_API_KEY}") String opsdesk, @Value("${ROSTER_API_KEY:not-set}") String roster) {
+    return McpHttpRequestCustomizer.fromSync((request, headers, ctx) -> {
+        switch (request.uri().getPort()) {
+            case 8080 -> headers.set("Authorization", "Bearer " + opsdesk);
+            case 9000 -> headers.set("Authorization", "Bearer " + roster);
+            default -> { } // a server that we do not know gets no key
+        }
+    });
+}
+```
+
+- **The team is an enum.** So the three names stand in the tool's schema. The model has nothing to misspell, and a program that
+  does gets an error with the list in it. We wrote no line for that.
+- **"Nobody" is an answer, and not an error.** An error invites a model to try again, or to guess. With this answer it said
+  that nobody is on call, each time we asked.
+- **Each server gets its own key.** Our first try left `OpsdeskKey` as it was. It gave Opsdesk's key to the roster, the roster
+  said 401, and from then on even `/tools` ended with 500. A server that is switched off does less harm: the assistant went on
+  with Opsdesk's ten tools, and half a minute after the roster was back, it had eleven again.
+- **The filter needed no change.** Its rule is about the label, not about the server. (And the default `not-set` is for Check,
+  which does not know your roster.)
+
+A tool in Opsdesk with this list in it would be less work. Often that is the right choice. Here the list belongs to somebody
+else, who decides what is in it and who may read it, and one server for each owner keeps that clear.
+
+**And for every assistant in production:**
+
 - **Sources with ids.** The name of a tool says which instrument; an engineer may want the reading too. The wrapper sees the
   input of each call (`{"id":"INC-2041"}`), so it could write `get_incident INC-2041`. Keep it short: a line, not a log.
 - **When Opsdesk goes away.** We stopped Opsdesk while the assistant was running, and asked about checkout. The answer: "I
