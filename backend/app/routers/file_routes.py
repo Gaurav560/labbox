@@ -67,6 +67,14 @@ def root(ws: Workspace) -> Path:
     return Path(ws.volume_path)
 
 
+def today(ws: Workspace, path: str) -> str:
+    """Where a file lives now. A page that was open while a release gave a chapter's folder another name (folder_was) goes on
+    using the old one: what it saves must land in the learner's file, not in a second folder."""
+    first, _, rest = path.partition("/")
+    new = next((c.folder or c.id for c in get_lab(ws.lab_id).chapters if first in c.folder_was), None)
+    return f"{new}/{rest}" if new and rest and not (root(ws) / first).exists() else path
+
+
 # The tree is polled by the UI, so listing it does not count as activity for the idle reaper.
 @router.get("", response_model=list[wf.FileNode], response_model_exclude_none=True)
 def tree(ws: Workspace = Depends(workspace)) -> list[wf.FileNode]:
@@ -75,17 +83,19 @@ def tree(ws: Workspace = Depends(workspace)) -> list[wf.FileNode]:
 
 @router.get("/content", response_model=FileContent)
 def read(path: str = Query(...), ws: Workspace = Depends(active_workspace)) -> FileContent:
-    version = wf.version(root(ws), path)  # before the text: a change in between is then noticed at the next look
-    return FileContent(path=path, content=wf.read_file(root(ws), path, get_settings().MAX_FILE_BYTES), version=version)
+    here = today(ws, path)
+    version = wf.version(root(ws), here)  # before the text: a change in between is then noticed at the next look
+    return FileContent(path=path, content=wf.read_file(root(ws), here, get_settings().MAX_FILE_BYTES), version=version)
 
 
 @router.put("/content", response_model=Saved)
 def write(body: FileSave, ws: Workspace = Depends(active_workspace)) -> Saved:
     limits.check_disk(ws.user_id)  # over the quota: saving is refused, deleting still works
-    if body.base is not None and wf.version(root(ws), body.path) != body.base:
+    here = today(ws, body.path)
+    if body.base is not None and wf.version(root(ws), here) != body.base:
         raise HTTPException(409, "The file was changed outside the editor")
-    n = wf.write_file(root(ws), body.path, body.content, get_settings().MAX_FILE_BYTES)
-    return Saved(saved=True, bytes=n, version=wf.version(root(ws), body.path))
+    n = wf.write_file(root(ws), here, body.content, get_settings().MAX_FILE_BYTES)
+    return Saved(saved=True, bytes=n, version=wf.version(root(ws), here))
 
 
 @router.post("/new", response_model=Flag, response_model_exclude_none=True)

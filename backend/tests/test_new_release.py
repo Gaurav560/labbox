@@ -251,6 +251,38 @@ def test_an_untouched_file_in_a_renamed_folder_becomes_todays(tmp_path):
     assert (Path(ws.volume_path) / "02-second/helper.py").read_text() == "X = 2\n"
 
 
+def test_a_page_left_open_during_the_release_saves_into_the_renamed_folder():
+    """Python's chapter 13 lived in 12-functions-in-depth. The learner's page has a file of it open while the release goes live."""
+    import random
+
+    from fastapi.testclient import TestClient
+    from sqlmodel import Session
+
+    from app.db import engine
+    from app.labs import get_lab
+    from app.main import app
+    from app.models import ChapterProgress
+
+    with TestClient(app) as api:
+        r = api.post("/api/auth/signup", json={"username": f"rename{random.randint(0, 10**8)}", "password": "secret123"}).json()
+        h, uid, lab = {"Authorization": f"Bearer {r['token']}"}, r["user"]["id"], get_lab("python-basics")
+        with Session(engine) as s:
+            s.add(ChapterProgress(user_id=uid, lab_id=lab.id, chapter_id=lab.chapters[13].id))
+            s.commit()
+        url = f"/api/labs/{lab.id}/files"
+        folder = Path(get_settings().VOLUMES_DIR) / f"u{uid}" / lab.id
+        assert api.get(url, headers=h).status_code == 200
+        (folder / "13-functions-in-depth").rename(folder / "12-functions-in-depth")  # as the last release gave it
+        old = "12-functions-in-depth/functions.py"
+        mine = {"path": old, "content": "# my own work\n"}
+        assert api.put(f"{url}/content", headers=h, json=mine).status_code == 200
+        seen = api.get(f"{url}/content", headers=h, params={"path": old}).json()
+        assert (seen["path"], seen["content"]) == (old, "# my own work\n")
+        assert api.put(f"{url}/content", headers=h, json={**mine, "content": "# more\n", "base": seen["version"]}).status_code == 200
+        assert not (folder / "12-functions-in-depth").exists()
+        assert (folder / "13-functions-in-depth" / "functions.py").read_text() == "# more\n"
+
+
 def test_a_folder_of_the_learner_with_the_new_name_is_not_overwritten(tmp_path):
     lab = _renamed(tmp_path)
     ws = _learner(tmp_path, {"01b-second/app.py": "old\n", "02-second/own.py": "theirs\n"})
