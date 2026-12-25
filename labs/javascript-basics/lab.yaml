@@ -534,7 +534,7 @@ chapters:
     hints:
     - The file name the user typed is process.argv[2]. When it is missing, print a usage line with console.error.
     - Wrap readPlaylist in try and catch. A missing file throws an error whose code is ENOENT.
-    - process.exit(1) for a missing file and process.exit(2) for no file name. Minutes and seconds come from the total with
+    - End with process.exit, which takes the number, 1 for a missing file and 2 for no file name. Minutes and seconds come from the total with
       Math.floor and the remainder, two digits for the seconds. Look for the longest song only when there are songs.
     examples:
     - call: node cli.js playlist.csv

@@ -170,6 +170,19 @@ def _solution_lines(folder: Path) -> set[str]:
     return lines
 
 
+def _given_away(answers: set[str], hint: str) -> list[str]:
+    """The solution lines a hint contains, longest first. A line without its last sign gives the answer away as well
+    (`for _, p := range prices` for `for _, p := range prices {`), when it is long enough to be more than one word."""
+    text = " ".join(hint.split())
+    found = []
+    for answer in answers:
+        line = " ".join(answer.split())
+        bare = line.rstrip(";,{(:\\ ")
+        if (len(line) >= 10 and line in text) or (len(bare) >= 14 and re.search(r"[ (\[]", bare) and bare in text):
+            found.append(answer)
+    return sorted(found, key=len, reverse=True)
+
+
 def content_lint(lab: LabConfig, folder: Path) -> tuple[list[str], list[str]]:
     """The content standard (v2 spec section 9), as far as a machine can check it. (errors, warnings)."""
     errors: list[str] = []
@@ -178,7 +191,7 @@ def content_lint(lab: LabConfig, folder: Path) -> tuple[list[str], list[str]]:
     for ch in lab.chapters:
         for t in ch.tasks:
             for h in t.hints:
-                leaked = [a for a in answers if a in h]
+                leaked = _given_away(answers, h)
                 if leaked:
                     errors.append(f"chapter {ch.id}: a hint for {t.id!r} contains a solution line: {leaked[0]!r}")
         steps = lab.chapter_steps(ch.id)

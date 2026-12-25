@@ -257,7 +257,7 @@ chapters:
     xp: 20
     hints:
     - fetch_with_retry tries once, so a busy moment fails the claim.
-    - Loop with for n in range(attempts) and catch httpx.HTTPStatusError; e.response.status_code says which error.
+    - Loop over the numbers of the attempts, from 0 (range gives them), and catch httpx.HTTPStatusError; e.response.status_code says which error.
     - For a 503 that is not the last try, sleep for wait * 2 ** n seconds and continue; anything else is raised.
     examples:
     - call: busy, busy, then the policy
@@ -291,7 +291,7 @@ chapters:
     hints:
     - contract_report returns two empty lists.
     - Number the rows with enumerate(rows, start=1) and try Claim(**row) for each.
-    - In except ValidationError as e, add (row_no, str(err["loc"][0]), err["msg"]) for each err in e.errors().
+    - Catch ValidationError under the name e, and add (row_no, str(err["loc"][0]), err["msg"]) for each err in e.errors().
     examples:
     - call: contract_report(load_incoming())
       gives: 5 valid, errors on rows 3, 4, 5, 6, 8, 9, 10

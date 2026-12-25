@@ -593,7 +593,7 @@ chapters:
       - id: summary_errors
         title: "summary.py: friendly errors, and quiet on import"
         hints:
-          - "Put the work in a main() function and call it only under if __name__ == \"__main__\"."
+          - "Put the work in a main() function, and call it only when the file itself is run, not when it is imported: the lesson's line about __name__ does that."
           - "Catch FileNotFoundError around reading the file."
           - "Print the message to sys.stderr, then end the program with exit code 1 (the sys module has a function for that) instead of letting the traceback show."
         examples:

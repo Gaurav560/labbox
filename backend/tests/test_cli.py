@@ -344,6 +344,13 @@ def test_hint_that_gives_away_the_answer_is_an_error(labs_dir: Path):
     assert any("contains a solution line" in e and "return a + b" in e for e in errors)
 
 
+def test_a_hint_with_a_solution_line_without_its_last_sign_is_an_error_too():
+    answers = {"for _, p := range prices {", "return total;", "raise HTTPException(", "count = 0", "} else {"}
+    assert cli._given_away(answers, "Go over them:\n  for _, p := range prices gives you one price.") == ["for _, p := range prices {"]
+    # One word and its sign is the name of a thing, which a hint may say.
+    assert cli._given_away(answers, "Use HTTPException, and count from 0. Or else return the total.") == []
+
+
 def test_real_labs_pass_the_strict_gate():
     for folder in sorted(p for p in LABS_DIR.iterdir() if (p / "lab.yaml").is_file()):
         assert cli.validate_lab(folder, check_image=False, strict=True).errors == [], folder.name
