@@ -54,6 +54,11 @@ class Ch19Check {
     @Test
     void healthInfo() {
         R.task("health_info", () -> {
+            String base = env.getProperty("management.endpoints.web.base-path", "/actuator");
+            if (!base.equals("/actuator")) {
+                R.fail("health_info", "The endpoints live below " + base + " now, because of management.endpoints.web.base-path in your settings. The lesson, and this check, look for them below /actuator. Take that line out.", "/actuator", base);
+                return;
+            }
             var health = ask("/actuator/health");
             var info = ask("/actuator/info");
             if (health.getStatus() == 404) {
@@ -72,6 +77,7 @@ class Ch19Check {
             String name = body.path("app").path("name").asString("");
             if (!name.equals("Shop API")) {
                 String why = body.isEmpty() && env.getProperty("info.app.name") != null ? "The info endpoint is still empty: switch on the contributor that shows your own info. properties."
+                        : !name.isEmpty() && !name.contains("Shop API") ? "The info endpoint shows a name, but another one: " + name + "."
                         : name.contains("Shop API") ? "The name has something around it: a value in application.properties is written without quotes, and a comment needs a line of its own."
                         : "The info endpoint does not show the name Shop API under app, name: set info.app.name, and switch on the contributor that shows your own info. properties.";
                 R.fail("health_info", why, "{\"app\":{\"name\":\"Shop API\"}}", info.getContentAsString());

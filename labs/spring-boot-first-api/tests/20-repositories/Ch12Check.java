@@ -64,6 +64,8 @@ class Ch12Check {
                     R.fail("find_by_category", "GET /products?category=sweets should list the sweets sorted by name.", "[Fruit custard, Mango kulfi]", String.valueOf(sweets));
                 } else if (all == null || all.size() != 6) {
                     R.fail("find_by_category", "GET /products without a category should still list every product. Use the new query only when a category was given.", "6 products", all == null ? "an error" : all.size() + " products");
+                } else if (!List.of().equals(names("/products?category=snack"))) {
+                    R.fail("find_by_category", "GET /products?category=snack finds something, although no category has that name: your query takes every category that has the word somewhere in it. It should look for the category itself.", "[]", String.valueOf(names("/products?category=snack")));
                 } else {
                     R.pass("find_by_category", "Spring Data read the method name and wrote the SQL: WHERE category = ? ORDER BY name.");
                 }

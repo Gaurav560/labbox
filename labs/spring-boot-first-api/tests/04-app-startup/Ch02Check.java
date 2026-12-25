@@ -71,7 +71,13 @@ class Ch02Check {
                 R.fail("component_scan", "GET /status answers, but StatusController is still in the package " + all.get(0)[0] + ": the app now scans that package as well. The task is to move the class below com.shop, where Spring looks by itself. Leave ShopApiApplication as it was.", "package com.shop.status;", "package " + all.get(0)[0] + ";");
             } else if (odd != null) {
                 R.fail("component_scan", "GET /status still returns " + r.getResponse().getStatus() + ". The file StatusController.java is in the folder " + odd[1] + ", but its package line says " + odd[0] + ", and Spring goes by the package line.", "package " + odd[1].replace('/', '.') + ";", "package " + odd[0] + ";");
-            } else if (r.getResponse().getStatus() == 200 && r.getResponse().getContentAsString().equals("ok")) {
+            } else if (r.getResponse().getStatus() == 200 && !r.getResponse().getContentAsString().equals("ok")) {
+                R.fail("component_scan", "Spring finds the class now, but GET /status should still answer ok. Only the place of the file and its package line had to change.", "200 ok", "200 " + r.getResponse().getContentAsString());
+            } else if (r.getResponse().getStatus() == 200 && all.stream().anyMatch(c -> !scanned(c[0]))) {
+                R.fail("component_scan", "GET /status answers now. But the old StatusController.java is still in src/main/java/" + all.stream().filter(c -> !scanned(c[0])).findFirst().orElseThrow()[1] + "/ as well. Spring never looks at it, and the next person finds two classes with one name. Delete the old file.");
+            } else if (r.getResponse().getStatus() != 200 && all.stream().anyMatch(c -> scanned(c[0]))) {
+                R.fail("component_scan", "StatusController is in the right package now, and GET /status still answers " + r.getResponse().getStatus() + ". Has the class still its @RestController, and its method the @GetMapping for /status? Only the place of the file and its package line had to change.", "200 ok", String.valueOf(r.getResponse().getStatus()));
+            } else if (r.getResponse().getStatus() == 200) {
                 R.pass("component_scan", "Component scanning found StatusController: it now lives under com.shop, the package @SpringBootApplication scans.");
             } else {
                 R.fail("component_scan", "GET /status still returns " + r.getResponse().getStatus() + ". Spring only scans com.shop and the packages under it: move StatusController there (and fix its package line).", "200 ok", String.valueOf(r.getResponse().getStatus()));
@@ -87,14 +93,15 @@ class Ch02Check {
                 R.fail("greeting_property", inTheJavaCode(GREETING)
                         ? "GET /greeting gives the right text, but the text stands in the Java code. The task asks for it in application.properties: there it can change without touching the code. Put GreetingController back as it was, and add shop.greeting to the file."
                         : "GET /greeting gives the right text, but not from the property shop.greeting. Give the property exactly that name, and leave GreetingController as it was.");
+            } else if (got.equals(GREETING) && inTheJavaCode(GREETING)) {
+                R.fail("greeting_property", "shop.greeting is set, but the same text stands in the Java code too, so the answer would not change with the setting. Put GreetingController back as it was: it reads the property already.");
             } else if (got.equals(GREETING)) {
                 R.pass("greeting_property", "Spring read shop.greeting from application.properties and injected it with @Value: change the file, not the code.");
-            } else if (got.equals("not set")) {
-                R.fail("greeting_property", "shop.greeting is not in application.properties yet, so @Value used its default.", GREETING, got);
-            } else if (got.strip().equals(GREETING)) {
-                R.fail("greeting_property", "There is a space too many behind the text in application.properties. In this file a space at the end of the line belongs to the value. Remove it.");
+            } else if (got.equals("not set") && env.getProperty("shop.greeting") == null) {
+                R.fail("greeting_property", Props.slip("shop.greeting", GREETING), GREETING, got);
             } else {
-                R.fail("greeting_property", got.startsWith("\"") || got.startsWith("'") ? "The quotes became part of the greeting: in a .properties file, write the text without quotes." : "The greeting is not quite right.", GREETING, got);
+                String odd = Props.odd("shop.greeting", GREETING, got);
+                R.fail("greeting_property", odd != null ? odd : "The greeting is not quite right (both texts are shown in quotes, so that you can see every character).", "\"" + GREETING + "\"", "\"" + got + "\"");
             }
         });
     }

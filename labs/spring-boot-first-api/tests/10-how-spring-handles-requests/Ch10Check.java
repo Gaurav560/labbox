@@ -40,6 +40,8 @@ class Ch10Check {
                 R.fail("class_prefix", "GET /api/v1/cart and POST /api/v1/cart/items/kulfi should both work: put the /api/v1 prefix on the class.", "200 and 200", versioned + " and " + added);
             } else if (old != 404) {
                 R.fail("class_prefix", "GET /cart still answers: the old path should be gone once the prefix is on the class.", "404", String.valueOf(old));
+            } else if (mvc.perform(get("/api/v9/cart")).andReturn().getResponse().getStatus() != 404) {
+                R.fail("class_prefix", "GET /api/v1/cart works, but so does /api/v9/cart, a version that does not exist. The prefix is the fixed text /api/v1.", "404 for GET /api/v9/cart", "200");
             } else if (onClass == null || onClass.path().length == 0) {
                 R.fail("class_prefix", "The new paths work, but the prefix is written in every method. Write it once, on the class, and leave the method paths /cart and /cart/items/{item}: then the next endpoint gets it for free.", "@RequestMapping on the class", "no @RequestMapping on CartController");
             } else {
@@ -51,18 +53,23 @@ class Ch10Check {
     @Test
     void methodRouting() {
         R.task("method_routing", () -> {
-            mvc.perform(post("/api/v1/cart/items/samosa")).andReturn();
-            var del = mvc.perform(delete("/api/v1/cart")).andReturn().getResponse();
+            // The cart lives at /api/v1/cart, or still at /cart when the first task is not done yet: this task is about DELETE.
+            String cart = mvc.perform(get("/api/v1/cart")).andReturn().getResponse().getStatus() == 200 ? "/api/v1/cart" : "/cart";
+            mvc.perform(post(cart + "/items/samosa")).andReturn();
+            String full = mvc.perform(get(cart)).andReturn().getResponse().getContentAsString();
+            var del = mvc.perform(delete(cart)).andReturn().getResponse();
             String answer = del.getContentAsString();
-            String after = mvc.perform(get("/api/v1/cart")).andReturn().getResponse().getContentAsString();
-            if (del.getStatus() == 404 && mvc.perform(get("/api/v1/cart")).andReturn().getResponse().getStatus() == 404) {
-                R.fail("method_routing", "/api/v1/cart is not mapped yet: do the class prefix task first.");
+            String after = mvc.perform(get(cart)).andReturn().getResponse().getContentAsString();
+            if (del.getStatus() == 404) {
+                R.fail("method_routing", "Neither /api/v1/cart nor /cart is mapped now. First bring the paths of this class in order: the prefix on the class, and /cart on the method.", "200", "404");
+            } else if (!full.contains("samosa")) {
+                R.fail("method_routing", "We put a samosa into the cart, and then GET " + cart + " did not show it. Looking into the cart must not empty it: only DELETE does that.", "[\"samosa\"]", full);
             } else if (del.getStatus() == 405 && mvc.perform(delete("/api/v1/api/v1/cart")).andReturn().getResponse().getStatus() != 404) {
                 R.fail("method_routing", "Your method for DELETE answers at /api/v1/api/v1/cart: the prefix is there twice. The class adds /api/v1 already, so the method needs only the path that the GET method has.", "DELETE /api/v1/cart", "DELETE /api/v1/api/v1/cart");
             } else if (del.getStatus() == 405) {
-                R.fail("method_routing", "DELETE /api/v1/cart answers 405 Method Not Allowed: the path exists for GET, but no method handles DELETE yet.", "200", "405");
+                R.fail("method_routing", "DELETE " + cart + " answers 405 Method Not Allowed: the path exists for GET, but no method handles DELETE yet.", "200", "405");
             } else if (del.getStatus() != 200 || !"[]".equals(after)) {
-                R.fail("method_routing", "DELETE /api/v1/cart should empty the cart.", "200, then GET answers []", del.getStatus() + ", then GET answers " + after);
+                R.fail("method_routing", "DELETE " + cart + " should empty the cart.", "200, then GET answers []", del.getStatus() + ", then GET answers " + after);
             } else if (!"[]".equals(answer)) {
                 R.fail("method_routing", "The cart is empty now, but the answer to DELETE should be the emptied list itself. Return it from the method, as cart() does.", "[]", answer.isEmpty() ? "an empty answer" : answer);
             } else {

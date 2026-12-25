@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.json.JsonMapper;
@@ -45,6 +46,11 @@ class Ch06Check {
         return false;
     }
 
+    /** What the shop answers to another product. */
+    private String second() throws Exception {
+        return mvc.perform(post("/products").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Kachori\", \"pricePaise\": 2200}")).andReturn().getResponse().getContentAsString();
+    }
+
     @Test
     void createProduct() {
         R.task("create_product", () -> {
@@ -56,6 +62,10 @@ class Ch06Check {
             int code = r.getResponse().getStatus();
             if (code == 405 || code == 404) {
                 R.fail("create_product", "POST /products is not mapped yet (" + code + "). Add a @PostMapping method with a @RequestBody NewProduct parameter.");
+                return;
+            }
+            if (code == 400 && r.getResolvedException() instanceof HttpMessageNotReadableException) {
+                R.fail("create_product", "POST /products answers 400 for a good body: Spring read it, but could not make your parameter's type out of it. A client sends a name and a pricePaise, and nothing else. That is what NewProduct is for.", "200 with the stored product", "400");
                 return;
             }
             if (code == 400) {
@@ -70,16 +80,24 @@ class Ch06Check {
                 R.fail("create_product", "The product may be stored, but the answer is empty. Return what repository.add(...) gives back.", "{\"id\":4,\"name\":\"Vada pav\",\"pricePaise\":2500,\"costPaise\":0}", "an empty answer");
                 return;
             }
+            if (r.getResponse().getContentAsString().startsWith("[")) {
+                R.fail("create_product", "The answer is a list. A client that sends one product wants to see that one: return what repository.add(...) gives back.", "{\"id\":4,\"name\":\"Vada pav\",\"pricePaise\":2500,\"costPaise\":0}", r.getResponse().getContentAsString());
+                return;
+            }
             Map<?, ?> made = json.readValue(r.getResponse().getContentAsString(), Map.class);
             String list = mvc.perform(get("/products")).andReturn().getResponse().getContentAsString();
             if (!"Vada pav".equals(made.get("name")) || !Integer.valueOf(2500).equals(made.get("pricePaise"))) {
                 R.fail("create_product", "The response should be the stored product, with the name and price you sent.", "{\"name\":\"Vada pav\",\"pricePaise\":2500,...}", r.getResponse().getContentAsString());
             } else if (!list.contains("Vada pav")) {
                 R.fail("create_product", "The answer looks right, but the new product is not in GET /products: it was not stored. Give it to repository.add(...), which also chooses its id.");
+            } else if (list.split("Vada pav", -1).length != 2) {
+                R.fail("create_product", "We sent one product, and GET /products now shows it more than once: repository.add(...) stores something at every call. Call it once, and keep what it gives back in a variable.", "1 Vada pav", (list.split("Vada pav", -1).length - 1) + " Vada pav");
             } else if (!(made.get("id") instanceof Number)) {
                 R.fail("create_product", "The product is stored now, but your method does not return the stored product: its answer has no id. Return what repository.add(...) gives back.", "{\"id\":4,\"name\":\"Vada pav\",\"pricePaise\":2500,\"costPaise\":0}", r.getResponse().getContentAsString());
             } else if (!Integer.valueOf(0).equals(made.get("costPaise"))) {
                 R.fail("create_product", "A new product starts with the cost NEW_PRODUCT_COST_PAISE, which is 0; the back office fills it in later.", "\"costPaise\":0", "\"costPaise\":" + made.get("costPaise"));
+            } else if (!second().contains("\"name\":\"Kachori\",\"pricePaise\":2200")) {
+                R.fail("create_product", "The Vada pav is right. Then we sent a second product, a Kachori for 2200 paise. The name and the price must come from the body of each request.", "{\"id\":5,\"name\":\"Kachori\",\"pricePaise\":2200,\"costPaise\":0}", second());
             } else {
                 R.pass("create_product", "@RequestBody: Jackson read the JSON into a NewProduct record, and the stored product went back as JSON.");
             }

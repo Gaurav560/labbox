@@ -54,6 +54,12 @@ class Ch16Check {
         });
     }
 
+    private Map<String, Long> ids() {
+        Map<String, Long> ids = new TreeMap<>();
+        jdbc.queryForList("SELECT sku, id FROM product").forEach(r -> ids.put(String.valueOf(r.get("SKU")), ((Number) r.get("ID")).longValue()));
+        return ids;
+    }
+
     @Test
     void setCategories() {
         R.task("set_categories", () -> {
@@ -63,9 +69,12 @@ class Ch16Check {
             Map<String, String> right = new TreeMap<>(Map.of("CUS-1", "sweets", "KUL-1", "sweets", "SAM-1", "snacks"));
             if (!v.equals(List.of("1", "2", "3"))) {
                 R.fail("set_categories", "Flyway should have applied versions 1, 2 and 3, in order."
-                        + (cats.equals(right) ? " The categories are right already, but they belong in a migration of their own: V2 has run somewhere by now, and a migration that has run is never changed." : ""), "[1, 2, 3]", v.toString());
+                        + (cats.equals(right) && !v.stream().anyMatch(n -> n != null && !List.of("1", "2").contains(n)) ? " The categories are right already, but no migration with the number 3 has set them. A change of the data is a migration too, in a file of its own: V2 has run somewhere by now, and a migration that has run is never changed."
+                        : cats.equals(right) ? " The categories are right, but your migration has another number. The version is what stands between the V and the two underscores: here it is 3." : ""), "[1, 2, 3]", v.toString());
             } else if (!cats.equals(right)) {
                 R.fail("set_categories", "After V3, KUL-1 and CUS-1 should be sweets and SAM-1 snacks.", right.toString(), cats.toString());
+            } else if (!ids().equals(Map.of("KUL-1", 1L, "CUS-1", 2L, "SAM-1", 3L))) {
+                R.fail("set_categories", "The categories are right, but a product has another id now: its row was deleted and written again. Other tables find a product by its id, so they would lose it. UPDATE changes a value and leaves the row where it is.", "{CUS-1=2, KUL-1=1, SAM-1=3}", new TreeMap<>(ids()).toString());
             } else {
                 R.pass("set_categories", "Three versioned migrations, applied in order on every new database: the schema has a history, like your code.");
             }

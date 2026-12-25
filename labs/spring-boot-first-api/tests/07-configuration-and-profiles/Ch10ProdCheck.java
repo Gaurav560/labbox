@@ -30,11 +30,17 @@ class Ch10ProdCheck {
         return env.getPropertySources().stream().anyMatch(s -> s.getName().contains("application-prod") && s.containsProperty(name));
     }
 
+    /** Does this file, in the part that is read without any profile, set this name to a value with this piece in it? */
+    boolean setIn(String file, String name, String... piece) {
+        return env.getPropertySources().stream().filter(s -> s.getName().contains("[" + file + "]") && !s.getName().matches(".*document #[1-9].*"))
+                .anyMatch(s -> s.containsProperty(name) && (piece.length == 0 || String.valueOf(s.getProperty(name)).contains(piece[0])));
+    }
+
     /** A settings file for production that Spring does not read, because of its name or its folder; or null. */
     static Path unread() throws Exception {
         try (var files = Files.walk(Path.of("."))) {
             return files.filter(p -> !p.startsWith("./target"))
-                    .filter(p -> p.getFileName().toString().matches("(?i)application.*prod.*\\.(ya?ml|properties)"))
+                    .filter(p -> p.getFileName().toString().matches("(?i)application.*prod.*\\.(ya?ml|properties)(\\..*)?"))
                     .filter(p -> !p.toString().matches("\\./src/main/resources/(config/)?application-prod\\.(ya?ml|properties)"))
                     .findFirst().orElse(null);
         }
@@ -66,6 +72,14 @@ class Ch10ProdCheck {
             }
             if (body.contains("production") && unread != null && !inResources()) {
                 R.fail("prod_profile", "Your file " + unread.toString().substring(2) + " works only as long as you start the app from this folder, because Spring also reads files that lie there. It is not in the jar. Move it next to application.yml.", "src/main/resources/application-prod.yml", unread.toString().substring(2));
+                return;
+            }
+            if (setIn("application.yml", "spring.profiles.active")) {
+                R.fail("prod_profile", "application.yml switches the profile prod on by itself (spring.profiles.active), so every start is production, also the one on your own computer. Take that line out. The profile is switched on from outside, with --spring.profiles.active=prod.");
+                return;
+            }
+            if (body.contains("production") && setIn("application.yml", "shop.name", "production")) {
+                R.fail("prod_profile", "The production values stand in application.yml itself, so every start gets them. They belong in a file that only the profile prod reads: application-prod.yml, next to application.yml, which keeps the values of the first task.");
                 return;
             }
             String want = "{\"name\":\"Shop API (production)\",\"freeDeliveryAbovePaise\":100000}";

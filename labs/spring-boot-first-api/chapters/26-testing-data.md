@@ -33,7 +33,12 @@ class CustomerRepositoryTest {
 }
 ```
 
-It starts in two or three seconds (this chapter's took 2.1 seconds on our lab machine), and each test runs in
+A class of your own is left out too, even when it reads the database: the `PriceReport` of chapter 22 is one. We wrote a
+`@DataJpaTest` for it, and it ended with `No qualifying bean of type 'com.shop.report.PriceReport' available`. One line above
+the test class brings it in: `@Import(PriceReport.class)`, from `org.springframework.context.annotation`. With that line the
+test passed.
+
+The slice starts in two or three seconds (this chapter's took 2.1 seconds on our lab machine), and each test runs in
 milliseconds. It also prints the SQL of every query, so you can watch your query reach the database.
 :::
 

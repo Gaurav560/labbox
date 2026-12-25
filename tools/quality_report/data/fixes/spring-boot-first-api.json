@@ -1286,6 +1286,356 @@
    "was": "'Chapter 26 shows how' to test a JdbcClient query: chapter 26 has not a word about it",
    "now": "'needs a test that runs it on a real database. You write your first tests of that kind in chapter 26.' See also under outside",
    "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/02-maven-and-the-project/Ch02Check.java, add_actuator",
+   "was": "A right answer was refused: spring-boot-starter-actuator together with its partner spring-boot-starter-actuator-test (scope test), which the lesson itself speaks of; Check said that the Actuator is left out of the jar",
+   "now": "Only the library itself may not have the scope test; its -test partner may",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/02-maven-and-the-project/Ch02Check.java, add_actuator",
+   "was": "Accepted: the web starter's name changed into the Actuator's. The finished app then has no web server at all; Check runs with the test libraries, which bring one, and praised it. Accepted too: a controller for /actuator/health in place of the library",
+   "now": "Both libraries must stand in pom.xml; a block between <!-- and --> and spring-boot-actuator without starter get a sentence of their own",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.sh, build_reason",
+   "was": "A wrong or missing <groupId> was answered with: Spring Boot knows no library called spring-boot-starter-actuator, is the name spelled right? A <dependency> in a wrong place only with Unrecognised tag",
+   "now": "The message names the group, or says where a <dependency> may stand",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/00-what-is-spring-boot/Ch00Check.java and new tests/common/Props.java",
+   "was": "Thirteen different slips (a wrong property name, a line that is still a comment, YAML, a wrong file name ...) got the same sentence, which was the finished line of the solution",
+   "now": "Check reads application.properties and quotes the learner's own line with what is wrong in it; also used in chapters 4 and 8",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/09-bean-lifecycle/Ch09Check.java, post_construct; new tests/09-bean-lifecycle/project/src/main/resources/prices.csv",
+   "was": "Accepted: prices typed into the code, load() run twice (by the constructor and by the mark), the file read again for each request beside an empty @PostConstruct method",
+   "now": "Check brings a prices.csv with a fourth product, counts how often the log says Loaded, and takes the file away before it asks again",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/09-bean-lifecycle/Ch09Check.java and new explain.sh, both tasks",
+   "was": "Untrue reasons: a catalogue with 2 prices was called empty, @PreDestroy and a mark on count() got load() is never called, an empty receipt was said to show the kulfi, the scopes request and session gave Spring's words about threads",
+   "now": "One reason for each of these",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/13-status-codes/Ch07Check.java, created_201",
+   "was": "Accepted: Location localhost:8080/products/4 (no address a client can use) and /products/products/4",
+   "now": "Check takes the path out of the Location, wants /products/{id}, and follows it as a client does; a whole address with http:// passes as before",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/13-status-codes/Ch07Check.java, delete_204",
+   "was": "The two answers the wrong way round were told that delete is called twice; an orElseThrow() without a status only that the code stopped",
+   "now": "Each gets its own sentence",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.sh, compile_reason",
+   "was": "The compiler's words about ResponseEntity<T>, BodyBuilder and HeadersBuilder, a bad ?:, an annotation in a wrong place, @Size(40), not a statement and inference variable T stood there alone",
+   "now": "A sentence behind them says what they mean; class names are shown without their packages, and the second line of the message is not lost",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/16-validation/Ch08Check.java, both tasks",
+   "was": "A right answer was refused: @Valid with a BindingResult parameter, and the method answers 400 itself, as older tutorials show it. Check said that no rule had refused the body",
+   "now": "Accepted when the rules stand on the record and @Valid is there; a check by hand is still refused",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/16-validation/Ch08Check.java, validate_customer",
+   "was": "Accepted: a phone pattern that wants 6 to 9 first (refuses 1234567890, ten digits), @Size with @Digits (takes -987654321), an email pattern for .in only, an email pattern that takes asha@ and @shop.in",
+   "now": "Six more values: these phones, a space in the phone, two broken addresses, and ravi.k@mail.example.com, which is right",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/16-validation/Ch08Check.java, both tasks",
+   "was": "One sentence for every slip: add the constraints and @Valid. A good product that was refused was only said to be missing; @NotBlank on an int gave Hibernate's HV000030",
+   "now": "Check says whether the rules or the @Valid are missing, what the one rule lets pass, and which rule refused a good body",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/21-relationships/Ch13Check.java, order_items",
+   "was": "Accepted: cascade = {PERSIST, REMOVE}, where the task asks for all operations",
+   "now": "The missing operations are named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "new tests/21-relationships/explain.sh",
+   "was": "A mapping that stops the app got only Hibernate's or H2's words: Could not determine recommended JdbcType, Column ORDER_ID not found, Unique index violation",
+   "now": "A sentence about the mapping: which side is missing, which name the column has, why @OneToOne or nullable = false cannot work here",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/21-relationships/Ch13Check.java, fix_n_plus_one",
+   "was": "A right query that nobody calls, and one without the word fetch, were told to write a join fetch; a list kept from the first request was told about the wrong join",
+   "now": "Check looks at the learner's query and says which of these it is",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/26-testing-data/bug-lost (new), own.env",
+   "was": "Accepted: a test that looks whether all of them are snacks, and sorted, and never how many. A query that loses a product passes it, and the task asks to compare exactly these",
+   "now": "One more planted repository, which loses the last product",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.sh, own_tests; own.env of chapters 25 and 26",
+   "was": "A test that expects nothing, a mocked repository, a test with @Disabled, a test written into WholeAppTest and a field without @Autowired got sentences about other slips",
+   "now": "Each gets its own; at most three planted runs side by side, so that the memory is enough",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapters/26-testing-data.md, step @DataJpaTest: the data slice",
+   "was": "Nothing said that a class of one's own, such as the SQL report of chapter 22, is not part of the slice",
+   "now": "New paragraph: the test ends with No qualifying bean of type 'com.shop.report.PriceReport', and @Import(PriceReport.class) brings it in. Both runs made in a learner's machine",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/29-calling-services/Ch21Check.java, handle_supplier_errors",
+   "was": "Accepted: no limit for the connection, although the task asks for 1 second, and a limit in the controller while the client itself waits on (the scheduled job of the next step calls the client)",
+   "now": "Check has a supplier that never opens a connection, and measures SupplierClient itself, each with a second try",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/29-calling-services/Ch21Check.java, both tasks",
+   "was": "retrieve() alone sends nothing: said of a placeholder without a value and of an address written out; setReadTimeout(1) was told about the 404",
+   "now": "The real cause is named; the supplier that needs 0.6 seconds is asked first",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, second hint of handle_supplier_errors, third hint of checkout_errors",
+   "was": "The hint named only the read timeout; nothing said what to do with two messages for one field",
+   "now": "Both limits; keep one of the two messages",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/30-capstone/Ch22Check.java, checkout",
+   "was": "Accepted: a Location /checkout/orders/1, and the three prices typed into the code",
+   "now": "The path of the Location must be /orders/{id}; a fourth product with its own price is on the shelf",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/30-capstone/Ch22Check.java, checkout_errors; chapters/30-capstone.md",
+   "was": "Accepted: Collectors.toMap without a rule for two messages of one field. An email of three spaces then lost every error",
+   "now": "Such an email is sent; the lesson says that one message is enough",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/30-capstone/Ch22Check.java, both tasks",
+   "was": "No body was told about the total, a forgotten take() about the transaction, a missing @RequestBody about the 201, every slip in a problem got the same sentence",
+   "now": "One thing at a time: status, Location, body, title, sku, errors",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/06-dependency-injection/Ch06Check.java, all_gateways",
+   "was": "Right answers were refused: the gateways as a Map<String, PaymentGateway>, which the chapter's own deep dive shows, as a Set, or through an ObjectProvider. Check said that the controller does not ask Spring",
+   "now": "Every way to ask for all of them in the constructor is tried with other gateways",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/06-dependency-injection/Ch06Check.java, primary_gateway",
+   "was": "Accepted: @Component taken off CardGateway, @Fallback on it, @Primary on CardGateway with a changed receipt, a second UpiGateway from a @Bean method",
+   "now": "Both gateways must be beans, once, and the mark must be on UpiGateway; each way round it has its message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/07-configuration-and-profiles/Ch10Check.java",
+   "was": "A right answer was refused: ShopProperties as a class with setters. Check broke off with NoSuchMethodException",
+   "now": "Check binds its own settings as Spring Boot does, so a record and a class both work",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/07-configuration-and-profiles/Ch10ProdCheck.java",
+   "was": "Accepted: the production values in application.yml itself, and spring.profiles.active: prod fixed in it",
+   "now": "Both are refused with the reason: every start would be production",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/22-paging/Ch14Check.java, paged_products",
+   "was": "A right answer was refused: a default page size other than 20, by @PageableDefault or by the setting that the lesson shows. The task names no size",
+   "now": "Any first page is fine as long as it is the first one and has the total",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/28-security/Ch20Check.java, public_and_protected",
+   "was": "A right answer was refused: a filter chain of its own for the open list. Check looked for CSRF in every chain",
+   "now": "Only the chain that a DELETE goes through counts",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/10-how-spring-handles-requests/Ch10Check.java, method_routing",
+   "was": "A right DELETE method was refused as long as the first task was open",
+   "now": "Check asks where the cart lives now; a cart that every GET empties, accepted before, is refused",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/03-first-endpoints/Ch01Check.java, new prepare.sh",
+   "was": "Accepted: MERCHANTS.reversed() and a sort by the first letter, right for three names by luck",
+   "now": "For the check a fourth merchant (Book Bazaar) stands in the constant of the copied project",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/04-app-startup/Ch02Check.java",
+   "was": "Accepted: StatusController copied and the old file left behind; the greeting typed into the controller beside the setting",
+   "now": "Both are refused; a moved class that lost its annotation is no longer told to move",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/05-beans/Ch03Check.java",
+   "was": "Accepted: a calculator made with new though the constructor gets one, return 2360, a static count, the counter fetched through StatsController",
+   "now": "Check compares the object in the field with Spring's own, and gives the controller a calculator that answers 7",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/08-auto-configuration/Ch08Check.java, explain.sh",
+   "was": "Accepted: a condition on the name shopGreeter, the auto-configuration taken out of the imports file, an if that gives back null",
+   "now": "ShopKit is tried in an app whose greeter has another name; an empty bean counts as a bean; a wrong condition is quoted",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/10-how-spring-handles-requests/Ch10Check.java, class_prefix",
+   "was": "Accepted: @RequestMapping(\"/api/{version}\")",
+   "now": "GET /api/v9/cart must be a 404",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/11-reading-the-request/Ch05Check.java, search_products",
+   "was": "Accepted: a default limit of 10000, and prices compared as texts",
+   "now": "Two more products, for 900 and 12000 paise",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/12-request-bodies/Ch06Check.java, create_product",
+   "was": "Accepted: the example's name and price typed in, and a product stored twice",
+   "now": "A second product is sent, and the list is counted",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/15-updating-and-deleting/Ch15Check.java",
+   "was": "Accepted: ids bigger than 3 are 404 (PUT), and else if between the fields (PATCH)",
+   "now": "PUT for a product that has just been deleted; a PATCH with two fields at once",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/17-errors/Ch09Check.java",
+   "was": "Accepted: a handler for every Exception that answers 404, and Collectors.toMap without a rule for two messages, a case that the task speaks of",
+   "now": "A third address fails for another reason; a name of 41 spaces is sent; one long sentence is now four short ones",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/18-filters-and-interceptors/Ch18Check.java",
+   "was": "Accepted: the header set twice, an id sent back in small letters, the interceptor registered for every path with a test in its own code",
+   "now": "All three are refused; a pattern that fits nothing and a lost @Configuration get their own words",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/20-repositories/Ch12Check.java, find_by_category",
+   "was": "Accepted: findByCategoryContaining..., which also answers ?category=snack",
+   "now": "That address must give an empty list",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/22-paging/Ch14Check.java, price_range",
+   "was": "Accepted: a controller that reads every product and filters in Java, beside a query that nobody calls",
+   "now": "Check counts the products that leave the database",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/23-transactions/Ch15Check.java",
+   "was": "A marked method that catches the exception, or whose annotation keeps the change, was told: each save committed on its own, run it in one transaction",
+   "now": "Check reads the rule of the annotation and names the reason",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/24-migrations/Ch16Check.java, set_categories",
+   "was": "Accepted: the samosa deleted and inserted again with a new id. V4, V3.1 and data.sql were told that V2 had been changed",
+   "now": "The ids must stay; the number of the migration is named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/25-testing-controllers/bug-status (new), own.env",
+   "was": "Accepted: tests that never look at the status 200, which the task asks for",
+   "now": "One more planted controller answers 202",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/28-security/Ch20Check.java",
+   "was": "Accepted: no rule for any other request (a logged-in user gets 403 there), every request below /products for admins only, an if in the controller that looks at the name admin",
+   "now": "A page without a rule is asked by staff; chef with the role ADMIN and admin with the role STAFF try to delete",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/27-logging-and-health/Ch19Check.java, new explain.sh; tests/01-how-the-web-works/Ch01Check.java",
+   "was": "A semicolon between health and info, another base path, a lost line or a lost answers.properties got words that did not help",
+   "now": "Named exactly",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.sh, start_reason",
+   "was": "A bean that is missing because its class has no mark got only Spring's sentence",
+   "now": "One more sentence: the class has none of the marks",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, second hint of validation_problem",
+   "was": "Nothing said what to do with two messages for one field",
+   "now": "Keep one of them",
+   "kind": "task"
   }
  ],
  "not_fixed": [
@@ -1407,5 +1757,17 @@
    "cmds": "77 commands of the ten chapters, none fails that should not (exit 1 only for the two starts that must fail, chapters 19 and 24); Check after the whole chapter: all 2 tasks pass, ten times. Every difference in the output is a time, an id, a random password or hash, the order of Map.of, or a line of the other terminal; three more come from the runner, which already has the finished code in place (chapters 19, 20 and 23)",
    "answers_tried_by_hand": "Part 1, before any change: 20 first answers (all passed), 30 projects with other right answers (all accepted), 98 projects with beginner mistakes (96 refused, 2 accepted wrongly: paging in memory, and looking at the stock first without a transaction). Part 2, against the changed checks: 25 right projects pass, 21 wrong ones are refused with a message that names the mistake"
   }
+ },
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "spring-boot-first-api: starter fails every task, solution passes every task (all 31 chapters, in six runs)",
+  "cmds": "26-testing-data and 30-capstone: 15 commands, to look at 0; 29-calling-services: 14 commands, to look at 0",
+  "answers_tried_by_hand": "17 tasks: all 142 right answers pass and all 380 wrong ones are refused, with run_checks.sh itself in one container of the lab's image (a warm Java in the place of Maven; chapter 2 and a sample of 18 others with the real Maven); my own answer of every chapter went through a learner's machine and Check"
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "spring-boot-first-api: starter fails every task, solution passes every task (all 31 chapters, in six runs)",
+  "cmds": "no lesson of these chapters changed",
+  "answers_tried_by_hand": "44 tasks: all 205 right answers pass and all 544 wrong ones are refused, with run_checks.sh itself in one container of the lab's image (a warm Java in the place of Maven; chapter 2 and a sample of 18 others with the real Maven); my own answer of every chapter went through a learner's machine and Check"
  }
 }

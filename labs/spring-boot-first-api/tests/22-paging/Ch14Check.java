@@ -5,8 +5,10 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import com.shop.product.Product;
+import com.shop.product.ProductController;
 import com.shop.product.ProductRepository;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.ServletException;
@@ -38,6 +40,12 @@ class Ch14Check {
     @Test
     void pagedProducts() {
         R.task("paged_products", () -> {
+            Class<?> other = Arrays.stream(ProductController.class.getDeclaredMethods()).flatMap(m -> Arrays.stream(m.getParameterTypes()))
+                    .filter(t -> t.getSimpleName().equals("Pageable") && !t.getName().startsWith("org.springframework.")).findFirst().orElse(null);
+            if (other != null) {
+                R.fail("paged_products", "ProductController imports " + other.getName() + ", another class that is called Pageable too. Spring fills only its own: import org.springframework.data.domain.Pageable.", "org.springframework.data.domain.Pageable", other.getName());
+                return;
+            }
             String body = mvc.perform(get("/products?page=1&size=2&sort=name")).andReturn().getResponse().getContentAsString();
             if (!body.startsWith("{") || !(json.readValue(body, Map.class).get("content") instanceof List)) {
                 R.fail("paged_products", "GET /products should return a page (with content and page fields), not a plain list.", "{\"content\": [...], \"page\": {...}}", body.length() > 120 ? body.substring(0, 120) + "..." : body);
@@ -50,8 +58,8 @@ class Ch14Check {
                 R.fail("paged_products", "Page 1 (the second page) of 2, sorted by name, should hold Kachori and Mango kulfi, out of 6 products.", "[Kachori, Mango kulfi] of 6", second);
             } else if (!dearest.equals("[Bhel puri, Fruit custard, Vada pav] of 6")) {
                 R.fail("paged_products", "The client chooses page, size and order. For ?page=0&size=3&sort=pricePaise,desc the page should hold the three most expensive products.", "[Bhel puri, Fruit custard, Vada pav] of 6", dearest);
-            } else if (!all.equals("[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6")) {
-                R.fail("paged_products", "When the client sends no page and no size, the first page of 20 should come: here all six products.", "[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6", all);
+            } else if (!firstPage(all)) {
+                R.fail("paged_products", "When the client sends no page and no size, the first page should come, in a size that you or Spring choose (Spring takes 20), and the total of all six products.", "[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6", all);
             } else if (readFor("/products?page=1&size=2&sort=name") > 2) {
                 long read = readFor("/products?page=1&size=2&sort=name");
                 R.fail("paged_products", "The page is right, but for its 2 products your code read " + read + " products from the database, and then Java cut the page out. With a hundred thousand products that would be slow. Give the Pageable to findAll: then only the products of the page leave the database.", "2 products read", read + " products read");
@@ -77,7 +85,9 @@ class Ch14Check {
                 if (problem == null) {
                     problem = wrong(query, 1800, 2000, "[Samosa, Mango kulfi]");
                 }
-                if (problem == null) {
+                if (problem == null && readFor("/products/price-range?min=1800&max=2000") > 2) {
+                    R.fail("price_range", "The answer is right, but the controller does not take it from your query: for these 2 products it read " + readFor("/products/price-range?min=1800&max=2000") + " from the database. Let priceRange return what inPriceRange gives back.", "2 products read", readFor("/products/price-range?min=1800&max=2000") + " products read");
+                } else if (problem == null) {
                     R.pass("price_range", "A JPQL query with named parameters: both ends are included, and ORDER BY ran in the database.");
                 }
             }
@@ -109,12 +119,18 @@ class Ch14Check {
         return null;
     }
 
+    /** Is this the first page of the six products by name, whatever its size? */
+    private static boolean firstPage(String page) {
+        List<String> six = List.of("Bhel puri", "Fruit custard", "Kachori", "Mango kulfi", "Samosa", "Vada pav");
+        return IntStream.rangeClosed(1, 6).anyMatch(n -> page.equals(six.subList(0, n) + " of 6"));
+    }
+
     /** How many products left the database to answer this request. */
     private long readFor(String url) throws Exception {
         Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
         stats.setStatisticsEnabled(true);
         stats.clear();
-        page(url);
+        mvc.perform(get(url));
         long read = stats.getEntityLoadCount();
         stats.setStatisticsEnabled(false);
         return read;

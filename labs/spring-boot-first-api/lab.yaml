@@ -468,7 +468,7 @@ chapters:
         title: "a ProblemDetail for validation errors"
         hints:
           - "Validation failures throw MethodArgumentNotValidException."
-          - "Collect getBindingResult().getFieldErrors() into a map of field name to default message."
+          - "Collect getBindingResult().getFieldErrors() into a map of field name to default message. When a field has two messages, keep one of them."
           - "Return a 400 ProblemDetail titled Invalid request, and add the map with setProperty(\"errors\", ...)."
         examples:
           - call: "POST /products {\"name\": \"\", \"pricePaise\": -1}"
@@ -544,7 +544,7 @@ chapters:
         hints:
           - "Spring Data can answer yes or no with an existsBy... method."
           - "Declare a method named existsBySku with a String parameter, returning boolean."
-          - "In POST /products, return ResponseEntity.status(HttpStatus.CONFLICT).build() before saving when it is true."
+          - "In POST /products, ask it before saving. When the answer is true, give back a ResponseEntity with the status HttpStatus.CONFLICT and no body: build() ends it."
         examples:
           - call: "POST /products with sku KUL-1"
             gives: "409"
@@ -766,7 +766,7 @@ chapters:
         title: "not stocked, down, or too slow"
         hints:
           - "A 404 from the supplier becomes an exception, HttpClientErrorException.NotFound, and nobody catches it yet. available() can."
-          - "Build a SimpleClientHttpRequestFactory with a read timeout of one second and pass it to the builder's requestFactory(...)."
+          - "Build a SimpleClientHttpRequestFactory with two limits, one second for the connection and one second for reading, and pass it to the builder's requestFactory(...)."
           - "In the controller, catch RestClientException and answer ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)."
         examples:
           - call: "GET /supplier-stock/MISSING"
@@ -792,7 +792,7 @@ chapters:
         hints:
           - "ApiErrors needs two @ExceptionHandler methods, each returning a ProblemDetail."
           - "For OutOfStockException: status CONFLICT, the title, and setProperty(\"sku\", e.sku())."
-          - "For MethodArgumentNotValidException: collect the field errors into a map, as in chapter 17."
+          - "For MethodArgumentNotValidException: collect the field errors into a map, as in chapter 17. When a field has two messages, keep one of them."
         examples:
           - call: "POST /checkout with 5 x SAM-1 (1 left)"
             gives: "409 {\"title\": \"Out of stock\", \"sku\": \"SAM-1\"}"

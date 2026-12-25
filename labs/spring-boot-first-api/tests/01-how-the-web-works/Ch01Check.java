@@ -1,5 +1,6 @@
 package com.shop.check;
 
+import java.io.File;
 import java.io.FileReader;
 import java.util.Properties;
 
@@ -19,6 +20,10 @@ class Ch01Check {
     /** One row for each value of the file, in the file's order: its name, the right answer, and where to look for it. */
     static void check(String task, String passMessage, String[]... rows) {
         R.task(task, () -> {
+            if (!new File("answers.properties").exists()) {
+                R.fail(task, "There is no file answers.properties in this chapter's folder any more. It must lie next to pom.xml, with this name.");
+                return;
+            }
             Properties p = answers();
             for (String[] row : rows) {
                 String name = row[0], want = row[1], advice = row[2];
@@ -26,7 +31,9 @@ class Ch01Check {
                 if (got.equalsIgnoreCase(want)) {
                     continue;
                 }
-                if (got.isEmpty()) {
+                if (!p.containsKey(name)) {
+                    R.fail(task, "answers.properties has no line " + name + "= any more. Check looks for the value under exactly this name.");
+                } else if (got.isEmpty()) {
                     R.fail(task, name + " is still empty. " + advice);
                 } else if (got.toLowerCase().contains(want.toLowerCase())) {
                     R.fail(task, name + ": the right answer is in there, but something else too. Write only the value after the =, without quotes.", want, got);

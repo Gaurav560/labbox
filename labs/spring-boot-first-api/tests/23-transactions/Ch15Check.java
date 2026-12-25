@@ -3,6 +3,7 @@ package com.shop.check;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -24,6 +25,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAttribute;
@@ -73,10 +75,27 @@ class Ch15Check {
         return AnnotatedElementUtils.hasAnnotation(m, Transactional.class) || m.isAnnotationPresent(jakarta.transaction.Transactional.class);
     }
 
+    private static boolean readOnly() {
+        Method placeOrder = Arrays.stream(OrderService.class.getDeclaredMethods()).filter(x -> x.getName().equals("placeOrder")).findFirst().orElseThrow();
+        TransactionAttribute rule = new AnnotationTransactionAttributeSource().getTransactionAttribute(placeOrder, OrderService.class);
+        return rule != null && rule.isReadOnly();
+    }
+
     /** What to do about a placeOrder without a transaction. The annotation may be there already, in a place where it does not help. */
     private String whereItBelongs() {
+        Method placeOrder = Arrays.stream(OrderService.class.getDeclaredMethods()).filter(x -> x.getName().equals("placeOrder")).findFirst().orElseThrow();
+        TransactionAttribute rule = new AnnotationTransactionAttributeSource().getTransactionAttribute(placeOrder, OrderService.class);
+        if (rule != null && !rule.rollbackOn(new OutOfStockException("SAM-1"))) {
+            return "placeOrder has a transaction now, but its annotation says that an OutOfStockException does not undo it. Take that setting out: an unchecked exception rolls back by itself.";
+        }
+        if (rule != null && List.of(TransactionDefinition.PROPAGATION_NEVER, TransactionDefinition.PROPAGATION_NOT_SUPPORTED, TransactionDefinition.PROPAGATION_SUPPORTS).contains(rule.getPropagationBehavior())) {
+            return "placeOrder is marked, but the propagation in the annotation means that it runs without a transaction of its own. Leave that setting out.";
+        }
+        if (rule != null) {
+            return "placeOrder has its transaction, but the OutOfStockException does not come out of the method: your code catches it. So for Spring all went well, and it commits. Let the exception go on to the caller.";
+        }
         for (Method m : OrderService.class.getDeclaredMethods()) {
-            if (transactional(m) && !m.getName().startsWith("place")) {
+            if (transactional(m) && !m.getName().equals("placeOrder") && !m.getName().equals("placePaidOrder")) {
                 return "@Transactional stands on " + m.getName() + ". But placeOrder calls that method inside the same class, and such a call goes past Spring's transaction. Put the annotation on placeOrder itself.";
             }
         }
@@ -88,7 +107,7 @@ class Ch15Check {
                 }
             }
         }
-        return "Run placeOrder in one transaction.";
+        return "Each save committed on its own. Run placeOrder in one transaction.";
     }
 
     /**
@@ -151,7 +170,7 @@ class Ch15Check {
             }
             set("KUL-1", 10);
             if (after != 10) {
-                R.fail("place_order_atomic", "The samosas ran out, yet 2 kulfis were still taken off the stock: each save committed on its own. " + whereItBelongs(), "KUL-1: 10", "KUL-1: " + after);
+                R.fail("place_order_atomic", "The samosas ran out, yet 2 kulfis were still taken off the stock. " + whereItBelongs(), "KUL-1: 10", "KUL-1: " + after);
                 return;
             }
             if (!refused) {
@@ -162,7 +181,7 @@ class Ch15Check {
             int sold = qty("KUL-1");
             set("KUL-1", 10);
             if (sold != 7) {
-                R.fail("place_order_atomic", "A failed order leaves the stock alone, but now a good order does too: we ordered 3 of 10 kulfis, and the stock should be 7.", "KUL-1: 7", "KUL-1: " + sold);
+                R.fail("place_order_atomic", "A failed order leaves the stock alone, but now a good order does too: we ordered 3 of 10 kulfis, and the stock should be 7." + (readOnly() ? " The annotation says readOnly = true, and such a transaction writes nothing. Take that setting out." : ""), "KUL-1: 7", "KUL-1: " + sold);
                 return;
             }
             int left = kulfiAfterARefusedSave();
@@ -195,6 +214,10 @@ class Ch15Check {
                 return;
             }
             set("CUS-1", 5);
+            if (after != 5 && !declined) {
+                R.fail("rollback_checked", "The card was declined, the custard stayed taken, and the caller heard nothing of it. Spring rolls back only when an exception comes out of the method: throw the PaymentDeclinedException again.", "CUS-1: 5, and a PaymentDeclinedException", "CUS-1: " + after + ", and no exception");
+                return;
+            }
             if (after != 5) {
                 R.fail("rollback_checked", "The card was declined, but the custard stayed taken: a checked exception commits by default. Tell the annotation that PaymentDeclinedException rolls back.", "CUS-1: 5", "CUS-1: " + after);
                 return;

@@ -1,12 +1,17 @@
 package com.shop.check;
 
 import java.lang.reflect.Constructor;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.shop.order.CustomerOrder;
 import com.shop.order.OrderItem;
 import com.shop.order.OrderRepository;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.OneToMany;
 import org.hibernate.SessionFactory;
@@ -15,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -54,6 +60,7 @@ class Ch13Check {
                 R.fail("order_items", "The items are found, but CustomerOrder.items is not mapped by the order field of OrderItem. That field owns the relationship; the list should only point to it with mappedBy.");
             } else {
                 String problem = cascadeProblem();
+                if (problem == null) problem = missingOperations(one);
                 if (problem != null) {
                     R.fail("order_items", problem);
                 } else {
@@ -61,6 +68,15 @@ class Ch13Check {
                 }
             }
         });
+    }
+
+    /** Saving and deleting work: are all the other operations there as well? */
+    private static String missingOperations(OneToMany one) {
+        List<CascadeType> given = List.of(one.cascade());
+        Set<CascadeType> missing = EnumSet.complementOf(EnumSet.of(CascadeType.ALL));
+        missing.removeAll(given);
+        return given.contains(CascadeType.ALL) || missing.isEmpty() ? null : "An item is saved and deleted with its order now, but the task asks for all operations. These are missing: "
+                + missing.stream().map(Enum::name).collect(Collectors.joining(", ")) + ". One value of CascadeType stands for all of them.";
     }
 
     /** Saves an order with one item, then deletes the order: with all operations cascading, the item comes and goes with it. */
@@ -106,23 +122,44 @@ class Ch13Check {
             stats.clear();
             List<String> five = summaries();
             long queries = stats.getPrepareStatementCount();
+            stats.clear();
             jdbc.update("insert into orders (customer) values ('Farah')");
             List<String> six;
+            long again;
             try {
                 six = summaries();
+                again = stats.getPrepareStatementCount();
             } finally {
                 jdbc.update("delete from orders where customer = 'Farah'");
             }
             if (five == null || !(five.size() == 5 && five.containsAll(FIVE))) {
                 R.fail("fix_n_plus_one", "GET /orders should still list all five orders, each once, with the number of its items and its total.", FIVE.toString(), String.valueOf(five));
             } else if (queries > 1) {
-                R.fail("fix_n_plus_one", "GET /orders ran " + queries + " SQL queries" + (queries == 6 ? ": one for the orders, then one more per order for its items (N+1)" : "") + ". Load the orders and their items together, in one query with a join fetch.", "1 query", queries + " queries");
-            } else if (six == null || !six.contains("Farah 0 0")) {
+                R.fail("fix_n_plus_one", "GET /orders ran " + queries + " SQL queries" + (queries == 6 ? ": one for the orders, then one more per order for its items (N+1). " : ". ") + ownQuery(), "1 query", queries + " queries");
+            } else if (queries == 0 || again == 0) {
+                R.fail("fix_n_plus_one", "GET /orders ran no query through the repository, so it cannot know an order that came in a moment ago. Load the orders for each request, with one query in OrderRepository.", "1 query", "0 queries");
+            } else if (six == null || six.size() != 6 || !six.contains("Farah 0 0")) {
                 R.fail("fix_n_plus_one", "It is one query now. But we added an order by Farah that has no items yet, and GET /orders leaves it out. A plain join drops orders without items; the lesson shows the join that keeps them.", "6 orders, with \"Farah 0 0\"", six == null ? "an error" : six.size() + " orders: " + six);
             } else {
                 R.pass("fix_n_plus_one", "One query instead of 6: every order came with its items in a single SELECT, and an order without items is still in the list." + forgottenEnd());
             }
         });
+    }
+
+    /** More than one query ran: is a query of the learner's own in OrderRepository, and what does it lack? */
+    private static String ownQuery() {
+        List<String> own = Arrays.stream(OrderRepository.class.getDeclaredMethods()).filter(m -> m.isAnnotationPresent(Query.class))
+                .map(m -> m.getName() + " " + m.getAnnotation(Query.class).value().toLowerCase()).toList();
+        for (String q : own) {
+            String name = q.substring(0, q.indexOf(' '));
+            if (q.contains("join fetch")) {
+                return "Your query " + name + "() in OrderRepository fetches the items, but it does not run here. Does OrderService.summaries() call it, in place of findAll()?";
+            }
+            if (q.contains(" join ")) {
+                return "Your query " + name + "() joins the items, but it does not load them: one word is missing behind join.";
+            }
+        }
+        return "Load the orders and their items together, in one query with a join fetch.";
     }
 
     /**

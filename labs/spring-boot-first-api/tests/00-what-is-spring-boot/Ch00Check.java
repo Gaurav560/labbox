@@ -6,6 +6,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
 class Ch00Check {
+    static final String PROPERTY = "spring.application.name";
+
     @Value("${spring.application.name:}")
     String name;
 
@@ -13,15 +15,12 @@ class Ch00Check {
     void appName() {
         R.task("app_name", () -> {
             if ("shop-api".equals(name)) {
-                R.pass("app_name", "Your first setting: Spring read application.properties when the app started, and the app is now called shop-api.");
-            } else if (name.isEmpty()) {
-                R.fail("app_name", "spring.application.name is not set yet. Add the line spring.application.name=shop-api to application.properties.", "shop-api", "(not set)");
-            } else if ("shop-api".equals(name.strip())) {
-                R.fail("app_name", "The name is right, but there is a space after it, and Spring keeps that space as part of the name. End the line right after shop-api.", "\"shop-api\"", "\"" + name + "\"");
-            } else if ("shop-api".equals(name.strip().replaceAll("^[\"']|[\"']$", ""))) {
-                R.fail("app_name", "In a .properties file the quotes become part of the name. Write shop-api without quotes.", "shop-api", name);
+                R.pass("app_name", "Your first setting: Spring read it when the app started, and the app is now called shop-api.");
+            } else if (name.isBlank()) {
+                R.fail("app_name", Props.slip(PROPERTY, "shop-api"), "shop-api", "(not set)");
             } else {
-                R.fail("app_name", "The name is not quite right (both values are shown in quotes, so that you can see every character).", "\"shop-api\"", "\"" + name + "\"");
+                String odd = Props.odd(PROPERTY, "shop-api", name);
+                R.fail("app_name", odd != null ? odd : "The name is not quite right (both values are shown in quotes, so that you can see every character).", "\"shop-api\"", "\"" + name + "\"");
             }
         });
     }

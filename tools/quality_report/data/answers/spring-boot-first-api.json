@@ -1,0 +1,192 @@
+{
+ "lab": "spring-boot-first-api",
+ "tasks": [
+  {
+   "chapter": "00-what-is-spring-boot",
+   "task": "app_name",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 13,
+   "repaired": true,
+   "note": "nobody was refused or accepted wrongly; but every slip in the property's name, a line that is still a comment, YAML in the file or a wrong file name got the finished line of the solution as its message; now Check quotes the learner's own line and says what is wrong with it"
+  },
+  {
+   "chapter": "02-maven-and-the-project",
+   "task": "add_actuator",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "refused before: the starter together with its -test partner, which the lesson itself speaks of; accepted before: the web starter replaced by the Actuator (the finished app has no web server; Check runs with the test libraries and did not see it), and a controller for /actuator/health in place of the library; a wrong or missing groupId was told that the name is spelled wrong"
+  },
+  {
+   "chapter": "02-maven-and-the-project",
+   "task": "project_identity",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "every message led to the cause"
+  },
+  {
+   "chapter": "09-bean-lifecycle",
+   "task": "post_construct",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: prices typed into the code, load() run twice (constructor and mark), the file read again for each request; misleading: load() is never called, said of a catalogue with 2 prices, of a mark on count() and of @PreDestroy; your own code calls load(), said of @EventListener and @Autowired"
+  },
+  {
+   "chapter": "09-bean-lifecycle",
+   "task": "prototype_scope",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "all refused before; misleading: an empty receipt (proxyMode) was told that it still shows the kulfi, a static list and a request scope got the reason of another slip, the scopes request and session only Spring's long words about threads"
+  },
+  {
+   "chapter": "13-status-codes",
+   "task": "created_201",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: Location localhost:8080/products/4 (no http://) and /products/products/4; Check now follows the Location as a client does; the compiler's words about ResponseEntity<T> and BodyBuilder get a sentence that says what is missing"
+  },
+  {
+   "chapter": "13-status-codes",
+   "task": "delete_204",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "the two answers the wrong way round were told that delete is called twice; .build() forgotten in a ?: gave only: bad type in conditional expression"
+  },
+  {
+   "chapter": "16-validation",
+   "task": "validate_product",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "refused before: @Valid with a BindingResult parameter, where the method itself answers 400, the way of older tutorials (not by validation rules, said Check); one sentence for every slip (constraints and @Valid); now: no rules yet, rules but no @Valid, or what the one rule lets pass; a good product that is refused is told which rule refused it"
+  },
+  {
+   "chapter": "16-validation",
+   "task": "validate_customer",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "refused before: the BindingResult parameter; accepted before: a phone pattern that wants 6 to 9 first (1234567890 refused), @Size with @Digits (-987654321 passed), an email pattern for .in only, and one that takes asha@ and @shop.in; @Pattern on a long gave Hibernate's HV000030"
+  },
+  {
+   "chapter": "21-relationships",
+   "task": "order_items",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 10,
+   "repaired": true,
+   "note": "accepted before: cascade PERSIST and REMOVE, where the task asks for all operations; for a start that failed the learner got only Hibernate's or H2's words (Could not determine recommended JdbcType, Column ORDER_ID not found, Unique index violation); now a sentence about the mapping"
+  },
+  {
+   "chapter": "21-relationships",
+   "task": "fix_n_plus_one",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "all refused before; misleading: a query that is there but not called, or that lacks the word fetch, was told to write one; a kept list was told about the wrong join"
+  },
+  {
+   "chapter": "26-testing-data",
+   "task": "repository_test",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: all of them are snacks, and sorted, without a look at how many (a query that loses a product passed): one more planted repository; a test that looks at nothing, a mocked repository, @Disabled, an empty field and a test written into WholeAppTest got sentences about other slips"
+  },
+  {
+   "chapter": "26-testing-data",
+   "task": "catches_query_bug",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 30,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "nothing refused or accepted wrongly; the same new sentences as for the first task"
+  },
+  {
+   "chapter": "29-calling-services",
+   "task": "fetch_stock",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "all refused before; misleading: retrieve() alone sends nothing, said of a placeholder without a value and of an address written out; a record with other field names was told only the wanted number"
+  },
+  {
+   "chapter": "29-calling-services",
+   "task": "handle_supplier_errors",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: no limit for the connection (the task asks for it), and a limit in the controller while the client waits on; Check now has a supplier that never opens a connection, and times the client itself; setReadTimeout(1) was told about the 404"
+  },
+  {
+   "chapter": "30-capstone",
+   "task": "checkout",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: a Location /checkout/orders/1 and three prices typed into the code; misleading: no body was told about the total, take() forgotten was told about the transaction, no @RequestBody about the 201"
+  },
+  {
+   "chapter": "30-capstone",
+   "task": "checkout_errors",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "accepted before: Collectors.toMap without a rule for two messages of one field (an email of three spaces lost every error); each answer now says the one thing that is wrong: status, title, sku, errors"
+  }
+ ]
+}

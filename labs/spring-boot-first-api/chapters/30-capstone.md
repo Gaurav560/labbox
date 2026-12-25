@@ -134,7 +134,9 @@ from its own database.
 | the service threw `OutOfStockException` | 409 | `Out of stock` | the exception's own message as the detail, and a property `sku` with the sku |
 | the body breaks the rules | 400 | `Invalid request` | a property `errors`: each field with its message |
 
-Chapter 17 has the name of the exception that Spring throws in the second case, and the way to get the fields out of it.
+Chapter 17 has the name of the exception that Spring throws in the second case, and the way to get the fields out of it. One
+field can break two rules at once: an email of three spaces is blank, and it is not an address either. One of its two
+messages is enough then.
 
 The service's exception travels up through the controller to the advice. The transaction has already rolled back by
 then, so the client gets a clear 409 **and** the stock is untouched.

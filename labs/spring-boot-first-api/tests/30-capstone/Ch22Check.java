@@ -1,5 +1,6 @@
 package com.shop.check;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -66,7 +67,7 @@ class Ch22Check {
         shelf("KUL-1", "Mango kulfi", 2000, 10);
         shelf("SAM-1", "Samosa", 1800, 1);
         shelf("CUS-1", "Fruit custard", 3000, 5);
-        db.update("DELETE FROM stock_item WHERE sku = 'NOPE'");
+        db.update("DELETE FROM stock_item WHERE sku IN ('NOPE', 'KAC-1')");
     }
 
     private void shelf(String sku, String name, int pricePaise, int quantity) {
@@ -79,6 +80,37 @@ class Ch22Check {
 
     private int orders() {
         return db.queryForObject("SELECT count(*) FROM orders", Integer.class);
+    }
+
+    /** The path of an address that a client can use, whole or only the path; or "". */
+    private static String path(String location) {
+        try {
+            URI address = URI.create(String.valueOf(location));
+            return address.getScheme() == null || address.getScheme().matches("https?") ? String.valueOf(address.getPath()) : "";
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
+    /** What is wrong with the first answer before anybody looks at the order itself; or null. */
+    private static String wrongAnswer(Answer a) {
+        if (a.thrown() != null) {
+            return "An order for 2 kulfis and 1 custard got no answer: " + R.stopped(a.thrown()) + ".";
+        }
+        if (a.status() == 400) {
+            return "This order keeps every rule, and the answer was 400. Does Spring read the JSON at all? The parameter needs @RequestBody for that (chapter 12).";
+        }
+        if (a.status() != 201) {
+            return "A new order was made, so the answer should be 201 Created, with a Location, not " + a.status() + " (chapter 13).";
+        }
+        if (a.location() == null) {
+            return "The status is right. A 201 also needs a Location header with the address of the new order: /orders/, and then its id.";
+        }
+        if (a.location().endsWith("/null")) {
+            return "The order in your answer has no id yet. An order gets its id when it is saved in the database: does checkout save it, and return what the repository gives back?";
+        }
+        return path(a.location()).matches("/orders/[0-9]+") ? null
+                : "The Location should be the address where GET finds the new order: /orders/, and then its id.";
     }
 
     @Test
@@ -96,11 +128,16 @@ class Ch22Check {
                 R.fail(task, "POST /checkout calls the service, but the service is still the starter's: write CheckoutService.checkout.", "201", first.text());
                 return;
             }
-            if (first.status() != 201 || first.location() == null || !first.location().matches(".*/orders/[0-9]+$")) {
-                R.fail(task, "A checkout should answer 201 Created with a Location /orders/{id}.", "201, Location /orders/1", first.text() + (first.thrown() == null ? ", Location " + (first.location() == null ? "missing" : first.location()) : ""));
+            String wrong = wrongAnswer(first);
+            if (wrong != null) {
+                R.fail(task, wrong, "201, Location /orders/1", first.text() + (first.thrown() == null ? ", Location " + (first.location() == null ? "missing" : first.location()) : ""));
                 return;
             }
             String id = first.location().substring(first.location().lastIndexOf('/') + 1);
+            if (first.body().isEmpty()) {
+                R.fail(task, "The status and the Location are right, but the answer has no body. The order itself belongs there too.", "{\"customerEmail\":\"asha@shop.in\",\"totalPaise\":7000,\"id\":" + id + "}", first.text());
+                return;
+            }
             if (!Integer.valueOf(7000).equals(first.fields().get("totalPaise"))) {
                 R.fail(task, "The total should be 2 kulfis (2 x 2000) plus 1 custard (3000).", "\"totalPaise\":7000", first.text());
                 return;
@@ -115,16 +152,19 @@ class Ch22Check {
                 return;
             }
             if (left("KUL-1") == 10 && left("CUS-1") == 5) {
-                R.fail(task, "The order is saved, but the stock did not go down. JPA writes the change of a loaded item only inside a transaction: does checkout run in one (chapter 23)?", "KUL-1: 8, CUS-1: 4", "KUL-1: 10, CUS-1: 5");
+                boolean taken = checkout("asha@shop.in", new Line("KUL-1", 11)).status() != 201; // take(...) refuses that, with or without a transaction
+                R.fail(task, taken ? "The order is saved, but the stock did not go down. JPA writes the change of a loaded item only inside a transaction that may write: does checkout run in one (chapter 23)?"
+                        : "The order is saved, but the stock did not go down, and even 11 kulfis were sold when there were 10. Nobody takes the items from the shelf: StockItem has a method for that.", "KUL-1: 8, CUS-1: 4", "KUL-1: 10, CUS-1: 5");
                 return;
             }
             if (left("KUL-1") != 8 || left("CUS-1") != 4) {
                 R.fail(task, "The stock should go down by what was bought: 2 of 10 kulfis and 1 of 5 custards.", "KUL-1: 8, CUS-1: 4", "KUL-1: " + left("KUL-1") + ", CUS-1: " + left("CUS-1"));
                 return;
             }
-            Answer second = checkout("ravi@shop.in", new Line("CUS-1", 3), new Line("SAM-1", 1));
-            if (second.status() != 201 || !Integer.valueOf(10800).equals(second.fields().get("totalPaise")) || !"ravi@shop.in".equals(second.fields().get("customerEmail"))) {
-                R.fail(task, "The first order is right. Then ravi@shop.in bought 3 custards (3 x 3000) and the last samosa (1800).", "201 with \"customerEmail\":\"ravi@shop.in\" and \"totalPaise\":10800", second.text());
+            shelf("KAC-1", "Kachori", 2200, 4);
+            Answer second = checkout("ravi@shop.in", new Line("CUS-1", 3), new Line("SAM-1", 1), new Line("KAC-1", 2));
+            if (second.status() != 201 || !Integer.valueOf(15200).equals(second.fields().get("totalPaise")) || !"ravi@shop.in".equals(second.fields().get("customerEmail"))) {
+                R.fail(task, "The first order is right. Then ravi@shop.in bought 3 custards (3 x 3000), the last samosa (1800), and 2 kachoris (2 x 2200), which we had put on the shelf for this check. Every price comes from the item in the database.", "201 with \"customerEmail\":\"ravi@shop.in\" and \"totalPaise\":15200", second.text());
                 return;
             }
             Answer minus = checkout("asha@shop.in", new Line("KUL-1", -3));
@@ -134,6 +174,18 @@ class Ch22Check {
             }
             R.pass(task, "A real checkout: validated input, stock and order changed in one transaction, and a 201 that points to the new order.");
         });
+    }
+
+    /** What is wrong with the status or the title of an error answer; or null. */
+    private static String wrongProblem(Answer a, int code, String title, String exception) {
+        boolean untouched = a.thrown() != null && a.thrown().getClass().getSimpleName().equals(exception) || a.fields().get("title") == null && a.body().isEmpty();
+        if (untouched) {
+            return (exception.startsWith("Out") ? "The service threw an " : "Spring threw a ") + exception + ", and no handler of yours took it. ApiErrors needs a method with @ExceptionHandler for it.";
+        }
+        if (a.status() != code) {
+            return "The status should be " + code + ", not " + a.status() + ".";
+        }
+        return title.equals(a.fields().get("title")) ? null : "The title should read exactly: " + title + ".";
     }
 
     @Test
@@ -147,9 +199,13 @@ class Ch22Check {
                 R.fail(task, "There is no checkout yet that could fail. Do the first task before this one.");
                 return;
             }
-            Object errors = bad.fields().get("errors");
-            if (bad.status() != 400 || !"Invalid request".equals(bad.fields().get("title")) || !(errors instanceof Map<?, ?> e) || !e.containsKey("customerEmail") || !e.containsKey("items")) {
-                R.fail(task, "An invalid checkout should answer 400 with a ProblemDetail titled Invalid request, and errors for customerEmail and items.", "400 {\"title\":\"Invalid request\",\"errors\":{...}}", bad.text());
+            String wrong = wrongProblem(bad, 400, "Invalid request", "MethodArgumentNotValidException");
+            if (wrong == null) {
+                wrong = !(bad.fields().get("errors") instanceof Map<?, ?> e) ? "The problem needs a property called errors: a map with each field and its message."
+                        : !e.containsKey("customerEmail") || !e.containsKey("items") ? "Two fields are wrong here, the email and the items. Both belong into errors." : null;
+            }
+            if (wrong != null) {
+                R.fail(task, "We sent a bad email and no items. " + wrong, "400 {\"title\":\"Invalid request\",\"errors\":{...}}", bad.text());
                 return;
             }
             Answer zero = checkout("asha@shop.in", new Line("KUL-1", 0));
@@ -157,9 +213,18 @@ class Ch22Check {
                 R.fail(task, "We ordered 0 kulfis with a good email. Then errors should hold this one field, with the message of its rule: getField() and getDefaultMessage().", "\"errors\":{\"items[0].quantity\":\"must be greater than 0\"}", zero.text());
                 return;
             }
+            Answer spaces = checkout("   ", new Line("KUL-1", 1));
+            if (spaces.status() != 400 || !(spaces.fields().get("errors") instanceof Map<?, ?> two) || !two.containsKey("customerEmail")) {
+                R.fail(task, "An email of three spaces breaks two rules at once, @NotBlank and @Email, so there are two messages for one field. Your handler did not get over that: a map keeps one value for each key, and Collectors.toMap stops at the second one unless you say what to do with it.", "400 with one message for customerEmail", spaces.text());
+                return;
+            }
             Answer samosas = checkout("ravi@shop.in", new Line("KUL-1", 1), new Line("SAM-1", 5));
-            if (samosas.status() != 409 || !"Out of stock".equals(samosas.fields().get("title")) || !"SAM-1".equals(samosas.fields().get("sku"))) {
-                R.fail(task, "An out-of-stock checkout should answer 409 with a ProblemDetail titled Out of stock, and the sku.", "409 {\"title\":\"Out of stock\",\"sku\":\"SAM-1\"}", samosas.text());
+            wrong = wrongProblem(samosas, 409, "Out of stock", "OutOfStockException");
+            if (wrong == null && !"SAM-1".equals(samosas.fields().get("sku"))) {
+                wrong = "The problem needs a property called sku, with the sku that has run out.";
+            }
+            if (wrong != null) {
+                R.fail(task, "We ordered 5 samosas, and there was 1. " + wrong, "409 {\"title\":\"Out of stock\",\"sku\":\"SAM-1\"}", samosas.text());
                 return;
             }
             String detail = new OutOfStockException("SAM-1").getMessage();

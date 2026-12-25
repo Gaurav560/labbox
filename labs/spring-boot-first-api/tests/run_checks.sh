@@ -76,9 +76,15 @@ build_reason() { # log, the project's folder
     echo "pom.xml has no <parent> any more, so nothing chooses the versions of your libraries. Put the block back below <modelVersion>: $parent, all inside <parent>...</parent>."
   elif l=$(grep -m1 -E "'dependencies\.dependency\.version' for .* is missing" "$log"); then
     x=$(printf '%s' "$l" | sed -E "s/.*version' for ([^ ]*) is missing.*/\1/; s/:jar.*//"); line=$(printf '%s' "$l" | grep -oE "line [0-9]+" | head -1)
+    case "$x" in
+      org.springframework.boot:*) ;;
+      null:* | :*) echo "pom.xml, ${line:-one dependency}: the line <groupId> is missing for ${x##*:}. It says which group the library belongs to. For everything that begins with spring-boot, that is org.springframework.boot."; return;;
+      *:spring-boot-*) echo "pom.xml, ${line:-one dependency}: ${x##*:} is asked for in the group ${x%%:*}. Its <groupId> is org.springframework.boot, like that of the other starters."; return;;
+    esac
     echo "pom.xml, ${line:-one dependency}: Spring Boot knows no library called ${x##*:}, so it cannot choose a version for it. Is the name spelled right?"
   elif l=$(grep -m1 -E "(Non-parseable|Invalid) POM" "$log"); then
     x=$(printf '%s' "$l" | sed -E 's/.*pom\.xml: //; s/ \(position:.*//'); line=$(printf '%s' "$l" | grep -oE "line [0-9]+, column [0-9]+" | tail -1)
+    case "$x" in *"Unrecognised tag: 'dependency'"*) x="$x. That means: a <dependency> begins where none may stand. Is it outside <dependencies>, or is the </dependency> of the one above it missing?";; esac
     echo "Maven cannot read pom.xml, ${line:-somewhere}: $x"
   elif l=$(grep -m1 -E "must be unique: .*duplicate declaration" "$log"); then
     x=$(printf '%s' "$l" | sed -E 's/.*must be unique: ([^ ]*) ->.*/\1/; s/:jar.*//'); line=$(printf '%s' "$l" | grep -oE "line [0-9]+" | head -1)
@@ -124,7 +130,8 @@ compile_reason() { # log, the first line with a file name
       echo "pom.xml has no spring-boot-starter-webmvc-test (with <scope>test</scope>), and the check needs it. In Spring Boot 4 it takes the place of spring-boot-starter-test."
       return
     fi
-    echo "the check looked for something that is not in your project: ${more:-$text}. Did you rename or remove it?"
+    more=${more:-$text}
+    echo "the check looked for something that is not in your project: ${more%;}. Did you rename or remove it?"
     return
   fi
   case "$text" in *"cannot be applied to given types"*)
@@ -137,9 +144,23 @@ compile_reason() { # log, the first line with a file name
     # A method below the class's last }: Java 25 takes the file for a small program without a class, and names line 1.
     add=$(awk '/^}/ {end = 1; next} end && NF {print NR; exit}' "$(printf '%s' "$2" | sed -E 's/^\[ERROR\] (.*\.java):\[.*/\1/')" 2>/dev/null)
     add=" That means: something stands outside the class${add:+, from line $add on}. Move it inside, above the last } of the class.";;
+  *"incompatible types: "*)
+    # The compiler names every class with its package, and puts the reason for a bad ?: or lambda into the next line.
+    case "$text" in *" expression"|*" method reference") text="$text: $(grep -m1 -A1 -F "$2" "$1" | tail -1 | sed -E 's/^(\[ERROR\])? +//')";; esac
+    text=$(printf '%s' "$text" | sed -E 's/\b([a-z][a-z0-9]*\.)+([A-Z])/\2/g; s/capture#[0-9]+ of //g')
+    case "$text" in
+      *"HeadersBuilder<?> cannot be converted to "*|*"BodyBuilder cannot be converted to "*) add=" That means: the answer is not finished. It needs .build() at the end, or .body(...) with something to send.";;
+      *"inference variable T has incompatible bounds"*) add=" That means: this line gives another type than the one that is wanted here. Look at the type in front of the method's name, or of the variable's: is one more call missing at the end of the line?";;
+      *"ResponseEntity<T> conforms to "*) add=" That means: this line gives back a ResponseEntity, but the method promises ${text##*conforms to }. The type stands in front of the method's name: ResponseEntity<${text##*conforms to }>.";;
+    esac;;
+  *"annotation interface not applicable to this kind of declaration"*)
+    add=" That means: $(sed -n "${line}p" "$(printf '%s' "$2" | sed -E 's/^\[ERROR\] (.*\.java):\[.*/\1/')" | sed -E 's/^ +//' | cut -c1-80) is not made for what stands right below it. Is it meant for a method or a field further down, or for the class?";;
+  *"not a statement"*) add=" That means: Java cannot do anything with what stands there. Is a word missing in front of it, such as return?";;
   *"class, interface, enum, or record expected"*) add=" That means: the class has ended before this line. Look above it for a } too many.";;
   *"reached end of file while parsing"*) add=" That means: a } is missing somewhere above.";;
   esac
+  # @Size(40), @Pattern("..."): an annotation without a single value.
+  case "$more" in "method value(), in @interface "*) add=" That means: @${more##*.} has no single value. Name what you set: something = ... inside its brackets.";; esac
   moved=$(moved_class "$text")
   [ -n "$moved$add" ] || add=$(missing_import "$2" "$line" "$more")
   echo "the project does not compile. $file, line $line: $text${more:+ ($more)}$moved.${add:-}"
@@ -203,6 +224,17 @@ start_reason() { # log, package of the project, the project's src/main/java
     else why=$(printf '%s' "$why" | sed -E 's/^Caused by: [A-Za-z0-9_.$]+: //; s/^Caused by: //'); fi
   fi
   [ -n "$why" ] || why=$(grep -m1 -E "^([a-z]+\.)+[A-Za-z0-9_$]+(Exception|Error): " "$1" | sed -E 's/^[A-Za-z0-9_.$]+: //')
+  # Older tutorials let the advice extend ResponseEntityExceptionHandler, which brings a handler for the same exception.
+  case "$why" in *"Ambiguous @ExceptionHandler method mapped"*)
+    grep -rq "extends ResponseEntityExceptionHandler" "$3" 2>/dev/null && why="two methods want to handle the same exception, yours and one that comes with ResponseEntityExceptionHandler. Take \"extends ResponseEntityExceptionHandler\" out, or override its method in place of writing one of your own";; esac
+  # A bean that is missing: a class of the learner's own without its mark?
+  at=$(printf '%s' "$why" | sed -nE "s/.*(required a bean|[Nn]o qualifying bean) of type '([A-Za-z0-9_]+\.)*([A-Za-z0-9_]+)' (that could not be found|available).*/\3/p")
+  if [ -n "$at" ]; then
+    at=$(find "$3" -name "$at.java" 2>/dev/null | head -1)
+    if [ -n "$at" ] && grep -qE "^(public |final |abstract )*class " "$at" && ! grep -qE '^[[:space:]]*@([a-z]+\.)*(Component|Service|Repository|Controller|RestController|Configuration|ConfigurationProperties)\b' "$at"; then
+      why="$(printf '%s' "$why" | sed -E 's/[ .]+$//'). Spring makes beans only of classes with a mark, such as @Component or @Service, and $(basename "$at" .java) has none"
+    fi
+  fi
   # A comment behind a value is part of the value: the app then stops with a message that does not say so.
   at=$(cd "$3/../resources" 2>/dev/null && grep -nE '^[^#!]*[=:].*[^[:space:]][[:space:]]+# ' ./*.properties /dev/null | head -1 | sed -E 's/^\.\/([^:]*):([0-9]+):.*/\1, line \2/')
   [ -n "$at" ] && at="${why:+. }(Look at $at: in this file a comment needs a line of its own. Behind a value it becomes part of the value)"
@@ -257,10 +289,13 @@ first_failure() { # log
 
 own_tests() { # chapter work tasks
   local chapter=$1 work=$2 tasks=$3 log=/tmp/check/$1.log n bad mine why left f b t copy v pkg
-  local MIN_TESTS BUGS MISSING_BEAN="" SKIP=""
+  local MIN_TESTS BUGS MISSING_BEAN="" NULL_FIELD="" MISS_ALL="" SKIP="" elsewhere="" idle none=1
   # shellcheck disable=SC1090
   . "$T/$chapter/own.env"
-  [ -z "$SKIP" ] || find "$work/src/test/java" -name "$SKIP" -type f -delete 2>/dev/null
+  if [ -n "$SKIP" ]; then
+    grep -rqE "^ *@Test" "$work/src/test/java" --include="$SKIP" 2>/dev/null && elsewhere=" ($SKIP is not looked at here.)"
+    find "$work/src/test/java" -name "$SKIP" -type f -delete 2>/dev/null
+  fi
   own_run "$work" "$log"
   why=$(build_reason "$log" "$work")
   if [ -n "$why" ]; then fail_all "$tasks" "$why"; tail -25 "$log"; return; fi
@@ -268,7 +303,12 @@ own_tests() { # chapter work tasks
   if [ "$n" -lt "$MIN_TESTS" ]; then
     left=$(grep -m1 -oE "@Test method '.*' must not .*It will not be executed\." "$log")
     [ "$n" = 1 ] && v="1 test" || v="$n tests"
-    fail_all "$tasks" "found $v in src/test/java, and at least $MIN_TESTS must be there. Maven runs the methods marked @Test in classes whose name ends with Test.${left:+ JUnit says: $left}"; return
+    fail_all "$tasks" "found $v in src/test/java, and at least $MIN_TESTS must be there. Maven runs the methods marked @Test in classes whose name ends with Test.$elsewhere${left:+ JUnit says: $left}"; return
+  fi
+  idle=$(cat "$work"/target/surefire-reports/TEST-*.xml 2>/dev/null | grep -o '<testsuite [^>]*' | sed -n 's/.* skipped="\([0-9]*\)".*/\1/p' | paste -sd+ | sed 's/^$/0/')
+  if [ "$((n - ${idle:-0}))" -lt "$MIN_TESTS" ]; then
+    [ "$n" = 1 ] && v="your test" || v="$((idle)) of your $n tests"
+    fail_all "$tasks" "$v did not run: JUnit skips a test that is marked @Disabled. Take that mark off."; return
   fi
   if [ "$bad" -gt 0 ]; then
     if grep -q "Failed to load ApplicationContext" "$log"; then
@@ -277,7 +317,9 @@ own_tests() { # chapter work tasks
       case "$why" in *"that could not be found"*) why="$why $MISSING_BEAN";; esac
     else
       [ "$n" = 1 ] && v="your test fails" || v="$bad of your $n tests fail"
+      [ "$n" -gt 1 ] && [ "$bad" = 1 ] && v="${v}s"
       why="$v on the code as it is now, and a test must pass when the code is right. First: $(first_failure "$log")"
+      case "$why" in *NullPointerException*'because "this.'*'is null'*) why="$why. $NULL_FIELD";; esac
       # Changed the class under test to see a test fail, and forgot to change it back? Then the test is right: say that first.
       for f in "$T/$chapter/given"/*.java; do
         diff -qwB "$f" "$work/$(place_of "$f")" > /dev/null 2>&1 || why="your $(basename "$f") is not the one this chapter came with. Did you change it to try something? Then change it back, and press Check again. (With your change, $v: $(first_failure "$log"))"
@@ -287,6 +329,7 @@ own_tests() { # chapter work tasks
   fi
   mine=$n
   for b in $BUGS; do
+    [ "$(jobs -rp | wc -l)" -lt 3 ] || wait # three side by side: more would not fit into the memory
     copy=/tmp/check/$chapter-${b#*:}
     rm -rf "$copy"; cp -r "$work" "$copy"; rm -rf "$copy/target"
     for f in "$T/$chapter/${b#*:}"/*.java; do cp "$f" "$copy/$(place_of "$f")"; done
@@ -294,6 +337,13 @@ own_tests() { # chapter work tasks
   done
   wait
   [ "$mine" = 1 ] && v="1 test" || v="$mine tests"
+  # Tests that pass on every planted bug do not look at the result at all: one sentence says so, for each task.
+  for b in $BUGS; do
+    copy=/tmp/check/$chapter-${b#*:}
+    read -r n bad <<< "$(counts "$copy")"
+    { [ "$n" != 0 ] && [ "$bad" = 0 ]; } || none=0
+  done
+  if [ "$none" = 1 ] && [ -n "$MISS_ALL" ]; then fail_all "$tasks" "$MISS_ALL"; return; fi
   for t in $tasks; do
     why=""
     for b in $BUGS; do
@@ -326,6 +376,10 @@ echo "$CHAPTERS" | while IFS='|' read -r chapter dir tasks; do
   pkg=$(sed -n 's/^package \([a-zA-Z0-9_.]*\);.*/\1/p' "$main" | head -1)
   dest="$work/src/test/java/$(echo "$pkg" | tr . /)/check"
   mkdir -p "$dest"
+  # Files that a check brings for its run, at their place in the project (chapter 9: another prices.csv).
+  [ -d "$T/$chapter/project" ] && cp -r "$T/$chapter/project/." "$work/"
+  # Or a small change to the copy of the learner's project (chapter 3: one more merchant in the list).
+  [ -f "$T/$chapter/prepare.sh" ] && bash "$T/$chapter/prepare.sh" "$work"
   for f in "$T/common"/*.java "$T/$chapter"/*.java; do
     sed "s/^package com\.shop\.check;/package $pkg.check;/" "$f" > "$dest/$(basename "$f")"
   done

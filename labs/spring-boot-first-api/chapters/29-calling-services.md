@@ -320,6 +320,8 @@ Usual slips:
 - The request factory is made, but not given to the builder: `.requestFactory(factory)` is easy to forget. The slow call
   then still takes 3 seconds.
 - `setReadTimeout(1)`. A bare number counts **milliseconds**, and then even a healthy supplier is too slow.
+- Only the read timeout is set. Its clock starts when the connection is there. A computer that never opens the connection
+  still holds your thread: `setConnectTimeout` is the limit for that.
 - `HttpClientErrorException` caught in the controller instead of `RestClientException`. A timeout is not a client error,
   so it still becomes a 500.
 - 0 for *every* error. Then "supplier down" looks like "out of stock".

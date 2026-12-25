@@ -1,10 +1,16 @@
 package com.shop.check;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.lang.reflect.Constructor;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
@@ -26,12 +32,17 @@ class Ch10Check {
     static final String WANT = "{\"name\":\"Shop API\",\"freeDeliveryAbovePaise\":50000}";
 
     /** Why the name in ShopProperties is still empty. */
-    private String whyEmpty() {
+    private String whyEmpty() throws IOException {
         if (ctx.getEnvironment().getProperty("free-delivery-above-paise") != null) {
             return "application.yml has the two settings, but not below shop: as long as they begin at the left edge, they do not belong to it. Indent both by two spaces.";
         }
+        if (ctx.getEnvironment().getProperty("spring.shop.name") != null) {
+            return "application.yml has the two settings, but shop: is indented, so all of it belongs to spring:. Let shop: begin at the left edge, like spring:.";
+        }
         if (ctx.getEnvironment().getProperty("shop.name") == null) {
-            return "application.yml has no shop.name yet.";
+            Path yml = Path.of("src/main/resources/application.yml");
+            boolean comment = Files.exists(yml) && Files.readString(yml).lines().anyMatch(l -> l.matches("\\s*#\\s*shop:\\s*"));
+            return "application.yml has no shop.name yet." + (comment ? " The line shop: still begins with #, so YAML skips it. Take the # away from your settings." : "");
         }
         return "application.yml has shop.name, so look at the record: its prefix is the word in front of the dot.";
     }
@@ -50,6 +61,10 @@ class Ch10Check {
                 return;
             }
             Map<?, ?> info = new JsonMapper().readValue(body, Map.class);
+            if (ctx.getEnvironment().matchesProfiles("prod")) {
+                R.fail("shop_properties", "The app starts with the profile prod, although nobody asked for it: spring.profiles.active stands in a settings file. Take it out. Production switches the profile on from outside, with --spring.profiles.active=prod.", WANT, body);
+                return;
+            }
             if (info.containsKey("name") && info.get("name") == null) {
                 R.fail("shop_properties", "GET /shop/info answers, but the name in ShopProperties is still empty (null). " + whyEmpty(), WANT, body);
                 return;
@@ -71,10 +86,10 @@ class Ch10Check {
                 R.fail("shop_properties", "GET /shop/info shows the right values, but ShopInfoController does not get them from ShopProperties: its constructor should take a ShopProperties.");
                 return;
             }
-            Constructor<?> record = props.getDeclaredConstructor(String.class, int.class);
-            record.setAccessible(true);
+            // Bound as Spring Boot binds it, so a record and a class with setters both work.
+            Object test = new Binder(new MapConfigurationPropertySource(Map.of("shop.name", "Test shop", "shop.free-delivery-above-paise", 700))).bind("shop", Bindable.of(props)).get();
             withProps.setAccessible(true);
-            Object other = withProps.newInstance(record.newInstance("Test shop", 700));
+            Object other = withProps.newInstance(test);
             Map<?, ?> second = new JsonMapper().readValue(MockMvcBuilders.standaloneSetup(other).build()
                     .perform(get("/shop/info")).andReturn().getResponse().getContentAsString(), Map.class);
             if ("Test shop".equals(second.get("name")) && Integer.valueOf(700).equals(second.get("freeDeliveryAbovePaise"))) {
