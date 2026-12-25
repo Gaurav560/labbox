@@ -419,6 +419,7 @@ The usual slips, each one tried against the check:
 - Hour and minute swapped, `9 0 * * 1`. That is 00:09 on Mondays.
 - `5 * * * *` for "every 5 minutes". That really means "at minute 5 of every hour".
 - A first try that is still there above the right line. cron would run the job on both schedules.
+- No Enter at the end of the last line. The three schedules are right, and cron still refuses the file.
 :::
 
 :::step{type=example title="Worked example: the backup that cron runs"}

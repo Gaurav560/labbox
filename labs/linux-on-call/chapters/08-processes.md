@@ -525,7 +525,7 @@ Asking first costs a few seconds and saves hours.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You start a long job with `./backup.sh &` and close your laptop. What happens to the job?
+You are signed in to a server with `ssh`. You start a long job there with `./backup.sh &` and close your laptop. What happens to the job?
 :::
 - [ ] It goes on, because `&` took it away from the terminal
 - [ ] It stops, and goes on when you open the laptop again

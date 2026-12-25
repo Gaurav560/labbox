@@ -136,13 +136,14 @@ total 76K
 
 :::step{type=predict title="Guess first"}
 :::question
-`wc -l observations.csv` says 1249. How many **observations** are in the file?
+Another file, `dishes.csv`, has a header line and then one line for each of Tara's three dishes. What does `wc -l < dishes.csv` print?
 :::
-- [x] 1248
-- [ ] 1249
-- [ ] 1250
+- [x] 4
+- [ ] 3
+- [ ] 2
 :::explain
-Every line is counted, including the header line with the column names. One line is not an observation.
+`wc -l` counts every line, and the header line with the column names is one of them. So the number of lines is one more than the number
+of dishes.
 :::
 :::
 

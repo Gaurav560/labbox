@@ -837,6 +837,90 @@
    "now": "Repaired by the coordinator (e94c7981). The lesson texts and captions around them were read again and fit.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/08-processes.md, a question",
+   "was": "It did not say that the job runs on a server; on the laptop itself another option is right.",
+   "now": "You are signed in to a server with `ssh`. You start a long job there with `./backup.sh &` and close your laptop."
+  },
+  {
+   "round": 3,
+   "where": "01-reading-logs, tests/check.py log_tool (tasks count_5xx, top_ips, slowest)",
+   "was": "HIGH. The check ran the learner's script in the read-only folder of the check. A script that keeps one step in a small file of its own (awk ... > failed.txt, then wc -l < failed.txt) prints the right answer in the learner's machine and was refused with 'failed.txt: Read-only file system'.",
+   "now": "The script runs in a copy of the folder that can be written, at /workspace/05-logs, as in the other chapters. When a script prints nothing because its answer went into a file, the message names that file.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "finding, tests/check.py find_secret",
+   "was": "The right file with a path from another folder (app/legacy/settings.old.conf, after cd server) or its bare name got: 'That file does not contain a line with DB_PASSWORD='. Untrue.",
+   "now": "'You found the right file. Now write its whole path, as it looks from 06-finding: it begins with server/.' An empty answer file is called empty.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "finding, tests/check.py find_big",
+   "was": "find run inside server/ brought the right three files without server/ in front, and only the general message.",
+   "now": "The message says that the files are right and how to get the paths.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "loops, tests/check.py daily_report",
+   "was": "The task says that other files in the folder do not count, but the check's folder held no other .csv file: a script over \"$1\"/*.csv passed.",
+   "now": "The folder of the check holds a dishes.csv too, and the message for a line too many names it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "loops, tests/check.py rename_photos",
+   "was": "After cp instead of mv: 'The photos still have their camera names', although the twelve new names were there as well. Photos left over in 11-loops from an earlier slip brought the message about lost photos even when another mistake had been made.",
+   "now": "A message of its own for cp (both sets are there, and how to remove the old one); the message about moved photos comes only while photos/ really misses them.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "services, tests/check.py cron_lines, and chapters/14-services.md (the slips of the task)",
+   "was": "The lesson says that cron does not accept an unfinished last line, and the check passed one with 'Three schedules cron will understand'.",
+   "now": "Refused with a message that says the three schedules are right and only the Enter at the end is missing. The lesson lists it under the usual slips. (Debian's crontab: 'new crontab file is missing newline before EOF, can't install'.)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "services, tests/check.py cron_lines",
+   "was": "A right line that begins with another command, like cd /srv/tara && /srv/tara/backup.sh or timeout 60 /srv/tara/health.sh, was refused: 'cron would try to run a program called cd here'.",
+   "now": "Such lines are accepted; a user's name in front, as in /etc/crontab, is still refused.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "services, tests/check.py unit_file",
+   "was": "ExecStart=... 8080 >> /var/log/tara.log 2>&1 was answered with 'Give both the program and the script with their full paths', although both were there.",
+   "now": "The message names the signs of the shell and says that the output goes into the journal.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "permissions, tests/check.py make_executable",
+   "was": "chmod 555 passed, although the task says that you may change the script.",
+   "now": "Refused: 'nobody can change it any more, not even you: your own w is gone'.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "reading-files, chapters/03-reading-files.md:137-147 (quiz before the task)",
+   "was": "The quiz asked how many observations are in the file and gave the answer 1248, which is the whole task of the next step.",
+   "now": "The quiz asks the same idea about a small file, dishes.csv with a header and three dishes.",
+   "kind": "quiz"
+  },
+  {
+   "round": 3,
+   "where": "reading-files, tests/check.py count_observations and last_lines",
+   "was": "An empty answer file was called a wrong number. The way back after 'tail app.log > app.log' did not say that it also clears the answers of the chapter. Twenty right lines without the last Enter were called 'not the last 20'.",
+   "now": "Each of the three has its own true sentence.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -854,6 +938,16 @@
    "where": "chapter 13, 'Signing in to a server: ssh and keys'",
    "what": "ssh-keygen is shown and not run.",
    "why": "It is not in the image, and no package may be added now. The learner makes a key pair of the same kind (ed25519) with openssl, signs with it and checks the signature."
+  },
+  {
+   "where": "permissions, chapters/07-permissions.md:294-420",
+   "what": "The longest step (accounts, groups, sudo) can only be read: its boxes come from another machine.",
+   "why": "The lab machine has no root on purpose. The lesson says so honestly; nothing quick to do."
+  },
+  {
+   "where": "setup/03.sh",
+   "what": "The setup that rebuilds the practice files also removes answer-observations.txt and recent.log.",
+   "why": "Files of the image are not mine to change. The check's message now says it."
   }
  ],
  "report_was_wrong": [
@@ -911,5 +1005,13 @@
    15
   ]
  },
- "model_spend_note": "Not an AI lab; no model was called, nothing was spent."
+ "model_spend_note": "Not an AI lab; no model was called, nothing was spent.",
+ "tests_round_3": {
+  "mcpservers-linux": {
+   "validate": "✓ linux-on-call, 1 of 1 labs valid (strict)",
+   "test_lab": "reading-files starter 0/2 solution 2/2; 01-reading-logs starter 0/3 solution 3/3; finding starter 0/2 solution 2/2; permissions starter 0/2 solution 2/2; loops starter 0/2 solution 2/2; services starter 0/2 solution 2/2. ✓ linux-on-call: starter fails every task, solution passes every task",
+   "cmds": "112 commands of the six chapters; 8 differ from the lesson and none misleads: man and nano draw themselves to the width of the terminal, nano's file is typed by hand (I typed it in a real terminal, with less, tail -f, vi and the coloured ls), two random wind speeds, one archive size, 'bash: line 2:' in front of an error.",
+   "answers_tried_by_hand": "Against the repaired checks, in a real machine: for every task whose check changed, at least one right answer of my own passed beside the given solution, for most of them two (among them scripts that keep a step in a file of their own, find with a list in a file and grep -oE, cd or timeout in front of a cron command). 35 wrong answers were refused with the message meant for them: empty answer files, app.log emptied by its own redirection, paths without server/, chmod 555 and 777, cp instead of mv, a lost $, *.csv, the header counted, a missing Enter, >> and & in ExecStart, a user's name in a crontab line and others."
+  }
+ }
 }

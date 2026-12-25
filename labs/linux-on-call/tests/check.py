@@ -306,6 +306,8 @@ def count_observations():
     got = answer("03-reading-files", "answer-observations.txt")
     if got is None:
         return report("count_observations", False, "There is no answer-observations.txt in 03-reading-files yet.")
+    if not got:
+        return report("count_observations", False, "answer-observations.txt is there, but nothing is in it.", "a number", "(nothing)")
     if got == "1248":
         return report("count_observations", True, "1,248 observations: wc -l counts 1,249 lines, minus the header. You did not miss it.")
     if re.sub(r"[^0-9]", "", got) == "1248":
@@ -330,11 +332,13 @@ def last_lines():
     want = "".join(log.read_text().splitlines(True)[-20:])
     if len(want.splitlines()) < 20:
         return report("last_lines", False, "app.log itself has lost its lines. A > empties the file behind it before the command starts to read, so never send a command's "
-                      "output into the file it reads. " + rebuild("03"), "600 lines", f"{len(want.splitlines())} lines")
+                      "output into the file it reads. " + rebuild("03") + " (It clears your two answer files as well: write them once more afterwards.)", "600 lines", f"{len(want.splitlines())} lines")
     got = f.read_text()
     if got == want:
         return report("last_lines", True, "The last 20 lines, exactly. tail picked them, and > saved them in a file.")
     n = len(got.splitlines())
+    if got.splitlines() == want.splitlines():
+        return report("last_lines", False, "The right 20 lines, but the last one has no end, so wc -l counts only 19. Let tail and > write the file: they bring the end of every line along.", "20 lines", "19 lines")
     if n != 20:
         return report("last_lines", False, f"recent.log has {n} lines; it should have the last 20 of app.log.", "20 lines", f"{n} lines")
     report("last_lines", False, "recent.log has 20 lines, but not the last 20 of app.log. tail takes lines from the end.")
@@ -437,12 +441,14 @@ def make_log(seed):
 
 
 def log_tool(task):
-    script = WS / "05-logs" / f"{task}.sh"
+    home = place("05-logs")  # a copy that can be written: a script may keep a step in a small file of its own
+    script = home / f"{task}.sh"
     if not script.is_file():
         return report(task, False, f"05-logs/{task}.sh is missing.")
+    before = {p.name for p in home.iterdir()}
     for seed in (3, 11):
         log, want = make_log(seed)
-        code, got, err = run(["bash", str(script), str(log)], cwd=WS / "05-logs")
+        code, got, err = run(["bash", script.name, str(log)], cwd=home)
         if code is None:
             return report(task, False, f"{task}.sh did not finish in 10 seconds. Does it read the file given as $1?")
         got = got.strip()
@@ -455,7 +461,8 @@ def log_tool(task):
                 msg = ("awk did not understand its program. In double quotes, the shell replaces $5 (and $2, and so on) before awk sees it. Put the part for awk in single quotes."
                        + first_line(err))
             elif not got:
-                msg = f"{task}.sh printed nothing." + first_line(err)
+                made = sorted(p.name for p in home.iterdir() if p.name not in before and p.is_file() and p.stat().st_size)
+                msg = f"{task}.sh printed nothing." + (first_line(err) or (f" Its answer went into the file {made[0]}. It should come to the screen." if made else ""))
             elif task == "count_5xx" and got.split()[0] == want[task]:
                 msg = "The number is right, but there is more on the line. The script should print just the number."
             elif task == "top_ips" and [l.split()[-1] for l in lines if l] == right:
@@ -468,9 +475,9 @@ def log_tool(task):
                 msg = "Those are the three fastest requests. Turn the order around."
             elif task == "slowest" and lines == sorted(by_time, key=lambda l: l.split()[5], reverse=True)[:3]:
                 msg = "The durations were compared as text, so 999ms counts as more than 4992ms. Make sort compare them as numbers."
-            elif not err.strip() and (WS / "05-logs/access.log").is_file():
-                _, own, _ = run(["bash", str(script), str(WS / "05-logs/access.log")], cwd=WS / "05-logs")
-                _, other, _ = run(["bash", str(script), str(TMP / "no-such.log")], cwd=WS / "05-logs")
+            elif not err.strip() and (home / "access.log").is_file():
+                _, own, _ = run(["bash", script.name, str(home / "access.log")], cwd=home)
+                _, other, _ = run(["bash", script.name, str(TMP / "no-such.log")], cwd=home)
                 if own.strip() and own.strip() == other.strip() == got:
                     msg = (f"{task}.sh gives the same answer whatever file it is given: it reads access.log by name. "
                            "Use \"$1\", the file the script is given.")
@@ -504,6 +511,9 @@ def find_big():
         return report("find_big", True, "Three big files, 6.5 MB between them, found without opening a single folder by hand.")
     if "server/data/cache.bin" in got:
         return report("find_big", False, "cache.bin is 900 KB: under 1 MB. find -size +1M means bigger than 1 MB.", sorted(BIG), sorted(got))
+    if {f"server/{p}" for p in got} == BIG:
+        return report("find_big", False, "The right three files, but their paths begin inside the folder server. Run find from 06-finding, one level higher: "
+                      "then every path begins with server/.", sorted(BIG), sorted(got))
     report("find_big", False, "big-files.txt should list every file bigger than 1 MB under server/, one path per line.", sorted(BIG), sorted(got))
 
 
@@ -511,6 +521,8 @@ def find_secret():
     got = answer("06-finding", "answer-secret.txt")
     if got is None:
         return report("find_secret", False, "There is no answer-secret.txt in 06-finding yet.")
+    if not got:
+        return report("find_secret", False, "answer-secret.txt is there, but nothing is in it. (Did grep find a line? Run it once without the >.)", "a path under server/", "(nothing)")
     full = got
     files = list(dict.fromkeys(norm(l.split(":")[0], "06-finding") for l in got.splitlines() if l.strip()))
     got = files[0] if files else ""
@@ -525,6 +537,9 @@ def find_secret():
                       "you would now change that password and delete the file.")
     if "server" not in full and "DB_PASSWORD" in full:
         return report("find_secret", False, "That is what the file says, not where it is. The answer should be the path of the file: grep -l prints the path alone.",
+                      "a path under server/", full[:120])
+    if "server/app/legacy/settings.old.conf".endswith("/" + got):
+        return report("find_secret", False, "You found the right file. Now write its whole path, as it looks from 06-finding: it begins with server/.",
                       "a path under server/", full[:120])
     if got.endswith("database.env"):
         return report("find_secret", False, "database.env has DB_PASSWORD_FILE, which only says where the password is kept. Search "
@@ -550,6 +565,9 @@ def make_executable():
     if m & 0o555 != 0o555:
         return report("make_executable", False, "You can run hello.sh now. The others on the server cannot yet, and they should: the group and the others need "
                       "an r and an x too (bash has to read a script to run it).", "-rwxr-xr-x", stat.filemode(f.stat().st_mode))
+    if not m & stat.S_IWUSR:
+        return report("make_executable", False, "Everyone can run hello.sh now, but nobody can change it any more, not even you: your own w is gone. You need r, w and x, "
+                      "the others r and x.", "-rwxr-xr-x", stat.filemode(f.stat().st_mode))
     code, out, err = run(["bash", "-c", "./hello.sh"], cwd=place("07-permissions"))
     if "Hello from the Tara Observatory server" not in out:
         return report("make_executable", False, "hello.sh may be run now, but it no longer prints its greeting." + (last_line(err) or " " + rebuild("07")),
@@ -935,16 +953,19 @@ def rename_photos():
     want = {f"sky-{n:04d}.jpg": f"photo {n:04d}\n" for n in range(1, 13)}
     got = {p.name: p.read_text(errors="replace") for p in d.iterdir() if p.is_file()}
     if got == want:
-        return report("rename_photos", True, "Twelve photos renamed by one loop. A hundred would take the same three lines.")
+        return report("rename_photos", True, "Twelve photos renamed by one loop. A thousand would take the same loop.")
     names, first = sorted(got), sorted(want)[:3] + ["..."]
     left = [n for n in names if n.startswith("IMG_")]
     outside = sorted(p.name for p in (WS / "11-loops").iterdir() if p.is_file() and re.match(r"(sky-|IMG_)", p.name))
-    if outside and len(got) < 12:
+    if outside and len(got) + len(outside) <= 12:
         return report("rename_photos", False, f"{len(outside)} photos left the photos folder and are in 11-loops now: mv puts a file where its new name says, so the "
-                      "new name needs the folder in front too. Bring them back with: mv sky-* photos/", "photos/sky-0001.jpg ...", outside[:3])
+                      f"new name needs the folder in front too. Bring them back with: mv {outside[0][:4]}* photos/", "photos/sky-0001.jpg ...", outside[:3])
     if len(got) < 12:
         return report("rename_photos", False, "Some photos are gone: when two get the same new name, the second mv writes over the first. " + rebuild("11"),
                       "12 photos", f"{len(got)}: {', '.join(names[:3])}")
+    if left and set(want) <= set(got):
+        return report("rename_photos", False, f"The twelve new names are there, and {len(left)} old ones beside them: cp makes a second file, mv renames the first. Remove the "
+                      "old ones with: rm photos/IMG_*", first, left[:3])
     if len(left) == 12:
         return report("rename_photos", False, "The photos still have their camera names. One loop over the names that begin with IMG_ can change them all.",
                       first, left[:3])
@@ -972,6 +993,7 @@ def daily_report():
         (d / f"captures-2026-12-{day:02d}.csv").write_text("capture_id,dish,target\n" + "".join(f"{i},dish-1,Jupiter\n" for i in range(n)))
         want.append(f"2026-12-{day:02d} {n}")
     (d / "notes.txt").write_text("not a captures file\n")
+    (d / "dishes.csv").write_text("dish,diameter_m\ndish-1,12\ndish-2,12\ndish-3,9\n")
     code, out, err = run(["bash", "report.sh", str(d)], cwd=home)
     if code is None:
         return report("daily_report", False, "report.sh did not finish in 10 seconds.")
@@ -995,8 +1017,8 @@ def daily_report():
         slip = "The counts are right. The first word on each line should be only the date: cut off what is before and after it."
     elif sorted(got) == sorted(want):
         slip = "The right lines, but not oldest first."
-    elif any("notes" in g for g in got) or len(got) == len(want) + 1:
-        slip = "There is a line too many: only files called captures-DATE.csv count, and this folder holds a notes.txt too."
+    elif any("notes" in g or "dishes" in g for g in got) or len(got) > len(want):
+        slip = "There is a line too many: only files called captures-DATE.csv count, and this folder holds a dishes.csv and a notes.txt too."
     else:
         slip = "On a folder you have not seen, report.sh printed something else."
     report("daily_report", False, slip + bash_says(err), want, shown)
@@ -1232,6 +1254,8 @@ def unit_file():
         slip = ""
         if "#" in values[0]:
             slip = " A comment needs a line of its own: here it became part of the value."
+        elif key == "ExecStart" and re.search(r"[|<>]|&&|\s&$", values[0]):
+            slip = " No shell reads this line, so signs like >> and | and & do nothing here: they would only be handed to the program as words. Leave them out. What the app prints goes into the journal."
         elif key == "ExecStart" and "8080" not in values[0]:
             slip = " The port is missing at the end."
         elif key == "ExecStart":
@@ -1306,7 +1330,7 @@ def cron_lines():
             if short:
                 return report("cron_lines", False, f"cron does not start in the script's folder, so {short} is not found. Write its full path, starting with /srv/tara/.", "/srv/tara/...", line[:80])
             return report("cron_lines", False, "This line runs none of the three scripts of the task.", ", ".join(want), line[:80])
-        if words[0] == "root" or (words[0] not in want and not re.fullmatch(r"(/usr/bin/env|(/usr)?/bin/(ba)?sh|(ba)?sh)", words[0])):
+        if not words[0].startswith("/") and words[0] not in ("bash", "sh", "cd", "nice", "timeout", "flock", "env", "exec"):  # like the user's name in /etc/crontab
             return report("cron_lines", False, f"After the five time fields comes the command. cron would try to run a program called {words[0]} here.", named[0], line[:80])
         jobs.setdefault(named[0], []).append((when, line))
     if not jobs:
@@ -1328,6 +1352,9 @@ def cron_lines():
             elif cmd.endswith("report.sh") and got[2] != when[2]:
                 slip = " Look at the last time field, the day of the week: Sunday is 0."
             return report("cron_lines", False, f"{cmd} would run at the wrong times. The task: {schedule}.{slip}", schedule, line[:80])
+    if not f.read_text(errors="replace").endswith("\n"):
+        return report("cron_lines", False, "Your three schedules are right. One thing is missing: the last line of the file does not end with Enter, and cron refuses such a "
+                      "file. Put the cursor at the very end, press Enter and save.", "Enter at the end of the last line", "nothing after the last word")
     report("cron_lines", True, "Three schedules cron will understand: daily, weekly and every five minutes.")
 
 
