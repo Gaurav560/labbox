@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,41 @@ class Ch19Check {
 
     @AfterAll
     static void stop() { FAKE.stop(); }
+
+    // The two descriptions are the learner's own sentences. So the check looks for the idea, in whatever words: a date comes back, the next one with this name,
+    // and what goes in is something that the method can read. (Words in an Indian script are nothing that a check can judge: they count as right.)
+    static Pattern any(String... words) { return Pattern.compile(String.join("|", words) + "|[\\u0900-\\u0DFF]{2}", Pattern.CASE_INSENSITIVE); }
+
+    static final Pattern DATE = any("date", "yyyy", "calendar", "\\d{4}-\\d\\d-\\d\\d", "\\bwhen (is|will)\\b", "\\bta+r[ie]+kh");
+    static final Pattern NEXT = any("\\b(next|coming|upcoming|nearest|following|future|after today|agl[aei])\\b");
+    static final Pattern WEEKDAY = any("(?<!\\bto)(?<!\\byester)day\\b", "week ?days", "\\bdin\\b");
+    static final Pattern OTHER_SUBJECT = any("\\b(fares?|tickets?|prices?|rupees|hours|timetable|trains?|platform|seats?|weather)\\b");
+    static final Pattern ENGLISH = any("english", "\\bfull (\\w+ )?name", "(mon|tues|wednes|thurs|fri|satur|sun)day"), NOT = any("\\b(not|no|never|without|cannot|dont)\\b", "n[\u2019']t\\b");
+
+    /** What a description may say wrongly: words for it, the words that make it right again, and (for what goes in) an example that the method would have to read. */
+    record Slip(String what, Pattern words, Pattern unless, String example) {
+        boolean in(String text) { return words.matcher(text).find() && !unless.matcher(text).find() && !NOT.matcher(text).find(); }
+    }
+
+    static final List<Slip> PROMISES = List.of(
+            new Slip("a day in the past", any("\\b(previous|past|preceding|last) (\\w+ ){0,3}(\\w*day|one|date)\\b"), NEXT, null),
+            new Slip("a day in the past", any("\\bbefore today\\b", "\\byesterday\\b"), any("\\b(after|future)\\b"), null),
+            new Slip("the date of today or of tomorrow", any("\\b(today|tomorrow|current|present)(['\u2019]?s)?( calendar| system)? date\\b", "\\bdate (of |for )?(today|tomorrow)\\b"), WEEKDAY, null),
+            new Slip("a number of days", any("\\b(how many|number of|count of) (\\w+ ){0,2}days\\b", "\\bdays (until|till|left|to go|remaining)\\b"), DATE, null),
+            new Slip("the weekday of a given date", any("(?<!\\binstead )\\b(of|for|from) (an?|any|some|the|this|that)? ?(given |certain |particular |specific )?date\\b(?! (of|on|when|for|that|which|the|with))", "\\ba date falls\\b"), NEXT, null));
+    static final List<Slip> ASKS = List.of(
+            new Slip("a number", any("\\bday of the month\\b", "\\bnumbers?\\b", "\\b(numeric|digit|index)\\b", "\\b[01] ?(-|to|=|for|is) "), any("english"), "6"),
+            new Slip("a short form", any("\\b(mon|tues?|wed|thu(rs?)?|fri|sat|sun)\\b"), ENGLISH, "SAT"),
+            new Slip("a date", any("\\d{4}-\\d\\d-\\d\\d", "yyyy"), ENGLISH, "2026-11-28"),
+            new Slip("a name in another language", any("\\b(hindi|marathi|gujarati|tamil|telugu|kannada|bengali|german|french)\\b"), ENGLISH, "SHANIVAR"));
+
+    static boolean reads(RailTools tools, String text) {
+        try {
+            return String.valueOf(tools.nextDate(text)).matches("\\d{4}-\\d\\d-\\d\\d");
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
 
     @Test
     void dateTool() {
@@ -72,8 +108,21 @@ class Ch19Check {
                 return;
             }
             String about = String.join(" ", m.getAnnotation(Tool.class).value()) + " " + m.getAnnotation(Tool.class).description() + " " + m.getAnnotation(Tool.class).name();
-            if (!about.matches("(?is).*(date|day|yyyy|calendar).*")) {
-                R.fail("date_tool", "The description of nextDate speaks of something else. The model chooses its tools by their descriptions alone, so it would never ask this one for a date. Say what comes back: the date of the next given day of the week, after today.",
+            if (about.strip().equalsIgnoreCase("nextDate")) {
+                R.fail("date_tool", "The description of nextDate only repeats the name of the method, and the model sees that anyway. Say in a sentence what comes back: the date of the next given day of the week, after today.",
+                        "a sentence about what comes back", about.strip());
+                return;
+            }
+            for (Slip promise : PROMISES) {
+                if (promise.in(about)) {
+                    R.fail("date_tool", "The model believes the description of nextDate, and this one promises " + promise.what() + ". What comes back is the date of the next given day of the week, after today. Say that.",
+                            "the date of the next given day", about.strip());
+                    return;
+                }
+            }
+            boolean weekday = WEEKDAY.matcher(about).find();
+            if (!DATE.matcher(about).find() && !(weekday && NEXT.matcher(about).find() && !OTHER_SUBJECT.matcher(about).find())) {
+                R.fail("date_tool", "The description of nextDate does not say that a date comes back. The model chooses its tools by their descriptions alone, so it would not ask this one for a date. Say what comes back: the date of the next given day of the week, after today.",
                         "a description that says it gives a date", about.strip());
                 return;
             }
@@ -82,12 +131,23 @@ class Ch19Check {
                 R.fail("date_tool", "The model does not know what to put in the parameter. Describe it with @P: a day of the week in English, for example SATURDAY.");
                 return;
             }
-            if (!(p.value() + " " + p.description()).matches("(?is).*(day|week).*")) {
+            String goesIn = (p.value() + " " + p.description()).strip();
+            for (Slip asked : ASKS) {
+                if (asked.in(goesIn) && !reads(tools, asked.example())) {
+                    R.fail("date_tool", "The description in @P asks the model for " + asked.what() + ", and your method cannot read that: nextDate(\"" + asked.example() + "\") gives no date. It reads the English name of a day. Say so, for example with SATURDAY.",
+                            "a day of the week in English", goesIn);
+                    return;
+                }
+            }
+            if (!any("day", "week", "english", "\\bwhich one\\b", "\\bdin\\b").matcher(goesIn).find()) {
                 R.fail("date_tool", "The description in @P speaks of something else, so the model would send that. The parameter is a day of the week in English, for example SATURDAY.",
-                        "a description of a day of the week", (p.value() + " " + p.description()).strip());
+                        "a description of a day of the week", goesIn);
                 return;
             }
-            R.pass("date_tool", "Java does the calendar arithmetic; the model only has to ask.");
+            R.pass("date_tool", "Java does the calendar arithmetic; the model only has to ask."
+                    + (weekday ? "" : " One thing to improve: your description says that a date comes back, and not which one. It is the date of the next given day of the week, after today.")
+                    + (ENGLISH.matcher(goesIn).find() ? ""
+                    : " One thing to improve: say in @P that the day needs its English name, for example SATURDAY. A passenger may write SHANIVAR, and the method cannot read that."));
         });
     }
 

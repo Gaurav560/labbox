@@ -19,11 +19,16 @@ class Ch11Check {
     static void stop() { FAKE.stop(); }
 
     /** A curly apostrophe, as some keyboards and web pages write it, counts as a straight one. */
-    static String plain(String s) { return s == null ? null : s.replace('\u2019', '\''); }
+    static String plain(String s) { return s == null ? null : s.replaceAll("[\\u2018\\u2019\\u02BC`]", "'"); }
 
     static java.util.regex.Pattern words(String... parts) {
         return java.util.regex.Pattern.compile(String.join("|", parts), java.util.regex.Pattern.CASE_INSENSITIVE);
     }
+
+    /** The words that the model may say. The task gives them, and in capitals, or with "do not", they are the same words. */
+    static final java.util.regex.Pattern DONT_KNOW = words("\\bI (do not|don'?t) know\\b");
+    /** The same words forbidden, and nothing behind them: "Never say I don't know." But not "never say I don't know without a hint where to ask", nor "do not only say ...". */
+    static final java.util.regex.Pattern FORBIDS_IT = words("(^|[.!?;:,\\n]|\\b(and|but|so|please|you|must|should|may)\\b)[ \"'-]*(never|do not|don't|not|avoid) (?!(\\w+ ){0,3}(just|only|simply|merely)\\b)(\\w+ ){0,2}(say|answer|reply|write|use|tell)\\w*( \\w+){0,2}?[ :\"'(]+I (do not|don'?t) know\\b[\"')]*\\s*([.;!\\n]|$)");
 
     /** Any wording that says in which case the rule applies (the answer is not in the facts). None of these words is in SYSTEM. */
     static final java.util.regex.Pattern CASE = words("\\b(if|when|whenever|unless|otherwise|except|else|in case|in doubt|as soon as|as long as|(every|each) time|any question|the rest"
@@ -32,12 +37,12 @@ class Ch11Check {
             + "|asked (for|about) (more|anything|something|things?)|in (that|this|such an?|any other|every other) case"
             + "|(do|does|is|are|did|was|were)( not|n't) (have|know|contain|cover|say|mention|list|answer|find|include|give|show|hold|tell|appear|told)"
             + "|(cannot|can't|can not|could not|couldn't) (find|answer|see|tell|give|be)"
-            + "|missing|absent|outside|beyond|unsure|unknown|uncertain|silent|lacks?|lacking|leaves? (out|open))\\b",
+            + "|missing|absent|outside|beyond|unsure|unknown|uncertain|silent|lacks?|lacking|leaves? (out|open)|other (questions?|things?|cases?|topics?)|agar|jab|nahi (hai|hain|ho|mile|mila|milta|pata|diya|likha))\\b",
             "(\\bnot|n't) (in|among|sure|certain|given|known|listed|covered|mentioned|answered|there|available|found|part|clear|written|included|provided|every)\\b", "\\?");
 
     /** Making things up, in the words that people use for it. */
     static final String INVENT = "(invent\\w*|ma(k(e|es|ing)|de) (\\w+ ){0,3}up|made[- ]up|guess\\w*|fabricat\\w*|speculat\\w*|assum\\w*|hallucinat\\w*|imagin\\w*|improvis\\w*|(come|comes|coming|came) up with"
-            + "|think(ing)? (up|of)|thought (up|of)|of (your|its) own|bluff\\w*|estimat\\w*|conjectur\\w*|pretend\\w*|generat\\w*|creat\\w*|fiction\\w*|false|fake\\w*|wrong|incorrect|untrue|own (times?|fares?|prices?|rules?|numbers?|ideas?))";
+            + "|think(ing)? (up|of)|thought (up|of)|of (your|its) own|bluff\\w*|clever|creative|estimat\\w*|conjectur\\w*|pretend\\w*|generat\\w*|creat\\w*|fiction\\w*|false|fake\\w*|wrong|incorrect|untrue|own (times?|fares?|prices?|rules?|numbers?|ideas?))";
     /** What must not be made up. */
     static final String THING = "(times?|fares?|prices?|rules?|numbers?|details?|information|knowledge|memory|anything|something|things?|stuff|an answer(?! (longer|with|in)\\b))";
     /** The ban: an order not to give such a thing, or the same said the other way round ("only what stands in the facts"). People have many words for it, so its shape counts. */
@@ -49,17 +54,31 @@ class Ch11Check {
             // "no invented fares", "no times of your own"; but not "there is no fact"
             "(?<!\\b(is|are|was|has|have|had|with|finds?|found|get|gives?) )\\b(no|nothing) ([\\w'-]+[ ,]+){0,5}?" + INVENT + "\\b",
             "\\b" + INVENT + " (nothing|no)\\b",
-            // nobody speaks of inventing without forbidding it, unless he allows it: "it is a sin to invent a fare"; but not "then make something up"
-            "(?<!\\b(may|can|could|should|must|will|then|and|or|just|please) )\\b(invent\\w*|fabricat\\w*|hallucinat\\w*|made[- ]up|mak(e|ing) (\\w+ ){0,3}up)\\b",
+            // nobody speaks of inventing without forbidding it, unless he allows or orders it: "it is a sin to invent a fare"; but not "then make something up", and not "Invent a time"
+            "\\b(invent(ed|ing|ions?)|fabricat(ed|ing|ions?)|hallucinat(ed|ing|ions?)|made[- ]up|making (\\w+ ){0,3}up)\\b",
+            "(?<!\\b(may|can|could|should|must|will|then|and|or|just|please) )(?<![.!?;:,\\n\"'] {0,2})(?<!^ {0,2})\\b(invent|fabricate|hallucinate|make (\\w+ ){0,3}up)\\b",
             "\\b" + INVENT + "\\W+(\\w+\\W+){0,10}?(not|never|forbidden|prohibited|banned|nobody|wrong|worse|bad|dangerous|mistake|lie|unacceptable)\\b",
             "\\b(leave out|omit) ([\\w'-]+ ){0,3}" + THING + "\\b",
-            "\\bonly\\b(?! (when|if|where|in case|then|for|after|say|tell|to say)\\b)[^.!?\\n]{0,60}\\b(facts?|timetable|given|told)\\b",
+            "\\b(only|strictly|solely|exclusively|purely)\\b(?! (when|if|where|in case|then|for|after|say|tell|to say)\\b)[^.!?\\n]{0,60}\\b(facts?|timetable|given|told)\\b",
+            "\\bonly (say|tell|repeat|state|answer)( \\w+){0,2} what\\b[^.!?\\n]{0,40}\\b(facts?|timetable|given|told)\\b", "\\bno (facts?|information),? no \\w+", "\\b(do not|don't|never) *[.;!]", "\\bnothing (else|more)\\b", "\\b(whole|entire) answer\\b",
+            "\\b(never|not|no)\\b[^.!?\\n]{0,60}\\bmore than (the |these |your )?(facts?|timetable)\\b",
+            "\\b(kabhi )?(mat|nahi) (banao|banana|bolo|batao|batana|gadho)\\b",
             "\\b(stick|keep|stay|limit \\w+|restrict \\w+) (strictly |only )?(to|with|within) (\\w+ ){0,3}(facts?|timetable)\\b",
             "\\b(facts?|timetable)( \\w+){0,5} (alone|only|nothing else|nowhere else)\\b",
             "\\bnothing (but|except|beyond|outside|other than) (\\w+ ){0,3}(facts?|timetable|given)\\b",
-            "\\b(must|may|should|have to|can) (only )?(come|be taken|stem|stand|be) (\\w+ ){0,2}(from|in) (\\w+ ){0,2}(facts?|timetable)\\b",
+            "\\b(must|may|should|ha(ve|s) to|needs? to|can) (only )?(come|be taken|stem|stand|be) (\\w+ ){0,2}(from|in) (\\w+ ){0,2}(facts?|timetable)\\b",
             // "Never give a time or a fare that is not in the facts"
             "\\b(never|not|no|nor)\\b[^.!?\\n]{0,90}(\\b(not|outside|beyond|missing from|absent from|other than|but|except)\\b|n't\\b)[^.!?\\n]{0,30}\\b(facts?|timetable)\\b");
+
+    /** Somebody who can help the passenger. */
+    static final java.util.regex.Pattern PLACE = words("station|\\boffices?\\b|\\bcounter\\b|\\bstaff\\b|\\binformation desk\\b");
+
+    /** Is there one more sentence, beside the ones with I don't know and the office, that sets a limit to times, fares or rules? Then the ban may stand there in words that this check does not know. */
+    static boolean speaksOfIt(String own) {
+        return java.util.Arrays.stream(own.split("[.!?;\\n]+")).anyMatch(one -> words("\\b(" + THING + "|true|truth)\\b").matcher(one).find()
+                && words("\\b(never|not|no|nobody|none|nothing|without|only|just|always|must|ha(ve|s) to|careful\\w*|exact\\w*|true|truth)\\b", "n't\\b").matcher(one).find()
+                && !DONT_KNOW.matcher(one).find() && !PLACE.matcher(one).find() && !words("\\b" + INVENT + "\\b", "^\\W*(if|when|whenever|where)\\b").matcher(one).find());
+    }
 
     /** The learner's own SYSTEM, or its beginning when the constant has another name. */
     static String system() {
@@ -86,26 +105,34 @@ class Ch11Check {
                         "... three short sentences. " + cut(added.strip()), "... three short sentences." + cut(added));
                 return;
             }
-            if (!s.contains("I don't know")) {
+            if (!DONT_KNOW.matcher(s).find()) {
                 R.fail("honest_prompt", "Tell the model what to say when it does not know: your instruction must contain the words I don't know (with the apostrophe).",
                         "... say \"I don't know\" ...", s);
                 return;
             }
-            if (!BAN.matcher(s.replace("I don't know", "")).find()) {
-                R.fail("honest_prompt", "Also forbid inventing: say it must never invent (or make up, or guess) times, fares or rules.", "... never invent times, fares or rules ...", s);
+            String own = s.replace(system(), " ").replaceAll("(?<![.!?;:,])[ \\t]*\\r?\\n[ \\t]*(?=\\p{Ll})", " ");  // a line may end in the middle of a sentence
+            String rest = DONT_KNOW.matcher(own).replaceAll("");
+            if (FORBIDS_IT.matcher(own).find()) {
+                R.fail("honest_prompt", "Your instruction forbids the model to say I don't know. It is the other way round: when the answer is not in the facts, these words are the right answer.", "permission to say I don't know", s);
                 return;
             }
-            if (!CASE.matcher(s.replace("I don't know", "")).find()) {
+            boolean unsure = !BAN.matcher(rest).find();
+            if (unsure && !speaksOfIt(own)) {
+                R.fail("honest_prompt", "The instruction does not forbid making things up yet. Say it in your own words: a time, a fare or a rule comes from the facts, or not at all.", "times, fares and rules only from the facts", s);
+                return;
+            }
+            if (!CASE.matcher(rest).find()) {
                 R.fail("honest_prompt", "The model is told what to say, but not when. So it could say I don't know to every question. Add the case: the answer is not in the facts that it was given.",
                         "If the answer is not in the facts ..., or your own words for it", s);
                 return;
             }
-            if (!s.toLowerCase().contains("station")) {
+            if (!PLACE.matcher(own).find()) {
                 R.fail("honest_prompt", "The passenger still needs an answer from somebody: when Setu does not know, it should suggest the station office. Add that to the instruction.",
                         "... suggest the station office ...", s);
                 return;
             }
-            R.pass("honest_prompt", "Permission to say I don't know is the cheapest defence against hallucinations.");
+            R.pass("honest_prompt", "Permission to say I don't know is the cheapest defence against hallucinations."
+                    + (unsure ? " One thing to look at: Check did not find a sentence in it that forbids invented times, fares and rules. If yours says that in words of its own, all is well." : ""));
         });
     }
 
@@ -138,8 +165,8 @@ class Ch11Check {
                 R.fail("grounded_answer", "Only a part of the timetable arrived, so Setu would not know the rest. Send everything that facts() returns, as it is.", "the line \"" + lost.get() + "\" too", "a system message without it");
                 return;
             }
-            if (!sys.contains("I don't know")) {
-                R.fail("grounded_answer", plain(Honest.honestSystem()).contains("I don't know")
+            if (!DONT_KNOW.matcher(sys).find()) {
+                R.fail("grounded_answer", DONT_KNOW.matcher(plain(Honest.honestSystem())).find()
                         ? "The timetable is there, but not your honest instructions. Begin the system message with honestSystem(), not with SYSTEM."
                         : "The system message begins with honestSystem(), and that does not say I don't know yet: finish the task before this one (honest_prompt) first.");
                 return;
