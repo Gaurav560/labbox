@@ -271,6 +271,74 @@ Usual slips:
   `@RestControllerAdvice` covers the whole app.
 :::
 
+:::step{type=try title="On your own: ten kulfis come back" file="30-capstone/src/main/java/com/shop/checkout/ShopOrder.java" line="13-19"}
+Asha has just bought all ten kulfis, for a party in the park. Now it rains, and she asks the shop to cancel her order. Your API
+cannot do that. And look at what the shop still knows:
+
+```bash run
+curl localhost:8080/orders/1
+```
+
+```text
+{"customerEmail":"asha@shop.in","totalPaise":20000,"id":1}
+```
+
+Who ordered, and what it cost. But what is for sale again, and how much of it? Nobody can say.
+
+So the shop has two wishes: an order that remembers what was bought, and a way to cancel it. This time there is no Check and no
+TODO. What you build, and in which order, is up to you. Only the results are fixed:
+
+| Request | What must happen |
+|---|---|
+| `POST /checkout` with 10 kulfis and 1 custard | `201` and `Location`, as before. The order in the answer now also has `items`, in the form in which they were sent, and `"cancelled":false` |
+| `GET /orders/1` | the same order, with the same fields |
+| `DELETE /orders/1` | `204`, and everything in this order is for sale again |
+| the same `DELETE` a second time | `204`, and nothing changes |
+| `GET /orders/1` after that | the order is still there, now with `"cancelled":true`. The shop's accountant needs every order |
+| `DELETE /orders/99` | `404` |
+
+Build and start the app again (then the shelf is full), and play the story in the second terminal. `buy` is a short name for the
+long `curl`:
+
+```bash
+buy() { curl -s -w '  %{http_code}\n' -X POST localhost:8080/checkout -H "Content-Type: application/json" -d "{\"customerEmail\": \"$1\", \"items\": $2}"; }
+buy asha@shop.in '[{"sku": "KUL-1", "quantity": 10}, {"sku": "CUS-1", "quantity": 1}]'
+curl -s -w '%{http_code}\n' -X DELETE localhost:8080/orders/1
+curl -s -w '%{http_code}\n' -X DELETE localhost:8080/orders/1
+curl -s -w '  %{http_code}\n' localhost:8080/orders/1
+buy ravi@shop.in '[{"sku": "KUL-1", "quantity": 11}]'
+buy ravi@shop.in '[{"sku": "KUL-1", "quantity": 10}]'
+```
+
+With our version:
+
+```text
+{"id":1,"customerEmail":"asha@shop.in","totalPaise":23000,"cancelled":false,"items":[{"sku":"KUL-1","quantity":10},{"sku":"CUS-1","quantity":1}]}  201
+204
+204
+{"id":1,"customerEmail":"asha@shop.in","totalPaise":23000,"cancelled":true,"items":[{"sku":"KUL-1","quantity":10},{"sku":"CUS-1","quantity":1}]}  200
+{"detail":"Not enough stock for KUL-1","status":409,"title":"Out of stock","sku":"KUL-1"}  409
+{"id":2,"customerEmail":"ravi@shop.in","totalPaise":20000,"cancelled":false,"items":[{"sku":"KUL-1","quantity":10}]}  201
+```
+
+Ravi cannot have eleven kulfis, but he gets ten. So Asha's ten are back, and only once. (Your fields may stand in another order.)
+Anything else says where to look:
+
+| You see | Look here |
+|---|---|
+| `500`, and `Cannot lazily initialize collection` in Terminal 1 | something reads the items after the session is closed (chapter 21) |
+| a wall of text in which the order comes again and again | the order shows its items, and every item shows its order (chapter 21) |
+| `"items":[]`, although the checkout has just listed them | they were only in Java's memory. In the table they are missing, or they do not know their order (chapter 21) |
+| `204`, and still `"cancelled":false` | the change was made outside a transaction, so nobody wrote it down (chapter 23) |
+| Ravi gets his eleven | the second `DELETE` brought the kulfis back once more |
+
+Then make it last: a test like "One test for the whole app" (chapter 26) can play the same story. And press **Check** once more: the
+old promises must still hold.
+
+Chapters 12, 13, 15, 21 and 23 have the pieces. Take as long as you like, tomorrow too. One way to do it is further down, in "What a
+production checkout adds".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Two customers check out the last samosa at exactly the same moment. Can both succeed with this design?
@@ -363,6 +431,93 @@ servers at once, and asks the health endpoints of chapter 27 before it sends cus
 :::
 
 :::step{type=deep-dive title="What a production checkout adds"}
+**One way to take an order back.** Look here after your own try. Yours may look different and be just as good. An order can only give
+back what it remembers. So we began with a new table, `order_line`, with a row for each line of the basket:
+
+```java
+// OrderLine.java (its constructors and getters are left out here)
+@Entity
+public class OrderLine {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne
+    @JoinColumn(name = "order_id")
+    private ShopOrder order;
+
+    @ManyToOne
+    @JoinColumn(name = "sku")
+    private StockItem item;
+
+    private int quantity;
+}
+```
+
+```java
+// new in ShopOrder.java
+    private boolean cancelled;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    private List<OrderLine> lines = new ArrayList<>();
+
+    public void add(StockItem item, int quantity) {
+        lines.add(new OrderLine(this, item, quantity));
+        totalPaise += item.getPricePaise() * quantity;
+    }
+```
+
+```java
+// new in CheckoutService.java
+    @Transactional(readOnly = true)
+    public Optional<OrderView> find(long id) {
+        return orders.findById(id).map(OrderView::of);
+    }
+
+    @Transactional
+    public boolean cancel(long id) {
+        ShopOrder order = orders.findById(id).orElse(null);
+        if (order == null) {
+            return false;
+        }
+        if (!order.isCancelled()) {
+            order.getLines().forEach(line -> line.getItem().putBack(line.getQuantity()));
+            order.cancel();
+        }
+        return true;
+    }
+```
+
+```java
+// OrderView.java: what a client sees
+public record OrderView(Long id, String customerEmail, int totalPaise, boolean cancelled, List<CheckoutRequest.Line> items) {
+
+    static OrderView of(ShopOrder o) {
+        return new OrderView(o.getId(), o.getCustomerEmail(), o.getTotalPaise(), o.isCancelled(),
+                o.getLines().stream().map(l -> new CheckoutRequest.Line(l.getItem().getSku(), l.getQuantity())).toList());
+    }
+}
+```
+
+The rest is small. `putBack(n)` in `StockItem` adds what `take(n)` took. `checkout` calls `order.add(item, line.quantity())` in its
+loop, and ends with `return OrderView.of(orders.save(order));`. For a `GET`, the controller asks `find`. For a `DELETE`, it asks
+`cancel`, and makes a `204` of `true` and a `404` of `false`.
+
+- **Why a table?** The total cannot tell: 20,000 paise are ten kulfis, or seven and two custards. A line links an order with an item
+  and has a number of its own, so it is an entity (chapter 21). An `@ElementCollection` of small records is shorter and just as right.
+  We tried it.
+- **Why is nothing deleted?** The accountant can still read the order, and a second `DELETE` finds its work done (chapter 15 calls it
+  a soft delete). The mark and the shelf change in one transaction, so neither ever goes alone.
+- **Why `OrderView`?** It is filled while the session is open. Our first version sent the entity itself: every `GET /orders/1` was a
+  500, and the answer of the checkout told the customer how many kulfis the shop had left.
+- **Our test has no `@Transactional`.** With it, as in chapter 26, one session stays open from the first request to the last. Then the
+  test passed on that first version, too.
+- **And at the same moment?** We sent 20 cancellations of one order at once, 40 times. In 11 of these rounds too much came back,
+  because several had read the mark before the first one set it. One more field in `ShopOrder` ends that,
+  `@Version private int version;` (the first quick check): then all 40 rounds were right. The late ones stop with an
+  `ObjectOptimisticLockingFailureException`, and `ApiErrors` can make a 409 of it.
+
 What you built is correct as long as customers come one after the other. When many come at once, the last item can be
 sold more than once (see the first question above). A production checkout adds:
 
