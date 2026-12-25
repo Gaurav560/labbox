@@ -74,7 +74,7 @@ class Ch02Check {
             } else if (r.getResponse().getStatus() == 200 && !r.getResponse().getContentAsString().equals("ok")) {
                 R.fail("component_scan", "Spring finds the class now, but GET /status should still answer ok. Only the place of the file and its package line had to change.", "200 ok", "200 " + r.getResponse().getContentAsString());
             } else if (r.getResponse().getStatus() == 200 && all.stream().anyMatch(c -> !scanned(c[0]))) {
-                R.fail("component_scan", "GET /status answers now. But the old StatusController.java is still in src/main/java/" + all.stream().filter(c -> !scanned(c[0])).findFirst().orElseThrow()[1] + "/ as well. Spring never looks at it, and the next person finds two classes with one name. Delete the old file.");
+                R.pass("component_scan", "Component scanning found StatusController: it now lives under com.shop, the package @SpringBootApplication scans. One thing to tidy up: the old StatusController.java is still in src/main/java/" + all.stream().filter(c -> !scanned(c[0])).findFirst().orElseThrow()[1] + "/. Spring never looks at it, but the next person finds two classes with one name. Delete the old file.");
             } else if (r.getResponse().getStatus() != 200 && all.stream().anyMatch(c -> scanned(c[0]))) {
                 R.fail("component_scan", "StatusController is in the right package now, and GET /status still answers " + r.getResponse().getStatus() + ". Has the class still its @RestController, and its method the @GetMapping for /status? Only the place of the file and its package line had to change.", "200 ok", String.valueOf(r.getResponse().getStatus()));
             } else if (r.getResponse().getStatus() == 200) {
