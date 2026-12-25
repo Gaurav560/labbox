@@ -183,6 +183,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - `curl http://<a pod's or container's address>` in the terminal of a Docker or Kubernetes lab got "403 Filtered", the words of the package proxy.
   Private addresses are asked directly now (`services.proxy_env`).
 - Hints: `validate` refuses a solution line in a hint also when only its last sign is missing (`for _, p := range prices`); ten hints reworded.
+- **A removed database container left its volume behind, for ever** (25 December; also on the live site until the next release). The image of Postgres
+  asks for a volume, and Docker keeps it when only the container is removed: one for each database that a learner's lab ever had. Two days of tests had left 5,274
+  of them. Machines, services, relays and checks are removed together with it now (`services.remove_for_good`; a test on real Docker). What a
+  learner keeps lies in folders of its own, never in such a volume. On the server, `docker volume prune` clears the old ones once.
 - GitHub can test any branch by hand, without putting it live (`gh workflow run labs.yml --ref <branch>`): every lab that differs from the live site
   on a runner of its own.
 - Quiz options may be reordered by a release: a stored wrong pick never switches off the option that is right today.
