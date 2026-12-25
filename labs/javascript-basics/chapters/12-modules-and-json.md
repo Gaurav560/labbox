@@ -324,7 +324,8 @@ The usual slips, each one tried on a lab machine:
 - `JSON.stringify(name, songs)`. It turns only **one** value into text, the first one, so you get `"Rainy day"` and nothing
   else. Put everything into one object first.
 
-And `count` has to come from the songs you were given: the check tries a playlist of two songs and an empty one.
+And `count` has to come from the songs you were given: the check tries a playlist of two songs and an empty one. It also
+tries a name with quotes in it, `My "best" songs`. JSON written by hand breaks there; `JSON.stringify` takes care of it.
 :::
 
 :::step{type=task task=load_playlist title="Your turn: load it back"}
@@ -340,7 +341,8 @@ cd /workspace/12-modules-and-json && node playlist.js
 ```
 
 The second line of the output reads the playlist you saved, and then an old one without songs. When it works, it is
-`[ 'Monsoon Drive' ] []`. Then press **Check**.
+`[ 'Monsoon Drive' ] []`. Then press **Check**. It also reads a playlist that is written over several lines, the way
+`JSON.stringify(playlist, null, 2)` does it.
 
 The usual slip: no fallback for the missing songs. With `'{"name":"Old"}'` the function then crashes with `TypeError:
 Cannot read properties of undefined (reading 'map')` (we tried it): there is no `songs`, so there is nothing to `map`.

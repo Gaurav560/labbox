@@ -104,6 +104,7 @@ function anyTip(got, want) {
   if (got === undefined) return "undefined means that the function gave nothing back. Does every path end with a return?";
   if (got instanceof Promise) return "A promise is not the value itself: is there an async that should not be there?";
   if (typeof want === "number" && typeof got === "number" && Math.abs(got - want) < 0.01) return "The number is right, but it is not rounded yet.";
+  if (typeof want === "number" && typeof got === "string") return "That is a text, and the task wants a number. + joins as soon as one side is a text, and toFixed and a template literal always make a text.";
   if (typeof want === "boolean" && typeof got !== "boolean") return `Give back true or false${typeof got === "string" ? ", without quotes: in quotes it is only a text" : ""}.`;
   if (Array.isArray(want) && isObject(got) && !Array.isArray(got)) return `Give back an array, not ${a(kind(got) === "Object" ? "object" : kind(got))}.`;
   return "";
@@ -175,6 +176,9 @@ const GRAMMAR = [
   [/^Unexpected token '\}'$/, "Either there is one } too many, or a ( above it is still open."],
   [/^Unexpected token '\{'$/, "Look at what stands before this {. else if is two words, a question stands in round brackets, a plain else has no question, and a function starts with the word function."],
   [/^Unexpected token 'else'$/, "An else stands directly after the } of its if, without a ; between them."],
+  [/^Unexpected token '(<|>|<=|>=|===?|!==?)'$/, "Behind && and behind || a whole question begins again, so the name stands in front of that sign too."],
+  [/^Unexpected token '\.'$/, "Three dots make a spread, ...item, and two are none. And between { and } a property has a plain name, without a dot in it."],
+  [/^Rest parameter must be last formal parameter$/, "JavaScript took this { } for the body of the function. When an arrow gives back an object, round brackets stand around it: => ({ ... })."],
   [/^Unexpected token '='$/, "Is there a space in the middle of >=, <= or ===, or an = too many?"],
   [/^Unexpected identifier/, "Something is missing just before that word: a round bracket, a comma, a quote, or && or || (JavaScript does not know the words and, or)."],
   [/^missing \) after argument list$/, "A ( that was opened here or further up is not closed, or a comma or a quote is missing between two values."],
@@ -189,7 +193,7 @@ const grammarTip = (text) => GRAMMAR.find(([says]) => says.test(text))?.[1] ?? "
 /** Return in place of return, or def in place of function: the first word of a line that Node could not read. "" for every other line. */
 function wordTip(line) {
   const first = /^\s*([A-Za-z]+)/.exec(line)?.[1] ?? "";
-  if (first !== first.toLowerCase() && ["return", "if", "else", "for", "while", "function", "const", "let", "class", "try", "throw", "new"].includes(first.toLowerCase())) return `JavaScript's own words have small letters: ${first.toLowerCase()}, and not ${first}.`;
+  if (first !== first.toLowerCase() && ["return", "if", "else", "for", "while", "function", "const", "let", "class", "try", "throw", "new", "true", "false", "null", "undefined"].includes(first.toLowerCase())) return `JavaScript's own words have small letters: ${first.toLowerCase()}, and not ${first}.`;
   if (/=>\s*await\b/.test(line) && !/\basync\b[^=]*=>/.test(line)) return "await works only inside a function that is marked async, and the small arrow function in this line is not. Start the work there without await, and wait once, for all of it, outside the arrow.";
   if (/\b\d+\.to[A-Z]\w*\(/.test(line)) return "JavaScript takes the dot right behind a number for a decimal point. Put round brackets around the whole calculation, and the dot behind them.";
   return /^\s*(def|func|fn|fun) \w+ *\(/.test(line) ? "In JavaScript, a function starts with the word function, and its body stands between { and }." : "";
@@ -206,9 +210,15 @@ function errorTip(e, file) {
     const lost = /^(\w+) is not defined$/.exec(says)?.[1];
     if (lost && wordTip(lost)) return wordTip(lost);
     if (!lost) return /^Cannot access/.test(says) ? "The name is used before the line that makes it with let or const has run." : "";
+    if (["parse", "stringify"].includes(lost)) return `${lost} belongs to JSON, so JSON and a dot stand in front of it.`;
+    if (/^(json|math|number|object|array)$/i.test(lost)) return `Capital and small letters are different letters: it is ${lost.toLowerCase() === "json" ? "JSON, all in capitals" : lost[0].toUpperCase() + lost.slice(1).toLowerCase()}.`;
+    const wants = new RegExp(`\\.(filter|map|find|some|every|forEach)\\( *${lost} *\\)`).exec(source)?.[1];
+    if (wants) return `${wants} wants a small function in its brackets, and ${lost} is only a word there. Give one item a name, then write the arrow, and then what you want from that item.`;
     const own = new RegExp(`this\\.#?${lost}\\b`).exec(source)?.[0];
     if (own) return `Inside a class, the data of an object needs this. in front of its name: ${own}.`;
     if (new RegExp(`\\.(filter|map|find|some|every)\\(\\s*${lost}\\b(?!\\s*(=>|\\)|,))`).test(source)) return `The brackets need a function there. Give one item a name first, then write the arrow, then the question: (${lost}) => ...`;
+    if (new RegExp(`\\.(sort|toSorted)\\( *[\\w.]+ *- *${lost}\\b|\\.(sort|toSorted)\\( *${lost}[\\w.]* *- *\\w+`).test(source)) return "sort wants a small function that compares two items, and this is only its second half. The two names in brackets and the arrow stand in front: (a, b) =>.";
+    if (new RegExp(`[!=]==? *${lost}\\b`).test(source)) return `Without quotes, ${lost} is a name, and nothing has that name. If it is meant as a text, it stands in quotes.`;
     return NO_SUCH_NAME;
   }
   const readOnly = /^Cannot set property (\w+) of .* which has only a getter$/.exec(says)?.[1];
@@ -219,12 +229,18 @@ function errorTip(e, file) {
   if (noMethod === "split" && /\breadFile\(/.test(source)) return "readFile gives you a promise, and that is no text yet. readFileSync waits for the file and gives back its text.";
   if (noMethod === "split" && /readFileSync\(/.test(source) && !/utf-?8/i.test(source)) return "Without \"utf8\" behind the path, readFileSync gives back the raw bytes of the file and no text.";
   if (/^(toLowerCase|toUpperCase|trim|split|charAt)$/.test(noMethod)) return `${noMethod} belongs to a text, and what stands in front of its dot is none. If it is a list, take the texts out of it one by one.`;
+  if (noMethod && says === `${noMethod} is not a function` && new RegExp(`\\b${noMethod}(\\[|\\.length)`).test(source)) return `Round brackets call a function. What stands at a position of a list is read with square brackets: ${noMethod}[...].`;
+  const other = { append: "An array takes a new item at its end with push.", copy: "An array has no copy method. Three dots in square brackets, [...array], make a new array with the same items.", contains: "The question whether something is inside is asked with includes.", len: "How many there are stands in length, without brackets.", size: "How many items an array has stands in length, without brackets.", sorted: "The method is called sort, and it changes the array itself. toSorted gives back a new, sorted array.", reversed: "The method is called reverse, and it changes the array itself." }[noMethod];
+  if (other) return other;
+  if (noMethod === "add" && !/new Set\(/.test(source)) return "add belongs to a Set. An array takes a new item with push.";
+  const written = /^(?:string )?"([^"]*)" is not a function$/.exec(says)?.[1];
+  if (written) return `In quotes, ${written} is only a text, and here a function is needed: a name for one item, the arrow, and then the question, all without quotes.`;
   if (noMethod === "has") return "has belongs to a Set or a Map. An array answers the same question with includes. Or make a Set of the array first.";
   if (noMethod === "includes" && /new Set\(/.test(source)) return "A Set answers that question with has. includes belongs to arrays and texts.";
   if (noMethod === "push" && /new Set\(/.test(source)) return "A Set has add. push belongs to arrays.";
   if (/^(filter|map|sort|toSorted|join|slice)$/.test(noMethod) && /new Set\(/.test(source)) return `${noMethod} belongs to arrays, and a Set is none. Square brackets with three dots in them, [...set], make an array of a Set.`;
   return /^Assignment to constant variable/.test(says) ? "A const keeps its value. If the value has to change, make the name with let."
-    : /is not iterable/.test(says) ? "for...of and [...] walk through a text, an array, a Set or a Map, and this is none of them. A method such as toLowerCase has to be called, with ( ), before it gives you anything."
+    : /is not iterable/.test(says) ? "for...of and [...] walk through a text, an array, a Set or a Map, and this is none of them. For a number, use a for loop with a counter. A method such as toLowerCase has to be called, with ( ), before it gives you anything."
     : /\.length is not a function/.test(says) ? "length is a property, not a method: write it without ( )."
     : /\.toFixed is not a function/.test(says) ? "toFixed belongs to a number, and what stands in front of the dot is a text by now. Call toFixed first, and join the texts after that."
     : /^Class constructor \w+ cannot be invoked without 'new'/.test(says) ? "An object is made from a class with the word new in front."
@@ -232,6 +248,16 @@ function errorTip(e, file) {
     : /^Maximum call stack/.test(says) ? "The function calls itself again and again, without an end." : "";
 }
 
+/** What stands between the bracket at position i and the one that closes it. */
+function inBrackets(code, i) {
+  let depth = 0;
+  for (let j = i; j < code.length; j++) {
+    if ("([{".includes(code[j])) depth += 1;
+    if (")]}".includes(code[j])) depth -= 1;
+    if (depth === 0) return code.slice(i + 1, j);
+  }
+  return code.slice(i + 1);
+}
 /** Slips that JavaScript accepts without a word, and that are never what somebody meant. They are looked for in the text of the
  * learner's own function, and only after it gave a wrong answer. */
 function silentSlip(fn) {
@@ -239,15 +265,38 @@ function silentSlip(fn) {
   const bare = code.replace(/`[^`]*`|"[^"\n]*"|'[^'\n]*'/g, "\"\""); // texts are emptied, so that nothing inside them is taken for code
   const pushed = /(\b\w+) = \1\.push\(/.exec(bare)?.[1];
   if (pushed) return `push adds to the array itself and gives back the new length, a number. Do not store that in ${pushed}, or the array is lost: write the push without ${pushed} = in front.`;
-  if (/\b(if|while) *\((?:[^()]*(?:\|\||&&))? *[\w.[\]]+ *=>/.test(bare)) return "The sign => does not compare: it makes a small function, and a function always counts as true. Greater than or equal is written >=.";
+  if (/\b(if|while) *\((?:[^()]*(?:\|\||&&))? *[\w.[\]]+ *=>|\breturn \w+ *=> *\d|=> *\w+ *=> *\d/.test(bare)) return "The sign => does not compare: it makes a small function, and a function always counts as true. Greater than or equal is written >=.";
   if (/[\w.\])] *[<>]=? *[\w.]+ *[<>]=? *[\w.(]/.test(bare.replaceAll("=>", ""))) return "JavaScript cannot compare three values in a row. It compares the first two, gets true or false, and compares that with the third. Ask two questions, with && or || between them.";
-  if (/[!=]==? *(\( *)?[\w".[\]]+ *(\|\||&&) *(""|\d+) *(\)|\|\||&&)/.test(bare)) return "|| and && join whole questions, not values: write the name and the === again on each side. A text or a number that stands there alone counts as true.";
+  if (/(?:[!=]==?|[<>]=?) *(\( *)?[\w".[\]]+ *(\|\||&&) *(""|\d+) *(\)|\|\||&&)/.test(bare)) return "|| and && join whole questions, not values: write the name and the comparison again on each side. A text or a number that stands there alone counts as true.";
+  const fixed = /(?:^|[(&|,]|return) *(\d+ *[!=]==? *\d+)/m.exec(bare)?.[1];
+  if (fixed) return `${fixed} compares two fixed numbers, so its answer never changes. The name belongs into that question too.`;
+  const stored = /\bif *\((?:[^()]|\([^()]*\))*?([\w.[\]]+) *=(?![=>]) *([\w"]+)/.exec(bare.replace(/[!=<>]=+/g, "  "));
+  if (stored) return `One = in the brackets of an if stores a value and compares nothing: ${stored[1]} is changed there, and the if then looks at the stored value alone. To compare, write ===, or >= for "at least".`;
+  if (/\breturn *\(? *[\w.]+ *=(?![=>])/.test(bare)) return "One = stores a value and compares nothing. The answer to a question comes from ===, <, <=, > or >=.";
+  const byItem = /\bfor *\( *(?:const|let|var) (\w+) of (\w+) *\)[^]*?\b\2\[\1\]/.exec(bare);
+  if (byItem) return `for...of hands out the things themselves, one on each lap, and not their positions. So ${byItem[1]} is one of them already, and it needs no ${byItem[2]}[...] around it.`;
+  const cutOff = /(?<!\} *)\b(if|for|while) *\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\) *;/.exec(bare)?.[1];
+  if (cutOff) return `The ; right behind the brackets of ${cutOff} ends the ${cutOff === "if" ? "if" : "loop"} at once, so the block below it does not belong to it any more. Leave that ; out.`;
+  if (/\bswitch *\( *(?!true\b)[^)]*\)\s*\{\s*case [^:]*[<>]/.test(bare)) return "A case asks only whether its value is exactly equal to the one in the switch, and a comparison there is just true or false. For questions with < and >, take if and else if.";
+  if (/\bcase [^:]*:\s*\w+ = [^;]*;\s*(case|default)\b/.test(bare)) return "A case runs on into the next one, until a break stops it. So the last line wins: each case needs a break; at its end.";
   if (/[!=]==? *(Number\.)?NaN\b|\bNaN *[!=]==?/.test(bare)) return "Nothing is ever equal to NaN, not even NaN itself, so that question always gets the same answer. Ask Number.isNaN(...).";
-  if (/\b(if|while) *\( *!? *[\w.]+\.indexOf\([^()]*\) *\)/.test(bare)) return "indexOf answers with a position. 0, the first place, counts as false, and -1, not found, counts as true. For a yes or a no, ask includes.";
+  if (/\b(if|while) *\( *!? *[\w."]+\.indexOf\([^()]*\) *\)/.test(bare)) return "indexOf answers with a position. 0, the first place, counts as false, and -1, not found, counts as true. For a yes or a no, ask includes.";
   if (/\.(sort|toSorted)\( *\(\w+, *\w+\) *=> *[\w.]+ *[<>]=? *[\w.]+ *\)/.test(bare)) return "A compare function has to give back a number: below 0, 0 or above 0. < and > give only true or false.";
   if (/\.(filter|map|flatMap|find|some|every|sort|toSorted|reduce)\(\s*(\([^()]*\)|\w+)\s*=>\s*\{(?![^{}]*\breturn\b)[^{}]*\}/.test(bare)) return "An arrow function with { } needs a return; without the { } it gives its answer back by itself.";
+  const again = /([\w.\]]+) *=\+ ?([\w.]+(?:\[[^\]]*\])?)/.exec(bare);
+  if (again) return `=+ stores ${again[2]} anew every time, and what was in ${again[1]} is gone. To add it to what is there, the plus stands in front: +=.`;
+  const unkept = /^\s*([\w.#[\]]+(?: *[-+*/] *[\w.#[\]]+)+) *;/m.exec(bare)?.[1];
+  if (unkept) return `The line ${unkept}; works out a new value, and nobody keeps it. Store it, with = or with +=.`;
+  const rounded = /^\s*(Math\.(?:round|floor|ceil))\([^=\n]*;/m.exec(bare)?.[1];
+  if (rounded) return `The line with ${rounded}(...) alone changes nothing. It gives back a new number: store that number, or put the line right behind return.`;
+  const nameless = /^\s*(\[\.\.\.\w+\])\.(sort|reverse)\(/m.exec(bare);
+  if (nameless) return `The line ${nameless[1]}.${nameless[2]}(...) ${nameless[2] === "sort" ? "sorts" : "turns round"} a copy without a name, and then the copy is gone. Give it a name first, or use it right there.`;
+  const bald = /\b(?:let|var) (\w+);[^]*\b(?:for|while)\b[^]*\b\1 *(?:\+=|= *\1 *\+)/.exec(bare)?.[1];
+  if (bald) return `let ${bald}; gives it no value yet, so it is undefined, and undefined + a number makes NaN. A sum starts with 0, and a text with "".`;
+  const each = bare.indexOf(".forEach(");
+  if (each !== -1 && /\breturn +[^;}\s]/.test(inBrackets(bare, each + 8))) return "A return inside forEach ends only the small function of this lap, and never your own function. A for loop can be left with return, and every or some answer a question about all the items.";
   if (/\breturn [\w.[\]]+\.forEach\(/.test(bare)) return "forEach only visits the items: it gives nothing back.";
-  const lost = /^\s*(\w+)\.(trim|toLowerCase|toUpperCase|replace|replaceAll|slice|concat|split|join|toFixed|padStart)\((?:[^()\n;]|\([^()\n]*\))*\)(;|\s*\n(?!\s*\.))/m.exec(bare);
+  const lost = /^\s*(\w+)\.(trim|toLowerCase|toUpperCase|replace|replaceAll|slice|concat|split|join|toFixed|padStart|filter|toSorted|toReversed)\((?:[^()\n;]|\([^()\n]*\))*\)(;|\s*\n(?!\s*\.))/m.exec(bare);
   if (lost) return `The line with ${lost[1]}.${lost[2]}(...) alone changes nothing: ${lost[2]} gives back something new and leaves ${lost[1]} as it was. Store what it gives back, or use it right there.`;
   return "";
 }
@@ -261,12 +310,25 @@ function tooEarly(fn) {
   return next && !/^\s*([}\])]|function\b)/.test(next) ? `A function ends at its first return. Your line ${lines[i].trim()} comes first, so the lines below it never run. Is it left over from the starter? Delete it.` : "";
 }
 
+/** The starter's last line, such as return 0;, still ends the function, and it is the only return there is. */
+function leftOver(fn, got) {
+  const code = String(fn).replace(/\/\/.*|\/\*[^]*?\*\//g, ""), last = /\breturn (0|""|false|null|\[\]);\s*\}\s*$/.exec(code)?.[1];
+  return last && last === show(got) && code.match(/\breturn\b/g).length === 1 && /\b(let|var|const)\b/.test(code)
+    ? `Your function ends with return ${last};, so it gives back ${last}, whatever it has worked out before. Give back the name that holds your answer.` : "";
+}
+/** The total or the count that starts anew on every lap, or "". */
+function resetInLoop(fn) {
+  const name = /\b(?:for|while)\b[^{]*\{\s*(\w+) = 0;/.exec(String(fn))?.[1];
+  return name ? `The line ${name} = 0; stands inside the loop, so ${name} starts again on every lap. It belongs above the loop.` : "";
+}
+
 /** Why did a function give back undefined? "" when its own text does not show it. */
 function lostReturn(fn) {
   const code = String(fn).replace(/\/\/.*|\/\*[^]*?\*\//g, "");
   if (/\breturn +console\.log\(/.test(code)) return "console.log shows a value to a person and gives back undefined itself. Leave it out: the answer belongs right behind return.";
   if (/^\s*return\s*\n\s*[^\s}]/m.test(code)) return "return stands alone in its line, so JavaScript gives back nothing and never reads the next line. The answer has to begin in the same line as return.";
   if (/\bconsole\.log\(/.test(code) && !/\breturn\b *[^\s;}]/.test(code)) return "console.log only shows the answer to a person. return hands it to whoever called the function.";
+  if (!/\breturn\b/.test(code) && !/=>\s*[^{\s]/.test(code)) return "There is no return in the function, so its answer never comes out. return hands it to whoever called the function.";
   return "";
 }
 const forIn = (fn) => /\bfor *\( *(const|let|var) +\w+ +in\b/.test(String(fn));
@@ -368,12 +430,13 @@ function cases(task, mod, fn, list) {
     } catch (e) {
       const lost = /^(\w+) is not defined$/.exec(e?.message)?.[1]; // price in place of line.price
       const owned = lost && JSON.stringify(args).includes(`"${lost}":`) ? `${lost} is a property, not a variable of its own: write whose ${lost} you mean in front of it, with a dot.` : "";
-      return fail(task, `${call} stopped with ${thrown(e, file)}. ${slip || owned || errorTip(e, file) || crash}`);
+      const noQuotes = lost && list.some(([, right]) => right === lost) ? `Without quotes, ${lost} is a name, and nothing has that name. It is a text, so it stands in quotes.` : "";
+      return fail(task, `${call} stopped with ${thrown(e, file)}. ${slip || owned || noQuotes || errorTip(e, file) || crash}`);
     }
     if (same(got, want)) continue;
     const short = show(got, want).length <= 60 && show(want).length <= 60;
     const what = !short && isObject(got) && kind(got) === kind(want) ? `${call} is not right yet: ${difference(got, want)}.` : `${call} ${isBut(got, want, "gave")}.`;
-    return fail(task, `${what} ${slip || (got === undefined && lostReturn(mod[fn])) || (typeof tip === "function" ? tip(got) : tip) || anyTip(got, want)}`, box(want), box(got, want));
+    return fail(task, `${what} ${slip || (got === undefined && lostReturn(mod[fn])) || leftOver(mod[fn], got) || (typeof tip === "function" ? tip(got) : tip) || anyTip(got, want)}`, box(want), box(got, want));
   }
   return true;
 }
@@ -532,56 +595,118 @@ const TASKS = {
 
   // Chapter 4
   grade: { chapter: "03-decisions", file: "04-decisions/decisions.js", run(task, m) {
-    const order = (got) => (got === "Invalid" ? "Only marks below 0 and above 100 are invalid." : /^[abcf]$/.test(got) ? "The grades are capital letters." : got === "" || got === undefined ? "" : "Ask from the top down: 80 first, then 60, then 40. The first question that is true decides.");
+    const code = String(m.grade);
+    const order = (got) => (got === "Invalid" ? "Only marks below 0 and above 100 are invalid."
+      : /^[abcf]$/.test(got) ? "The grades are capital letters."
+      : got === "" ? "The empty text comes from the line return \"\";, which stood in the file from the start. Give back the grade in its place."
+      : got === undefined ? ""
+      : /^Grade|[ABCF]\W|\W[ABCF]/.test(got) ? "The answer is the letter alone, with nothing in front of it or behind it."
+      : /marks *===? *\d/.test(code) ? "=== 80 is true for 80 and for no other mark. For 80 and everything above it, ask with >=."
+      : /= *["'`]A["'`]/.test(code) && !/\belse if\b/.test(code) ? "Each if asks anew, so a later one puts another letter in the place of the first. Join them with else if: then the first question that is true decides."
+      : "Ask from the top down: 80 first, then 60, then 40. The first question that is true decides.");
     const edge = (mark) => (got) => (got === "Invalid" ? `${mark} is a possible mark: only marks below 0 and above 100 are invalid.` : `Look at the boundary: ${mark} itself counts too, so ask with >=.`);
-    const invalid = /0 *&& *\w+ *>|100 *&& *\w+ *</.test(String(m.grade)) ? "No mark is below 0 and above 100 at the same time, so && is never true here. One of the two is enough: join them with ||."
-      : "No exam gives a mark like that. Ask about impossible marks first, before the grades.";
+    const invalid = (got) => (typeof got === "string" && got.toLowerCase().trim() === "invalid" ? "The word is right, and it begins with a capital letter: \"Invalid\"."
+      : /0 *&& *\w+ *>|100 *&& *\w+ *</.test(code) ? "No mark is below 0 and above 100 at the same time, so && is never true here. One of the two is enough: join them with ||."
+      : "No exam gives a mark like that. Ask about impossible marks first, before the grades.");
+    const crash = "For a mark that cannot be, the function gives back the text \"Invalid\". It does not throw an error.";
     if (cases(task, m, "grade", [
       [[95], "A", order], [[80], "A", edge(80)], [[79], "B", order], [[60], "B", edge(60)], [[59], "C", order], [[40], "C", edge(40)], [[39], "F", order],
-      [[0], "F", edge(0)], [[100], "A", edge(100)], [[101], "Invalid", invalid], [[-1], "Invalid", invalid],
+      [[0], "F", edge(0)], [[100], "A", edge(100)], [[101], "Invalid", invalid, undefined, crash], [[-1], "Invalid", invalid, undefined, crash],
       [[79.5], "B", "79.5 lies between 79 and 80. After the question for 80, asking for 60 and up is enough: it needs no upper end."],
       [[100.5], "Invalid", "Marks can have decimals, and 100.5 is above 100 too."],
+      [[-0.5], "Invalid", "Marks can have decimals, and -0.5 is below 0 too."],
     ])) pass(task);
   } },
   leap_year: { chapter: "03-decisions", file: "04-decisions/decisions.js", run(task, m) {
-    const say = (text) => (got) => (typeof got === "boolean" ? text : "");
-    const by100 = say("It is divisible by 100 and not by 400, so it is not a leap year.");
-    if (cases(task, m, "isLeapYear", [[[2024], true, say("2024 is divisible by 4: nothing is left over.")], [[2023], false, say("2023 is not divisible by 4: 3 is left over.")], [[1900], false, by100],
-      [[2000], true, say("2000 is divisible by 400, so it is a leap year again: that is the third rule.")], [[2100], false, by100]])) pass(task);
+    const code = String(m.isLeapYear);
+    const say = (text) => (got) => (typeof got === "number" ? "A remainder is a number. With === 0 or !== 0 behind it, it becomes a question, and its answer is true or false."
+      : typeof got === "boolean" ? text : "");
+    const by100 = "It is divisible by 100 and not by 400, so it is not a leap year." + (/if *\( *\w+ % 4 *===? *0 *\) *\{?\s*return true/.test(code)
+      ? " Your first question, about 4, says yes already, and then the function has ended. Ask about 400 first, then about 100, and about 4 at the end." : "");
+    const by4 = /year *\/ *4/.test(code) ? "/ divides: 2024 / 4 is 506. What is left over is a job for %."
+      : /%\s*400 *===? *0/.test(code) && !/\|\||\bif\b|\?/.test(code) ? "With && between all three rules, all three have to be true at once, and 2024 is not divisible by 400. That rule needs || in front of it."
+      : /&& *\(? *\w+ % 100 *===? *0/.test(code) ? "year % 100 === 0 asks for the years that are divisible by 100, and those are the exception. For all the others it is !== 0."
+      : /return *!\(/.test(code) ? "The ! in front of the brackets turns every answer round: true becomes false."
+      : "2024 is divisible by 4: nothing is left over.";
+    const by400 = (year) => say(`${year} is divisible by 400, so it is a leap year again: that is the third rule.`);
+    if (cases(task, m, "isLeapYear", [[[2024], true, say(by4)], [[2023], false, say("2023 is not divisible by 4: 3 is left over.")], [[1900], false, say(by100)],
+      [[2000], true, by400(2000)], [[2100], false, say(by100)], [[1996], true, say("1996 is divisible by 4, and not by 100. Work it out from the number itself: there are too many years for a list.")],
+      [[1800], false, say(by100)], [[2400], true, by400(2400)]])) pass(task);
   } },
 
   // Chapter 5
   sum_to: { chapter: "04-loops", file: "05-loops/loops.js", run(task, m) {
+    const code = String(m.sumTo);
     const tip = (got) => (Number.isNaN(got) ? "NaN comes from undefined + a number. Give the total its first value, 0, before the loop."
+      : got === "12345" ? "The numbers were joined, and not added. With quotes at the start the total is a text: start with the number 0."
+      : typeof got === "string" ? "Without quotes, i is the counter. In quotes it is only a letter."
+      : resetInLoop(m.sumTo) ? resetInLoop(m.sumTo)
       : got === 10 ? "The loop stops one lap too early: 5 itself has to be added too."
-      : got === 5 ? "Only the last number is left. Is the total set back to 0 on every lap?"
-      : got === 1 ? "Only the first number was added. Is the return inside the loop? It ends the function at once." : "");
+      : got === 14 ? "The 1 is missing. At which number does your loop start?"
+      : got === 16 ? "That is one too many. Before the loop nothing has been added yet, so the total starts at 0."
+      : got === 25 ? "On every lap you add n, always the same number. The number that changes is the counter."
+      : got === 120 ? "* multiplies all the numbers. The task adds them."
+      : got === 5 && /\+\+;?\s*\}/.test(code) ? "++ adds 1 on every lap, so you count the laps. Add the counter itself."
+      : got === 5 ? "Only the last number is left. Each lap has to add its number to the total so far."
+      : got === 1 ? "Only the first number was added. Is the return inside the loop? It ends the function at once."
+      : got === 0 && /for *\([^;]*; *\w+ *>=? *\w+ *; *\w+\+\+/.test(code) ? "The question in the middle of the for is asked before every lap, also the first. 1 >= 5 is false, so there is not even one lap."
+      : "");
     const none = "When n is 0 or less, there is nothing to add: give back 0.";
-    if (cases(task, m, "sumTo", [[[5], 15, tip], [[1], 1], [[0], 0, none], [[-3], 0, none], [[100], 5050]])) pass(task);
+    const any = "n can be any number. The loop ends at n, whatever n is, and the total comes out of the loop.";
+    if (cases(task, m, "sumTo", [[[5], 15, tip], [[1], 1, any], [[0], 0, none], [[-3], 0, none], [[100], 5050], [[7], 28, any]])) pass(task);
   } },
   count_vowels: { chapter: "04-loops", file: "05-loops/loops.js", run(task, m) {
-    if (cases(task, m, "countVowels", [
-      [["Hello World"], 3, (got) => (got === 2 ? "The two o's both count: go through the letters of the text, not through the five vowels."
-        : got === 1 ? "Is the return inside the loop? It ends the function at once."
-        : got === 11 ? "11 is the number of all characters: the question in your if is true for every one of them."
-        : got === 0 && forIn(m.countVowels) ? "for...in hands out positions: 0, 1, 2. To get the letters themselves, write of in place of in."
-        : got === 0 && /\.includes\(["'`]aeiou/i.test(String(m.countVowels)) ? "Turn the question round: is the letter in the text \"aeiou\"?" : "")],
-      [["AEIOU"], 5, "Capital vowels count too: make the text lower case first."],
-      [["rhythm"], 0, (got) => (got === 1 ? "y is not one of the five vowels here: a, e, i, o, u." : got === null ? "" : "There is no vowel in it: give back 0.")], [[""], 0]])) pass(task);
+    const code = String(m.countVowels);
+    const first = (got) => (typeof got === "string" || Array.isArray(got) ? "Those are the vowels themselves. The task asks how many there are."
+      : resetInLoop(m.countVowels) ? resetInLoop(m.countVowels)
+      : got === 2 ? "The two o's both count: go through the letters of the text, not through the five vowels."
+      : got === 1 && /\.match\(\/[^/]*\/[a-fh-z]*\)/.test(code) ? "Without a g behind the pattern, match finds only the first place that fits. With g it finds all of them."
+      : got === 1 ? "Is the return inside the loop? It ends the function at once."
+      : got === 11 ? "11 is the number of all characters: the question in your if is true for every one of them."
+      : got === 8 ? "Those are the characters that are not vowels, the space too. The question is the other way round: the ! turns it."
+      : got === 0 && forIn(m.countVowels) ? "for...in hands out positions: 0, 1, 2. To get the letters themselves, write of in place of in."
+      : got === 0 && /\.includes\(["'`]aeiou/i.test(code) ? "Turn the question round: is the letter in the text \"aeiou\"?"
+      : got === 0 && /===? *["'`]aeiou/i.test(code) ? "One letter is never equal to five. Ask whether it is in the text \"aeiou\": that is what includes is for."
+      : got === 0 && /&&/.test(code) ? "One letter cannot be a and e at the same time. One of the five is enough, so || stands between the questions."
+      : got === 0 && /\.split\(["'`] ["'`]\)/.test(code) ? "split(\" \") makes whole words, and no word is a vowel. for...of over the text itself gives one letter after the other." : "");
+    const capitals = (got) => (got === 0 ? "Capital vowels count too: make the text lower case first."
+      : got === 4 && /= 1;/.test(code) ? "The first letter stands at position 0, and your loop starts at 1."
+      : got === 4 && /length *- *1/.test(code) ? "The last letter is left out: the loop has to go on while i < length."
+      : got === 4 ? "One of the five is missing from your list: a, e, i, o, u." : "");
+    if (cases(task, m, "countVowels", [[["Hello World"], 3, first], [["AEIOU"], 5, capitals],
+      [["rhythm"], 0, (got) => (got === 1 ? "y is not one of the five vowels here: a, e, i, o, u." : "There is no vowel in it, and that is the number 0. A count starts at 0.")],
+      [[""], 0]])) pass(task);
   } },
 
   // Chapter 6
   fix_total_length: { chapter: "finding-bugs", file: "06-finding-bugs/playlist.js", run(task, m) {
-    const tip = (got) => (Number.isNaN(got) ? "NaN means that undefined was added: the loop goes one position past the end. It must stop before seconds.length."
-      : [420, 40, 0].includes(got) ? "The first song is missing from the total. Where does the loop start?" : "");
-    const none = (got) => (got === undefined || Number.isNaN(got) ? "An empty list has no first song: seconds[0] is undefined there. Start the total at 0, and let the loop add every song." : tip(got));
-    if (cases(task, m, "totalLength", [[[[200, 180, 240]], 620, tip], [[[30, 40]], 70, tip], [[[200]], 200, tip], [[[]], 0, none]])) pass(task);
+    const code = String(m.totalLength), sum = (list) => list.reduce((x, y) => x + y, 0);
+    const past = /= *-1\b/.test(code) ? "The loop begins at position -1, and nothing stands there: undefined was added, and that makes NaN. The first song has position 0."
+      : /< *\d+ *;/.test(code) ? "The loop always goes round the same number of times. How many songs there are, seconds.length knows. Behind the last one stands undefined, and adding that makes NaN."
+      : "NaN means that undefined was added: the loop goes one position past the end. It must stop before seconds.length.";
+    const tip = (list) => (got) => (Number.isNaN(got) ? past
+      : /\bin seconds\b/.test(code) ? "for...in hands out the positions 0, 1 and 2, as texts. To get the seconds themselves, write of in place of in."
+      : typeof got === "string" && got.includes(",") ? "The whole list was added on every lap, and a list makes a text of the total. Add only what stands at this position: seconds[i]."
+      : typeof got !== "number" ? ""
+      : resetInLoop(m.totalLength) ? resetInLoop(m.totalLength)
+      : [420, 40, 0].includes(got) ? "The first song is missing from the total. Where does the loop start?"
+      : list.length > 1 && got === list[0] ? "Only the first song was added. Is the return inside the loop? It ends the function at once."
+      : list.length > 1 && got === sum(list.slice(0, -1)) ? "Now the last song is missing. The loop has to go on while i is smaller than seconds.length."
+      : got === 440 ? "The song in the middle is missing. i++ goes on by one position, and a bigger step jumps over a song."
+      : list.length > 1 && got === list.at(-1) ? "Only the last song is left. Every lap has to add its song to the total so far."
+      : got === 3 ? "That is not the seconds: either the positions were added, or the songs were counted. What stands at position i is seconds[i]."
+      : got === sum(list) / list.length ? "That is the average. The total is all songs added up, and nothing is divided."
+      : "It has to work for every list, not only for the three songs. Start the total at 0, and add what stands in the list that comes in.");
+    const none = (got) => (got === undefined || Number.isNaN(got) ? "An empty list has no first song: seconds[0] is undefined there. Start the total at 0, and let the loop add every song."
+      : "No songs make 0 seconds: give back the number 0.");
+    if (cases(task, m, "totalLength", [[[[200, 180, 240]], 620, tip([200, 180, 240])], [[[30, 40]], 70, tip([30, 40])], [[[200]], 200, tip([200])], [[[]], 0, none]])) pass(task);
   } },
   fix_can_add: { chapter: "finding-bugs", file: "06-finding-bugs/playlist.js", run(task, m) {
-    const full = "At the limit there is no room left. Look at the last line of the function: is 0 enough room for another song?";
-    const free = "There is still room: fewer songs than the limit.";
-    if (cases(task, m, "canAdd", [[[9, 10], true, free], [[10, 10], false, full], [[0, 0], false, full], [[0, 5], true, free],
-      [[12, 10], false, "This playlist already has more songs than the limit."]])) pass(task);
+    const say = (text) => (got) => (typeof got === "boolean" ? text : "");
+    const full = say("At the limit there is no room left. Look at the last line of the function: is 0 enough room for another song?");
+    const free = (room) => say(`There is still room: fewer songs than the limit. limit - count is ${room} here. Put that number into your comparison: what does it say?`);
+    if (cases(task, m, "canAdd", [[[9, 10], true, free(1)], [[10, 10], false, full], [[0, 0], false, full], [[0, 5], true, free(5)],
+      [[12, 10], false, say("This playlist already has more songs than the limit.")]])) pass(task);
   } },
 
   // Chapter 7
@@ -620,52 +745,130 @@ const TASKS = {
 
   // Chapter 8
   top_n: { chapter: "06-arrays", file: "08-arrays/arrays.js", run(task, m) {
-    const nums = [72, 45, 90, 66];
-    const tip = (got) => (Array.isArray(got) && Array.isArray(got[0]) ? "That is your array inside another one. The three dots are missing: [...numbers] is a copy of its items."
-      : same(got, [72, 90]) || same(got, [10, 100]) ? "The right numbers, but the biggest comes first."
-      : Array.isArray(got) && got.length > 2 ? "Give back only the first n of the sorted numbers."
-      : same(got, [45, 66]) ? "Those are the smallest. Biggest first: b - a in the compare function."
-      : same(got, [9, 100]) || same(got, [9, 10]) ? "sort() on its own compares numbers as text, so 9 counts as bigger than 100. It needs a compare function: (a, b) => b - a." : "");
-    if (!cases(task, m, "topN", [[[nums, 2], [90, 72], tip], [[[10, 9, 100], 2], [100, 10], tip],
-      [[[5, 1], 5], [5, 1], "When n is bigger than the array, give back all of it, biggest first."], [[[3, 1, 2], 0], [], "The 0 biggest numbers are none at all: []."],
-      [[[-5, -1, -3], 2], [-1, -3], "Numbers below 0 can be the biggest too: -1 is bigger than -3."]])) return;
+    const nums = [72, 45, 90, 66], code = String(m.topN);
+    const tip = (numbers, n) => (got) => {
+      const best = [...numbers].sort((x, y) => y - x);
+      if (typeof got === "string") return "That is one text. The task wants an array with the numbers in it, so leave out join and the quotes.";
+      if (typeof got === "number") return "That is one number. The task wants an array, even for one number: slice gives several items at once.";
+      if (!Array.isArray(got)) return "";
+      if (Array.isArray(got[0])) return "That is your array inside another one. The three dots are missing: [...numbers] is a copy of its items.";
+      if (got.some(Number.isNaN)) return "Math.max wants single numbers, and this is a whole array. Three dots in front of it hand the numbers over one by one: Math.max(...numbers).";
+      if (n === 0 && /slice\( *-/.test(code)) return "slice(-n) with n = 0 is slice(0), and that is the whole array. Put the biggest first, and take slice(0, n).";
+      if (n === 0) return "The 0 biggest numbers are none at all: [].";
+      if (same(got, best.slice(0, n).reverse()) && got.length > 1) return "The right numbers, but the biggest comes first.";
+      if (same(got, [...new Set(best)].slice(0, n))) return "A Set keeps only one of two equal numbers, and both of them belong to the biggest.";
+      if (same(got, [...numbers].sort().reverse().slice(0, n))) return "sort() on its own compares numbers as text, so 9 counts as bigger than 100. It needs a compare function: (a, b) => b - a.";
+      if (/slice\( *0 *, *n *\)\.(sort|toSorted)/.test(code)) return "slice stands in front of the sort, so only the first n numbers get sorted. Sort all of them first, and then take the first n.";
+      if (same(got, numbers)) return "That is the array just as it came in. It has to be sorted first, also when n is bigger than the array.";
+      if (same(got, numbers.slice(0, n))) return "Those are the first ones of the array as it came in: nothing has sorted it yet.";
+      if (same(got, [...numbers].reverse().slice(0, n))) return "That is the array backwards. reverse only turns an array round, so it has to be sorted first.";
+      if (same(got, best.slice(n))) return "slice(n) begins behind the n biggest and takes the rest. slice(0, n) takes the first n.";
+      if (same(got, best.slice(0, n - 1))) return "The last one is missing. slice(0, n) stops right before position n, and that makes n items.";
+      if (got.length > 1 && new Set(got).size === 1 && /Math\.max/.test(code)) return "Math.max finds the same number again, because it is still in the array. Sort a copy, and take the first n.";
+      if (got.length > numbers.length) return "When n is bigger than the array, give back all of it, biggest first: slice stops at the end by itself.";
+      if (got.length > n) return "Give back only the first n of the sorted numbers.";
+      if (same(got, [...best].reverse().slice(0, n))) return "Those are the smallest. Biggest first: b - a in the compare function.";
+      return numbers.some((x) => x < 0) ? "Numbers below 0 can be the biggest too: -1 is bigger than -3. A search begins with the first number of the array, and not with 0." : "";
+    };
+    const lists = [[nums, 2, [90, 72]], [[10, 9, 100], 2, [100, 10]], [[5, 1], 5, [5, 1]], [[3, 1, 2], 0, []], [[-5, -1, -3], 2, [-1, -3]], [[4, 4, 1], 2, [4, 4]], [[1, 4, 2], 9, [4, 2, 1]]];
+    if (!cases(task, m, "topN", lists.map(([numbers, n, want]) => [[numbers, n], want, tip(numbers, n)]))) return;
     const mine = [...nums];
     m.topN(mine, 2);
-    if (!same(mine, nums)) return fail(task, "the answer is right, but topN changed the array it was given. Sort a copy: [...numbers].", `after the call, still ${show(nums)}`, `after the call, ${show(mine)}`);
+    const alias = /\b(?:const|let|var) (\w+) = numbers;/.exec(code)?.[1];
+    if (!same(mine, nums)) return fail(task, `the answer is right, but topN changed the array it was given. ${alias ? `${alias} = numbers makes no copy, only a second name for the same array. ` : ""}Sort a copy: [...numbers].`, `after the call, still ${show(nums)}`, `after the call, ${show(mine)}`);
     pass(task);
   } },
   unique: { chapter: "06-arrays", file: "08-arrays/arrays.js", run(task, m) {
-    const tip = (got) => (got instanceof Set ? "A Set is not an array yet: [...] around it makes one."
-      : Array.isArray(got) && new Set(got).size !== got.length && /\.splice\(/.test(String(m.unique)) ? "When splice takes an item out, the next one moves into its place, and the loop steps over it. Building a new array is easier."
-      : Array.isArray(got) && new Set(got).size !== got.length ? "Something is in there twice: add an item only when the new array does not have it yet."
-      : Array.isArray(got) && got.length === 3 ? "Keep the order in which each item first appears." : "Every item must be there, once.");
-    if (cases(task, m, "unique", [[[["jelly", "cookie", "jelly", "mint"]], ["jelly", "cookie", "mint"], tip], [[[3, 1, 3, 2, 1]], [3, 1, 2], tip],
-      [[["mint", "mint", "mint", "jelly"]], ["mint", "jelly"], tip], [[[]], []]])) pass(task);
+    const code = String(m.unique), own = code.replace(/\/\/.*/g, "");
+    const tip = (items) => (got) => {
+      const once = [...new Set(items)], twice = Array.isArray(got) && new Set(got).size !== got.length;
+      if (got instanceof Set) return "A Set is not an array yet: [...] around it makes one.";
+      if (typeof got === "string") return "That is one text. The task wants an array with the items in it, so leave out join.";
+      if (typeof got === "number") return "That is how many there are. The task wants the items themselves, in an array.";
+      if (!Array.isArray(got)) return "";
+      if (got.length && Array.isArray(got[0])) return "The whole array goes in on every lap. Push only the item of this lap.";
+      if (forIn(m.unique)) return "for...in hands out the positions 0, 1, 2 as texts. To get the items themselves, write of in place of in.";
+      if (/\.includes *(\)|&&|\|\|)/.test(own)) return "includes stands there without its brackets, and its name alone counts as true. In brackets comes the item that you ask about.";
+      if (!got.length && /! *items\.includes\(/.test(own)) return "Every item is in items, so a question about items never lets one through. Ask about your new array.";
+      if (!got.length && /\bfor\b[^]*\{[^]*\bfor\b/.test(own)) return "The inner loop goes through your new array. That is empty at the start, so the inner loop has no lap at all, and nothing ever gets in. includes asks about the whole array at once.";
+      if (!got.length && /if *\( *\w+\.includes\(/.test(own)) return "The question is the wrong way round: an item goes in when the new array does not have it yet. A ! in front turns the answer round.";
+      if (twice && /\.splice\(/.test(own)) return "When splice takes an item out, the next one moves into its place, and the loop steps over it. Building a new array is easier.";
+      if (same(got, items) && /[^!]\bitems\.includes\(/.test(own)) return "Every item is in items, the array it comes from, so that question says yes each time. Ask about your new array.";
+      if (same(got, items) && /\breturn items;/.test(own) && /\.push\(/.test(own)) return "Your function gives back items, the array that came in. Your new array has a name of its own: give that one back.";
+      if (same(got, items) && /!==? *\w+ *\)/.test(own) && !/\.at\(|\[/.test(own.split("{").slice(2).join("{"))) return "One item is never equal to a whole array, so !== says yes every time. includes asks whether the item is inside.";
+      if (same(got, items) && /\(\w+ in \w+\)/.test(own)) return "in asks whether an array has this position, and not whether it holds this item. That is a question for includes.";
+      if (same(got, items) && /\.filter\(/.test(own)) return "The array that your question looks at stays empty, because nothing is ever pushed into it. So every item looks new.";
+      if (twice) return "Something is in there twice: add an item only when the new array does not have it yet.";
+      if (got.length > 0 && got.length < once.length && /\bfor\b[^{]*\{\s*(?:let |const )?\w+ = \[\];/.test(own)) return "The new array is made again on every lap, and what was in it is gone. Make it once, above the loop.";
+      if (got.length < once.length && /\bbreak\b/.test(own)) return "break ends the whole loop at the first item that comes again. Leave it out: the loop goes on with the next item by itself.";
+      if (same(got, items.filter((x) => items.indexOf(x) === items.lastIndexOf(x)))) return "Only what was there once came back. Every item belongs in the answer, one time each.";
+      if (got.length === 1 && once.length > 1) return "Only the first item came back. Is the return inside the loop? It ends the function at once.";
+      if (got.length === once.length && got.every((x) => typeof x === "string") && typeof items[0] === "number") return "The keys of an object are always texts, and keys that look like numbers come out sorted. A second array, or a Set, keeps every item as it is.";
+      if (got.length === once.length) return `Keep the order in which each item first appears.${/unshift/.test(own) ? " unshift puts a new item in front of the others, and push puts it at the end." : ""}`;
+      return `Every item must be there, once.${/length *- *1/.test(own) ? " The last one is left out: the loop has to go on while i is smaller than items.length." : ""}`;
+    };
+    const lists = [["jelly", "cookie", "jelly", "mint"], [3, 1, 3, 2, 1], ["mint", "mint", "mint", "jelly"], [], ["bun", "jelly"]];
+    if (cases(task, m, "unique", lists.map((items) => [[items], [...new Set(items)], tip(items)]))) pass(task);
   } },
 
   // Chapter 9
   cart_total: { chapter: "07-objects", file: "09-objects/cart.js", run(task, m) {
-    const cart = [{ name: "jelly", price: 20, qty: 2 }, { name: "bun", price: 15, qty: 1 }];
-    if (cases(task, m, "cartTotal", [[[cart], 55, (got) => (got === 35 ? "35 is the two prices alone. Two jellies cost 40: multiply each price by its qty before you add."
+    const cart = [{ name: "jelly", price: 20, qty: 2 }, { name: "bun", price: 15, qty: 1 }], pen = [{ name: "pen", price: 12.5, qty: 3 }];
+    const code = String(m.cartTotal);
+    const text = (got) => (/object Object/.test(got) ? (/\.reduce\(/.test(code) ? "[object Object] is a whole line of the cart, made into a text. Without a second value, reduce starts with the first line itself: give it 0 to start with, behind the function."
+      : "[object Object] is a whole line of the cart, made into a text. Take its price and its qty out of it, with a dot.")
+      : "That is a text, and the task wants a number. toFixed, quotes and a template literal make a text of it.");
+    const tip = (got) => (typeof got === "string" ? text(got)
+      : Array.isArray(got) ? "Those are the amounts of the single lines. The total is one number, all of them added up."
+      : resetInLoop(m.cartTotal) ? resetInLoop(m.cartTotal)
+      : got === 35 ? "35 is the two prices alone. Two jellies cost 40: multiply each price by its qty before you add."
+      : got === 38 ? "That adds the price and the qty. Two jellies at 20 cost 2 times 20, so * stands between the two."
+      : got === 3 ? "3 is the number of pieces. Each piece has its price: multiply the two."
+      : got === 105 ? "That takes all the prices together times all the pieces. Every line has a price and a qty of its own: multiply inside the line, and then add."
       : got === 40 ? "Only the first line of the cart was counted. Is the return inside the loop?"
       : got === 15 ? "15 is the last line alone: every lap wrote over the total. Add to the total that is there already."
       : Number.isNaN(got) && forIn(m.cartTotal) ? "for...in hands out positions: 0, 1, 2. To get the lines of the cart themselves, write of in place of in."
-      : Number.isNaN(got) ? "NaN means that something was multiplied by undefined. The properties are called price and qty, and each line of the cart has its own: the cart itself has none." : "")],
-    [[[{ name: "pen", price: 12.5, qty: 3 }]], 37.5, (got) => (got === 38 || got === 37 ? "Give back the exact total, without rounding it." : "")], [[[]], 0, "An empty cart costs 0."]])) pass(task);
+      : Number.isNaN(got) ? "NaN means that something was multiplied by undefined. The properties are called price and qty, and each line of the cart has its own: the cart itself has none." : "");
+    const other = (got) => (got === 38 || got === 37 || got === 36 ? "Give back the exact total, without rounding it." : got === 55 ? "55 belongs to one cart only. Work the total out from the cart that comes in." : tip(got));
+    const crash = "A cart can have any number of lines, also one or none. Go through all of them with a loop.";
+    if (cases(task, m, "cartTotal", [[[cart], 55, tip], [[pen], 37.5, other, undefined, crash], [[[]], 0, "An empty cart costs 0.", undefined, crash]])) pass(task);
   } },
   with_discount: { chapter: "07-objects", file: "09-objects/cart.js", run(task, m) {
-    const tip = (got) => (typeof got === "number" ? "Give back a whole item, not only the price: a new object with every field of the old one."
-      : !isObject(got) ? "" : got.name === undefined ? "Keep every other field: start the new object with ...item."
-      : typeof got.price === "string" ? "toFixed gives back text. Keep the price a number: Math.round, as in chapter 3."
-      : [20, 999, 19.99].includes(got.price) ? "The price is still the old one. When you write ...item and a new price in one object, the last one wins: ...item goes first."
-      : got.price === 2 ? "2 is the discount itself. The new price is what remains of the 20."
-      : got.price === 10 || got.price === 949 ? "Here the percent was taken away as if it were rupees. 10 percent off means: 90 of every 100 stay."
-      : got.price > 17.99 && got.price < 18 ? "The price is right, but it is not rounded to two decimals yet." : "");
-    const list = [[{ name: "jelly", price: 20 }, 10, { name: "jelly", price: 18 }], [{ name: "bag", price: 999, stock: 3 }, 50, { name: "bag", price: 499.5, stock: 3 }], [{ name: "pen", price: 19.99 }, 10, { name: "pen", price: 17.99 }]];
-    if (!cases(task, m, "withDiscount", list.map(([item, percent, want]) => [[item, percent], want, tip]))) return;
+    const code = String(m.withDiscount);
+    const tip = (item, percent) => (got) => {
+      if (typeof got === "number") return "Give back a whole item, not only the price: a new object with every field of the old one.";
+      if (typeof got === "string") return "That is a text that looks like an item. Give back the object itself, without JSON.stringify and without quotes.";
+      if (Array.isArray(got)) return "That is an array with the item inside. Give back the object itself, without the square brackets.";
+      if (!isObject(got)) return "";
+      if (isObject(got.item)) return "The whole item sits inside your object now, as one property. Three dots in front of it, ...item, copy its fields one by one.";
+      const lost = Object.keys(item).find((key) => !(key in got)), extra = Object.keys(got).find((key) => !(key in item));
+      if (got.price === item.price && extra?.toLowerCase() === "price") return `${extra} with a capital letter is another property. The field is called price, all of it small.`;
+      if (got.price === item.price && extra) return `${extra} is a new property, and price is still the old one. The new value goes under the name price itself.`;
+      if (got.price === item.price && /\breturn item;/.test(code) && /\{ *\.\.\.item/.test(code)) return "Your function gives back item, the old one. The copy has a name of its own: give that one back.";
+      if (got.price === item.price && !/price *[:=]/.test(code) && !/\bprice *\}/.test(code)) return "The price is still the old one: nothing puts a new one into the object. ...item copies every field, and price: with the new number stands behind it.";
+      if (got.price === item.price) return "The price is still the old one. When you write ...item and a new price in one object, the last one wins: ...item goes first.";
+      if (lost) return `The field ${lost} is lost. An item can have any fields, so keep every other field: start the new object with ...item.`;
+      if (typeof got.price === "string") return "toFixed gives back text. Keep the price a number: Math.round, as in chapter 3.";
+      if (extra) return `The item has a new field, ${extra}, that was not there before. Only the price is different in the new one.`;
+      const exact = (item.price * (100 - percent)) / 100, near = (x) => Math.abs(got.price - x) < 0.0001;
+      if (near((item.price * percent) / 100)) return `${show(got.price)} is the discount itself. The new price is what remains of the ${item.price}.`;
+      if (near(item.price - percent)) return "Here the percent was taken away as if it were rupees. 10 percent off means: 90 of every 100 stay.";
+      if (near((item.price * (100 + percent)) / 100)) return "That made it more expensive. 10 percent off keeps 100 - 10 of every 100, and not 100 + 10.";
+      if (near(item.price * (1 - percent))) return "Percent means out of a hundred, so percent has to be divided by 100 before you take it from 1.";
+      if (percent !== 10 && near(Math.round(item.price * 90) / 100)) return `That is 10 percent off, and here it is ${percent}. The calculation has to use the name percent.`;
+      if (near(exact)) return "The price is right, but it is not rounded to two decimals yet.";
+      if (near(Math.floor(exact * 100) / 100)) return `Before rounding it is ${show(Number(exact.toFixed(4)))}, and Math.floor cuts off the rest. Math.round goes to the nearest one.`;
+      if (near(Math.round(exact)) || near(Math.round(exact * 10) / 10)) return "That is rounded too much. For two decimals, multiply by 100 before Math.round and divide by 100 after it.";
+      return "";
+    };
+    const list = [[{ name: "jelly", price: 20 }, 10, { name: "jelly", price: 18 }], [{ name: "bag", price: 999, stock: 3 }, 50, { name: "bag", price: 499.5, stock: 3 }], [{ name: "pen", price: 19.99 }, 10, { name: "pen", price: 17.99 }],
+      [{ name: "cup", price: 9.95 }, 15, { name: "cup", price: 8.46 }]];
+    if (!cases(task, m, "withDiscount", list.map(([item, percent, want]) => [[item, percent], want, tip(item, percent)]))) return;
     const item = { name: "jelly", price: 20 };
     m.withDiscount(item, 10);
-    if (item.price !== 20) return fail(task, "the answer is right, but withDiscount changed the item it was given. Build a new object that starts with ...item, and leave the old one alone.", "after the call, item.price is still 20", `after the call, item.price is ${show(item.price)}`);
+    const alias = /\b(?:const|let|var) (\w+) = item;/.exec(code)?.[1];
+    const how = alias ? `${alias} = item makes no copy, only a second name for the same object. ` : /assign\( *item\b/.test(code) ? "Object.assign writes into its first object, and that is the item itself. " : "";
+    if (item.price !== 20) return fail(task, `the answer is right, but withDiscount changed the item it was given. ${how}Build a new object that starts with ...item, and leave the old one alone.`, "after the call, item.price is still 20", `after the call, item.price is ${show(item.price)}`);
     pass(task);
   } },
 
@@ -702,36 +905,85 @@ const TASKS = {
 
   // Chapter 11
   passing: { chapter: "09-array-methods", file: "11-array-methods/marks.js", run(task, m) {
-    const tip = (got) => (got === 72 ? "find stops at the first mark that fits. filter keeps every one." : !Array.isArray(got) ? "" : same(got, [72, 90]) ? "40 itself passes too: 40 or more is >= 40."
-      : typeof got[0] === "boolean" ? "Those are the answers to your question, one for each mark. filter keeps the marks themselves."
-      : same(got, [40, 72, 90]) || same(got, [90, 72, 40]) ? "Keep the marks in the order they came in, without sorting."
-      : got.length === 0 ? "Nothing was kept. An arrow function with { } needs a return; without the { } it gives its answer back by itself." : "");
-    if (cases(task, m, "passing", [[[[72, 30, 90, 40, 39]], [72, 90, 40], tip], [[[]], []]])) pass(task);
+    const code = String(m.passing);
+    const tip = (marks) => (got) => {
+      const right = marks.filter((x) => x >= 40);
+      if (typeof got === "boolean") return "some and every answer one question about the whole array. filter keeps the marks themselves.";
+      if (typeof got === "string") return "That is one text. The task wants an array with the marks in it, so leave out join.";
+      if (typeof got === "number" && got === marks.find((x) => x >= 40)) return "find stops at the first mark that fits. filter keeps every one.";
+      if (typeof got === "number") return "That is how many have passed. The task wants the marks themselves, in an array.";
+      if (!Array.isArray(got)) return "";
+      if (forIn(m.passing)) return "for...in hands out the positions 0, 1, 2 as texts. To get the marks themselves, write of in place of in.";
+      if (typeof got[0] === "boolean") return "Those are the answers to your question, one for each mark. filter keeps the marks themselves.";
+      if (got.includes(undefined)) return "map keeps a place for every mark, and where your function gives nothing back, undefined stands in it. filter leaves those marks out.";
+      if (got.length && got.every((x) => typeof x === "string")) return "Those are texts. Keep the marks as the numbers that they are.";
+      if (!got.length && /filter\(\( *\w+ *, *(\w+) *\) *=> *\1\b/.test(code)) return "The first name in the brackets of the arrow is the mark, and the second one is its position. Your question asks about the position.";
+      if (!got.length) return "Nothing was kept. An arrow function with { } needs a return; without the { } it gives its answer back by itself.";
+      if (same(got, marks.filter((x) => x > 40)) && !same(got, right)) return "40 itself passes too: 40 or more is >= 40.";
+      if (same(got, marks.filter((x) => x < 40)) || same(got, marks.filter((x) => x <= 40))) return "Those are the marks below the line. filter keeps the ones for which the answer is true, so turn the question round.";
+      if (got.length === right.length && got.every((x) => right.includes(x))) return "Keep the marks in the order they came in, without sorting.";
+      if (same(got, [...new Set(right)])) return "A mark that comes twice belongs in the answer twice. A Set keeps only one of the two.";
+      if (got.some((x) => x > 39 && x < 40)) return "Marks can have decimals, and 39.5 is below 40. Ask for 40 or more, and not for more than 39.";
+      if (/\.splice\(/.test(code)) return "When splice takes a mark out, the next one moves into its place, and the loop steps over it. Building a new array is easier.";
+      if (got.length === 1 && got[0] === right[0]) return "Only the first mark came back. Is the return inside the loop? It ends the function at once.";
+      return got.every((x) => right.includes(x)) && got.length < right.length ? "Some marks are missing. Everybody with 40 or more has passed, so the question is >= 40." : same(got, marks) ? "" : "The answer has to come from the marks that the function is given.";
+    };
+    const lists = [[72, 30, 90, 40, 39], [], [55, 55, 12, 8, 61], [39.5, 40.5, 100]];
+    if (cases(task, m, "passing", lists.map((marks) => [[marks], marks.filter((x) => x >= 40), tip(marks)]))) pass(task);
   } },
   sort_by_length: { chapter: "09-array-methods", file: "11-array-methods/marks.js", run(task, m) {
-    const words = ["banana", "fig", "apple", "kiwi", "date"];
-    const tip = (got) => (same(got, ["fig", "kiwi", "date", "apple", "banana"]) ? "kiwi and date are equally long, so the alphabet decides: when the lengths are equal, compare the words (localeCompare)."
-      : same(got, [...words].sort()) ? "That is alphabetical order. The length comes first; the alphabet only decides between words of the same length."
-      : Array.isArray(got) && got[0] === "banana" && got.length === 5 ? "Shortest first: the compare function gives a number below 0 when a is shorter than b." : "");
-    if (!cases(task, m, "sortByLength", [[[words], ["fig", "date", "kiwi", "apple", "banana"], tip],
-      [[["plum", "fig", "pear"]], ["fig", "pear", "plum"], "plum and pear begin with the same letter: compare the whole words, not only their first letters."]])) return;
+    const words = ["banana", "fig", "apple", "kiwi", "date"], code = String(m.sortByLength);
+    const tip = (given) => (got) => {
+      if (typeof got === "string") return "That is one text. The task wants an array with the words in it, so leave out join.";
+      if (!Array.isArray(got)) return "";
+      if (Array.isArray(got[0])) return "That is your array inside another one. The three dots are missing: [...words] is a copy of its items.";
+      if (got.every((x) => typeof x === "number") && got.length) return "Those are the lengths. The words themselves come back, only in another order.";
+      if (/\.(lenght|lengh|legnth|lentgh|Length|size)\b/.test(code)) return "Look at how length is spelled. A property that does not exist is undefined, and undefined - undefined is NaN: that decides nothing.";
+      if (/\(\( *(\w+) *, *(\w+) *\) *=> *\1 *- *\2 *\)/.test(code)) return "a - b is for numbers. Words cannot be subtracted: that makes NaN, and sort leaves everything as it was. Subtract their lengths.";
+      if (same(got, given) && /\breturn words;/.test(code) && /\.sort\(/.test(code)) return "Your function gives back words, the array that came in. The sorted copy has a name of its own: give that one back.";
+      if (got.length === given.length && same(got.map((x) => String(x).toLowerCase()), [...given].sort((x, y) => x.length - y.length || x.localeCompare(y)).map((x) => x.toLowerCase()))) return "The order is right, and the words have changed. Give them back just as they came in, capital letters too.";
+      if (got.length < given.length && got.length === new Set(given).size) return "A word that comes twice belongs in the answer twice. A Set keeps only one of the two.";
+      if (/\.sort\([^]*\.sort\(/.test(code) && same(got, [...given].sort())) return "Of two sorts, the last one wins. Sort by the alphabet first and by the length after it, or put both rules into one compare function.";
+      if (/length *&& */.test(code)) return "&& goes on to the second rule only when the lengths differ. || goes on when the first rule says 0, and that is a tie.";
+      if (/\.length *, *\( *\w+ *, *\w+ *\) *=>/.test(code)) return "sort takes one function, and it never looks at a second one. Both rules belong into the same function, with || between them.";
+      if (/\b(\w+)\.length *- *(\w+)\.length *\|\| *\2\.localeCompare\( *\1 *\)/.test(code) && got.every((x, i) => i === 0 || String(got[i - 1]).length <= String(x).length)) return "b.localeCompare(a) sorts from Z to A. For A to Z, a stands first: a.localeCompare(b).";
+      if (same(got, ["fig", "kiwi", "date", "apple", "banana"])) return "kiwi and date are equally long, so the alphabet decides: when the lengths are equal, compare the words (localeCompare).";
+      if (same(got, [...given].sort())) return "That is alphabetical order. The length comes first; the alphabet only decides between words of the same length.";
+      if (same([...got].sort(), [...given].sort()) && given.length === 3) return "plum and pear begin with the same letter: compare the whole words, not only their first letters.";
+      if (same([...got].sort(), [...given].sort())) return "Shortest first: the compare function gives a number below 0 when a is shorter than b.";
+      return "The answer has to be made from the words that the function is given.";
+    };
+    const lists = [words, ["plum", "fig", "pear"], ["Plum", "fig", "fig", "Neon"], []];
+    if (!cases(task, m, "sortByLength", lists.map((given) => [[given], [...given].sort((x, y) => x.length - y.length || (x < y ? -1 : x > y ? 1 : 0)), tip(given)]))) return;
     const mine = [...words];
     m.sortByLength(mine);
-    if (!same(mine, words)) return fail(task, "the answer is right, but sortByLength changed the array it was given. sort works on the array itself, so sort a copy: [...words].", `after the call, still ${show(words)}`, `after the call, ${show(mine)}`);
+    const alias = /\b(?:const|let|var) (\w+) = words;/.exec(code)?.[1];
+    if (!same(mine, words)) return fail(task, `the answer is right, but sortByLength changed the array it was given. ${alias ? `${alias} = words makes no copy, only a second name for the same array. ` : ""}sort works on the array itself, so sort a copy: [...words].`, `after the call, still ${show(words)}`, `after the call, ${show(mine)}`);
     pass(task);
   } },
 
   // Chapter 12
   same_tracks: { chapter: "closures", file: "11b-closures/tracks.js", run(task, m) {
-    const A = ["Neon Lanes", "Slow Sunday"];
+    const A = ["Neon Lanes", "Slow Sunday"], code = String(m.sameTracks);
+    const looks = /\[\w+\]|\bfor\b|\.(every|some|includes|join|toString|sort|toSorted|at|has|entries)\b|JSON|String\(/.test(code);
     const lengths = "The two playlists have different lengths, so they cannot be the same. Compare the lengths first: walking through one of them does not notice that the other one is longer.";
+    const equal = /\breturn *!\(/.test(code) ? "The ! in front of the brackets turns every answer round: true becomes false."
+      : /=>\s*\(?a *===? *b\b/.test(code) ? "Inside the small function you compare the two arrays once more. Compare this track with the one at the same position in b."
+      : "They hold the same tracks in the same order. === on two arrays only asks whether they are one and the same array: compare them track by track.";
+    const order = !looks ? "The lengths are the same, and nothing has looked at the tracks yet. Compare them position by position." : "The same tracks in another order are another playlist. Compare position by position, without sorting.";
+    const second = /\.some\(/.test(code) ? "some is content when one track fits. every wants all of them to fit."
+      : /\bfor\b|\bwhile\b/.test(code) ? "The second track is different. Is there a return inside the loop that already answers after the first track?"
+      : "The second track is different, and your code never looks at it. every goes through all the positions.";
+    const glue = /\.join\(\s*(["'`])([^]*?)\1\s*\)/.exec(code)?.[2] ?? ",";
     const list = [
-      [A, [...A], true, "They hold the same tracks in the same order. === on two arrays only asks whether they are one and the same array: compare them track by track."],
-      [A, ["Slow Sunday", "Neon Lanes"], false, "The same tracks in another order are another playlist. Compare position by position, without sorting."],
-      [A, ["Neon Lanes", "Paper Boats"], false, "The second track is different. Is there a return inside the loop that already answers after the first track?"],
+      [A, [...A], true, equal],
+      [A, ["Slow Sunday", "Neon Lanes"], false, order],
+      [A, ["Neon Lanes", "Paper Boats"], false, second],
       [A, ["Paper Boats", "Slow Sunday"], false, "The first track is different. Does every lap write over the answer of the lap before it? Then only the last track counts."],
+      [[...A, "Paper Boats"], ["Neon Lanes", "Rain Intro", "Paper Boats"], false, "The track in the middle is different. Every position has to be compared, not only the first and the last."],
       [["Neon Lanes"], A, false, lengths], [A, ["Neon Lanes"], false, lengths],
       [["Rain,Rain"], ["Rain", "Rain"], false, "One track called \"Rain,Rain\" is not two tracks called \"Rain\": joined with commas they only look alike. Compare the tracks themselves, not text made from them."],
+      [[`Rain${glue}Sun`, "Moon"], ["Rain", `Sun${glue}Moon`], false, "The tracks are different, and only the two joined texts look alike. Compare the tracks themselves, not text made from them."],
       [[], [], true, "Two empty playlists hold the same tracks: none."],
     ];
     if (!cases(task, m, "sameTracks", list.map(([x, y, want, tip]) => [[x, y], want, (got) => (typeof got === "boolean" ? tip : "")]))) return;
@@ -741,21 +993,48 @@ const TASKS = {
   } },
   id_maker: { chapter: "closures", file: "11b-closures/tracks.js", run(task, m) {
     if (typeof m.makeIdMaker !== "function") return notExported(task, "makeIdMaker");
+    const code = String(m.makeIdMaker).replace(/\/\/.*|\/\*[^]*?\*\//g, ""), slip = silentSlip(m.makeIdMaker);
     const next = m.makeIdMaker("track");
-    if (typeof next !== "function") return fail(task, `makeIdMaker("track") gave ${show(next)}, not a function. Give back a function (an arrow function works) that makes the next id each time it is called.`, "a function", show(next));
+    if (typeof next !== "function") {
+      const long = show(next), short = long.length > 60 ? `${long.slice(0, 57)}...` : long;
+      const inner = /\bconst (\w+) = (?:function|\()|\bfunction (\w+)\(/.exec(code.replace(/^[^{]*\{/, "")), called = inner?.[1] ?? inner?.[2];
+      const why = isObject(next) && !Array.isArray(next) ? "That is an object with a function inside it. Give back the function itself."
+        : Array.isArray(next) ? "The list ends somewhere, and a maker never runs out of ids. Give back a function that makes the next id each time it is called."
+        : next === undefined && called ? `The inner function ${called} is made, and it never comes out. Give it back: return ${called}, without brackets behind it.`
+        : typeof next === "string" && called && new RegExp(`\\breturn ${called}\\(`).test(code) ? `The brackets behind ${called} call it at once, and what comes out is its first id. Without the brackets you give back the function itself.`
+        : "Give back a function (an arrow function works) that makes the next id each time it is called.";
+      return fail(task, `makeIdMaker("track") gave ${short}, not a function. ${why}`, "a function", short);
+    }
     const got = [next(), next(), next()], want = ["track-1", "track-2", "track-3"];
     if (!same(got, want)) {
-      const tip = same(got, ["track-0", "track-1", "track-2"]) ? "The first id is track-0: n++ gives back the old value and then adds 1. Add 1 first, then build the id."
+      const kept = /\b(?:let|var) (\w+) = \d+;[^]*?(?:=>|\bfunction\b)[^]*\b\1 *\+ *1\b/.exec(code)?.[1]; // the count is outside the inner function, and + 1 stands there
+      const all = (test) => got.every((x) => test(String(x)));
+      const tip = slip ? slip : same(got, ["track-0", "track-1", "track-2"]) ? "The first id is track-0: n++ gives back the old value and then adds 1. Add 1 first, then build the id."
+        : same(got, ["track-1", "track-1", "track-1"]) && kept ? `${kept} + 1 works out the next number, and ${kept} itself stays as it was. It has to be stored on every call: ${kept} = ${kept} + 1.`
         : same(got, ["track-1", "track-1", "track-1"]) ? "The count starts again at every call: its variable is made inside the inner function. Make it in makeIdMaker, outside the inner function."
         : same(got, [1, 2, 3]) ? "The counting works. Now build the text: the prefix, a dash and the number."
         : same(got, ["track", "track", "track"]) ? "The count is missing: keep a number in makeIdMaker and add 1 on each call."
-        : got.includes(undefined) ? "The inner function gives nothing back: does it have a return?" : "";
+        : got.includes(undefined) && /console\.log\(/.test(code) ? "console.log only shows the id to a person. The inner function has to hand it back, with return."
+        : got.includes(undefined) ? "The inner function gives nothing back: does it have a return?"
+        : all((x) => x.includes("${")) ? "In ordinary quotes, ${prefix} is only text. A template literal stands between backticks."
+        : all((x) => x.startsWith("undefined")) ? "The inner function has a prefix of its own in its brackets, and nobody gives it a value. Leave its brackets empty: then it sees the prefix of makeIdMaker."
+        : all((x) => x === "NaN") ? "prefix - n subtracts a number from a text, and that makes NaN. The dash is a text too, so it stands in quotes."
+        : same(got, ["track-2", "track-4", "track-6"]) ? "The count goes up by two, so 1 is added twice in one call."
+        : all((x) => /^track\W*\d$/.test(x) && !/^track-\d/.test(x)) ? "The counting works. Between the prefix and the number stands one dash, and nothing else: no space."
+        : "The numbers go 1, 2, 3, one after the other: keep a count, and add 1 to it on every call.";
       return fail(task, `three calls gave ${show(got)}, but they should give ${show(want)}. ${tip}`, show(want), show(got));
     }
     const t = m.makeIdMaker("track"), mix = m.makeIdMaker("mix");
     const two = [t(), t(), mix(), t()], want2 = ["track-1", "track-2", "mix-1", "track-3"];
     if (!same(two, want2)) {
-      return fail(task, `with two makers, t(), t(), mix(), t() gave ${show(two)}, but it should be ${show(want2)}. The two makers share one count, so its variable stands outside makeIdMaker. Make it inside makeIdMaker: each call of makeIdMaker then gets a count of its own.`, show(want2), show(two));
+      const free = /^\s*(\w+) = \d+;/m.exec(code)?.[1];
+      const why = String(two[2]).startsWith("track") ? "The second maker was made for mix, and its id begins with track. The id begins with the prefix that makeIdMaker was given, whatever it is."
+        : `The two makers share one count, so its variable stands outside makeIdMaker.${free && !new RegExp(`\\b(let|var|const) ${free}\\b`).test(code) ? ` (${free} = 0 without let makes one variable for the whole program.)` : ""} Make it inside makeIdMaker: each call of makeIdMaker then gets a count of its own.`;
+      return fail(task, `with two makers, t(), t(), mix(), t() gave ${show(two)}, but it should be ${show(want2)}. ${why}`, show(want2), show(two));
+    }
+    for (let i = 4; i <= 12; i++) {
+      const id = t();
+      if (id !== `track-${i}`) return fail(task, `call number ${i} of one maker gave ${show(id)}, but it should give ${show(`track-${i}`)}. The count goes on for as long as somebody calls.`, show(`track-${i}`), show(id));
     }
     pass(task);
   } },
@@ -763,39 +1042,61 @@ const TASKS = {
   // Chapter 13
   save_playlist: { chapter: "modules-and-json", file: "12-modules-and-json/playlist.js", run(task, m, file) {
     if (typeof m.savePlaylist !== "function") return notExported(task, "savePlaylist");
-    const two = [{ title: "Monsoon Drive", seconds: 245 }, { title: "Neon Lanes", seconds: 198 }];
-    for (const [title, songs] of [["Rainy day", two], ["Empty", []]]) {
-      const call = `savePlaylist(${show(title)}, ${songs.length ? "a list of two songs" : "[]"})`;
+    const two = [{ title: "Monsoon Drive", seconds: 245 }, { title: "Neon Lanes", seconds: 198 }], fn = m.savePlaylist, code = String(fn);
+    const quoting = "A text with a quote in it needs a backslash there, or JSON takes the quote for the end of the text. JSON.stringify does that by itself: give it the whole object, and do not write JSON by hand.";
+    for (const [title, songs] of [["Rainy day", two], ["Empty", []], ['My "best" songs', [{ title: 'The "Rain" Song', seconds: 61 }]]]) {
+      const call = `savePlaylist(${show(title)}, ${songs.length === 2 ? "a list of two songs" : show(songs)})`;
       let got;
       try {
         got = m.savePlaylist(title, structuredClone(songs));
       } catch (e) {
-        return fail(task, `${call} stopped with ${thrown(e, file)}. ${songs.length ? "" : "A playlist can be empty: it is saved with count 0."}`);
+        const why = /JSON\.parse\(/.test(code) ? "JSON.parse goes the other way: it makes an object from a text. Here an object becomes a text, and that is JSON.stringify." : errorTip(e, file) || (songs.length ? "" : "A playlist can be empty: it is saved with count 0.");
+        return fail(task, `${call} stopped with ${thrown(e, file)}. ${why}`);
       }
-      if (typeof got !== "string") return fail(task, `${call} gave ${isObject(got) ? "an object" : show(got)}, but it should give back text. JSON.stringify turns an object into JSON text.`);
+      if (typeof got !== "string") {
+        const why = got === undefined ? lostReturn(fn) || "Does every path end with a return?" : "JSON.stringify turns an object into JSON text.";
+        return fail(task, `${call} gave ${isObject(got) ? "an object" : show(got)}, but it should give back text. ${why}`);
+      }
       let parsed;
       try {
         parsed = JSON.parse(got);
       } catch {
-        return fail(task, `${call} gave ${got === "" ? "empty text" : show(got)}, and that is not JSON. Build an object first, then turn it into text with JSON.stringify.`);
+        return fail(task, `${call} gave ${got === "" ? "empty text" : show(got)}, and that is not JSON. ${leftOver(fn, got) || (title.includes("\"") ? quoting : "Build an object first, then turn it into text with JSON.stringify.")}`);
       }
       const want = { name: title, count: songs.length, songs };
       if (typeof parsed === "string") {
         return fail(task, /^[[{]/.test(parsed) ? `${call} gave JSON text that holds another JSON text. JSON.stringify was used twice: once is enough.`
           : `${call} gave ${got}, the JSON text of one single text. JSON.stringify turns one value into text: put the name, the count and the songs into one object first.`);
       }
-      const lost = parsed?.count === undefined && /\bcount\b/.test(String(m.savePlaylist)) ? " If count does stand in your object, its value was undefined, and JSON leaves such a property out. Ask the array for its length." : "";
-      if (!same(parsed, want)) return fail(task, `${call} gave JSON, but not the right object: ${difference(parsed, want)}.${lost}`, box(want), box(parsed, want));
+      const why = Array.isArray(parsed) ? " An array has no names for what is in it. Build an object with the three properties name, count and songs."
+        : parsed?.count === undefined && /\bcount\b/.test(code) ? " If count does stand in your object, its value was undefined, and JSON leaves such a property out. Ask the array for its length."
+        : typeof parsed?.songs === "string" ? " The songs were turned into text on their own, and then once more with the object. One JSON.stringify, around the whole object, is enough."
+        : /length *[-+] *1/.test(code) ? " songs.length is the number of songs already: nothing has to be added or taken away."
+        : parsed?.count === 1 && songs.length !== 1 ? " count comes from the songs that the function is given: how many are there?" : "";
+      if (!same(parsed, want)) return fail(task, `${call} gave JSON, but not the right object: ${difference(parsed, want)}.${why}`, box(want), box(parsed, want));
     }
     pass(task);
   } },
   load_playlist: { chapter: "modules-and-json", file: "12-modules-and-json/playlist.js", run(task, m) {
-    const text = JSON.stringify({ name: "Rainy day", count: 2, songs: [{ title: "Monsoon Drive", seconds: 245 }, { title: "Neon Lanes", seconds: 198 }] });
-    const tip = (got) => (Array.isArray(got) && isObject(got[0]) ? "Those are the whole songs. Give back only their titles: map can do that."
+    const text = JSON.stringify({ name: "Rainy day", count: 2, songs: [{ title: "Neon Lanes", seconds: 198 }, { title: "Monsoon Drive", seconds: 245 }] });
+    const spaced = JSON.stringify({ name: "Mix", songs: [{ title: 'The "Rain" Song', seconds: 61 }, { seconds: 312, title: "Slow Sunday" }] }, null, 2);
+    const code = String(m.loadPlaylist);
+    const tip = (got) => (typeof got === "string" ? "That is one text. The task wants an array with the titles in it, so leave out join."
+      : typeof got === "number" ? "That is how many songs there are. The task wants their titles, in an array."
+      : Array.isArray(got) && isObject(got[0]) ? "Those are the whole songs. Give back only their titles: map can do that."
       : isObject(got) && got.songs ? "That is the whole playlist. Give back only the titles of its songs."
-      : same(got, []) ? "Turn the text into an object first, with JSON.parse. Then take the title of each song." : "");
-    if (cases(task, m, "loadPlaylist", [[[text], ["Monsoon Drive", "Neon Lanes"], tip, "loadPlaylist, on the text of a playlist with two songs,"], [['{"name":"Quiet","songs":[]}'], []],
-      [['{"name":"Old"}'], [], "This JSON has no songs at all, so songs is undefined there. ?? [] puts an empty array in its place, before anything asks for the songs one by one."]])) pass(task);
+      : same(got, []) ? "Turn the text into an object first, with JSON.parse. Then take the title of each song."
+      : !Array.isArray(got) ? ""
+      : got.includes(undefined) && forIn(m.loadPlaylist) ? "for...in hands out the positions 0 and 1. To get the songs themselves, write of in place of in."
+      : got.includes(undefined) ? "undefined means that a song has no property with that name. It is called title."
+      : same(got, ["Neon Lanes"]) ? (/\bfor\b/.test(code) ? "Only the first title came back. Is the return inside the loop? It ends the function at once." : "Only the first title came back. Go through all the songs: map makes a title out of each of them.")
+      : got.length === 3 ? "The name of the playlist is not one of its songs. Give back the titles only."
+      : same(got, ["Monsoon Drive", "Neon Lanes"]) ? "Those are the right titles, and their order has changed. Keep the songs in the order they stand in."
+      : "The titles have to come from the text that the function is given.");
+    const none = "This JSON has no songs at all, so songs is undefined there. ?? [] puts an empty array in its place, before anything asks for the songs one by one.";
+    if (cases(task, m, "loadPlaylist", [[[text], ["Neon Lanes", "Monsoon Drive"], tip, "loadPlaylist, on the text of a playlist with two songs,"], [['{"name":"Quiet","songs":[]}'], []],
+      [['{"name":"Old"}'], [], none],
+      [[spaced], ['The "Rain" Song', "Slow Sunday"], "This JSON has line breaks and spaces in it, one title has quotes inside, and in the second song the seconds come first. That is all allowed, and JSON.parse knows it: do not search the text by hand.", "loadPlaylist, on the text of another playlist with two songs, written over several lines,"]])) pass(task);
   } },
 
   // Chapter 14
@@ -849,12 +1150,28 @@ const TASKS = {
   // Chapter 15
   bank_account: { chapter: "11-classes", file: "14-classes/bank.js", run(task, m, file) {
     if (typeof m.BankAccount !== "function") return notExported(task, "BankAccount");
-    const text = String(m.BankAccount);
-    const slip = silentSlip(m.BankAccount) || (/RangeError/.test(text) && !/\bthrow\b/.test(text) ? "To return or print its name is not enough: the word throw sends an error off." : "");
-    const account = new m.BankAccount("Riya");
-    account.deposit(500);
-    account.withdraw(200);
-    if (account.balance !== 300) return fail(task, `after deposit(500) and withdraw(200), balance ${isBut(account.balance, 300)}.`, 300, show(account.balance));
+    const code = String(m.BankAccount).replace(/\/\/.*|\/\*[^]*?\*\//g, "");
+    const slip = silentSlip(m.BankAccount) || (!/\bthrow\b/.test(code) && /RangeError|return false/.test(code) ? "To give something back or to print it is not enough: the word throw sends an error off."
+      : /0 *&& *\w+ *> *this/.test(code) ? "No amount is below 0 and above the balance at the same time, so && is never true here. One of the two is enough: join them with ||." : "");
+    const account = new m.BankAccount("Riya"), done = [];
+    let right = 0;
+    for (const [method, amount] of [["deposit", 500], ["withdraw", 200], ["deposit", 25000], ["deposit", 0.5], ["withdraw", 25000.5]]) {
+      const call = `${method}(${amount})`, before = right;
+      try {
+        account[method](amount);
+      } catch (e) {
+        const why = !(e instanceof RangeError) ? errorTip(e, file) : silentSlip(m.BankAccount) || (amount === 0.5 || amount === 25000.5 ? "An amount can have paise. Only zero, and what is below it, is refused, and more than the balance."
+          : amount === 25000 ? "There is no upper limit for a deposit. Only zero, and what is below it, is refused." : `${amount} is a good amount here. Look at the question in front of your throw: for which amounts is it true?`);
+        return fail(task, `${call} should work${before ? ` with a balance of ${before}` : ""}, but it stopped with ${thrown(e, file)}. ${why}`);
+      }
+      done.push(call);
+      right += method === "deposit" ? amount : -amount;
+      if (account.balance === right) continue;
+      const why = silentSlip(m.BankAccount) || (account.balance === before ? `${method} has to ${method === "deposit" ? "add its amount to" : "take its amount out of"} this.#balance.`
+        : account.balance === amount ? "The new amount has taken the place of the old balance. Add it to what is there already."
+        : method === "withdraw" && account.balance === before + amount ? "withdraw takes the amount out, so a minus stands there." : "");
+      return fail(task, `after ${done.join(", then ")}, balance ${isBut(account.balance, right)}. ${why}`, right, show(account.balance));
+    }
     for (const [method, amount] of [["deposit", 0], ["deposit", -5], ["withdraw", 1000], ["withdraw", 0], ["withdraw", -1]]) {
       let error, threw = false;
       try {
@@ -866,6 +1183,12 @@ const TASKS = {
       if (!(error instanceof RangeError)) return fail(task, `${method}(${amount}) should throw a RangeError, ${threw ? `not ${what}` : "but it threw nothing"}. ${slip}`, "throws a RangeError", `throws ${what}`);
       if (account.balance !== 300) return fail(task, `${method}(${amount}) throws the right error, but too late: the balance is already ${show(account.balance)}. A refused amount must leave it at 300, so check before you change anything.`, 300, show(account.balance));
     }
+    const second = new m.BankAccount("Ravi");
+    if (second.balance !== 0) return fail(task, `a second account, new BankAccount("Ravi"), starts with a balance of ${show(second.balance)}, and it should be 0. The two accounts share one balance, because it does not belong to the object: keep it in this.#balance, as the file had it.`, 0, show(second.balance));
+    try {
+      account.balance = 1000000;
+    } catch { /* refused: just as it should be */ }
+    if (account.balance !== 300) return fail(task, "the line account.balance = 1000000, written outside the class, has changed the balance. Keep the balance in the private field #balance, with the getter that the file had, so that only deposit and withdraw can change it.", 300, show(account.balance));
     try {
       account.withdraw(300);
     } catch (e) {
@@ -877,21 +1200,45 @@ const TASKS = {
   total_area: { chapter: "11-classes", file: "14-classes/bank.js", run(task, m) {
     const { Rect, Circle } = m;
     for (const shape of ["Rect", "Circle"]) if (typeof m[shape] !== "function") return notExported(task, shape);
-    if (typeof new Circle(2).area !== "function") return fail(task, "Circle has no area() method yet. Write it inside class Circle, the way Rect has one.");
+    const code = String(m.totalArea), circle = String(Circle).replace(/\/\/.*|\/\*[^]*?\*\//g, "");
+    if (typeof new Circle(2).area !== "function") {
+      const other = /^\s*(\w*area\w*)\s*\(/im.exec(circle)?.[1];
+      return fail(task, `Circle has no area() method yet. ${/\bget +area\b/.test(circle) ? "With get in front, area is read like a property, and it cannot be called. Leave the word get out." : other && other !== "area" ? `It has ${other}, and the method has to have the same name as the one of Rect.` : "Write it inside class Circle, the way Rect has one."}`);
+    }
     if (typeof m.totalArea !== "function") return notExported(task, "totalArea");
+    class Square {
+      constructor(side) {
+        this.side = side;
+      }
+
+      area() {
+        return this.side ** 2;
+      }
+    }
+    const nan = () => (/Math\.(pi|Pi)\b/.test(circle) ? "Math.pi does not exist, so it is undefined. The name is Math.PI, in capitals."
+      : /\barea\( *\w+ *\)/.test(circle) ? "area gets nothing in its brackets, so its parameter is undefined. The radius belongs to the circle itself: this.radius."
+      : new Circle(1).area() === undefined ? "Circle's area() gives nothing back: does it have a return?"
+      : /\.reduce\((?![^]*, *0 *\))/.test(code) ? "Without a second value, reduce starts with the first shape itself, and a shape is no number. Give it 0 to start with, behind the function."
+      : /\.area\b(?! *\()/.test(code) ? "area without ( ) is the method itself, not its answer. Call it."
+      : "NaN means that something undefined was added. The shapes have no property with the area: each one works it out in its method area().");
     const tip = (got) => (typeof got === "string" ? "toFixed gives back text. Math.round, times and divided by 100, keeps a number."
+      : Number.isNaN(got) ? nan()
+      : got === 0 ? leftOver(m.totalArea, got) || "totalArea still gives back the 0 of the file. Add up the area() of every shape."
+      : /this\.radius *\^/.test(circle) ? "^ is not a power in JavaScript. The radius squared is this.radius ** 2, or the radius times itself."
       : [18.28, 18.85].includes(got) ? "pi times the radius times 2 is the way around the circle. The area is pi times the radius squared."
       : got === 9.42 ? "pi times the radius is not the area yet: the radius is squared, which means times itself."
+      : got === 12.79 ? "The radius was halved. It is the way from the middle to the edge already, so square it just as it is."
       : got === 21.87 ? "Only the radius is squared, not pi." : got === 12 ? "Only the first shape was counted. Is the return inside the loop?"
-      : got === 12.56 ? "Each area was rounded on its own, and the small differences added up. Add first, and round the total once, at the end."
-      : !Number.isNaN(got) ? "" : new Circle(1).area() === undefined ? "Circle's area() gives nothing back: does it have a return?"
-      : /\.area\b(?! *\()/.test(String(m.totalArea)) ? "area without ( ) is the method itself, not its answer. Call it."
-      : "NaN means that something undefined was added. The shapes have no property with the area: each one works it out in its method area().");
+      : [15, 15.1].includes(got) ? "That is rounded too much. For two decimals, multiply by 100 before Math.round and divide by 100 after it."
+      : /\b3\.14/.test(circle) ? "3.14 is only the beginning of pi. Math.PI holds many more digits, and with them the second decimal comes out right."
+      : got === 12.56 && /Math\.floor|Math\.trunc/.test(code) ? "Math.floor cuts off the rest. Math.round goes to the nearest one."
+      : got === 12.56 ? "Each area was rounded on its own, and the small differences added up. Add first, and round the total once, at the end." : "");
     // Not through cases(): it copies the arguments, and a copied object loses its class and its methods.
     for (const [shapes, want, call] of [[[new Rect(3, 4), new Circle(1)], 15.14, "new Rect(3, 4), new Circle(1)"], [[new Circle(3)], 28.27, "new Circle(3)"],
-      [Array.from({ length: 4 }, () => new Circle(1)), 12.57, "new Circle(1), new Circle(1), new Circle(1), new Circle(1)"], [[], 0, ""]]) {
+      [Array.from({ length: 4 }, () => new Circle(1)), 12.57, "new Circle(1), new Circle(1), new Circle(1), new Circle(1)"], [[], 0, ""], [[new Square(2), new Rect(3, 4)], 16, "new Square(2), new Rect(3, 4)"]]) {
       const got = m.totalArea(shapes);
-      if (!same(got, want)) return fail(task, `totalArea([${call}]) ${isBut(got, want, "gave")}. ${tip(got) || anyTip(got, want)}`, show(want), show(got));
+      const own = want === 16 ? "Square is a shape that only the check knows, with an area() of its own. totalArea does not have to know which shapes there are: it calls area() on every one of them." : "";
+      if (!same(got, want)) return fail(task, `totalArea([${call}]) ${isBut(got, want, "gave")}. ${silentSlip(m.totalArea) || own || tip(got) || anyTip(got, want)}`, show(want), show(got));
     }
     pass(task);
   } },
@@ -1067,8 +1414,13 @@ const TASKS = {
 
   // Chapter 18
   fix_skip: { chapter: "testing", file: "17-testing/skip.js", run(task, m) {
-    const wrap = (count) => () => `After the last song comes position 0 again. ${/\+ *1 *%/.test(String(m.nextIndex)) ? "% is worked out before +: put round brackets around the sum." : `Positions start at 0, so with ${many(count, "song")} the last one stands at ${count - 1}, one less than the count.`}`;
-    if (cases(task, m, "nextIndex", [[[0, 3], 1, "With 3 songs, Skip goes from position 0 to position 1."], [[1, 3], 2, "With 3 songs, position 2 is the last one: Skip still goes there."], [[2, 3], 0, wrap(3)], [[4, 5], 0, wrap(5)], [[2, 5], 3, "With 5 songs, position 2 is not the last one."], [[0, 1], 0, wrap(1)]])) pass(task);
+    const code = String(m.nextIndex);
+    const on = (text) => (got) => (got === undefined ? "" : typeof got === "string" ? "That is a text, and a position is a number. Quotes and a template literal make a text of it."
+      : /return +index *% *\w+ *;/.test(code) ? "index is the song that plays now. The next one is index + 1, and that is the number to bring back to 0." : text);
+    const wrap = (count) => on(`After the last song comes position 0 again. ${/\+ *1 *%/.test(code) ? "% is worked out before +: put round brackets around the sum."
+      : count !== 3 && /% *3\b|=== *2\b/.test(code) ? "Your code knows only playlists of three songs. How many there are, count says."
+      : `Positions start at 0, so with ${many(count, "song")} the last one stands at ${count - 1}, one less than the count.`}`);
+    if (cases(task, m, "nextIndex", [[[0, 3], 1, on("With 3 songs, Skip goes from position 0 to position 1.")], [[1, 3], 2, on("With 3 songs, position 2 is the last one: Skip still goes there.")], [[2, 3], 0, wrap(3)], [[4, 5], 0, wrap(5)], [[2, 5], 3, on("With 5 songs, position 2 is not the last one.")], [[0, 1], 0, wrap(1)]])) pass(task);
   } },
   test_duration: { chapter: "testing", run(task) {
     const test = path.join(W, "17-testing", "duration.test.js");
@@ -1097,16 +1449,26 @@ const TASKS = {
       const [, title, error] = /^test at .*\n✖ (.+?) \([\d.]+ms\)\n\s*(.*)$/m.exec(good.out) ?? [];
       const is = find(/^\s*actual: (.+?),?$/m), wanted = find(/^\s*expected: (.+?),?$/m);
       const why = !error ? "fails." : error.startsWith("RangeError") ? `stops with ${error.replace(" [Error]", "")}. That error is right, but nothing catches it: hand assert.throws an arrow function, so that it makes the call itself.`
+        : /formatDuration is not defined/.test(error) ? "stops with ReferenceError: formatDuration is not defined. The line at the top that brings it in from ./duration.js, with require, is gone."
         : !error.startsWith("AssertionError") ? `stops with ${error.replace(" [Error]", "")}.`
         : is && wanted ? `expects ${wanted}, but the correct code gives ${is}. Work that answer out from the rules again.` : "expects something else than the correct code does. Work it out from the rules again.";
       return fail(task, `your tests fail on the correct formatDuration: ${title ? `"${title}"` : "one of them"} ${why}`);
     }
     // A test that only calls the function, or compares with === alone, can never fail. (A loop or a helper may hold the assert, so this is a question.)
-    const empty = fs.readFileSync(test, "utf8").replace(/\/\/.*/g, "").split(/^ *(?:test|it)\(/m).slice(1).some((t) => !/assert|throw|expect/.test(t));
-    const missed = (text) => fail(task, `your tests all pass even when ${text}${empty ? " (Does every test have an assert in it? A test without one can never fail.)" : ""}`);
+    const source = fs.readFileSync(test, "utf8").replace(/\/\/.*/g, ""), tests = source.split(/^ *(?:test|it)\(/m).slice(1);
+    const weak = !/\b(test|it)\w*[.(]/.test(source.replace(/require\([^)]*\)/g, "")) ? "There is no test in the file any more. Each one begins with test, its name and a small function."
+      : /function formatDuration\b|\b(const|let|var) formatDuration *=(?! *require)/.test(source) ? "The file has a formatDuration of its own, so your tests look at that one, and never at the one in duration.js. Take it out, and bring the real one in with require."
+      : /\b(test|it|describe)\.(skip|todo)\b/.test(source) ? "skip and todo leave a test out: it is counted, and it never runs."
+      : /assert(\.ok)?\( *formatDuration\([^)]*\) *, *["'`]/.test(source) ? "The second value of assert.ok is only a note for the report, and nobody compares it. assert.equal compares two values."
+      : /notEqual|notStrictEqual/.test(source) ? "assert.notEqual only says what the answer is not, and a wrong answer can be many things. Name the right one, with assert.equal."
+      : /assert\.\w*[eE]qual\( *(formatDuration\([^)]*\)) *, *\1/.test(source) ? "One of your tests compares the answer with itself. The second value is the answer that you worked out by hand."
+      : /typeof formatDuration\(/.test(source) ? "One of your tests asks only for the type of the answer. Compare the answer itself."
+      : /\btry *\{[^}]*\bassert\b/.test(source) ? "In one of your tests, catch takes the error of the assert away, and then the test passes whatever happens. Leave the try out."
+      : tests.some((x) => !/assert|throw|expect/.test(x)) ? "Does every test have an assert in it? A test without one can never fail." : "";
+    const missed = (text) => fail(task, `your tests all pass even when ${text}${weak ? ` ${weak}` : ""}`);
     if (runWith("nopad").code === 0) return missed("formatDuration forgets the leading zero (245 seconds shown as 4:5). Test a song whose seconds are below ten.");
     if (runWith("nohours").code === 0) return missed("hours only start at two hours (3600 seconds shown as 0:00). Test exactly one hour.");
-    if (runWith("negative").code === 0) return missed("formatDuration quietly gives 0:00 for -1 instead of refusing it. Test that a negative number throws, with assert.throws.");
+    if (runWith("negative").code === 0) return missed(`formatDuration quietly gives 0:00 for -1 instead of refusing it. Test that a negative number throws, with assert.throws.${/\bcatch\b/.test(source) ? " Where nothing is thrown, a catch never runs, and the assert inside it is never asked." : ""}`);
     pass(task);
   } },
 

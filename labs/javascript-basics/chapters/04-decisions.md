@@ -244,7 +244,7 @@ In `decisions.js`, make `isLeapYear(year)` follow it:
 cd /workspace/04-decisions && node decisions.js
 ```
 
-Then press **Check**.
+Then press **Check**. It also tries years that are not named here, such as 1996 and 2400 (leap years), and 1800 (not one).
 
 The usual slip: writing only the first two rules, `year % 4 === 0 && year % 100 !== 0`. That gives `true false false`
 (we tried it): right for 2024 and 1900, wrong for 2000, because the 400 rule is missing. The year 2000 is exactly the

@@ -117,7 +117,8 @@ The usual slips (each one is named by the check):
 - sorting both playlists first: the same tracks in another order are a different playlist. The line reads
   `true true false`;
 - `a.toString() === b.toString()`: it joins the tracks with commas, so a single track called `"Rain,Rain"` looks
-  the same as the two tracks `"Rain"` and `"Rain"`. We tried it: `true`.
+  the same as the two tracks `"Rain"` and `"Rain"`. We tried it: `true`. With another sign between them, as in
+  `a.join("|")`, the trouble is the same.
 :::
 
 :::step{type=concept title="Scope: where a name can be seen" file="11b-closures/scope.js" line="2-12"}

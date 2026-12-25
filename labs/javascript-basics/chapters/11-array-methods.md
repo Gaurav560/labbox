@@ -125,7 +125,8 @@ cd /workspace/11-array-methods && node marks.js
 ```
 
 Before you start, both lines show the lists unchanged: the placeholders give back what they were given. When your
-function works, the first line is `[ 72, 90, 40 ]`. Then press **Check**.
+function works, the first line is `[ 72, 90, 40 ]`. Then press **Check**. It also tries marks with decimals (`39.5` is
+still below 40), and a mark that comes twice, which belongs in the answer twice.
 
 The usual slip: `> 40` instead of `>= 40`. That gives `[72, 90]` (we tried it): 40 itself is a pass and went missing.
 The check notices and says so.
@@ -205,7 +206,8 @@ cd /workspace/11-array-methods && node marks.js
 ```
 
 The second line shows your answer and, after `from`, the array you were given: it should still start with `'banana'`.
-Then press **Check**.
+Then press **Check**. It also tries a word that comes twice, and words with a capital letter: every word comes back just as
+it was.
 
 The usual slips, each one tried on a lab machine:
 

@@ -134,6 +134,8 @@ Open `bank.js` and finish `deposit` and `withdraw`:
 - `deposit(amount)` adds the amount; zero or a negative amount throws a **RangeError**.
 - `withdraw(amount)` takes it out; a zero or negative amount, or more than the balance, throws a **RangeError** and
   leaves the balance as it was. Taking out the whole balance is fine: it leaves `0`.
+- Amounts can have paise, such as `99.5`, and a deposit has no upper limit.
+- `#balance` stays private, as it is in the file. Every account has its own, and only these two methods change it.
 
 After `deposit(500)` and `withdraw(200)`, `balance` is `300`.
 
@@ -243,7 +245,8 @@ every shape's area and round the total to 2 decimals: once, at the end.
 cd /workspace/14-classes && node bank.js
 ```
 
-The last line shows the first example: `0` before you start, `15.14` when it works. Then press **Check**.
+The last line shows the first example: `0` before you start, `15.14` when it works. Then press **Check**. It also brings a
+shape that your file does not know, with an `area()` of its own: `totalArea` asks every shape for its area, whatever it is.
 
 The usual slips, each one tried on a lab machine:
 

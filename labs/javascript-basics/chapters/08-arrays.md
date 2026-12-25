@@ -160,7 +160,8 @@ gives a new array, `[45, 58]`. When you ask for more than there are, `.slice(0, 
 Open `arrays.js` and make `topN(numbers, n)` give back the n biggest numbers, **biggest first**, without changing the
 array it was given.
 
-`topN([72, 45, 90, 66], 2)` gives `[90, 72]`, and `topN([5, 1], 5)` gives `[5, 1]`.
+`topN([72, 45, 90, 66], 2)` gives `[90, 72]`, and `topN([5, 1], 5)` gives `[5, 1]`. Two equal numbers both count:
+`topN([4, 4, 1], 2)` gives `[4, 4]`.
 
 ```bash run
 cd /workspace/08-arrays && node arrays.js

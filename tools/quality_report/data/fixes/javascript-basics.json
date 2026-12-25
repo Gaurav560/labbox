@@ -935,6 +935,132 @@
    "was": "two or three printed lines stood in one text with ' / ' between them, which a beginner can copy",
    "now": "one example for each line",
    "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, for every task (shared slips)",
+   "was": "one = in the brackets of an if, a ; right behind if (...) or for (...), a switch on a comparison, a case without break, =+, a value that nobody keeps, a total without a first value, a total reset inside the loop, the starter's return 0; at the end, a return inside forEach, seconds[i] in for...of, parse without JSON, array.copy and append: no reason, or the wrong one",
+   "now": "each is looked for in the learner's own function after a wrong answer, and named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, grade",
+   "was": "'ask from the top down' was the answer to nine different slips; a mark of -0.5 was never tried",
+   "now": "a reason for each; -0.5 is tried",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, leap_year, and chapters/04-decisions.md",
+   "was": "a list of known years passed, and year === 2000",
+   "now": "1996, 1800 and 2400 are tried, and the lesson says that other years come too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, sum_to",
+   "was": "an answer that knows only the examples passed",
+   "now": "sumTo(7) is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, count_vowels",
+   "was": "a forgotten u, and a loop that leaves out the first or the last letter, were told 'make the text lower case first'",
+   "now": "a reason for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, fix_total_length",
+   "was": "a loop from -1, a fixed 3 and seconds[i] in for...of were told 'one position past the end'; eleven slips had no reason",
+   "now": "a reason for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, top_n, and chapters/08-arrays.md",
+   "was": "a Set passed, which loses one of two equal numbers, and the array as it came in when n is big",
+   "now": "[4, 4, 1] and [1, 4, 2] with n = 9 are tried; the task says that equal numbers both count",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, unique",
+   "was": "'every item must be there, once' was the answer to eleven different slips",
+   "now": "a reason for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, with_discount",
+   "was": "Math.floor passed, which cuts the paise off",
+   "now": "9.95 with 15 percent off is tried (8.4575, so 8.46)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, passing, and chapters/11-array-methods.md",
+   "was": "> 39 passed (39.5), each mark only once, and splice inside the loop, which steps over the next mark",
+   "now": "marks with decimals, a mark that comes twice and two failed marks side by side are tried; the lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, sort_by_length, and chapters/11-array-methods.md",
+   "was": "each word only once passed, and all words changed to small letters",
+   "now": "both are tried, and the lesson says that every word comes back as it was",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, same_tracks, and chapters/11b-closures.md",
+   "was": "only the first and the last track compared passed, and two texts joined with '' or '|'",
+   "now": "a third track is tried, and two playlists that look alike when they are joined with the learner's own sign; the lesson names that hole",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, id_maker",
+   "was": "a count that starts again after three ids passed; n + 1 that is never stored was told 'its variable is made inside the inner function'",
+   "now": "twelve calls; the real cause",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, save_playlist, and chapters/12-modules-and-json.md",
+   "was": "JSON written by hand passed, which breaks for a name with quotes in it",
+   "now": "My \"best\" songs is tried, and the lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, load_playlist, and chapters/12-modules-and-json.md",
+   "was": "sorted titles passed, and a pattern that searches the text by hand",
+   "now": "the songs do not stand in alphabetical order any more, and JSON over several lines is read; the lesson says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, bank_account, and chapters/14-classes.md",
+   "was": "deposit that replaces the balance passed (only one deposit was ever made); so did whole rupees only, nothing below 1, an upper limit, a public balance, and one balance for all accounts",
+   "now": "several deposits with a large and a small amount, a second account, and a write to account.balance from outside are tried; the rules stand in the task",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, total_area, and chapters/14-classes.md",
+   "was": "a totalArea that asks for the class of each shape passed; 3.14 was told 'not rounded yet', Math.floor 'each area was rounded on its own'",
+   "now": "a shape of the check's own is added up, and the lesson says so; the real cause is named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, fix_skip and test_duration",
+   "was": "% 3 was told 'positions start at 0'; a weak test only 'test exactly one hour'",
+   "now": "'your code knows only playlists of three songs'; assert.ok with a note, an own copy, test.skip, notEqual, a try around the assert and a missing test are named",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -1052,5 +1178,11 @@
   "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, at the end)",
   "cmds": "hello-js, 10-errors, files-and-cli, 13-capstone: 28 commands; shown output lines matched 84/93; the rest is meant so: the unrepaired fixme.js, a crash that the lesson shows, a program that waits for typing",
   "answers_tried_by_hand": "126 right and 414 wrong answers for 18 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
+ },
+ "tests_round_4-2": {
+  "validate": "✓ javascript-basics, 1 of 1 labs valid",
+  "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, at the end)",
+  "cmds": "03-decisions, 06-arrays, 09-array-methods, closures, modules-and-json, 11-classes: 41 commands; shown output lines matched 84/88 = 95%; the rest is meant so (a shuffle by chance, scope.js and length.mjs that stop with an error on purpose)",
+  "answers_tried_by_hand": "125 right and 557 wrong answers for 20 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
  }
 }
