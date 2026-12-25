@@ -207,7 +207,8 @@ cd /workspace/04-decisions && java Decisions.java
 
 The second line is `isLeapYear(2100)`. Careful: the starter already prints `false` there, because it returns
 `false` for every year, which happens to be right for 2100. Change the year in `main` to 2024 while you work, to
-see your rule really answer `true`. Then press **Check**; it tries all the years above, plus 1600 and 2019.
+see your rule really answer `true`. Then press **Check**; it tries all the years above, and others such as 1600
+and 2019.
 
 The usual slips: only `year % 4 == 0` (1900 and 2100 come out as leap years); the 100 and 400 parts without the
 4 (2023 comes out as a leap year); or a single `=`. With `year % 4 = 0` Java says `error: unexpected type`: `=` stores a

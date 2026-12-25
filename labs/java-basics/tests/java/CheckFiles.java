@@ -46,7 +46,7 @@ public class CheckFiles {
             Throwable c = e.getCause();
             L.OUT.print(L.trace(c));
             String where = "readTotals stopped with " + L.name(c) + L.learnerLine(c.getStackTrace()) + " on a small test file. ";
-            if (L.isA(c, "NoSuchFileException")) throw L.no(where + "Check gave it the file " + name + ". Read the file you are given, path, and no fixed name.");
+            if (L.isA(c, "NoSuchFileException")) throw L.no(where + "Check gave it the file " + name + ". Read the file you are given, path, not a fixed name.");
             if (L.isA(c, "NumberFormatException") && String.valueOf(c.getMessage()).contains("\"amount\"")) throw L.no(where + "The first line is the header, not data: start at the second line.");
             String more = L.isA(c, "ArrayIndexOutOfBoundsException") ? " Look at how many pieces a row has before you read parts[2]."
                     : L.isA(c, "NullPointerException") && String.valueOf(c.getMessage()).contains("Map.get(") ? " get gives null for a category that is not in the map yet. getOrDefault(category, 0.0) gives 0.0 then." : "";
@@ -147,7 +147,7 @@ public class CheckFiles {
             String line = r.err().lines().map(String::strip).filter(l -> l.startsWith("at Summary") || l.startsWith("at Expenses")).findFirst().map(l -> " " + l.replaceAll("^.*(\\(.*\\))$", "$1")).orElse("");
             String more = how.startsWith("no --top") && e.contains("IndexOutOfBounds") ? " Look at args.length before you read args[1] and args[2]."
                     : how.startsWith("--top 9") && e.contains("IndexOutOfBounds") ? " When there are fewer categories than N, print them all."
-                    : e.contains("NumberFormatException") && e.contains("\"--top\"") ? " args[1] is the word --top. The number stands behind it, in args[2]." : "";
+                    : e.contains("NumberFormatException") && e.contains("\"--top\"") ? " args[1] is the word --top. The number comes after it, in args[2]." : "";
             throw L.no("with " + how + ", Summary stopped with " + e + line + "." + more, right, was);
         }
         if (got.equals(want)) {
@@ -157,8 +157,8 @@ public class CheckFiles {
         String why = got.isEmpty() && r.err().contains("File not found") ? "It says that a file is not there, but march.csv is. Does it read the file that was typed, args[0], and not a fixed name?"
                 : got.isEmpty() ? "Summary printed nothing." + (r.err().isBlank() ? "" : " (Something went to System.err: see Output.)")
                 : got.size() == 1 && got.get(0).startsWith("{") ? "That is the whole map, the way Java prints it. Sort its names by their totals, and print one line for each."
-                : got.size() == 1 && want.stream().allMatch(got.get(0)::contains) ? "Everything stands on one line. println ends a line, and so does %n in a pattern."
-                : how.startsWith("--top 2") && got.size() == 3 && got.subList(0, 2).equals(want) ? "It printed three, the default: the number behind --top is not used." + (comparesWithEquals() ? "" : " == asks whether two texts are one and the same object. To compare what they say, write equals.")
+                : got.size() == 1 && want.stream().allMatch(got.get(0)::contains) ? "Everything is on one line. println ends a line, and so does %n in a pattern."
+                : how.startsWith("--top 2") && got.size() == 3 && got.subList(0, 2).equals(want) ? "It printed three, the default: the number after --top is not used." + (comparesWithEquals() ? "" : " == asks whether two texts are one and the same object. To compare what they say, write equals.")
                 : how.startsWith("no --top") && got.size() > 3 && got.subList(0, 3).equals(want) ? "It printed " + got.size() + " lines, and without --top there should be 3."
                 : got.size() == want.size() && ALL.containsAll(got) && !sorted(got).equals(sorted(want)) ? "Each line is written right, but these are not the biggest totals. Sort by the total, with the biggest first."
                 : got.size() == want.size() && java.util.stream.IntStream.range(0, want.size()).allMatch(i -> got.get(i).endsWith(want.get(i))) ? "There is something in front of each category. Print the category, a colon, a space and the amount, and nothing else."

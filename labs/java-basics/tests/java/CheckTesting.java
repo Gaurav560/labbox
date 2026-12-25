@@ -41,14 +41,20 @@ public class CheckTesting {
         L.OUT.println("Your tests on the correct lateFee:");
         L.echo(tree(r.out()));
         if (r.late()) throw L.no("your tests did not finish within 45 seconds. Is there a loop in one of them that never ends?");
+        String written = L.raw("src/test/java/shelf/FinesTest.java");
+        if (r.code() == 2 && Slips.has(written, "@Test") && Slips.has(written, "\\b(private|static)\\s+void\\b")) throw L.no("JUnit found no test that it can run in FinesTest.java. A test is not private and not static: write void alone in front of its name.");
         if (r.code() == 2) throw L.no("JUnit found no test in FinesTest.java. A test is a method with @Test on the line above it.");
         if (r.code() != 0) {
             String why = failure(r.out() + r.err());
             throw L.no("one of your tests fails on the correct lateFee: " + why + ". So the test itself is wrong. " + (why.contains("java.lang.String@")
-                    ? "The number you expect stands in quotes, so it is a text: write it without them."
+                    ? "The number you expect is in quotes, so it is a text: write it without them."
+                    : why.contains("ParameterResolver") ? "JUnit calls a test by itself and gives it nothing: leave its round brackets empty."
+                    : why.contains("Unexpected exception type") ? "The rules name the exception for a negative number: IllegalArgumentException."
+                    : why.contains("days late cannot be negative") ? "For a negative number lateFee gives no number back, it throws. Ask for that with assertThrows."
                     : "Work out its number from the rules once more: 2 a day for 7 days, then 5 a day, at most 100, and no negative days."));
         }
         List<String> missed = new ArrayList<>();
+        String asked = "";  // a number of days that a test asks for, although no test noticed the mistake that it shows
         for (int i = 0; i < BROKEN.length; i++) {
             Path broken = Files.createTempDirectory("broken");
             copy(good, broken);
@@ -57,11 +63,24 @@ public class CheckTesting {
             boolean caught = junit(broken, 30).code() != 0;  // a test that fails, or one that never ends
             L.OUT.println("Broken copy " + (i + 1) + " of " + BROKEN.length + ": " + (caught ? "caught" : "not noticed, all your tests pass"));
             if (!caught) missed.add(BROKEN[i][1]);
+            if (!caught && missed.size() == 1) asked = asksFor(written, i);
         }
         if (missed.isEmpty()) return;
         int unmarked = withoutTest(Files.readString(folder.resolve("FinesTest.java")));
-        throw L.no("your tests pass on the correct lateFee, and they caught " + (BROKEN.length - missed.size()) + " of the " + BROKEN.length + " broken copies. In one that slipped through, " + missed.get(0)
+        throw L.no("your tests pass on the correct lateFee, and they caught " + (BROKEN.length - missed.size()) + " of the " + BROKEN.length + " broken copies. In one that slipped through, " + (asked.isEmpty() ? missed.get(0) : missed.get(0).replaceAll("[.] Test .*", "") + ". Your file does ask for " + asked
+                + " days. But does a test compare? Only an assert can fail, like assertEquals with a number that you worked out yourself.")
                 + (unmarked == 0 ? "" : " (JUnit runs only methods with @Test above them, and " + unmarked + (unmarked == 1 ? " method in your file has" : " methods in your file have") + " none.)"));
+    }
+
+    /** The number of days in the learner's file that would have shown this mistake, or an empty text. */
+    static String asksFor(String code, int broken) {
+        if (withoutTest(code) > 0) return "";
+        Matcher days = Pattern.compile("lateFee\\(\\s*(-?\\d+)\\s*\\)").matcher(code.replaceAll("//.*", ""));
+        while (days.find()) {
+            int d = Integer.parseInt(days.group(1));
+            if (broken == 0 ? d > 25 : broken == 1 ? d == 8 : d < 0) return days.group(1);
+        }
+        return "";
     }
 
     /** Compiles the tests of lateFee together with the correct Fines, and returns the folder with the classes. */
@@ -75,6 +94,8 @@ public class CheckTesting {
                 if (name.equals("FinesTest.java") || name.endsWith("Test.java") && Files.readString(p).contains("lateFee")) command.add(p.toString());
             }
         }
+        String mine = Files.readString(tests.resolve("FinesTest.java"));
+        if (!Slips.has(mine, "(?m)^\\s*package\\s+shelf\\s*;")) throw L.no("FinesTest.java has to begin with the line package shelf; as Fines.java does. Then the test knows Fines without an import.");
         L.Ran r = L.start(tests, 45, command);
         if (r.code() != 0) {
             String said = (r.out() + r.err()).replace(L.folder + "/", "");

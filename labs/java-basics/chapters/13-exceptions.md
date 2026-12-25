@@ -232,7 +232,8 @@ them. Java is nearly alone in this: most other languages have no checked excepti
 
 :::step{type=task task=safe_sum title="Your turn: add the good, report the bad"}
 In `Ages.java`, make `safeSum(values)` add up every value that is a number (with `Double.parseDouble`, so `2.5`
-counts too), and collect the ones that are not. Give back both at once, in the `SumResult` record.
+counts too), and collect the ones that are not, each of them, also when the same one comes twice. Give back both at once,
+in the `SumResult` record.
 
 `safeSum(["10", "x", "2.5", ""])` gives a total of `12.5` and the bad values `["x", ""]`. An empty list gives a
 total of 0 and no bad values.

@@ -16,7 +16,7 @@ class Slips {
             "switch", "case", "break", "class", "import", "package", "throw", "try", "catch", "record", "enum", "interface", "extends", "implements", "throws"));
     /** Written with a capital letter these are names of their own. */
     static final Set<String> CLASSES_TOO = Set.of("Double", "Boolean", "Void", "Record", "Enum", "Class", "Package");
-    static final Set<String> CLASSES = new TreeSet<>(List.of("String", "System", "Math", "Integer", "Double", "Character", "Boolean", "Override", "Exception", "RuntimeException", "IllegalArgumentException",
+    static final Set<String> CLASSES = new TreeSet<>(List.of("String", "System", "Math", "Integer", "Double", "Character", "Boolean", "Override", "Test", "Exception", "RuntimeException", "IllegalArgumentException",
             "IllegalStateException", "NumberFormatException", "NullPointerException", "ArithmeticException", "IndexOutOfBoundsException", "UnsupportedOperationException", "IOException", "NoSuchFileException"));
     static final Set<String> OF_MATH = Set.of("round", "abs", "sqrt", "pow", "max", "min", "floor", "ceil");
 
@@ -32,13 +32,25 @@ class Slips {
             Map.entry("Map add", "put( )"), Map.entry("Map set", "put( )"), Map.entry("Map insert", "put( )"), Map.entry("Map keys", "keySet()"), Map.entry("Map items", "entrySet()"), Map.entry("Map entries", "entrySet()"));
 
     /** Methods that stand behind the name of a class, and that beginners write alone or behind a value. */
-    static final Map<String, String> HOME = Map.of("parseDouble", "Double", "parseInt", "Integer", "format", "String", "exit", "System", "readAllLines", "Files", "writeString", "Files");
+    static final Map<String, String> HOME = Map.ofEntries(Map.entry("parseDouble", "Double"), Map.entry("parseInt", "Integer"), Map.entry("format", "String"), Map.entry("join", "String"), Map.entry("exit", "System"),
+            Map.entry("readAllLines", "Files"), Map.entry("writeString", "Files"), Map.entry("comparing", "Comparator"), Map.entry("reverseOrder", "Comparator"), Map.entry("naturalOrder", "Comparator"), Map.entry("comparingInt", "Comparator"),
+            Map.entry("comparingByValue", "Map.Entry"), Map.entry("comparingByKey", "Map.Entry"), Map.entry("groupingBy", "Collectors"), Map.entry("joining", "Collectors"), Map.entry("lateFee", "Fines"));
     /** The class that goes with a plain type. */
     static final Map<String, String> BOX = Map.of("double", "Double", "int", "Integer", "long", "Long", "char", "Character", "boolean", "Boolean");
 
     /** A line without what stands in its quotes, and without a comment at its end. */
     static String bare(String line) {
         return line.replaceAll("\"(\\\\.|[^\"\\\\])*\"", "\"\"").replaceAll("'(\\\\.|[^'\\\\])'", "' '").replaceAll("//.*", "").strip();
+    }
+
+    /** A line without what stands in its round brackets. */
+    static String outside(String bare) {
+        String before = "";
+        while (!before.equals(bare)) {
+            before = bare;
+            bare = bare.replaceAll("\\([^()]*[^()\\s][^()]*\\)", "()");
+        }
+        return bare;
     }
 
     static boolean has(String text, String pattern) {
@@ -53,22 +65,36 @@ class Slips {
         Matcher sign = Pattern.compile("illegal character: '(?:\\\\u([0-9a-f]{4})|(.))'").matcher(first);
         if (sign.find()) return sign(sign.group(1) == null ? sign.group(2).charAt(0) : (char) Integer.parseInt(sign.group(1), 16));
         if (syntax && has(bare, "\\w\\s*\\*\\*\\s*\\w")) return POWER;
+        if (first.contains("';' expected") && outside(bare).matches("return\\b.*(\"\"\\s*,|,\\s*\"\").*")) return " Java joins the pieces of a text with +, not with commas.";
+        if (syntax && bare.matches("(.*[)}\\s])?raise\\b.*")) return " Java has no word raise: it says throw new, and then the exception.";
+        if (syntax && has(bare, "\\bthrows\\s+new\\b")) return " Inside a method the word is throw. throws belongs only in its first line.";
+        if (syntax && has(bare, "-\\s+>")) return " The arrow of a lambda is one sign, without a space in it: ->.";
+        if (syntax && has(bare, "->[^{};]*;\\s*\\)")) return " A short lambda has no semicolon. The only one goes at the end of the line.";
+        if (syntax && has(bare, "\\w\\[[^\\]]*:[^\\]]*\\]")) return " Java has no [0:n]. A list has subList(from, to), and a text has substring(from, to).";
+        if (syntax && has(bare, "[=(]\\s*(int|double|long|char|boolean|String)\\s*\\[\\s*[\\w.]+")) return " The word new is missing: new int[3] makes an array.";
+        if (syntax && has(bare, "[-+(,]\\s*(String|int|double|long|char|boolean)\\s+\\w+\\s*[-+;),]") && !bare.matches("(public|private|protected|static|record|case)\\b.*|.*[{>].*")) {
+            return " Only the name goes there. Its type belongs in the first line of the method, or where the variable is made.";
+        }
+        if (first.contains("(variable reverse)") && has(bare, "reverse\\s*=")) return " Java has no reverse=True. The order is a comparator: Comparator.reverseOrder() is one.";
+        if (first.matches("bad operand types for binary operator '(&&|\\|\\|)'") && has(bare, "&&|\\|\\|") && has(bare.replaceFirst("^[\\w<>\\[\\], ]*\\w\\s*=(?!=)", ""), "[\\w)]\\s*(?<![=!<>])=(?!=)\\s*[\\w(]")) return " One = stores a value. To ask whether two are equal, write ==.";
+        if (first.contains("unary operator '!'")) return " ! turns a question round, and here a number comes after it. Ask with !=, or put the whole question in brackets: !(a == b).";
+        if (first.startsWith("unexpected type") && has(bare, "\\)\\s*(\\+\\+|--|[-+]=)")) return " ++ changes a variable, and a method only gives you the number. Read it, add 1, and put the new number back.";
         if (first.contains("';' expected") && has(bare, "[\\w)]\\s+x\\s+[\\w(]") && !has(bare, "\\b(int|long|double|float|char|boolean|String|var)\\s+x\\b")) return " To multiply, write *.";
         if (has(bare, "\\belif\\b")) return " Java has no elif. It writes else if ( ).";
         if (syntax && (has(bare, "[\\w)\\]'\"]\\s+(and|or)\\s+[\\w(!'\"]") || has(bare, "\\bnot\\s+[\\w(]"))) return " Java has signs for these words: && means and, || means or, ! means not.";
         if (first.contains("operator '!'") && has(bare, "[^=!<>]=!")) return " Not equal is written !=.";
         if (syntax && has(bare, "\\w\\s*<>\\s*\\w")) return " Not equal is written !=.";
-        if (syntax && has(bare, "(&&|\\|\\|)\\s*([<>]|[=!]=)")) return " On each side of && and || stands a whole question, with something in front of its sign too: x < 1 || x > 9.";
+        if (syntax && has(bare, "(&&|\\|\\|)\\s*([<>]|[=!]=)")) return " Each side of && and || needs a whole question, with something in front of its sign too: x < 1 || x > 9.";
         if (bare.matches("(?i)for ?each\\b.*")) return " The word is for, also when the loop takes one item after the other: for (char c : letters).";
         if (bare.matches("for\\s*\\(?\\s*(\\w+\\s+)?\\w+\\s+in\\b.*")) return " Java has no word in. One kind of loop counts, for (int i = 0; i < 3; i++), and one takes the items one by one, for (char c : letters).";
-        if (bare.matches("(\\}\\s*)?(if|else|for|while)\\b.*:")) return " Java has no colon there. The lines that belong together stand between { and }.";
+        if (bare.matches("(\\}\\s*)?(if|else|for|while)\\b.*:")) return " Java has no colon there. The lines that belong together go between { and }.";
         if (syntax && has(bare, "[\\w)]\\s+in\\s+[\\w\"(\\[]")) return " Java has no word in. To ask whether something is in there, a text has indexOf( ), and a list has contains( ).";
         if (has(bare, "\\d\\.\\.+\\w")) return " Java has no 1..n. A loop counts by itself: for (int i = 0; i < 3; i++).";
         if (first.startsWith("-> expected")) return " The arrow of a lambda is written ->.";
         if (bare.matches("return\\s+if\\b.*") && syntax) return " An if has no value that could come back. Write the return inside it, one for each way.";
-        if (syntax && has(bare, "\\d\\s*%\\s*[;)]")) return " % is no percent sign in Java: it gives what is left over in a division.";
-        if (syntax && has(bare, "(?<![-+])[-+*/]\\s*;")) return " Something is missing there: behind the last sign stands nothing.";
-        if (syntax && has(bare, "\\(\\s*,|,\\s*\\)")) return " Something is missing beside the comma. (A text stands in double quotes.)";
+        if (syntax && has(bare, "\\d\\s*%\\s*[;)]")) return " % is not a percent sign in Java: it gives what is left over in a division.";
+        if (syntax && has(bare, "(?<![-+])[-+*/]\\s*;")) return " Something is missing there: nothing comes after the last sign.";
+        if (syntax && has(bare, "\\(\\s*,|,\\s*\\)")) return " Something is missing beside the comma. (A text goes in double quotes.)";
         if (first.contains("';' expected") && has(bare, "\\d,\\d+\\s*;")) return " A number with decimals has a dot in it, not a comma: 10.0.";
         if (syntax && has(bare, "\\bf\"\"")) return " Java has no f in front of a text. Join the pieces with +, or use String.format( ).";
         if (has(bare, "\"\"\\s*%\\s*\\(")) return " Java fills a pattern with String.format( ): first the pattern, then the values, with commas between them.";
@@ -87,58 +113,88 @@ class Slips {
         if (first.startsWith("no suitable method found for split(char")) return " split wants a text, in double quotes, also for one single character.";
         if (first.startsWith("method toString in class Object cannot be applied")) return " String.valueOf( ) makes a text of a number.";
         if (first.startsWith("method merge in ")) {
-            return has(source, "\\b(Hash|Tree)?Map\\s+\\w+\\s*[=;]") ? " Java does not know what is in that map: name both types in angle brackets, like Map<String, Double>."
-                    : " merge wants three things: the key, the value, and what to do when the key has a value already, like Double::sum.";
+            return has(source, "\\b(Hash|Tree)?Map\\s+\\w+\\s*[=;]") ? " Java does not know what is in that map: name both types in angle brackets, as the first line of the method does."
+                    : " merge wants three things: the key, the value, and what to do when the key has a value already, like " + (has(source, "Map<\\w+, Double>") ? "Double" : "Integer") + "::sum.";
         }
-        if (bare.matches("(\\}\\s*)?(if|while|for)\\b.*\\bthen\\b.*")) return " Java has no word then: right behind the closing bracket comes {.";
-        if (first.startsWith("while expected")) return " The word do begins a loop of another kind, and that one ends in while ( ). Behind the brackets of a for or a while comes only {.";
+        if (bare.matches("(\\}\\s*)?(if|while|for)\\b.*\\bthen\\b.*")) return " Java has no word then: right after the closing bracket comes {.";
+        if (first.startsWith("while expected")) return " The word do begins a loop of another kind, and that one ends in while ( ). After the brackets of a for or a while comes only {.";
         if (first.startsWith("not a statement") && bare.matches("[\\w.\\[\\]]+\\s*==[^=].*")) return " One = stores a value. == only asks whether two are equal.";
         if (syntax && bare.matches("(final\\s+)?(int|long|double|String|boolean|char|var)\\s+\\w+\\s*==.*")) return " One = stores a value. == asks whether two are equal.";
         if (bare.matches("(const|let|val)\\b.*") && (syntax || first.contains("(class "))) return " Java has no word " + bare.split("\\W")[0] + " for that. A new variable begins with its type, like int age = 7.";
         Matcher loop = Pattern.compile("for\\s*\\(\\s*(\\w+)\\s*=[^=].*").matcher(bare);
         if (loop.matches() && first.contains("(variable " + loop.group(1) + ")")) return " The variable of a for needs its type in front of its name too: int " + loop.group(1) + ".";
         if (first.startsWith("bad initializer for")) return " The variable of this loop needs its type in front of its name.";
-        if (syntax && bare.matches("case\\b.*->\\s*return\\b.*")) return " Behind the arrow of a case stands the value alone, without return. (The return stands once, in front of switch.)";
+        if (syntax && bare.matches("case\\b.*->\\s*return\\b.*")) return " After the arrow of a case comes the value alone, without return. (There is one return, in front of switch.)";
         if (syntax && bare.matches("(\\}\\s*)?else\\s+(?!if\\b|return\\b|throw\\b)[^{;]*\\breturn\\b.*")) return " else has no question of its own. For one more question, write else if ( ).";
         String declared = declaration(first, bare, type, source);
         if (!declared.isEmpty()) return declared;
-        if (has(bare, "\\bprint(ln|f)?\\s+[\\w\"]")) return " What is printed stands in round brackets: System.out.println( ).";
+        if (has(bare, "\\bprint(ln|f)?\\s+[\\w\"]")) return " What is printed goes in round brackets: System.out.println( ).";
         String word = syntax ? misspelt(bare, source) : "";
         if (!word.isEmpty()) return word;
         if (first.startsWith("'.class' expected") || first.startsWith("')' or ',' expected")) {
-            if (has(bare, "\\b(int|double|long|char|boolean)\\s*\\(")) return " To turn a value into another type, the brackets stand around the type and not around the value: (int) value.";
+            if (has(bare, "\\b(int|double|long|char|boolean)\\s*\\(")) return " To turn a value into another type, the brackets go around the type and not around the value: (int) value.";
             if (!bare.matches("(public|private|protected|static|record|case)\\b.*|.*\\{") && has(bare, "\\w\\(([^()]*,\\s*)?(int|double|long|char|boolean|String)(\\[\\])?\\s+\\w")) {
-                return " In a call stand only the values, without their types. The types belong in the first line of the method.";
+                return " A call has only the values, without their types. The types belong in the first line of the method.";
             }
         }
-        if (syntax && has(bare, "\\w\\.\\w+\\s+\"\"")) return " What a method gets stands in round brackets behind its name.";
+        if (syntax && has(bare, "\\w\\.\\w+\\s+\"\"")) return " The values that a method gets go in round brackets after its name.";
         long open = bare.chars().filter(c -> c == '(').count(), closed = bare.chars().filter(c -> c == ')').count();
-        if (syntax && bare.matches("for\\b[^;]*;[^;]*;[^;]*;\\s*\\).*")) return " Behind the last part of a for stands no semicolon.";
+        if (syntax && bare.matches("for\\b[^;]*;[^;]*;[^;]*;\\s*\\).*")) return " There is no semicolon after the last part of a for.";
         boolean goesOn = bare.matches("\\..*|.*[(,]|.*->\\s*\\{");  // a call over several lines closes further down
         if (first.matches("'\\)'( or ',')? expected.*") && open > closed && !goesOn) return " A round bracket opens on this line and never closes: a ) is missing.";
         if (syntax && closed > open && bare.matches("\\w.*") && !bare.startsWith("new ")) return " Is there one closing bracket ) too many on this line?";
         if (first.startsWith("not a statement") && bare.matches("(\\w+\\s+)?\\d+[A-Za-z_]\\w*\\s*=.*")) return " A name cannot begin with a digit.";
-        if (first.startsWith("statements not expected outside")) return " That line stands outside every method. Look at the braces above it: is a { missing there, or is there one } too many?";
-        if (first.startsWith("invalid method declaration")) return " In front of a method's name stands the type of what comes back, or void for nothing. (Only a constructor has none, and its name is exactly the name of its class.)";
+        if (first.startsWith("statements not expected outside")) return " That line is outside every method. Look at the braces above it: is a { missing there, or is there one } too many?";
+        if (first.startsWith("invalid method declaration")) return " The type of what comes back goes in front of a method's name, or void for nothing. (Only a constructor has none, and its name is exactly the name of its class.)";
         if (first.startsWith("missing method body") && has(source, "\\binterface\\s+" + type + "\\b")) return " A promise of an interface is always public: take private away.";
-        if (first.startsWith("missing method body")) return " Is there a semicolon behind the round brackets of that first line? Take it out: there the { follows.";
-        if (first.startsWith("incompatible types: missing return value")) return " The first line of the method promises a value, so a value has to stand behind return.";
+        if (first.startsWith("missing method body")) return " Is there a semicolon after the round brackets of that first line? Take it out: there the { follows.";
+        if (first.startsWith("incompatible types: missing return value")) return " The first line of the method promises a value, so a value has to come after return.";
         if (first.matches("incompatible types: <null> cannot be converted to (int|long|double|char|boolean)")) return " null means no object at all. A plain " + first.replaceAll(".* ", "") + " always has a value.";
-        if (first.startsWith("incompatible types: String cannot be converted to char")) return " One character stands in single quotes, like 'a'. Double quotes make a text.";
+        if (first.startsWith("incompatible types: String cannot be converted to char")) return " One character goes in single quotes, like 'a'. Double quotes make a text.";
         Matcher turned = Pattern.compile("(\\w+)\\s*=\\s*this\\.(\\w+)\\s*;").matcher(bare);
-        if (first.contains("might not have been initialized") && turned.matches() && turned.group(1).equals(turned.group(2))) return " That is the wrong way round. What stands on the left of = gets the value: the field, with this. in front.";
+        if (first.contains("might not have been initialized") && turned.matches() && turned.group(1).equals(turned.group(2))) return " That is the wrong way round. What is on the left of = gets the value: the field, with this. in front.";
         if (first.contains("might not have been initialized") && has(source, "\\brecord\\s+" + type + "\\b") && has(source, "\\b" + type + "\\s*\\(\\s*\\w+\\s+\\w+[^)]*\\)\\s*\\{(?![^{]*\\{\\s*\\})")) {
             return " A constructor with round brackets has to store every value itself, with this. in front of the name. Without the brackets Java does it for you.";
         }
-        if (first.startsWith("constructor is not canonical")) return " The short constructor of a record has no round brackets behind its name.";
+        if (first.startsWith("constructor is not canonical")) return " The short constructor of a record has no round brackets after its name.";
         Matcher into = Pattern.compile("incompatible types: String cannot be converted to ([A-Z]\\w*)").matcher(first);
         if (into.find() && has(text(into.group(1) + ".java"), "\\benum\\s+" + into.group(1) + "\\b") || first.startsWith("enum classes may not be instantiated")) {
             return " The values of an enum are there already. valueOf( ) finds the one with that name.";
         }
-        if (into.find(0) && into.group(1).equals("Path")) return " A text is no path yet: Path.of( ) makes one of it.";
+        if (into.find(0) && into.group(1).equals("List") && has(bare, "\\+=")) return " A list does not grow with +=. add( ) puts one more value in.";
+        if (first.matches("incompatible types: String cannot be converted to boolean") && has(line, "\"(true|false)\"")) return " true and false are not texts: write them without quotes.";
+        if (first.matches("incompatible types: String cannot be converted to (int|double)") && has(bare, "\\((int|double)\\)")) return " A cast cannot read a text. " + (first.endsWith("int") ? "Integer.parseInt( )" : "Double.parseDouble( )") + " reads the number out of it.";
+        if (first.matches("incompatible types: int cannot be converted to String") && has(bare, "charAt\\(|Character\\.")) return " Two chars joined with + make a number. When the first piece is a text, + makes a text: begin with \"\".";
+        Matcher whole = Pattern.compile("incompatible types: (\\w+)\\[\\] cannot be converted to (int|long)$").matcher(first);
+        if (whole.find()) return " That is a whole array, and one single value belongs here. (Its length says how many items it has.)";
+        Matcher single = Pattern.compile("incompatible types: (int|long|double|boolean|String|Integer) cannot be converted to (?:\\w+(\\[\\])|(List|Map|Set)<.*)").matcher(first);
+        if (single.find()) {
+            return " That is " + (single.group(1).equals("String") ? "one text" : single.group(1).equals("boolean") ? "only true or false" : "one number") + ", and a whole " + (single.group(2) != null ? "array" : single.group(3).toLowerCase()) + " belongs here."
+                    + (has(bare, "\\.count\\(\\)") ? " (count() only says how many there are. toList() gives them.)" : "");
+        }
+        Matcher items = Pattern.compile("incompatible types: List<(\\w+)> cannot be converted to List<(\\w+)>").matcher(first);
+        if (items.find() && !items.group(1).equals("Boolean")) return " This list holds " + L.article(items.group(1)) + " in every place, and it should hold " + L.article(items.group(2)) + ". What did map turn the items into?";
+        if (first.matches("incompatible types: List<.*> cannot be converted to Map<.*")) return " That is a list, and a map belongs here.";
+        if (first.contains("in class Collections cannot be applied")) return " Collections works with lists, and this is something else. An array you walk through with a loop.";
+        if (first.startsWith("no suitable method found for max(") && !first.contains(",")) return " Math.max compares two numbers, not a whole row of them. Walk through the row with a loop.";
+        if (first.startsWith("no suitable method found for join(")) return " String.join wants two things: what goes between the pieces, and then the pieces.";
+        if (first.startsWith("no suitable method found for sorted(")) return " sorted wants a comparator, the rule for two items. Comparator.comparing( ) makes one out of a method like String::length.";
+        if (first.startsWith("no suitable method found for thenComparing(no arg")) return " thenComparing wants the second rule in its brackets.";
+        if (first.startsWith("method get in interface Map")) return " get takes only the key. getOrDefault takes both: the key, and what comes back when it is not there.";
+        Matcher reference = Pattern.compile("([A-Z]\\w*(?:\\.[A-Z]\\w*)?)::(\\w+)").matcher(bare);
+        if (first.startsWith("invalid method reference") && reference.find()) {
+            Class<?> of = known(reference.group(1).replace('.', '$'));
+            if (of != null) {
+                Set<String> all = new TreeSet<>();
+                for (Method method : of.getMethods()) all.add(method.getName());
+                String meant = pick(reference.group(2), all);
+                if (!meant.isEmpty()) return meant;
+            }
+        }
+        if (into.find(0) && into.group(1).equals("Path")) return " A text is not a path yet: Path.of( ) makes one of it.";
         Matcher replace = Pattern.compile("no suitable method found for replace\\(([^)]*)\\)").matcher(first);
         if (replace.find()) return replace.group(1).contains(",") ? " replace takes two texts or two chars, not one of each." : " replace wants two things: what it looks for, and what it puts in its place.";
-        if (first.startsWith("compact source file does not have main method")) return " Something stands outside the class there. Every method belongs between the { of the class and its last }.";
+        if (first.startsWith("compact source file does not have main method")) return " Something is outside the class there. Every method belongs between the { of the class and its last }.";
         Matcher loses = Pattern.compile("incompatible types: possible lossy conversion from (\\w+) to (\\w+)").matcher(first);
         if (loses.find() && bare.startsWith("return")) {
             return " The first line of the method promises " + L.article(loses.group(2)) + ", and this is " + L.article(loses.group(1)) + "."
@@ -171,6 +227,7 @@ class Slips {
     static String sign(char c) {
         if ("\u2018\u2019\u201c\u201d\u201e\u00ab\u00bb".indexOf(c) >= 0) return "";  // the quotes of a document have their own sentence
         if ("\u00b2\u00b3".indexOf(c) >= 0) return POWER;
+        if (c == '\\') return " A backslash belongs only inside quotes. A pattern is a text: \"\\\\s+\".";
         String write = c == '\u00d7' ? "*" : c == '\u00f7' ? "/" : c == '\u2013' || c == '\u2014' || c == '\u2212' ? "-" : c == '\u2264' ? "<=" : c == '\u2265' ? ">=" : c == '\u2260' ? "!=" : "";
         return write.isEmpty() ? " Java does not know that sign. If it is copied from somewhere, type the line on your keyboard." : " In a program that sign is written " + write + ".";
     }
@@ -183,20 +240,20 @@ class Slips {
                 if (near(w, "extends")) return " Did you mean extends?";
             }
             Matcher m = Pattern.compile("\\b(interface|class|enum)\\s+\\w+\\s*([(;])").matcher(bare);
-            if (m.find()) return m.group(2).equals("(") ? " Round brackets do not belong behind the name of " + L.article(m.group(1)) + ": there comes the {." : " Behind the name comes a { and not a semicolon.";
+            if (m.find()) return m.group(2).equals("(") ? " Round brackets do not belong after the name of " + L.article(m.group(1)) + ": the { comes there." : " After the name comes a { and not a semicolon.";
         }
-        if (first.startsWith("enum constant expected")) return " The names of an enum stand there without quotes.";
-        if (first.startsWith("',', '}', or ';' expected")) return " The names of an enum have commas between them, and a semicolon behind the last one. A name has no space in it: _ takes its place.";
-        if (first.startsWith("'(' or '[' expected")) return " Behind new and the name stand round brackets, also when nothing goes in.";
+        if (first.startsWith("enum constant expected")) return " The names of an enum have no quotes.";
+        if (first.startsWith("',', '}', or ';' expected")) return " The names of an enum have commas between them, and a semicolon after the last one. A name has no space in it: _ takes its place.";
+        if (first.startsWith("'(' or '[' expected")) return " Round brackets come after new and the name, also when nothing goes in.";
         if (first.contains("';' expected") || first.startsWith("'(' expected")) {
-            if (has(bare, "\\brecord\\s+\\w+\\s*\\{")) return " A record names its values in round brackets behind its own name, like record Point(int x, int y).";
-            if (!has(bare, "\\b(class|interface|enum)\\b") && bare.matches("(@\\w+\\s+)?(public|private|protected|static)\\b[^(=;]*\\{")) return " Round brackets belong behind the name of a method, also when nothing goes in.";
-            if (bare.matches("(@\\w+\\s+)?(public|private|protected|static)\\b[^=;]*\\w<\\w+>\\s*\\(.*")) return " The blank, <T>, stands in front of what comes back, not behind the name.";
-            if (first.contains("';'") && bare.matches("(@\\w+\\s+)?(public|private|protected|static)\\b[^=;]*\\w\\s*\\([^()]*\\)\\s*\\{?")) return " A method cannot stand inside another one: is a closing } missing in the method above?";
+            if (has(bare, "\\brecord\\s+\\w+\\s*\\{")) return " A record names its values in round brackets after its own name, like record Point(int x, int y).";
+            if (!has(bare, "\\b(class|interface|enum)\\b") && bare.matches("(@\\w+\\s+)?(public|private|protected|static)\\b[^(=;]*\\{")) return " Round brackets belong after the name of a method, also when nothing goes in.";
+            if (bare.matches("(@\\w+\\s+)?(public|private|protected|static)\\b[^=;]*\\w<\\w+>\\s*\\(.*")) return " The blank, <T>, goes in front of what comes back, not after the name.";
+            if (first.contains("';'") && bare.matches("(@\\w+\\s+)?(public|private|protected|static)\\b[^=;]*\\w\\s*\\([^()]*\\)\\s*\\{?")) return " A method cannot go inside another one: is a closing } missing in the method above?";
         }
         if (first.startsWith("<identifier> expected")) {
-            if (bare.matches("((public|private|protected|static|final)\\s+)+\\w+\\s*(=.*)?;")) return " Its type is missing: it stands in front of the name, like double or String.";
-            if (bare.matches("\\w+\\s*\\(\\s*\\)\\s*;")) return " In front of the name stands the type of what comes back. (Or is it a call? A call stands inside a method.)";
+            if (bare.matches("((public|private|protected|static|final)\\s+)+\\w+\\s*(=.*)?;")) return " Its type is missing: it goes in front of the name, like double or String.";
+            if (bare.matches("\\w+\\s*\\(\\s*\\)\\s*;")) return " The type of what comes back goes in front of the name. (Or is it a call? A call goes inside a method.)";
         }
         Matcher made = Pattern.compile("(?:public|private|protected)?\\s*(\\w+)\\s*\\(.*").matcher(bare);
         if (first.startsWith("invalid method declaration") && made.matches() && made.group(1).equalsIgnoreCase(type)) return " A constructor is called exactly like its class, capital letters included: " + type + ".";
@@ -236,9 +293,17 @@ class Slips {
         String name = m.group(2), raw = type.replaceAll("<.*", "").replaceAll("^(Array|Linked)(?=List)|^(Linked)?(Hash|Tree)(?=Map|Set)", "");
         if (name.equals("console") || call && alone && name.matches("print(ln|f)?")) return " Java prints with System.out." + (name.equals("printf") ? "printf" : "println") + "( ).";
         if (call && alone && OF_MATH.contains(name)) return " " + name + " belongs to the class Math: write Math." + name + "( ).";
-        if (call && alone && name.equals("len")) return " Java has no len. How long a text is, says length(), with a dot behind the text. An array has length without the brackets.";
+        if (call && alone && name.equals("len")) return " Java has no len. length() says how long a text is, with a dot after the text. An array has length without the brackets.";
         if (call && alone && name.equals("range")) return " Java has no range. A loop counts by itself: for (int i = 0; i < 3; i++).";
         if (call && alone && name.equals("sum")) return " Java has no sum for that. Go through the numbers with a loop, and add them up.";
+        if (call && alone && name.equals("sorted")) return " Java has no sorted( ) that stands alone. A list has sort( ), and a stream has sorted( ).";
+        if (call && alone && name.equals("toList")) return " toList() comes right after the stream, with a dot and without collect.";
+        if (name.equals("Entry")) return " Its whole name is Map.Entry.";
+        if (call && raw.equals("String") && name.matches("(?i)to_?(int|integer|double|float|number)")) return " Integer.parseInt( ) reads a whole number out of a text, and Double.parseDouble( ) one with decimals.";
+        if (!call && raw.equals("Entry")) return " " + it + " is an entry: " + it + ".getKey() and " + it + ".getValue() give its two halves.";
+        if (!call && !alone && raw.equals("Map")) return " A map has no fields. " + it + ".get(key) reads what belongs to a key, and " + it + ".put(key, value) stores it.";
+        if (call && raw.equals("Map") && name.startsWith("sort")) return " A map cannot be sorted. A TreeMap keeps its keys in order all the time.";
+        if (!call && alone && Character.isLowerCase(name.charAt(0)) && has(line, "\\.(filter|map|mapToInt|mapToDouble|anyMatch|allMatch|forEach|sorted)\\(\\s*" + name + "\\b(?!\\s*->)")) return " In front of the question a lambda has a name and an arrow, like x -> x > 5.";
         if (call && alone && name.equals("str")) return " String.valueOf( ) makes a text of a number.";
         if (symbol.startsWith("class ") && !CLASSES_TOO.contains(name) && KEYWORDS.contains(name.toLowerCase())) return " Java cares about capital letters: the word is " + name.toLowerCase() + ".";
         if (symbol.matches("class (integer|number|num)")) return " The type of a whole number is int.";
@@ -246,17 +311,19 @@ class Slips {
         String other = ALSO_CALLED.getOrDefault(raw + " " + name.toLowerCase(), "");
         if (call && !other.isEmpty()) return " Java calls it " + other + ".";
         if (type.endsWith("[]")) {
+            if (call && HOME.containsKey(name)) return " " + name + " belongs to the class " + HOME.get(name) + ", and the array goes into its brackets: " + HOME.get(name) + "." + name + "( ).";
             return call ? " An array has no methods of its own, only length, without brackets. Go through it with a loop." : name.equalsIgnoreCase("length") ? " Java cares about capital letters: it is length." : near(name, "length") ? " Did you mean length?" : "";
         }
         String source = text(file), own = raw.isEmpty() ? "" : text(raw + ".java");
-        if (call && alone && has(source, "\\[\\]\\s*" + name + "\\b")) return " " + name + " is an array and no method. The item at a position stands in square brackets: " + name + "[0].";
+        if (call && alone && has(source, "\\[\\]\\s*" + name + "\\b")) return " " + name + " is an array, not a method. The position goes in square brackets: " + name + "[0].";
         if (symbol.startsWith("class ")) return ofClass(name);
         boolean value = m.group(1).equals("variable");
         boolean asClass = CLASSES.contains(name) || L.IMPORTS.containsKey(name) || !text(name + ".java").isEmpty();
         if (value && asClass && has(line, "\\b" + name + "\\s*\\.")) return "";  // Objects.hash(...): only its import is missing
-        if (value && asClass) return " " + name + " is the name of a class. Here belongs a value, by the name of its variable.";
+        if (value && name.endsWith("Exception")) return "";  // .class is missing, and that has its own sentence
+        if (value && asClass) return " " + name + " is the name of a class. A value belongs here, by the name of its variable.";
         if (value && alone && name.equalsIgnoreCase("pi")) return " Pi belongs to the class Math: write Math.PI.";
-        if (value && alone && name.equalsIgnoreCase(raw) && has(line, "\\b" + name + "\\.")) return " Inside its own class, a field stands alone or with this. in front of it.";
+        if (value && alone && name.equalsIgnoreCase(raw) && has(line, "\\b" + name + "\\.")) return " Inside its own class, a field is written alone or with this. in front of it.";
         if (value && alone && has(line, "\\b" + name + "\\.")) {
             Set<String> classes = Set.of("System", "Math", "String", "Integer", "Double", "Character", "Files", "Arrays", "Collections", "Objects");  // asked by their name, without an object
             for (String c : classes) if (c.equalsIgnoreCase(name)) return " Java cares about capital letters: the class is called " + c + ".";
@@ -270,10 +337,11 @@ class Slips {
             Set<String> methods = new TreeSet<>(), fields = new TreeSet<>();
             for (Method method : known.getMethods()) methods.add(method.getName());
             for (var field : known.getFields()) if (Modifier.isPublic(field.getModifiers())) fields.add(field.getName());
-            if (!call && methods.contains(name)) return " " + name + " is a method: round brackets belong behind its name.";
-            if (call && fields.contains(name)) return " " + name + " is a value and no method: leave the round brackets out.";
+            if (!call && methods.contains(name)) return " " + name + " is a method: round brackets belong after its name.";
+            if (call && fields.contains(name)) return " " + name + " is a value, not a method: leave the round brackets out.";
             String meant = pick(name, call ? methods : fields);
-            return meant.isEmpty() && call && raw.matches("List|Set|Collection") ? " A list has no " + name + " of its own. Go through it with a loop, and take one item after the other." : meant;
+            if (!meant.isEmpty() || !call) return meant;
+            return raw.matches("List|Set|Collection") ? " A list has no " + name + " of its own. Go through it with a loop, and take one item after the other." : " The class " + raw + " has no method called " + name + ".";
         }
         if (own.isEmpty()) own = source;
         if (!call) {
@@ -282,13 +350,14 @@ class Slips {
             String meant = pick(name, names);
             return !meant.isEmpty() ? meant : alone ? "" : unknownOf(name, raw, own);
         }
+        if (alone && around(source, at).contains(name)) return " " + name + " is a value, not a method: leave the round brackets out.";
         Set<String> names = methods(own);
         for (String n : names) if (name.equalsIgnoreCase("get" + n)) return " It is called " + n + " there, without get.";
         for (String n : names) if (n.equalsIgnoreCase(name) && !n.equals(name)) return " The method is called " + n + ", and this line says " + name + ": Java cares about every capital letter.";
         String meant = pick(name, names);
         if (!meant.isEmpty()) return meant;
         Matcher given = Pattern.compile("method \\w+\\((\\w+)\\)").matcher(symbol);
-        if (alone && given.matches() && methods(text(given.group(1) + ".java")).contains(name)) return " " + name + " belongs to " + L.article(given.group(1)) + ": the object stands in front of it, with a dot between them.";
+        if (alone && given.matches() && methods(text(given.group(1) + ".java")).contains(name)) return " " + name + " belongs to " + L.article(given.group(1)) + ": the object comes before it, with a dot between them.";
         return alone ? "" : unknownOf(name, raw, own);
     }
 
@@ -408,13 +477,19 @@ class Slips {
             }
             boolean endOfDo = m.group(1).equals("while") && code.substring(0, m.start()).stripTrailing().endsWith("}");
             if (!endOfDo && code.substring(i).stripLeading().startsWith(";")) {
-                return " Right behind the brackets of the " + m.group(1) + " stands a semicolon. It ends there, and the lines below no longer belong to it.";
+                return " There is a semicolon right after the brackets of the " + m.group(1) + ". It ends there, and the lines below no longer belong to it.";
+            }
+        }
+        m = Pattern.compile("\\bfor\\s*\\(\\s*(?:final\\s+)?\\w+\\s+(\\w+)\\s*:\\s*(\\w+)\\s*\\)").matcher(code);
+        while (m.find()) {
+            if (has(code, "\\b" + m.group(2) + "\\s*\\[\\s*" + m.group(1) + "\\s*\\]")) {
+                return " In a for-each loop, " + m.group(1) + " is the item itself and not its position: write " + m.group(1) + ", without " + m.group(2) + "[ ] around it.";
             }
         }
         m = Pattern.compile("\\bcase\\b[^:;{}>]*:([^:]*?)(?=\\bcase\\b|\\bdefault\\b)").matcher(code);
         while (m.find()) {
             if (m.group(1).contains(";") && !has(m.group(1), "\\b(break|return|throw|continue|yield)\\b")) {
-                return " In a switch with a colon behind each case, Java runs on into the next case. End every case with break, or write an arrow in place of the colon.";
+                return " In a switch with a colon after each case, Java runs on into the next case. End every case with break, or write an arrow in place of the colon.";
             }
         }
         return "";

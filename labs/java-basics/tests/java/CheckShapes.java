@@ -59,7 +59,7 @@ public class CheckShapes {
         }
     }
 
-    static final String PRINTED = " Your code printed the right answer, but it did not give it back: whoever calls a method gets only what stands after return.";
+    static final String PRINTED = " Your code printed the right answer, but it did not give it back: whoever calls a method gets only what comes after return.";
 
     /** The interface Shape is there, and it promises a double area() that takes nothing. */
     static void promise() throws IOException {
@@ -86,7 +86,7 @@ public class CheckShapes {
     static void keepsIt(L.Code code, String type) {
         Class<?> c = code.type(type);
         if (!code.bytes.containsKey("Shape") || !code.type("Shape").isAssignableFrom(c)) {
-            throw L.no(type + " does not promise to be a Shape yet. Write implements Shape behind its name, in front of the opening brace: then Java knows that every " + type + " is a Shape.");
+            throw L.no(type + " does not promise to be a Shape yet. Write implements Shape after its name, in front of the opening brace: then Java knows that every " + type + " is a Shape.");
         }
     }
 

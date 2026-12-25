@@ -24,7 +24,7 @@ public class CheckTypes {
                 if (Math.abs(g - exact / 100) < 0.051) return " That is the share, not the percentage: multiply by 100 before you round.";
                 if (Math.abs(g - exact) < 0.005) return " Those are two decimals, and the task wants one: times 10 before Math.round, and divided by 10.0 after it.";
                 if (g < exact && exact - g < 0.1) return " The rest was cut off there: (int) only cuts. Math.round goes to the nearest number, and that is up.";
-                if (scored > 0 && Math.abs(g - 100.0 * total / scored) < 0.051) return " That is total divided by scored. The part stands in front of the /, and the whole behind it.";
+                if (scored > 0 && Math.abs(g - 100.0 * total / scored) < 0.051) return " That is total divided by scored. The part goes before the /, and the whole after it.";
                 return "";
             }, scored, total);
         }
@@ -42,20 +42,20 @@ public class CheckTypes {
                 if (g.equals(right.replaceFirst("\\.0", "."))) return " The paise need two digits, always: %02d puts a 0 in front of a single one.";
                 if (g.equals(right.replaceFirst("0$", ""))) return " The paise need two digits, always, also when the second one is a 0. %02d of a whole number shows two, and so does %.2f of a double.";
                 if (g.equals(right.replaceFirst("\\.0", ". "))) return " %2d fills up with a space. %02d fills up with a 0.";
-                if (paise > 0 && paise < 10 && g.equals("₹0." + paise + "0")) return " That says " + paise + "0 paise: the 0 belongs in front of the " + paise + ", not behind it.";
+                if (paise > 0 && paise < 10 && g.equals("₹0." + paise + "0")) return " That says " + paise + "0 paise: the 0 belongs in front of the " + paise + ", not after it.";
                 if (paise % 100 > 0 && g.equals("₹" + paise / 100 + ".00")) return " The paise are lost: an int divided by an int keeps no fraction. Divide by 100.0, or take the paise with %.";
                 if (!g.startsWith("₹") && Slips.has(L.raw("Numbers.java"), "'₹'")) return " Single quotes make a char, and in a sum with numbers a char is a number too, its place in a long table. Put ₹ into double quotes.";
-                if (g.equals("₹" + paise / 100 + "." + paise)) return " Behind the dot stands only what is left over after the rupees: paise % 100.";
+                if (g.equals("₹" + paise / 100 + "." + paise)) return " Only what is left over after the rupees comes after the dot: paise % 100.";
                 if (paise == 1250 && g.equals("₹12.500000")) return " %f shows six decimals, and %.2f shows two.";
                 if (g.contains("02d") || g.contains("d.")) return " A place in the pattern begins with a percent sign: %d.";
                 if (g.equals(right.substring(1))) return " The rupee sign is missing.";
-                if (g.endsWith(right.substring(1)) && !g.startsWith("₹")) return " In front stands the rupee sign, ₹. You can copy it from the lesson.";
+                if (g.endsWith(right.substring(1)) && !g.startsWith("₹")) return " The rupee sign, ₹, comes first. You can copy it from the lesson.";
                 if (g.replace(" ", "").equals(right)) return " There is a space too many.";
                 if (g.replace(",", "").equals(right)) return " No commas, please: the task wants only the sign, the rupees, a dot and the paise.";
-                if (paise == 1250 && g.equals("₹50.12")) return " The two numbers stand the wrong way round.";
+                if (paise == 1250 && g.equals("₹50.12")) return " The two numbers are the wrong way round.";
                 if (paise == 1250 && g.equals("₹125.00")) return " One rupee is 100 paise.";
-                if (g.replace(",", ".").equals(right)) return " Between the rupees and the paise stands a dot.";
-                if (g.replace("\"", "").equals(right)) return " The quotes in the lesson only show that it is a text: they do not belong into the answer.";
+                if (g.replace(",", ".").equals(right)) return " A dot goes between the rupees and the paise.";
+                if (g.replace("\"", "").equals(right)) return " The quotes in the lesson only show that it is a text: they do not belong in the answer.";
                 if (paise > 1_000_000 && g.startsWith("₹12345")) return " The last paisa of a big amount is wrong: a float keeps only about 7 digits, and (int) cuts a double down. Whole numbers with / and % are always exact.";
                 return "";
             }, paise);

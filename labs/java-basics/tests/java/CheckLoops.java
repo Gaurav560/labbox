@@ -20,7 +20,7 @@ public class CheckLoops {
                 if (g == n) return " That is only the last number, or the number of laps. On every lap, i has to be added to what total already holds.";
                 if (g == 1) return " The loop stopped after its first lap: is there a return inside it?";
                 if (g == (long) n * n) return " On every lap n was added. Add i, the number of the lap.";
-                if (g == n + 1) return " Is there a semicolon right behind the brackets of the for? Then the lines in the braces run only once, after the loop.";
+                if (g == n + 1) return " Is there a semicolon right after the brackets of the for? Then the lines in the braces run only once, after the loop.";
                 if (g == want + 1) return " That is one too many: with which number does the total start?";
                 if (n == 5 && g == 120) return " The numbers were multiplied. A sum needs a +.";
                 if (g < 0) return " A negative number out of positive ones: the loop counted down until the int was full. Does i go up after every lap?";
@@ -47,7 +47,7 @@ public class CheckLoops {
         if (text.equals("rhythm")) return " The vowels are a, e, i, o and u. The y is none of them.";
         if (text.equals("Hello World")) {
             if (got == text.length()) return " That is the number of all characters. Add 1 only when the character is a vowel.";
-            if (got == text.length() - right && L.same(countVowels.call("xyz"), 3)) return " Those are all the characters that are no vowels: the question is the wrong way round.";
+            if (got == text.length() - right && L.same(countVowels.call("xyz"), 3)) return " Those are all the characters that are not vowels: the question is the wrong way round.";
             if (got == 1) return " Only the first vowel was counted. Does something end the loop there, a return or a break?";
             if (got == 2) return " Every vowel counts each time it comes: there are two of the letter o.";
             if (got == right + 1) return " That is one too many: with which number does the count start?";

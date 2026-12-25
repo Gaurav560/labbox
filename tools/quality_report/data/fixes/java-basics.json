@@ -1232,6 +1232,111 @@
    "was": "A list in a static field and Integer.parseInt were told something about the blank line; a wrong hashCode was told that there is none",
    "now": "Each has its own sentence",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckDecisions.java, leap_year; chapters/04-decisions.md",
+   "was": "return year == 2024 || year == 2000 || year == 1600 passed, and so did year % 4 == 0 with 1900 and 2100 taken out by hand: only the years of the lesson were tried",
+   "now": "1996, 2400 and 1800 are tried too; the lesson says that Check tries others",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckArrays.java, reversed",
+   "was": "An answer that sorts, biggest first, passed: every row that was tried went upwards",
+   "now": "3, 1, 2 is tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckObjects.java, bank_account and point_distance",
+   "was": "A limit of 1000 for a deposit passed; so did (int) in place of Math.round",
+   "now": "5000 is paid in; the distance from (0, 0) to (1, 2) has to be 2.24",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckCollections.java, top_n",
+   "was": "Numbers compared as texts passed, all of them had one or two digits alike",
+   "now": "9, 100, 25 is tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckErrors.java, safe_sum; chapters/13-exceptions.md",
+   "was": "A bad value that came twice and was reported once passed; the text did not say which is right",
+   "now": "x, 7, x is tried, and the lesson says each of them, also when the same one comes twice",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckStreams.java, passing and sort_by_length",
+   "was": "limit(3) and distinct() passed: no row had more than three passing marks or a mark twice, no list a word twice",
+   "now": "A row with five passing marks and two 40s, and a list with kiwi twice, are tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckGreeter.java, longest_word",
+   "was": "Untrue guess: the number of words, 5, and an answer that stops too early were both told that they are the first word",
+   "now": "One more question to the learner's method tells them apart",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckDecisions.java, grade",
+   "was": "Untrue guesses: C from 50 was told to use >=, and marks == 80 that the order of the questions is wrong",
+   "now": "One more question tells them apart: C begins at 40; 80 is an A with your code, and 95 is not",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckArrays.java, array_max",
+   "was": "2 of 3, 9, 2 was called the smallest number, also when it was the last one; most other wrong numbers got no word",
+   "now": "Four different numbers tell first, last, smallest, how many, position and sum apart",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckStreams.java and CheckRanking.java",
+   "was": "Untrue: plum and pear in the wrong order were explained with date and kiwi; a LinkedHashMap and a TreeMap from Z to A were called a HashMap; a wrong end of merge was explained with put",
+   "now": "Each has its own sentence, with its own words",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckTesting.java, test_late_fee",
+   "was": "Tests that ask for 365 days but compare nothing were told to test a book that is very late; private and static tests that there is no @Test; a wrong package line ended in Did you mean Files?; a test with a parameter and one with a wrong exception were told to work out the number again",
+   "now": "A sentence for each",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/Slips.java and L.java, every chapter",
+   "was": "A field asked from its class or from a static method (record component) was told that the word static is missing; ++ behind get( ) was told to write ==; charAt(0).toUpperCase() was told about toLowerCase",
+   "now": "The right sentence for each",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/Slips.java and L.java, every chapter",
+   "was": "No sentence, or the one about a semicolon: commas in place of +, String in front of a name in a call, name(), a pattern without quotes, raise, - >, copy[0:n], reverse=true, toList in collect, Comparator forgotten, a list where one number stands, true in quotes, counts.title++, a changed map in its own loop",
+   "now": "One plain sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckWords.java, CheckObjects.java, CheckCollections.java, CheckErrors.java, both tasks each",
+   "was": "Many wrong answers got only the two values: the number of letters, an array printed as it is, a balance that stays 0, 0 accepted, n + 1 numbers, null for an empty list, a map made in the loop, = for +=",
+   "now": "A sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/*.java, the messages of every chapter (both lists)",
+   "was": "Odd English in about 125 sentences: A text stands in double quotes; Behind the name comes a brace; A text is no number; How many items it has, says length",
+   "now": "Plain English: goes in, after, is not a number, length says how many items it has. Only words changed, no check",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -1307,5 +1412,11 @@
   "test_lab": "✓ java-basics: starter fails every task, solution passes every task (whole lab, 19 chapters)",
   "cmds": "12-files-and-cli,13-capstone: 18 commands; to look at 1 (mvn test of chapter 18, red because its first task is unsolved in that machine: the lesson says so now); lost folder 0; shown output lines matched 45/45 = 100%",
   "answers_tried_by_hand": 1060
+ },
+ "tests_round_4-2": {
+  "validate": "✓ java-basics, 1 of 1 labs valid",
+  "test_lab": "✓ java-basics: starter fails every task, solution passes every task (whole lab, 19 chapters)",
+  "cmds": "03-decisions,10-exceptions: 9 commands; to look at 0; lost folder 0; shown output lines matched 16/16 = 100%",
+  "answers_tried_by_hand": 602
  }
 }

@@ -34,14 +34,28 @@ public class CheckRanking {
             }
             if (!given.equals(loans)) throw L.no("loansPerTitle changed the list it was given. Read the loans, and put the counts in a new map.", loans, given);
             if (!L.same(got, want)) {
-                String more = got instanceof Map<?, ?> m && m.keySet().equals(want.keySet()) && m.values().stream().allMatch(v -> L.same(v, 1)) && !loans.isEmpty() ? " put replaces the old number: merge adds to it." : "";
+                String more = got instanceof Map<?, ?> m ? why(m, want) : got == null ? " No loans give an empty map, and null is no map at all." : "";
                 throw L.no(what + " gave " + L.show(got) + ", but it should be " + want + "." + more, want, got);
             }
             List<?> order = new ArrayList<>(((Map<?, ?>) got).keySet());
             if (!order.equals(new ArrayList<>(want.keySet()))) {
-                throw L.no("the counts are right, but the titles come out as " + order + ", not A to Z. A HashMap keeps no order at all. Which map keeps its keys sorted?", want, got);
+                throw L.no("the counts are right, but the titles come out as " + order + ", not A to Z. " + (order.equals(new ArrayList<>(want.keySet()).reversed()) ? "That is Z to A: a TreeMap without a comparator of its own goes from A to Z."
+                        : got instanceof java.util.LinkedHashMap ? "A LinkedHashMap keeps the order in which the titles went in. Which map keeps its keys sorted?" : "A HashMap keeps no order at all. Which map keeps its keys sorted?"), want, got);
             }
         }
+    }
+
+    static String why(Map<?, ?> got, Map<String, Integer> want) throws Exception {
+        String body = L.body(L.source("LoanStats.java"), "loansPerTitle");
+        if (want.isEmpty()) return " No loans give an empty map. " + (Slips.has(body, "\\bLOANS\\b") ? "Does your method walk through LOANS, and not through the list that comes in, loans?" : "Is the map made outside the method? Then it still holds the loans of the call before.");
+        if (got.isEmpty()) return "";
+        if (got.size() == 1 && want.size() > 1) return " Only one title was counted: is there a return inside the loop?";
+        if (!got.keySet().equals(want.keySet())) return " The keys are the titles, just as they are in the list.";
+        if (got.values().stream().allMatch(v -> L.same(v, 0))) return " The first time a title comes, its count is 1.";
+        if (got.values().stream().allMatch(v -> L.same(v, 1))) return Slips.has(body, "\\bmerge\\b") ? " The last thing in merge says how the old number and the new one become one: Integer::sum adds them." : " put replaces the old number: merge adds to it.";
+        if (want.entrySet().stream().allMatch(e -> L.same(got.get(e.getKey()), 2 * e.getValue()))) return " Every number is twice as big as it should be: each loan counts 1.";
+        if (L.same(got.get("Dune"), 2)) return " The first loan of the list is missing: positions start at 0.";
+        return "";
     }
 
     static void mostBorrowed() throws Exception {
@@ -66,6 +80,13 @@ public class CheckRanking {
             String more = L.same(got, List.of("Emma", "Ulysses", "It")) ? " Those have the fewest loans: comparingByValue() sorts small to big, and reversed() turns it round."
                     : L.same(got, List.of("Dune", "Matilda", "It")) || L.same(got, List.of("Zorba", "Anna")) ? " Most loans first, well done. For the same number of loans the titles should be A to Z: add that as a second rule, and turn round only the first one."
                     : got instanceof List<?> l && l.size() > right.size() && l.subList(0, right.size()).equals(right) ? " The order is right, but these are " + l.size() + " titles: limit(n) lets only the first n through."
+                    : got == null ? " A list without titles is a list too, and null is not."
+                    : loans == tie && got instanceof List<?> l && l.contains("Dune") ? " Those are titles of LOANS. Use the list that comes in, loans."
+                    : got instanceof List<?> l && !l.isEmpty() && String.valueOf(l.getFirst()).contains("=") ? " Those are whole entries, the title and its number. Turn each one into its title at the end: its key."
+                    : Slips.has(L.body(L.source("LoanStats.java"), "mostBorrowed"), "\\.skip\\(") ? " skip(n) throws the first n away, and limit(n) keeps them."
+                    : Slips.has(L.body(L.source("LoanStats.java"), "mostBorrowed").replaceAll("\\s+", ""), "\\.limit\\(.*\\.sorted\\(") ? " The limit comes before the sorting: sort all of them first, and then take the first n."
+                    : got instanceof List<?> l && l.size() < right.size() && right.subList(0, l.size()).equals(l) ? " The order is right, but these are " + l.size() + " titles, and it should be " + right.size() + "."
+                    : L.same(got, loans.stream().sorted().distinct().limit(most).toList()) ? " Those are the first titles of the alphabet. The number of loans is the first rule, and the alphabet only decides between equal ones."
                     : got instanceof List<?> l && !l.isEmpty() && !(l.getFirst() instanceof String) ? " Turn each entry into its title at the end: its key." : "";
             throw L.no(what + " gave " + L.show(got) + ", but it should be " + right + "." + more, right, got);
         }

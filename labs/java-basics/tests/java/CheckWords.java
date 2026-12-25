@@ -17,11 +17,17 @@ public class CheckWords {
             int right = want[i];
             countWords.gives(right, got -> {
                 int n = got instanceof Number x ? x.intValue() : right;
+                if (right == 0 && n != 1) return " A text without words has 0 words.";
                 if (right == 0) return " A text without words splits into one empty piece, and that is not a word: look for an empty text first, after strip().";
                 if (text.startsWith(" ") && n == right + 1) return " The spaces at the front leave an empty piece: strip() the text before you split it.";
+                if (n == text.strip().length() || n == text.replaceAll("\\s+", "").length()) return " That is the number of characters. Cut the text into words first, and ask the array for its length.";
                 if (n > right) return " Several spaces in a row leave empty pieces: cut at whole runs of them with " + RUNS + ".";
-                if (text.contains("\t") && n < right) return " Tabs and new lines separate words too: cut with " + RUNS + ".";
-                return "";
+                if (text.contains("\t") && n < right) {
+                    return " Tabs and new lines separate words too: cut with " + RUNS + "." + (Slips.has(L.raw("Words.java"), "[^\\\\]\\\\s[+\"]") ? " (With two backslashes: one alone makes a plain space of it.)" : "");
+                }
+                if (n == 0) return "";
+                if (n == right - 1 && Slips.has(L.body(Slips.text("Words.java"), "countWords"), "length\\s*-\\s*1")) return " That is one too few. The length of the array is the number of words already.";
+                return n < right ? " The text was not cut at its spaces. The pattern is " + RUNS + ", with two backslashes and the letter s." : "";
             }, text);
         }
         L.note = sameObject("countWords");
@@ -41,12 +47,18 @@ public class CheckWords {
             String raw = in[i];
             String right = want[i];
             cleanName.gives(right, got -> {
+                if (right.isEmpty()) return " A name of only spaces gives an empty text, \"\".";
                 if (!(got instanceof String s) || s.isEmpty()) return "";
+                if (s.startsWith("[")) return " That is the array, the way Java prints it. String.join(\" \", parts) makes one text of it.";
                 if (s.equals(right + " ")) return " One space is left at the end: String.join puts spaces only between the words.";
                 if (s.equalsIgnoreCase(right)) return " The spaces are right. Look at the capital and small letters.";
                 if (raw.contains("\t") && s.contains("\t")) return " A tab separates words too: cut with " + RUNS + ".";
                 if (s.replaceAll("\\s+", "").equals(right.replace(" ", ""))) return " The letters are right. Look at the spaces: one between two words, none at the ends.";
-                return "";
+                if (s.contains(",")) return " One space goes between two words, and nothing else.";
+                int letters = s.replaceAll("\\s+", "").length(), all = right.replace(" ", "").length();
+                if (letters < all && s.contains(" ")) return " Some letters are missing. Positions start at 0, so the rest of a word begins at substring(1).";
+                if (letters > all) return " Some letters come twice: substring(0, 1) is the first letter alone, and substring(1) is the rest.";
+                return " Cut it into words, make the first letter of each one big and the others small, and join them with one space.";
             }, raw);
         }
         L.note = sameObject("cleanName");

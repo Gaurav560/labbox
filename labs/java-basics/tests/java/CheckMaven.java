@@ -50,8 +50,8 @@ public class CheckMaven {
         if (lost.find()) {
             String name = lost.group(1);
             String why = name.endsWith(".java") || name.endsWith(".class") ? " Name the class, not its file: leave out what comes after its name."
-                    : name.startsWith("Main-Class") ? " Maven writes the word Main-Class by itself. Between the two tags stands only the full name of the class."
-                    : name.startsWith("\"") ? " Between the two tags stands only the name, without quotes."
+                    : name.startsWith("Main-Class") ? " Maven writes the word Main-Class by itself. Only the full name of the class goes between the two tags."
+                    : name.startsWith("\"") ? " Only the name goes between the two tags, without quotes."
                     : name.endsWith(".main") ? " Name only the class: Java looks for main in it by itself."
                     : name.equalsIgnoreCase("shelf.App") ? " Java cares about every capital letter: compare it with the package line and the class line of App.java."
                     : !name.contains(".") ? " That is only the short name. A class in a package has a longer full name: its package comes first."
@@ -104,13 +104,13 @@ public class CheckMaven {
             throw L.no("the package line in Catalog.java has a slash in it. The folders are written with slashes, and the package with dots: shelf.catalog.");
         }
         if (line == null && Pattern.compile("(?m)^\\s*package\\s+\\w").matcher(code).find()) {
-            throw L.no("Catalog.java has a package line, but it does not stand at the top. It has to be the first line of code, above the imports.");
+            throw L.no("Catalog.java has a package line, but it is not at the top. It has to be the first line of code, above the imports.");
         }
         if (line == null && Pattern.compile("import\\s+shelf\\.catalog\\s*;").matcher(code).find()) {
             throw L.no("Catalog.java is in the right folder. But import brings something in from another place. The line that says where this class lives begins with the word package.");
         }
         if (line == null && Pattern.compile("//\\s*package\\s+[\\w.]+\\s*;").matcher(text).find()) {
-            throw L.no("the package line in Catalog.java stands behind //, so it is only a note for people. Take the // away.");
+            throw L.no("the package line in Catalog.java comes after //, so it is only a note for people. Take the // away.");
         }
         if (line == null) throw L.no("Catalog.java is in the right folder. It still needs its package line, above the imports: the package has the same name as the folders, with a dot between them.");
         if (!line.equals("shelf.catalog")) throw L.no("Catalog.java is in the right folder, but its package line says " + line + ". The folders say shelf.catalog.", "shelf.catalog", line);

@@ -62,7 +62,7 @@ public class CheckModern {
             throw L.no(done + "Pair.java has no method called lastOr yet. Write it below firstOr, which is a good model." + almost);
         }
         if (method.getReturnType() == void.class) {
-            throw L.no(done + "lastOr gives nothing back: its first line says void. The item it finds has the type T, so T stands there, and return hands the item back.");
+            throw L.no(done + "lastOr gives nothing back: its first line says void. The item it finds has the type T, so T goes there, and return hands the item back.");
         }
         if (!(method.getGenericReturnType() instanceof TypeVariable<?>)) {
             String back = method.getReturnType().getSimpleName();
@@ -101,7 +101,7 @@ public class CheckModern {
                 if (!L.isA(e.getCause(), REFUSE)) throw e;
                 L.OUT.print(L.trace(e.getCause()));
                 String more = !said.startsWith("No enum constant") ? ownRefusal()
-                        : said.endsWith("." + want[i]) ? " There is no " + want[i] + " in the enum itself: its names stand there in capitals, with an underscore between two words."
+                        : said.endsWith("." + want[i]) ? " There is no " + want[i] + " in the enum itself: its names are in capitals, with an underscore between two words."
                         : said.endsWith(".SCIENCEFICTION") ? " The two words are glued together there: join them with an underscore between them."
                         : said.contains("__") ? " Every single space became an underscore: split at runs of spaces first, then join the words with one."
                         : said.matches(".*[. ]_.*|.*_") ? " There is an underscore at an end: strip() the text first."
@@ -111,7 +111,7 @@ public class CheckModern {
                 throw L.no("fromText(" + L.show(in[i]) + ") stopped with " + L.name(e.getCause()) + L.learnerLine(e.getCause().getStackTrace()) + ", but it should be " + want[i] + "." + more, want[i], "IllegalArgumentException");
             }
             if (!(got instanceof Enum<?> g) || !g.name().equals(want[i])) {
-                String more = L.printed(want[i]) ? " Your code printed the right answer, but it did not give it back: whoever calls a method gets only what stands after return."
+                String more = L.printed(want[i]) ? " Your code printed the right answer, but it did not give it back: whoever calls a method gets only what comes after return."
                         : got instanceof String ? " That is a text. What should come back is one of the values of the enum, a Genre."
                         : Slips.legal(L.body(L.source("Genre.java"), "fromText"));
                 throw L.no("fromText(" + L.show(in[i]) + ") gave " + L.show(got) + ", but it should be " + want[i] + "." + more, want[i], got);

@@ -107,7 +107,7 @@ public class CheckCapstone {
             r = monthly.call(file);
         } catch (L.Threw e) {
             L.OUT.print(L.trace(e.getCause()));
-            String more = L.isA(e.getCause(), "NoSuchFileException") ? " Check gave it the file " + name + ". Read the file you are given, path, and no fixed name."
+            String more = L.isA(e.getCause(), "NoSuchFileException") ? " Check gave it the file " + name + ". Read the file you are given, path, not a fixed name."
                     : name.equals("missing.csv") && L.isA(e.getCause(), "ArrayIndexOutOfBoundsException") ? " split(\",\") drops an empty piece at the end, so this row has only two. split(\",\", -1) keeps it."
                     : L.isA(e.getCause(), "NumberFormatException") ? " That row is a bad line: catch the exception, and note the number of the line." : L.hint(e.getCause());
             throw L.no(about + ", monthly stopped with " + L.name(e.getCause()) + L.learnerLine(e.getCause().getStackTrace()) + "." + more);
@@ -147,7 +147,7 @@ public class CheckCapstone {
             if (w.equals(List.of(4)) && g.equals(List.of(4, 5))) return " Line 5 is a good row: 20.5 is an amount. Double.parseDouble reads it, and Integer.parseInt does not.";
             if (w.equals(List.of(4))) {
                 return g.contains(3) && g.contains(4) ? " Line 3 is blank. A blank line is skipped, not reported."
-                        : " A blank line is skipped, not reported, but it still counts as a line: the bad row stands on line 4 of the file.";
+                        : " A blank line is skipped, not reported, but it still counts as a line: the bad row is on line 4 of the file.";
             }
             if (w.equals(List.of(2)) && g.equals(List.of(2, 2))) return " Two things are wrong in line 2, but it is one line: note its number once, and go on with the next line.";
             if (g.contains(1)) return " The header is line 1, and it is not data: it is never a bad line.";

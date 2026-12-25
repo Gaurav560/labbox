@@ -27,7 +27,7 @@ public class CheckFines {
 
     static String why(int[] fines, int right, int got) {
         if (fines.length == 0) return " There are no fines, so there is nothing to pay.";
-        if (fines.length == 1) return got == 0 ? " The only fine stands at position 0. Does the loop visit it?" : " There is only this one fine, so nothing else belongs in the total.";
+        if (fines.length == 1) return got == 0 ? " The only fine is at position 0. Does the loop visit it?" : " There is only this one fine, so nothing else belongs in the total.";
         if (got == right - fines[0]) return " The first fine is missing from the total. Print i inside the loop: which positions does it visit?";
         if (got == right - fines[fines.length - 1] || got == fines[fines.length - 1]) {
             // 30 of 10, 20 and 30 can be both: the last one is missing, or only the last one is left
@@ -36,7 +36,7 @@ public class CheckFines {
                     : " The last fine is missing from the total. Print i inside the loop: which positions does it visit?";
         }
         if (got == fines[0]) return " That is only the first fine: is there a return inside the loop?";
-        if (got == fines.length * (fines.length - 1) / 2) return " Those are the positions, added up: 0 + 1 + 2. Add the fine that stands at each position.";
+        if (got == fines.length * (fines.length - 1) / 2) return " Those are the positions, added up: 0 + 1 + 2. Add the fine at each position.";
         return " Print i inside the loop: which positions does it visit?";
     }
 
