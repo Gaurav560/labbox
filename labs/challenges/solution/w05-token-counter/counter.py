@@ -6,21 +6,24 @@ class TokenCounter:
 
     def __init__(self) -> None:
         self.next_token = 1
-        self.priority: deque = deque()
-        self.general: deque = deque()
+        self.first: deque = deque()  # (token, name) of the visitors with priority
+        self.others: deque = deque()
 
     def issue(self, name: str, priority: bool = False) -> int:
         token = self.next_token
         self.next_token += 1
-        (self.priority if priority else self.general).append((token, name))
+        if priority:
+            self.first.append((token, name))
+        else:
+            self.others.append((token, name))
         return token
 
-    def call(self):
-        if self.priority:
-            return self.priority.popleft()
-        if self.general:
-            return self.general.popleft()
+    def call(self) -> tuple[int, str] | None:
+        if self.first:
+            return self.first.popleft()
+        if self.others:
+            return self.others.popleft()
         return None
 
     def waiting(self) -> int:
-        return len(self.priority) + len(self.general)
+        return len(self.first) + len(self.others)

@@ -7,15 +7,17 @@ class Store:
     def add(self, part: str, qty: int) -> None:
         if qty <= 0:
             raise ValueError("add a quantity above 0")
-        self.parts[part] = self.parts.get(part, 0) + qty
+        self.parts[part] = self.count(part) + qty
 
     def take(self, part: str, qty: int) -> None:
-        if qty <= 0 or self.parts.get(part, 0) < qty:
-            raise ValueError(f"not enough {part}")
+        if qty <= 0:
+            raise ValueError("take a quantity above 0")
+        if qty > self.count(part):
+            raise ValueError(f"only {self.count(part)} of {part} left")
         self.parts[part] -= qty
 
     def count(self, part: str) -> int:
         return self.parts.get(part, 0)
 
     def reorder(self, minimum: int) -> list[str]:
-        return sorted(p for p, q in self.parts.items() if q < minimum)
+        return sorted(part for part, qty in self.parts.items() if qty < minimum)

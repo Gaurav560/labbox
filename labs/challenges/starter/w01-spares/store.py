@@ -5,17 +5,17 @@ class Store:
         self.parts: dict[str, int] = {}
 
     def add(self, part: str, qty: int) -> None:
-        # TODO (task spare_parts): add qty (above 0, else ValueError)
+        # TODO (task spare_parts): qty more of this part; ValueError when qty is not above 0
         pass
 
     def take(self, part: str, qty: int) -> None:
-        # TODO (task spare_parts): remove qty; ValueError and no change when there is not enough
+        # TODO (task spare_parts): qty of them out; ValueError, and no change, when that is not possible
         pass
 
     def count(self, part: str) -> int:
-        # TODO (task spare_parts): the quantity, 0 for an unknown part
+        # TODO (task spare_parts): how many there are, 0 for an unknown part
         return 0
 
     def reorder(self, minimum: int) -> list[str]:
-        # TODO (task spare_parts): sorted names of parts below minimum
+        # TODO (task spare_parts): names of the parts with fewer than minimum left, from A to Z
         return []

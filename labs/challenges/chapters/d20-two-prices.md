@@ -4,34 +4,37 @@ Parents come in with an exact amount for two items. Deepa wants the till to find
 :::
 
 :::mission
-Solve it in `d20-two-prices/budget.py`, then press Check. The clock started when you opened this challenge: the fastest correct solves are on
-the challenge board.
+Write `two_items(prices, budget)` in `d20-two-prices/budget.py`, then press **Check**: `two_items([30, 70, 45], 100)` gives `(0, 1)`, the positions of 30 and 70. All the rules, with examples, stand in scene 5; scenes 2 to 4 help you with the idea. The clock started when you opened this challenge: the fastest correct solves are on the challenge board.
 :::
 :::
 
 :::step{type=concept title="The idea you need"}
-Trying every pair is slow on long lists (n times n). Instead walk once and keep a **dict** of prices already seen with their positions: for each price, the partner you need is `budget - price`; if it was seen, you have the pair.
+Trying every pair is slow: with 50,000 prices there are more than a billion pairs. Walk along the list once instead, and remember what you have seen. For every price there is only one partner that makes the budget exactly. Did you see it already?
+
+A **dictionary** answers that at once, however many prices it holds, and it can keep a position with each price.
 
 ```python
 seen = {120: 0}
-print(200 - 80 in seen)
+print(120 in seen, 80 in seen)
 ```
+
+This prints `True False`.
 :::
 
 :::step{type=predict title="Guess first"}
 :::question
 Prices `[50, 120, 80, 30]`, budget 200: which positions?
 :::
-- [x] `(1, 2)`
 - [ ] `(0, 3)`
+- [x] `(1, 2)`
 - [ ] `(2, 1)`
 :::explain
-120 at position 1 and 80 at position 2 add up to 200; the earlier position comes first.
+120 at position 1 and 80 at position 2 add up to 200, and the earlier position comes first.
 :::
 :::
 
 :::step{type=try title="Try it as you go"}
-Run your code on an example in the terminal while you work (the Check runs many more cases):
+Run your code on an example while you work. Check tries many more:
 
 ```bash run
 cd /workspace/d20-two-prices && python3 -c 'from budget import two_items; print(two_items([50, 120, 80, 30], 200))'
@@ -39,11 +42,13 @@ cd /workspace/d20-two-prices && python3 -c 'from budget import two_items; print(
 :::
 
 :::step{type=task task=two_items title="Two items, exact budget" file="d20-two-prices/budget.py" line="1"}
-Write `two_items(prices, budget)` in `d20-two-prices/budget.py`: the positions `(i, j)` with `i < j` of the first pair (the one whose second item comes earliest in the list) that adds up to `budget`, or `None` if no pair does. An item cannot be used twice.
+Write `two_items(prices, budget)` in `d20-two-prices/budget.py`. Find two items that cost exactly `budget` together, and give back their positions as a tuple `(i, j)`, the earlier one first. Positions start at 0. When there is no such pair, give back `None`.
+
+When several pairs fit, take the one whose second item comes earliest in the list. An item cannot be used twice, but two items may cost the same. The list can hold 50,000 prices, and the answer should be there in a second or two.
 :::
 
 :::step{type=recap}
-- A dict turns 'have I seen this?' into one fast lookup.
-- One pass beats checking every pair.
-- Order of the checks matters: look up, then store.
+- A dictionary turns 'have I seen this?' into one quick look.
+- One walk beats trying every pair.
+- The order matters: look first, then remember.
 :::

@@ -1,0 +1,335 @@
+{
+ "lab": "challenges",
+ "fixed": [
+  {
+   "round": 4,
+   "where": "tests/common.py (new), one line in tests/run_checks.sh",
+   "was": "every check had its own copy of a small loader and about five cases, stopped at the first wrong one and said only 'returned something else'; an error named neither the input nor the line; an endless loop ran into the 60 seconds or filled the memory without a word; a file that printed a result line and called os._exit(0) passed; a dataclass with postponed annotations was refused",
+   "now": "one module for all challenges (the weekly ones use it too): the learner's code runs in a process of its own; all cases are tried; the message names the call (ready to paste into the lesson's command), what came out, what was expected and the cause when it is known: from the learner's code, from a list of typical wrong functions, or from what can be seen in the answer; loops without an end, exit(), input(), a full memory, a crash and a wrong file name each get a message of their own; what the code prints is cut to its last 20 KB, and a result line in it is none; limits count the work of the processor, so a busy server never refuses a right answer; a changed list or 3.0 in place of 3 passes with a remark unless the text forbids it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "all twenty: chapters, first scene",
+   "was": "the first scene only said 'solve it in ...', and the clock was already running: what to write stood four scenes later",
+   "now": "the first scene says what to write, with one example, and where the rules are",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "all twenty: lab.yaml, task cards",
+   "was": "no examples on any card (every other course has them)",
+   "now": "three examples each, the edge cases among them, each one run against the solution",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "all twenty: the task's text",
+   "was": "several things that were judged, or are now, did not stand in the text",
+   "now": "every rule that is judged stands in the text or in an example, in short sentences",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "all twenty: hints",
+   "was": "some hints repeated what the text says and still cost points",
+   "now": "each hint adds something; order from a nudge to nearly there",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "quizzes",
+   "was": "the right answer stood first in 14 of 20 and never third; d06's question showed the key line of the solution; d12's explanation was wrong ('once each in total': o and r come twice)",
+   "now": "spread over the three places; d03 and d06 have a new question; d12 corrected",
+   "kind": "quiz"
+  },
+  {
+   "round": 4,
+   "where": "d07-pin-code, idea",
+   "was": "the first digit is 'the region, 1 to 8 today'",
+   "now": "it names the postal zone and is never 0 (9 is in use as well: the army's post)",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "d11, d12, d15, d17, d18, d20: ideas",
+   "was": "the sample code was nearly the answer (d18 even showed the comparison with the space that people get wrong)",
+   "now": "the samples show the tool, not the answer",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "d14-camel check",
+   "was": "asked for Delivery_Date -> deliveryDate, which no text mentions: words[0] as it is was refused",
+   "now": "the case is gone, and the text says what a name can hold",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "d16-streak, d20-two-prices",
+   "was": "a slow answer passed after up to 10 seconds of work on a whole processor; a check has half of one, and 60 seconds in all, so on a busy server it was a matter of luck",
+   "now": "the text promises 50,000 entries and an answer in a second or two; the check allows 3 seconds of work and says what costs the time",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "d08-rotate check",
+   "was": "answers that turn the given list, or hand the same list back, passed although the text forbids it",
+   "now": "refused with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "d05-chunks, d17-flatten",
+   "was": "an answer that empties the caller's list passed, and the text said nothing about it",
+   "now": "the text says that the list has to stay as it is, and the check looks",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "d18-sms-wrap, task",
+   "was": "did not say that every line takes as many words as fit (only the idea did)",
+   "now": "says so, and what a hyphen and several spaces mean",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "d01, d02, d03, d04, d06, d07, d09, d10, d11, d12, d13, d19 checks",
+   "was": "wrong answers passed (see answers_4/challenges.json: which ones, for each challenge)",
+   "now": "refused, each with a message of its own",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "solution/d08-rotate, solution/d14-camel",
+   "was": "a conditional line that is hard to read; a needless lower()",
+   "now": "plain Python",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, titles of three cards",
+   "was": "a real pin code? / a real ip address? / a typo in the imei?",
+   "now": "PIN, IP, IMEI",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/w01..w06/check.py: how the file is started",
+   "was": "the module was not entered in sys.modules, so `from __future__ import annotations` with @dataclass ended in AttributeError: a right answer was refused (tried in w03)",
+   "now": "started by common.load, which enters it",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/w04-recent-cache/check.py",
+   "was": "a cache that notes the last use with datetime.now() was refused by bad luck: two calls fell into the same millionth of a second",
+   "now": "class_check lets three millionths go by between two calls",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/w05-token-counter/check.py",
+   "was": "issue(name, *, priority=False) was refused: the check gave priority without its name, and the text never does",
+   "now": "only the form priority=True",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/common.py",
+   "was": "(new there, found before it went out) 400 MB of addresses are used up by six threads: an answer with a worker thread, or with a pool of threads, was refused with 'can't start new thread'",
+   "now": "the memory for data counts (RLIMIT_DATA), and a thread gets 1 MB; more than a hundred threads fit",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/w01..w06/check.py: code without an end",
+   "was": "an endless loop ran into the 60 seconds of the check and gave no reason; a file that printed a result line and called os._exit(0) passed",
+   "now": "stopped after 1 second of work with the loop's line; a deadlock after 45 seconds, a full memory at once; a result line of the learner's own never counts",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/w01-spares/check.py",
+   "was": "accepted: count that adds the part, <= at the minimum, add that replaces, an empty part missing on the list, the last ones refused, order by quantity, take(-3) that adds, reorder that empties the store",
+   "now": "14 plays by hand and 300 thrown ones against a right class; 24 typical slips are named in the message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/w02-next-train/check.py",
+   "was": "accepted: times in the wrong order (hours * 100 + minutes * 60), a midnight train taken for 'no train' because 0 is false",
+   "now": "53 timetables, midnight and the full hour among them; 17 slips are named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/w03-ledger/check.py",
+   "was": "accepted: 12.5 as an amount, four parts, names from bad lines, a balance of 0 left out, index() for equal lines, spaces taken for a bad line",
+   "now": "75 ledgers; 19 slips are named, otherwise the line or the name where the answer differs, with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/w04-recent-cache/check.py",
+   "was": "accepted: a full cache that drops somebody for an old key, a stored 0 that is 'not there', a missing key that is stored, caches that share their entries, len = capacity, least OFTEN used, text keys only",
+   "now": "17 plays by hand and 300 thrown ones; 28 slips are named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/w05-token-counter/check.py",
+   "was": "accepted: numbers that begin again when nobody waits, two visitors of one name as one, waiting() that empties the queue",
+   "now": "14 plays by hand and 300 thrown ones; 20 slips are named. Only the form priority=True is used, as in the text",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/w06-sliding-limit/check.py",
+   "was": "accepted: fixed windows, a window that begins with the first request, limiters that share their times, int(now)",
+   "now": "19 plays by hand and 300 thrown ones, with times that no computer rounds; 28 slips are named. No real clock anywhere",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/class_check.py (new), used by w01, w04, w05, w06",
+   "was": "-",
+   "now": "plays short stories with the learner's class and with a right one, compares only what comes back, cuts a failing story down to the shortest, names the cause, and shows only the learner's prints of that story in Output",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/common.py (small exact changes)",
+   "was": "a list that a function handed out and changed later looked like the last answer; no word for a file without any class; one part of a pair; a dictionary changed inside its own loop; a file with tests of the learner's own had 1 second",
+   "now": "each of them has its sentence; the file may work 3 seconds",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "messages of all six",
+   "was": "'the result is not right' or 'returned something else', or an error without call and line",
+   "now": "the calls to type, what came out, what should have, the cause in a sentence, and how many tries come out right already",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "w01 text",
+   "was": "take(0) and take(-3), an empty part on the list, a refused call for an unknown part, exactly the minimum: not said",
+   "now": "all in the rules, and in one store that is told call by call",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "w02 text, scene 2",
+   "was": "'Compare numbers, not strings' is not true for HH:MM with two digits",
+   "now": "both ways, when each is right, and why 6:45 would go wrong",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "w03 text",
+   "was": "blank, spaces, the numbering of blank lines, the date, a name with bad lines only and a balance of 0: not said",
+   "now": "all said, with seven numbered lines as an example, 1,200 among them",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "w04 text",
+   "was": "0 as a value, a put on a key that is there, a missing key, kinds of keys: not said; scene 2 showed the key line of the solution, d['a'] = d.pop('a')",
+   "now": "all said, with one cache call by call; scene 2 shows the order in a table and asks the question",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "w05 text",
+   "was": "equal names, numbers after calls and when nobody waits: not said; scene 2 told the whole plan",
+   "now": "all said, with one counter call by call; scene 2 teaches the queue and asks about the second order",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "w06 text",
+   "was": "where the time comes from, decimals, equal times, times that never go back: not said; scene 2 showed the loop of the solution",
+   "now": "all said, with one limiter call by call; scene 2 explains the edge at 8, 9, 10, 11 in a table",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "scene 1 of all six",
+   "was": "'Solve it in ...': what to do stood only in scene 5, with the clock running",
+   "now": "the first card says what to write, and that the rules are in scene 5",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "scene 4 of all six",
+   "was": "python3 -c '...'\"'\"'fuse'\"'\"'...' and no word on what should come out",
+   "now": "a command that can be read and changed, what it prints now and what it prints when the code is right (both run in the machine)",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "w02 scene 3",
+   "was": "the question gave its own answer away",
+   "now": "asks what the line says after the last train",
+   "kind": "quiz"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, the six cards",
+   "was": "no examples; hints that were half the code or did not climb; 'not too many otps'",
+   "now": "three examples each, three hints from a question to nearly the plan, OTPs",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, before_you_start",
+   "was": "chapters 1 to 8 only, and the weekly ones need classes and errors",
+   "now": "a second line: chapters 14 and 16",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "starter/w01..w06, solution/w01..w06",
+   "was": "TODOs that left out the edge cases, call() without its answer's type; solutions with a conditional expression as a target",
+   "now": "each TODO states its goal; plain solutions",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/common.py",
+   "was": "(new there, found before it went out) `from __main__ import Store` in the learner's file borrowed the right class of the check, and passed",
+   "now": "the learner's file finds an empty __main__",
+   "kind": "check too loose"
+  }
+ ],
+ "not_fixed": [
+  {
+   "where": "w02-next-train (and w01, w05)",
+   "what": "small for a weekly challenge: the page says about 35 minutes, and I needed far less for a right answer",
+   "why": "a bigger task would refuse answers that were right until now, so that is the owner's decision"
+  },
+  {
+   "where": "threads",
+   "what": "none of the six texts asks for safety between threads, and none promises a size",
+   "why": "so nothing is refused for it. Slow answers pass, and w04, w05 and w06 add a remark"
+  },
+  {
+   "where": "tests/*",
+   "what": "code that a learner hands in runs beside the check and can read /check/tests, and now a right class stands in there (as in other labs, python-basics for example)",
+   "why": "that is how the platform mounts the tests, outside this lab"
+  }
+ ],
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "challenges d01 to d20: starter fails every task, solution passes every task (0.2 to 0.3 s for each check)",
+  "cmds": "40 commands, to look at 0",
+  "answers_tried_by_hand": "199 right answers (all pass) and 434 wrong ones (all refused, every message read), 49 odd programs against the shared module (no file, syntax errors, exit(), input(), a full memory, a crash of Python, a printed result line, endless printing), and 5,804 variants with one small change each, made by a program from the right answers: all refused, while every unchanged right answer passes in the same test. All 277 expected values of the checks agree with five independent right programs, every example of the texts is a case of its check, every code sample was run. Six challenges on a learner's machine: d03, d09, d12, d16, d18, d20."
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "challenges: starter fails every task, solution passes every task (all 26, because the shared module changed)",
+  "cmds": "challenges: 12 commands; need the real model 0; to look at 0; lost folder 0 (the six weekly chapters)",
+  "answers_tried_by_hand": "86 right answers pass and 225 wrong ones are refused, each ten times in a box with a check's own limits (three of the wrong ones twice), and once more after the last change to the shared module; all right answers of the six, and all wrong ones of w06, also five or ten times with a tenth of a processor. 1,066 small changes to 24 right answers, one at a time: what is still wrong is refused (three holes found that way and closed). w01, w03, w04 and w06 taken as a learner in the machine"
+ }
+}

@@ -1,18 +1,19 @@
 class RecentCache:
-    """The most recently used answers, at most capacity of them."""
+    """The answers that were used most recently, at most capacity of them."""
 
     def __init__(self, capacity: int) -> None:
-        # TODO (task recent_cache): ValueError when capacity < 1
+        # TODO (task recent_cache): ValueError when capacity is below 1
         self.capacity = capacity
         self.items: dict = {}
 
     def get(self, key):
-        # TODO (task recent_cache): the value or None; mark the key as just used
+        # TODO (task recent_cache): the value, or None; a key that is found is used
         return None
 
     def put(self, key, value) -> None:
-        # TODO (task recent_cache): store as just used; drop the least recently used when over capacity
+        # TODO (task recent_cache): store it; when there are too many, the one used longest ago goes
         pass
 
     def __len__(self) -> int:
+        """What len(cache) gives."""
         return len(self.items)

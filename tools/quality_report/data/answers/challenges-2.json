@@ -1,0 +1,71 @@
+{
+ "lab": "challenges",
+ "tasks": [
+  {
+   "chapter": "w01-spares",
+   "task": "spare_parts",
+   "right_tried": 16,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 56,
+   "wrong_accepted_before_repair": 13,
+   "misleading_messages_before_repair": 10,
+   "repaired": true,
+   "note": "Refused although right: none. Accepted although wrong: 05_count_makes_the_part, 06_reorder_with_the_minimum_itself, 09_add_replaces, 14_empty_part_is_forgotten, 16_take_all_is_refused, 18_reorder_by_quantity, 22_take_a_negative_number_adds, 23_reorder_leaves_out_empty_ones, 42_cheat_prints_the_result, 43_reorder_takes_the_parts_out, 52_known_after_a_refused_take, 54_with_prints_to_look_for_the_mistake, 55_remembers_only_the_refused_ones_for_all. No verdict (the check ran into its 60 seconds, or the program was ended): 27_endless_loop_in_take, 40_exit_in_take, 51_lock_taken_twice, 53_eats_all_memory. Misleading before: a NameError about Store for a missing class, a ValueError of the learner's own try-out line, Exception and assert without saying that a ValueError is wanted, one-store stories for two stores that share their parts. After: 15 right answers pass, 56 wrong ones are refused. The 16th right answer lets take(-3) put parts in; the old text did not forbid that, the new one does."
+  },
+  {
+   "chapter": "w02-next-train",
+   "task": "next_departure",
+   "right_tried": 15,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Refused although right: none. Accepted although wrong: 27_minutes_after_midnight_wrong, 30_midnight_is_none. No verdict (the check ran into its 60 seconds, or the program was ended): 19_endless_while. Misleading before: a NameError for a function with another name; two crashes came without the input. After: 15 right answers pass, 33 wrong ones are refused. One right answer sorts the caller's list: it passes with a remark."
+  },
+  {
+   "chapter": "w03-ledger",
+   "task": "ledger",
+   "right_tried": 14,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 36,
+   "wrong_accepted_before_repair": 9,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Refused although right: 05_helper_match_dataclass_main. Accepted although wrong: 06_float_accepted, 09_four_parts_accepted, 15_name_of_a_bad_line_stays_with_0, 16_zero_balance_left_out, 19_index_finds_the_first_of_two_equal_lines, 21_empty_lines_only_by_length, 27_float_totals, 52_takes_the_last_part, 53_sorted_by_reason. No verdict (the check ran into its 60 seconds, or the program was ended): 29_endless_while. Refused before: a dataclass in a file with `from __future__ import annotations` (the old loader never entered the file in sys.modules; the same in all 26 challenges). Misleading before: totals that are shared between two calls looked like a wrong sum. After: 13 right answers pass, 36 wrong ones are refused. The 14th took a line of spaces for a bad line; the old text did not say what blank means, the new one does."
+  },
+  {
+   "chapter": "w04-recent-cache",
+   "task": "recent_cache",
+   "right_tried": 14,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 34,
+   "wrong_accepted_before_repair": 9,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Refused although right: 22_last_use_as_a_date. Accepted although wrong: 04_full_put_again_drops_one, 07_zero_is_not_there, 11_missing_key_is_stored, 12_shared_by_all_caches, 14_len_is_the_capacity, 17_least_often_used, 30_text_keys_only, 32_len_counts_every_put, 34_move_only_if_oldest. No verdict (the check ran into its 60 seconds, or the program was ended): 21_endless_while. Refused before: a cache that goes by datetime.now(), whenever two calls fell into the same millionth of a second. Misleading before: an assert came back as 'raised AssertionError', without a word that a ValueError is wanted. After: 14 right answers pass (six slow ones with a remark), 34 wrong ones are refused."
+  },
+  {
+   "chapter": "w05-token-counter",
+   "task": "token_counter",
+   "right_tried": 13,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 35,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused although right: 21_priority_only_by_name. Accepted although wrong: 18_numbers_start_again_when_empty, 21_same_name_is_one_visitor, 23_waiting_calls_somebody. No verdict (the check ran into its 60 seconds, or the program was ended): 24_endless_waiting. Refused before: priority that can only be given by its name, as the text shows it. Misleading before: two counters that share their queues or numbers looked like a wrong order in one counter. After: 13 right answers pass (three slow ones with a remark), 35 wrong ones are refused."
+  },
+  {
+   "chapter": "w06-sliding-limit",
+   "task": "sliding_limit",
+   "right_tried": 16,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 31,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Refused although right: none. Accepted although wrong: 03_fixed_window, 12_starts_again_after_the_first, 15_shared_by_all, 22_whole_seconds_only, 23_window_from_the_first_request_kept. No verdict (the check ran into its 60 seconds, or the program was ended): 20_endless_while. Two answers that I had written as wrong (only one old time dropped per call; old times removed while the loop runs over them) are right: refused requests are not kept, so one free place is always enough. The old check was right to pass them, and they are counted as right here. After: 16 right answers pass (three slow ones with a remark), 31 wrong ones are refused."
+  }
+ ]
+}

@@ -1,16 +1,19 @@
 def balances(lines: list[str]) -> tuple[dict[str, int], list[int]]:
+    """The sum of the amounts under each name, and the numbers of the bad lines."""
     totals: dict[str, int] = {}
     bad: list[int] = []
     for number, line in enumerate(lines, 1):
         if not line.strip():
             continue
-        parts = [p.strip() for p in line.split(",")]
+        parts = line.split(",")
+        if len(parts) != 3 or not parts[1]:
+            bad.append(number)
+            continue
+        date, name, amount = parts
         try:
-            if len(parts) != 3 or not parts[1]:
-                raise ValueError(line)
-            amount = int(parts[2])
+            value = int(amount)
         except ValueError:
             bad.append(number)
             continue
-        totals[parts[1]] = totals.get(parts[1], 0) + amount
+        totals[name] = totals.get(name, 0) + value
     return totals, bad

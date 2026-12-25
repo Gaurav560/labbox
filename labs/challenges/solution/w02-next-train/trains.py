@@ -1,14 +1,15 @@
-def minutes(hhmm: str) -> int:
-    h, m = hhmm.split(":")
-    return int(h) * 60 + int(m)
+def minutes(time: str) -> int:
+    """Minutes after midnight: 405 for 06:45."""
+    hours, mins = time.split(":")
+    return int(hours) * 60 + int(mins)
 
 
 def next_departure(timetable: list[str], now: str) -> str | None:
+    """The first train that has not left yet. After the last one of today, that is the first one of tomorrow."""
     if not timetable:
         return None
-    times = sorted(timetable, key=minutes)
-    t = minutes(now)
-    for dep in times:
-        if minutes(dep) >= t:
-            return dep
-    return times[0]
+    ordered = sorted(timetable, key=minutes)
+    for time in ordered:
+        if minutes(time) >= minutes(now):
+            return time
+    return ordered[0]

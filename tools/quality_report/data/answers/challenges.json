@@ -1,0 +1,225 @@
+{
+ "lab": "challenges",
+ "tasks": [
+  {
+   "chapter": "d01-run-length",
+   "task": "squeeze",
+   "right_tried": 11,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The old check knew no spaces and no run longer than five; a dataclass with postponed annotations was refused because of the loader, and an endless loop ran into the 60 seconds without a word. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 276 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d02-balanced",
+   "task": "balanced",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "True at the first pair that fits passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 351 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d03-roman",
+   "task": "to_roman",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "A table without CD for 400 and -7 without an error passed; an endless loop filled the memory and gave no answer. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 799 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d04-second-best",
+   "task": "runner_up",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "A runner-up of 0 given back as None passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 171 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d05-chunks",
+   "task": "chunks",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "A negative size without an error, a refused size of 1 and an emptied guest list passed; size 0 without a look at it gave no answer. The text now says that the list has to stay as it is. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 184 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d06-top-words",
+   "task": "top_words",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "A list cut to n before the ties are settled passed. The text did not say what several spaces, punctuation and too few words mean. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 167 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d07-pin-code",
+   "task": "valid_pin",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "A first digit of 9 refused, an error on an empty text and -56001 passed. The lesson said that the first digit goes from 1 to 8 today: it goes to 9. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 245 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d08-rotate",
+   "task": "rotate",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Three answers that turn the given list, or hand the same list back, passed although the text forbids it, and so did a front in reverse order. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 159 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d09-merge-ranges",
+   "task": "merge",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Sorting by the end, joining only two slots at a time and swallowing a free hour passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 357 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d10-ipv4",
+   "task": "valid_ipv4",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "256, spaces, IPv6, an error on an empty part and comparing texts (99 larger than 255) passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 302 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d11-mask-card",
+   "task": "mask_card",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "A short number with its dashes and lost zeros in front passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 191 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d12-anagram",
+   "task": "is_anagram",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Equal sums of letter numbers, capital letters in the second phrase and a second space passed. The text now says that the same word twice counts. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 196 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d13-luhn",
+   "task": "luhn_ok",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Dashes, an empty text, a doubled 5 and a multiple of 5 passed. The rule stands in the task itself now, with a small one worked out by hand in the idea. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 566 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d14-camel",
+   "task": "to_camel",
+   "right_tried": 10,
+   "right_refused_before_repair": 6,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "The old check asked for Delivery_Date -> deliveryDate, which no text mentions: right answers were refused. The case is gone, and the text says what a name can hold. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 217 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d15-missing-token",
+   "task": "missing_token",
+   "right_tried": 13,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Answers were judged rightly before; the messages named no reason, and the text gave away what the first hint costs points for. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 187 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d16-streak",
+   "task": "longest_streak",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Slow answers passed (a list in place of a set needed five seconds), and an endless loop ran into the 60 seconds without a word. The text now promises a list of 50,000 days, and the check counts the work of the processor, not the clock. 3 of the wrong answers are right but slow, and 3 of them passed before; they are not counted as accepted, because the old text promised no size. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 307 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d17-flatten",
+   "task": "flatten",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "0 and empty texts lost, repeated codes dropped and an emptied shipment list passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 145 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d18-sms-wrap",
+   "task": "wrap",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "The task did not say that every line takes as many words as fit; a line one character too long and a word cut at its hyphen passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 304 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d19-duration",
+   "task": "human_time",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "60s for a minute passed. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 468 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  },
+  {
+   "chapter": "d20-two-prices",
+   "task": "two_items",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "The pair of the first item (when it was quick enough) and neighbours only passed; slow answers were a matter of luck. The text now says which pair, that it is a tuple, and that 50,000 prices have to be quick. 4 of the wrong answers are right but slow, and 3 of them passed before; they are not counted as accepted, because the old text promised no size. After the repair: every right answer passes, every wrong one is refused with its input and a reason; 212 further wrong variants (one small change in a right answer each, made by a program) are refused too."
+  }
+ ]
+}

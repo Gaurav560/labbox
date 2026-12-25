@@ -1,3 +1,4 @@
 def next_departure(timetable: list[str], now: str) -> str | None:
-    # TODO (task next_departure): the first departure at or after now, wrapping to tomorrow
+    """The first train that has not left yet. After the last one of today, that is the first one of tomorrow."""
+    # TODO (task next_departure): find it. The timetable can stand in any order, and it can be empty
     return None
