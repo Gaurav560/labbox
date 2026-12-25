@@ -240,8 +240,8 @@ The usual slip: **one container on the wrong network.** If `cache` is left on th
 {"db":"ok","cache":"ConnectionError: Error -5 connecting to cache:6379. No address associated with hostname."}
 ```
 
-Check tells you which one it is. Check also runs your script once more: it must work a second time, and the stops must still be
-there afterwards.
+Check tells you which one it is. Check also runs your script twice: once over what is there already, and once as on another
+machine, with the containers and the network gone. It must work both times, and the stops must still be there afterwards.
 
 Press **Check**.
 :::
@@ -345,7 +345,7 @@ db (10.251.0.2:5432) open
 into a variable, because it changes with every run of your script.)
 
 The usual slip: **`front` is made once, by hand.** Then it works today, and on the next machine the script has no such network. Check
-runs your script again before it looks.
+removes both networks, and runs your script before it looks.
 
 Press **Check**.
 :::

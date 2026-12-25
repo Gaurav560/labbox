@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from common import Fail, answer_lines, docker, inspect, last_words, need_container, run_again
+from common import Fail, answer_lines, behind_a_hash, container_of, docker, inspect, last_words, same_image
 
 MB64 = 64 * 1024 * 1024
 HOW = "Write the docker run command in run.sh (with --name boxed) and run it: bash run.sh"
@@ -30,9 +30,21 @@ def _limits(c: dict) -> None:
                    "it with --pids-limit 50.", expected="pids.max 50", actual=f"pids.max {pids}")
 
 
+def _program(c: dict) -> None:
+    """The image of the task, with sleep 3600 as its program (also behind sh -c, or through --entrypoint)."""
+    if not same_image(c, "busybox:1.38"):
+        raise Fail(f"boxed runs from the image {c['Config']['Image']}. The task asks for busybox:1.38.", expected="busybox:1.38",
+                   actual=c["Config"]["Image"])
+    runs = " ".join([c["Path"], *c["Args"]])
+    if not re.search(r"\bsleep\W+3600\b", runs):
+        raise Fail("boxed does not run the placeholder of the task, sleep 3600. The command stands at the end of the docker run line, behind the "
+                   "image name.", expected="sleep 3600", actual=runs)
+
+
 def boxed_limits(here: str) -> str:
-    _limits(need_container("boxed", HOW))
-    _limits(run_again(here, "run.sh", "boxed"))
+    c = container_of(here, "run.sh", "boxed", HOW)
+    _program(c)
+    _limits(c)
     return ("Check ran your run.sh once more, and the new boxed has its own hostname and its limits, enforced by the kernel: "
             "memory.max inside it says 67108864. A container is an ordinary process with its own view (namespaces) and its "
             "own limits (cgroups).")
@@ -60,12 +72,18 @@ def oom_answer(here: str) -> str:
                    f"{last_words('memhog')}. Run memhog.py from this chapter's folder.",
                    expected="exit code 137, stopped at 64 MB", actual=f"exit code {st.get('ExitCode')}")
     answer = " ".join(answer_lines(Path(here) / "answer.txt", "the name of the flag"))
-    words = {re.sub(r"[^a-z]", "", x) for x in re.split(r"[\s=:,.]+", answer.lower())}  # also State.OOMKilled, "OOMKilled": true
-    flags = words & {"running", "paused", "restarting", "oomkilled", "oom", "dead"}
-    if not flags & {"oomkilled", "oom"}:
+    if not answer:
+        behind_a_hash(Path(here) / "answer.txt", r"oom\W*killed", "answer.txt")
+    said = re.sub(r"\boom[\s_-]*killed\b", "oomkilled", answer.lower())
+    words = {re.sub(r"[^a-z]", "", x) for x in re.split(r"[\s=:,.]+", said)}  # also State.OOMKilled, "OOMKilled": true
+    flags = words & {"running", "paused", "restarting", "oomkilled", "dead"}
+    if "oomkilled" not in flags and "oom" in words:
+        raise Fail("OOM is the reason, short for out of memory. The flag under State has a longer name: write it as docker inspect prints it.",
+                   expected="the flag's whole name", actual=answer[:200])
+    if "oomkilled" not in flags:
         raise Fail("answer.txt does not name what killed memhog yet. Look at `docker inspect memhog` under State: one "
                    "flag there is true.", expected="the flag that is true", actual=answer[:200] or "(empty)")
-    if flags - {"oomkilled", "oom"}:
+    if flags - {"oomkilled"}:
         raise Fail("answer.txt names more than one flag. Under State only one of them is true: write that one alone.",
                    expected="the flag that is true", actual=answer[:200])
     return ("memhog was stopped at its limit by the kernel's out-of-memory killer (exit code 137 = 128 + 9, the KILL "

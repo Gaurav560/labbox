@@ -1,0 +1,18 @@
+{
+ "labs": [
+  {
+   "lab": "docker-start-to-ship",
+   "messages_read": 554,
+   "looked_at": 48,
+   "changed": [
+    {
+     "where": "tests/ch14.py, chapters/14-dev-loop.md",
+     "task": "watch_rules",
+     "what_was_refused": "sync+restart in place of sync: the files arrive, and the whole container starts again after every edit",
+     "now": "the text asks for it",
+     "proof": "the task says now that nothing starts again, because uvicorn loads changed code by itself; the lesson's table has all three actions"
+    }
+   ]
+  }
+ ]
+}

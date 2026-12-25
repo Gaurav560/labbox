@@ -59,7 +59,7 @@ to two minutes, depending on how busy the machine is.
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/19-supply-chain
-docker compose build api 2>&1 | grep -E "Image|rror"
+docker compose build api 2>&1 | grep -E "Image|rror|failed|yaml|invalid"
 docker images busboard-api:1.0 --format "{{.Size}}"
 trivy image --scanners vuln --severity CRITICAL,HIGH --format json -o scan.json busboard-api:1.0 2>&1 | grep -vE "WARN|Licenses"
 python3 count.py scan.json
@@ -227,11 +227,11 @@ still works:
 
 ```bash run
 cd /workspace/19-supply-chain
-docker compose build api 2>&1 | grep -E "Image|rror"
+docker compose build api 2>&1 | grep -E "Image|rror|failed|yaml|invalid"
 docker images busboard-api:1.0 --format "{{.Size}}"
 trivy image --scanners vuln --severity CRITICAL,HIGH --format json -o scan.json busboard-api:1.0 2>&1 | grep -vE "WARN|Licenses"
 python3 count.py scan.json
-docker compose up -d --wait 2>&1 | grep -E "api-1 +H|rror"
+docker compose up -d --wait 2>&1 | grep -E "api-1 +H|rror|failed|yaml|invalid"
 curl -sf --retry 5 --retry-all-errors localhost:8080/api/deps
 ```
 
@@ -389,7 +389,8 @@ Most of the entries are single files. 105 are packages, from the C library to Fa
 image as it ships.
 
 The usual slip: **a list of the wrong image.** The SBOM belongs to one build. Build the image again after the SBOM was made, and the
-list is old. So a release makes both, one after the other, and keeps them together.
+list is old. So a release makes both, one after the other, and keeps them together. Check runs your `sbom.sh` once more, and reads the
+list that it writes.
 
 Press **Check**.
 :::

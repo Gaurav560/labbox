@@ -1,7 +1,7 @@
 """Chapter 15: limits on every service; a worker that comes back by itself."""
 import time
 
-from common import Fail, docker, get_json, need_container, need_project
+from common import Fail, docker, get_json, need_applied, need_container, need_project
 
 UP = "docker compose up -d --build --wait"
 LIMITS_MB = {"db": 256, "cache": 64, "api": 256, "feed": 64, "web": 32}
@@ -27,11 +27,13 @@ def limits_everywhere(here: str) -> str:
         missing = [what for what, value in (("memory", hc.get("Memory")), ("CPUs", hc.get("NanoCpus")),
                                              ("processes", hc.get("PidsLimit"))) if not value or value < 0]
         if missing:
+            need_applied(here, [svc], UP)  # the file may be right already
             raise Fail(f"{svc} runs without a limit on {' and '.join(missing)}. Give it one in compose.yaml, then apply it: docker "
                        "compose up -d", expected="memory, CPUs and processes limited", actual=f"{svc}: no limit on {', '.join(missing)}")
         for what, has, want in ((f"MB of memory for {svc}", hc["Memory"] / 1048576, mb), (f"CPUs for {svc}", hc["NanoCpus"] / 1e9, 0.5),
                                 (f"processes for {svc}", hc["PidsLimit"], 200)):
             if has != want:
+                need_applied(here, [svc], UP)
                 raise Fail(f"{svc} has a limit, but not the one the task asks for.", expected=f"{want:g} {what}", actual=f"{has:g} {what}")
     return ("Every service has a ceiling (" + ", ".join(f"{s} {mb} MB" for s, mb in LIMITS_MB.items()) + "): a leak or a runaway "
             "loop in one container can no longer take the machine from the others.")
@@ -43,6 +45,7 @@ def feed_restarts(here: str) -> str:
         c = need_container(f"busboard-{svc}-1", f"Start the project: {UP}")
     policy = c["HostConfig"]["RestartPolicy"]["Name"] or "no"
     if policy != "unless-stopped":
+        need_applied(here, ["feed"], UP)
         raise Fail(WRONG_POLICY.get(policy, f"feed has the restart policy {policy}.") + " (After a change: docker compose up -d)",
                    expected="the policy that fits all three wishes", actual=policy)
     before = c["RestartCount"]

@@ -85,7 +85,7 @@ app = FastAPI(title="Busboard API", version=VERSION, lifespan=lifespan)
 
 @app.middleware("http")
 async def access_log(request: Request, call_next):
-    """One line per request, with the id that ties it to the same request in nginx's log."""
+    """One line per request, with its id: the one that the caller sent as X-Request-ID, or a new one."""
     rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
     start = time.monotonic()
     response = await call_next(request)

@@ -31,7 +31,7 @@ docker ps -q --filter publish=8080 | xargs -r docker rm -f
 docker rm -f registry
 docker run -d --name registry --restart unless-stopped -p 5000:5000 -v registry-data:/var/lib/registry registry:3
 cd /workspace/23-ship
-docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker compose --profile ops run --rm backup 2>&1 | tail -1
 python3 release_check.py
 ```
@@ -105,7 +105,7 @@ policy, so nobody started it again. Until you have repaired that, start it yours
 ```bash run
 cd /workspace/23-ship
 docker compose ps -a --format "table {{.Name}}\t{{.Status}}"
-docker compose up -d --wait db 2>&1 | grep -E "db-1|rror"
+docker compose up -d --wait db 2>&1 | grep -E "db-1|rror|failed|yaml|invalid"
 sleep 8; docker compose ps --format "table {{.Name}}\t{{.Status}}"
 ```
 
@@ -190,7 +190,7 @@ Rebuild, and run the image part of the checklist. It is quick, and leaves the da
 
 ```bash run
 cd /workspace/23-ship
-docker compose build api 2>&1 | grep -E "Image|rror"
+docker compose build api 2>&1 | grep -E "Image|rror|failed|yaml|invalid"
 python3 release_check.py image
 ```
 
@@ -232,7 +232,7 @@ Start it the production way, with both files, and run the whole checklist:
 
 ```bash run
 cd /workspace/23-ship
-docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Healthy|rror"
+docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Healthy|rror|failed|yaml|invalid"
 time python3 release_check.py
 ```
 
@@ -408,8 +408,8 @@ cd /tmp/depot
 chmod 700 secrets
 [ -f secrets/db_password.txt ] || openssl rand -hex 16 > secrets/db_password.txt
 cp /workspace/23-ship/secrets/feed_token.txt secrets/
-docker compose pull 2>&1 | grep -E "Pulled|rror" | sort
-docker compose up -d --wait 2>&1 | grep -E "Healthy|rror" | sort -u
+docker compose pull 2>&1 | grep -E "Pulled|rror|failed|yaml|invalid" | sort
+docker compose up -d --wait 2>&1 | grep -E "Healthy|rror|failed|yaml|invalid" | sort -u
 ```
 
 ```text
@@ -462,8 +462,8 @@ Close the depot, and bring the workshop back. **Check** looks at the workshop:
 ```bash run
 cd /tmp/depot && docker compose down -v 2>&1 | grep -c Removed
 cd /workspace/23-ship
-docker compose build 2>&1 | grep -E "Built|rror"
-docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Healthy|rror" | sort -u
+docker compose build 2>&1 | grep -E "Built|rror|failed|yaml|invalid"
+docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Healthy|rror|failed|yaml|invalid" | sort -u
 ```
 
 ```text
@@ -546,6 +546,97 @@ Many teams let a pipeline do all this: a program that runs the checklist after e
 is new to you.
 :::
 
+:::step{type=try title="On your own: version 1.1, at eight in the morning"}
+Busboard 1.0 has been on the air for a month, and the city has a wish. `/api/stops` should name the **stand** where the bus stops, A
+or B, because people run from one stand to the other and miss it. The developers have written version 1.1. It has to go out at eight
+in the morning, when everybody asks for a bus. **Not one passenger may get an error.**
+
+Your workshop is the city's server today. (Finish this chapter's tasks first. Busboard is running, started with both files.) Version
+1.1 comes in a folder of its own, like a branch in Git:
+
+```bash run
+cd /workspace && mkdir busboard-1.1 && cp -r 23-ship/. busboard-1.1/ && cat > busboard-1.1/migrations/003_stands.sql <<'END' &&
+-- Migration 003: every stop gets the letter of its stand. And "name" becomes "stop", because routes have names, too.
+ALTER TABLE stops ADD COLUMN stand text NOT NULL DEFAULT 'A';
+UPDATE stops SET stand = 'B' WHERE route = '7';
+ALTER TABLE stops RENAME COLUMN name TO stop;
+END
+sed -i 's/(route, name) VALUES/(route, stop) VALUES/; s/ON CONFLICT (name)/ON CONFLICT (stop)/
+  s/SELECT route, name FROM/SELECT route, stop, stand FROM/
+  s/"name": n} for r, n in rows/"name": n, "stand": s} for r, n, s in rows/' busboard-1.1/api/app/main.py
+diff -r -U0 23-ship busboard-1.1 | grep '^[+-] '
+```
+
+```text
+-        conn.cursor().executemany("INSERT INTO stops (route, name) VALUES (%s, %s) ON CONFLICT (name) DO NOTHING", STOPS)
++        conn.cursor().executemany("INSERT INTO stops (route, stop) VALUES (%s, %s) ON CONFLICT (stop) DO NOTHING", STOPS)
+-        rows = conn.execute("SELECT route, name FROM stops ORDER BY id").fetchall()
+-    return [{"route": r, "name": n} for r, n in rows]
++        rows = conn.execute("SELECT route, stop, stand FROM stops ORDER BY id").fetchall()
++    return [{"route": r, "name": n, "stand": s} for r, n, s in rows]
+```
+
+(`-` is a line of 1.0.0, `+` one of 1.1.) Read it like a reviewer before you build it. In `busboard-1.1` you may change whatever you
+like, and `23-ship` stays as it is. Both folders are the Compose project `busboard`, so it is one and the same board.
+
+This time there is no Check, no TODO and no recipe. This is the day, and you are done when all of it is true:
+
+| When | What must be true |
+|---|---|
+| all day | a passenger who asks for arrivals and stops, again and again, gets a `200` every time |
+| 08:10 | `/api/stops` names every stop's stand: `B` on route 7, `A` on route 1 |
+| 08:10 | two copies of the API run, both from your registry by digest, and their label says `1.1.0` |
+| 12:00 | the job `migrate` runs once more, ends with exit code 0, and changes nothing |
+| 12:05 | the control room adds a stop, the Boat Club |
+| 18:00 | the city has changed its mind: 1.0.0 is on the air again, and the Boat Club is still there |
+
+This is the passenger, for a second terminal. Start it before you touch anything, and end it with Ctrl+C in the evening:
+
+```bash
+while sleep 0.1; do
+  for page in arrivals stops; do curl -s -m 5 -o /dev/null -w "$page %{http_code}\n" localhost:8080/api/$page; done
+done > /tmp/passenger.txt
+```
+
+This is the Boat Club, and then three questions that you can ask at any time:
+
+```bash
+docker exec busboard-db-1 psql -U postgres -c "INSERT INTO stops (route, name, stand) VALUES ('7', 'Boat Club', 'B')"
+```
+
+```bash
+sort /tmp/passenger.txt | uniq -c
+curl -s localhost:8080/api/stops; echo
+docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}} {{.Config.Image}}' $(docker ps -q --filter label=com.docker.compose.service=api)
+```
+
+In our evening, the first one said:
+
+```text
+    210 arrivals 200
+    210 stops 200
+```
+
+A wrong result tells you where to look:
+
+| You see | Look here |
+|---|---|
+| `stops 500` | for some seconds, both versions work with the same database. Can both live with what `003` has done to it? |
+| `502` | nginx had nobody behind it, or did not know the new copies yet (chapter 22) |
+| the label still says `1.0.0` | whose digest is in `compose.prod.yaml`? (chapter 20) |
+| in the evening, 1.0.0 does not get healthy | `docker logs` says what it misses |
+| the Boat Club is gone | a backup knows nothing of what came after it |
+
+Take as long as you like, tomorrow too. Chapters 8, 13, 20 and 22 have what you need. One way to do it is further down, in "Go deeper:
+one way to ship 1.1". And this takes you back to the beginning, to 1.0.0 with a fresh database:
+
+```bash
+rm -rf /workspace/busboard-1.1; cd /workspace/23-ship
+docker compose -f compose.yaml -f compose.prod.yaml down -v
+docker compose -f compose.yaml -f compose.prod.yaml up -d --wait
+```
+:::
+
 :::step{type=concept title="What you can now do"}
 Look at what you built, and what you can now do at work:
 
@@ -602,6 +693,65 @@ A teammate asks why the release uses a digest when `busboard-api:1.0.0` "is alre
 A tag is a promise that anyone with push rights can break. A digest names exact bytes. Chapter 2's lesson, at release time: tags
 are for people, digests are for machines that must run exactly what was tested.
 :::
+:::
+
+:::step{type=deep-dive title="Go deeper: one way to ship 1.1"}
+Look here after your own try. Your order may be another one. What counts is what the passenger gets.
+
+```bash
+cd /workspace/busboard-1.1
+
+# 1. A migration that both versions can live with: one more column, and nothing renamed. In main.py, "name" is back.
+cat > migrations/003_stands.sql <<'END'
+-- Migration 003: every stop gets the letter of its stand. Safe to run again: a stand that is there already stays.
+ALTER TABLE stops ADD COLUMN IF NOT EXISTS stand text;
+UPDATE stops SET stand = CASE route WHEN '7' THEN 'B' ELSE 'A' END WHERE stand IS NULL;
+END
+sed -i 's/(route, stop)/(route, name)/; s/(stop)/(name)/; s/route, stop, stand/route, name, stand/' api/app/main.py
+
+# 2. An image with a number of its own, in the registry, and its digest in compose.prod.yaml. Nobody waits for this.
+sed -i 's/busboard-api:1.0.0/busboard-api:1.1.0/; s/VERSION: 1.0.0/VERSION: 1.1.0/; s/1.0.0-release/1.1.0-release/' compose.yaml
+docker compose build api
+docker tag busboard-api:1.1.0 localhost:5000/busboard-api:1.1.0
+digest=$(docker push localhost:5000/busboard-api:1.1.0 | grep -o 'sha256:[0-9a-f]*')
+sed -i "s|busboard-api@sha256:.*|busboard-api@$digest|" compose.prod.yaml
+
+# 3. One script for both directions. Start it in a version's folder, and that version goes on the air.
+cat > /workspace/roll.sh <<'END'
+set -euo pipefail
+dc() { docker compose -f compose.yaml -f compose.prod.yaml "$@"; }
+old=$(dc ps -q api)
+dc --profile ops run --rm backup
+dc run --rm migrate
+dc up -d --no-deps --no-recreate --scale api=4 --wait api   # two new copies beside the two old ones
+dc exec web nginx -s reload                                 # nginx learns their addresses
+sleep 1
+docker stop $old
+dc exec web nginx -s reload                                 # and forgets the old ones
+docker rm $old
+END
+```
+
+`roll.sh` ran twice that day. In the morning it put 1.1.0 on the air, and in the evening 1.0.0:
+
+```bash
+cd /workspace/busboard-1.1 && bash /workspace/roll.sh
+cd /workspace/23-ship && bash /workspace/roll.sh
+```
+
+- **The trap is in the migration.** For some seconds old and new copies work side by side, with one database. The old ones ask for
+  `name`, and `003` has renamed it. We let the developers' version go out as it was, with this same gentle update: 52 of 96 questions
+  about stops ended with `500`. In the evening 1.0.0 did not even start, and from then on the job `migrate` failed at its first file,
+  because that one needs `name` too. So our `003` only adds something. (If the new name is really wanted, it takes three releases: add
+  a second column beside the first, then read only the new one, and drop the old one when nobody asks for it any more.)
+- **The slow things come first.** Image, registry and digest are ready before any passenger could notice something. Then the backup, the
+  migration, the new copies, and the old ones leave last. When a step fails, `set -e` ends the script there, and the old copies go on.
+  We tried that as well, with a version that could not start: `container busboard-api-7 is unhealthy`, exit code 1, and `200` for every
+  passenger.
+- **The way back is the way forward,** started in the other folder. The backup would have been a way back too, but without the Boat
+  Club. It is for the day on which a migration destroys something.
+- **Just as right:** a second, complete set of copies with a service name of its own, and one line in `nginx.conf` that says which set
+  is on the air. And in Kubernetes, `roll.sh` is a single command, `kubectl apply`. The migration you would still have to read yourself.
 :::
 
 :::step{type=recap}

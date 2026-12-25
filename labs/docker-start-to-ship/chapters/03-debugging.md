@@ -203,7 +203,7 @@ to the container's own network card, `eth0`, at the container's address. Find th
 
 ```bash run
 ip=$(docker inspect -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" board-broken-2); echo $ip
-curl --noproxy "*" -sS http://$ip:8080/health; echo "curl exit: $?"
+curl -sS http://$ip:8080/health; echo "curl exit: $?"
 ```
 
 ```text
@@ -211,9 +211,6 @@ curl --noproxy "*" -sS http://$ip:8080/health; echo "curl exit: $?"
 curl: (7) Failed to connect to 10.250.0.2 port 8080 after 0 ms: Couldn't connect to server
 curl exit: 7
 ```
-
-(`--noproxy "*"` makes `curl` go to that address directly. Without it, `curl` would ask the machine's download proxy to
-fetch the page, and the proxy refuses addresses it does not know.)
 
 Nothing listens on port 8080 of that address, so the traffic Docker forwards there finds no one.
 

@@ -26,7 +26,7 @@ before, route 1's stops:
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/13-postgres-redis
-docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker compose exec db ls /docker-entrypoint-initdb.d
 docker compose exec db psql -U postgres -tAc "SELECT route, count(*) FROM stops GROUP BY route ORDER BY route"
 ```
@@ -189,7 +189,7 @@ waits for `db`). Apply it and read what the job did:
 
 ```bash run
 cd /workspace/13-postgres-redis
-docker compose up -d --wait 2>&1 | grep -E "migrate|rror"
+docker compose up -d --wait 2>&1 | grep -E "migrate|rror|failed|yaml|invalid"
 docker compose logs migrate
 docker compose ps -a --format "table {{.Service}}\t{{.Status}}" | grep -E "SERVICE|migrate|api"
 docker compose exec db psql -U postgres -tAc "SELECT route, count(*) FROM stops GROUP BY route ORDER BY route"
@@ -221,7 +221,7 @@ deploy will, and nothing is doubled:
 ```bash run
 cd /workspace/13-postgres-redis
 docker compose down 2>&1 | grep Removed
-docker compose up -d --wait 2>&1 | grep -E "Healthy|rror"
+docker compose up -d --wait 2>&1 | grep -E "Healthy|rror|failed|yaml|invalid"
 docker compose logs migrate | tail -2; docker compose exec db psql -U postgres -tAc "SELECT count(*) FROM stops"
 ```
 
@@ -304,7 +304,7 @@ that container afterwards. Now take the mistake out. `&&` goes on to the deploy 
 ```bash run
 cd /workspace/13-postgres-redis
 rm migrations/003_route_9.sql
-docker compose --progress quiet run --rm migrate && docker compose up -d --wait 2>&1 | grep -E "api|rror"
+docker compose --progress quiet run --rm migrate && docker compose up -d --wait 2>&1 | grep -E "api|rror|failed|yaml|invalid"
 ```
 
 ```text
@@ -409,7 +409,7 @@ Apply it and crash it again:
 
 ```bash run
 cd /workspace/13-postgres-redis
-docker compose up -d --wait 2>&1 | grep -E "cache|rror"
+docker compose up -d --wait 2>&1 | grep -E "cache|rror|failed|yaml|invalid"
 docker compose exec cache redis-cli config get appendonly
 docker compose exec cache redis-cli set marker "route 21 opens on Monday"; sleep 2
 docker kill --signal KILL busboard-cache-1; docker wait busboard-cache-1

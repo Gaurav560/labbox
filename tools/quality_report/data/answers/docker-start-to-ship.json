@@ -1,0 +1,203 @@
+{
+ "lab": "docker-start-to-ship",
+ "tasks": [
+  {
+   "chapter": "why-containers",
+   "task": "run_board_proto",
+   "right_tried": 18,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused: PORT=80 with -p 8080:80; a run.sh whose last line (curl) fails at once. Accepted: python:3.15 and python:3.14-slim, a copy of the folder, docker cp, single files mounted. Misleading: a script that Docker refuses was answered with 'there is no container yet, write the command'; a taken port with 'fix the command'; a stopped container with 'fix that cause'."
+  },
+  {
+   "chapter": "why-containers",
+   "task": "restart_and_edit",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "Refused: the parent folder mounted with -w on the chapter's folder. A route without its number crashed the check (KeyError); wrong types ended in a Python traceback."
+  },
+  {
+   "chapter": "images-are-layers",
+   "task": "pin_digest",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: FROM or image: in front of the name, a comment behind it, quotes, a blank behind the @, 65 characters, two pins for one image (the wrong one first). Misleading: a pin behind the # was 'no pin yet'; a blank before the @ was 'the name is not python:3.15-slim'."
+  },
+  {
+   "chapter": "images-are-layers",
+   "task": "find_layer",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: the right hash first and another one below, two hashes on one line, a hash with one letter too many."
+  },
+  {
+   "chapter": "volumes",
+   "task": "postgres_volume",
+   "right_tried": 8,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused: POSTGRES_PASSWORD_FILE, the image by its digest, and a right script whose container had been removed by hand. Accepted: a run.sh that removes the volume and loads the stops again each time, postgres:19 in place of postgres:19-alpine, a volume that keeps the password of an earlier try (no other container could log in). Misleading: a missing -d ended in 'Start it again: docker start busdb'; --name behind the image in 'There is no container named busdb yet'."
+  },
+  {
+   "chapter": "volumes",
+   "task": "read_only_proto",
+   "right_tried": 6,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Refused: PORT=80 with -p 8084:80, and --network host. Accepted: a second tmpfs, a writable volume beside /tmp, python:3.14-slim, a copy of the folder. Misleading: size=16 and size=16g were 'without a size'; --read-only at the end of the line was 'recreate it with --read-only'; another folder was 'its cache file is not in /tmp'."
+  },
+  {
+   "chapter": "configuration",
+   "task": "env_config",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Nothing accepted wrongly. The two usual slips of the lesson (the old form with two variables, blanks around =), a comma and quotes around everything were answered with 'no ENV defaults yet' or with values in which the slip could not be seen."
+  },
+  {
+   "chapter": "configuration",
+   "task": "version_label",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: ARG VERSION above the pip step, the very order that the lesson measures and warns of."
+  },
+  {
+   "chapter": "networking",
+   "task": "wire_by_name",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted: a network made once by hand that the script never makes, and a volume called busnet_db. New: a volume that keeps an old password is told with the way out."
+  },
+  {
+   "chapter": "networking",
+   "task": "publish_only_api",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: the network front made by hand, only connected in the script."
+  },
+  {
+   "chapter": "postgres-redis",
+   "task": "migrate_route",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted: psql from postgres:17-alpine, although the task names the image. Misleading: container_name: migrate was answered with 'migrate has not run yet ... docker compose up', for ever; a restart policy on the job with 'has not finished successfully'; one dollar with psql's own words only."
+  },
+  {
+   "chapter": "postgres-redis",
+   "task": "redis_persist",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused: a volume with name: of its own (the running cache 'does not have it yet: docker compose up -d', for ever)."
+  },
+  {
+   "chapter": "secrets",
+   "task": "recover_token",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Nothing accepted wrongly. The token behind a #, a letter lost, capitals, the live token of this folder and a layer's name were all answered with 'look for feed_token.txt in each layer'."
+  },
+  {
+   "chapter": "secrets",
+   "task": "no_leak",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Refused: a target of its own with FEED_TOKEN_FILE. Accepted: the token copied and removed in one step (the task: nothing copies it), a bind mount in place of a Compose secret, the secret read from a second copy of the file. Misleading: a build that fails was judged by the image from before; a feed that was not started again was told to give the container a secret that the file already has."
+  },
+  {
+   "chapter": "supply-chain",
+   "task": "zero_high_cves",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Nothing accepted wrongly. A Dockerfile that no longer builds was judged by the image from before; now Check builds it first and shows why it stops."
+  },
+  {
+   "chapter": "supply-chain",
+   "task": "sbom",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted: a script with a typo beside a list that was made by hand, and a saved copy left behind under a name from mktemp or in another folder. A list owned by root and a script that writes another file now say so."
+  },
+  {
+   "chapter": "ship",
+   "task": "release_image",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: the digest of the slim image behind both bases, a base without its tag, an ARG without the default unknown, labels written into the Dockerfile, a wrong revision, http in place of https, the two labels swapped. An image that was not built again now gets the command for it."
+  },
+  {
+   "chapter": "ship",
+   "task": "release_stack",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "Nothing refused or accepted wrongly, with the depot in the way, the registry gone, the database still down from the last run, a new image under the old digest."
+  }
+ ]
+}

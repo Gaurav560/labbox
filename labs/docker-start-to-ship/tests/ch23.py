@@ -7,16 +7,17 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from common import Fail, docker, need_awake, need_project
+from common import Fail, as_learner, compose_config, docker, instructions, need_awake, need_project
 
 IMAGE = "busboard-api:1.0.0"
 PROD_REPO = "localhost:5000/busboard-api"
 BUDGET_MB = 250
 SERVICES = ["db", "cache", "api", "feed", "web"]
+LABELS = {"version": "1.0.0", "source": "https://git.varunpur-citybus.example/busboard", "revision": "1.0.0-release"}
 
 
-def _run(cmd: list[str], here: str, timeout: int = 200) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, cwd=here, capture_output=True, text=True, errors="replace", timeout=timeout)
+def _run(cmd: list[str], here: str, timeout: int = 200, **who) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, cwd=here, capture_output=True, text=True, errors="replace", timeout=timeout, **who)
 
 
 def image_items(here: str, say=lambda text: None):
@@ -34,9 +35,9 @@ def image_items(here: str, say=lambda text: None):
     test = (cfg.get("Healthcheck") or {}).get("Test")
     yield "has a HEALTHCHECK", bool(test) and test != ["NONE"], "HEALTHCHECK in the Dockerfile" if test else "missing"
     labels = cfg.get("Labels") or {}
-    for key in ("version", "source", "revision"):
+    for key, wanted in LABELS.items():
         value = labels.get(f"org.opencontainers.image.{key}", "")
-        yield f"label org.opencontainers.image.{key}", value == "1.0.0" if key == "version" else value not in ("", "unknown"), value or "missing"
+        yield f"label org.opencontainers.image.{key}", value == wanted, (value if value == wanted else f"{value}, not {wanted}") if value else "missing"
     token_file = Path(here) / "secrets" / "feed_token.txt"
     token = token_file.read_text().strip().encode() if token_file.exists() else b""
     saved = subprocess.run(["docker", "save", IMAGE], capture_output=True, timeout=200).stdout
@@ -66,7 +67,7 @@ def _registry_digest(tag: str) -> str | None:
 
 
 def _containers() -> dict[str, list[dict]]:
-    ids = docker("ps", "-q", "--filter", "label=com.docker.compose.project=busboard").stdout.split()
+    ids = docker("ps", "-q", "--filter", "label=com.docker.compose.project=busboard", "--filter", "label=com.docker.compose.oneoff=False").stdout.split()
     out: dict[str, list[dict]] = {}
     if ids:
         for c in json.loads(docker("inspect", *ids).stdout):
@@ -156,7 +157,7 @@ def stack_items(here: str, say=lambda text: None):
         yield "restore.sh restores the newest backup", False, "backups/ has no dump yet: run the job backup (chapter 22)"
         return
     say("restoring the newest backup")
-    restore = _run(["bash", "restore.sh"], here)
+    restore = _run(["bash", "restore.sh"], here, **as_learner())
     said = [x for x in restore.stdout.splitlines() if x.lower().startswith("restored")]
     yield ("restore.sh restores the newest backup", restore.returncode == 0 and bool(said) and any(d.isdigit() and int(d) >= 6 for d in said[-1].split()),
            said[-1][:80] if said else ((restore.stderr or restore.stdout).strip().splitlines() or ["no output"])[-1][:80])
@@ -172,9 +173,47 @@ def _verdict(items: list[tuple[str, bool, str]], command: str, done: str) -> str
     return done
 
 
+def _arguments(here: str) -> None:
+    """The two new labels come in as build arguments, from compose.yaml, and say unknown when nobody gives a value."""
+    build = compose_config(here)["services"]["api"].get("build") or {}
+    for name in ("source", "revision"):
+        given = (build.get("args") or {}).get(name.upper())
+        if given != LABELS[name]:
+            raise Fail(f"All items pass, but compose.yaml does not give api's build the argument {name.upper()} with the value of the task. A label that is "
+                       "written into the Dockerfile stays the same for every release.", expected=f"{name.upper()}: {LABELS[name]}", actual=given or "no such argument")
+    plain = docker("build", "-q", "-t", "labbox-check-23", f"{here}/api", timeout=200)  # without arguments: every slow step is in the cache
+    labels = json.loads(docker("image", "inspect", "-f", "{{json .Config.Labels}}", "labbox-check-23").stdout or "null") or {}
+    docker("rmi", "-f", "labbox-check-23")
+    for name in ("source", "revision"):
+        value = labels.get(f"org.opencontainers.image.{name}", "")
+        if plain.returncode == 0 and value != "unknown":
+            raise Fail(f"All items pass, but an image that somebody builds without arguments does not say unknown for its {name}. Give ARG {name.upper()} "
+                       "that default in api/Dockerfile.", expected="unknown when nobody gives a value", actual=value or "an empty label")
+
+
+def _bases(here: str) -> None:
+    """Every pinned FROM keeps its tag, and the digest behind it belongs to that image, not to the other one."""
+    ours = {name: json.loads(docker("image", "inspect", "-f", "{{json .RepoDigests}}", name).stdout or "null") or [] for name in ("python:3.15", "python:3.15-slim")}
+    for image in (next(w for w in rest.split() if not w.startswith("--")) for word, rest in instructions(f"{here}/api/Dockerfile") if word == "FROM"):
+        name, _, digest = image.partition("@")
+        if not digest:
+            continue  # a stage of this file
+        name = name.removeprefix("docker.io/").removeprefix("library/")
+        if ":" not in name:
+            raise Fail("All items pass, but a pinned base has lost its tag. The digest is for Docker, the tag for people: nobody can see any more which Python "
+                       "this is. The digest goes behind the tag.", expected="FROM python:3.15@sha256:...", actual=f"FROM {image[:40]}...")
+        owner = next((n for n, digests in ours.items() if n != name and any(d.endswith(digest) for d in digests)), None)
+        if owner:
+            raise Fail(f"All items pass, but the digest behind {name} is the one of {owner}. Docker takes the digest and ignores the tag, so this stage does "
+                       "not stand on the image its name promises.", expected=f"the digest of {name}", actual=f"the digest of {owner}")
+
+
 def release_image(here: str) -> str:
     items = list(image_items(here))
-    return _verdict(items, "python3 release_check.py image", f"All {len(items)} image items pass: busboard-api:1.0.0 is small, runs as "
+    if all(ok for _, ok, _ in items):
+        _bases(here)
+        _arguments(here)
+    return _verdict(items, "python3 release_check.py image (after a change in the files, build first: docker compose build api)", f"All {len(items)} image items pass: busboard-api:1.0.0 is small, runs as "
                     "nobody, says what it is and where it came from, carries no secret and no fixable known vulnerability, and is built "
                     "from pinned bases.")
 

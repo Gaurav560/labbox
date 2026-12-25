@@ -240,19 +240,20 @@ Build and start everything. The first build fetches the full Python image, so it
 
 ```bash run
 cd /workspace/11-compose
-docker compose up -d --build 2>&1 | grep -E "Image|Started|rror"
+docker compose up -d --build 2>&1 | grep -E "Image|Started|rror|failed|yaml|invalid"
 docker compose ps --format "table {{.Service}}\t{{.Image}}\t{{.State}}\t{{.Ports}}"
 ```
 
 ```text
- Image busboard-feed:2.0 Building
+time="2026-12-25T08:29:03Z" level=warning msg="/workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion"
  Image busboard-api:0.7 Building
- Image busboard-api:0.7 Built
+ Image busboard-feed:2.0 Building
  Image busboard-feed:2.0 Built
+ Image busboard-api:0.7 Built
  Container busboard-cache-1 Started
  Container busboard-db-1 Started
- Container busboard-api-1 Started
  Container busboard-feed-1 Started
+ Container busboard-api-1 Started
  Container busboard-web-1 Started
 WARN[0000] /workspace/11-compose/compose.yaml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion
 SERVICE   IMAGE                                     STATE     PORTS
@@ -265,7 +266,15 @@ web       nginxinc/nginx-unprivileged:1.30-alpine   running   0.0.0.0:8080->8080
 
 Started in dependency order: the database and the cache first, the web front last. (The warning and `db`'s open port are
 still there; they go in the second task.) Open the **Preview** tab: the board now
-says "live" at the bottom, with its age in seconds. Ask it from the terminal too:
+says "live" at the bottom, with its age in seconds.
+
+The last words of the `grep`, from `rror` to `invalid`, let Docker's complaints through: about a slip in the file, or a build that
+failed. (That is why the warning shows twice now. Behind a `|`, Compose writes it in a longer form.) After an error nothing new
+runs, or only a part of it. Then repair the file, type `docker compose down`, and start again with the same `up`. The `down` matters:
+an `up` that broke off half way can leave a container behind under another name, which the next `up` does not repair. What lies in
+volumes stays.
+
+Ask the board from the terminal too:
 
 ```bash run
 curl -sf --retry 5 --retry-all-errors localhost:8080/api/arrivals | python3 -m json.tool | head -12
@@ -274,16 +283,16 @@ curl -sf --retry 5 --retry-all-errors localhost:8080/api/arrivals | python3 -m j
 ```text
 {
     "city": "Varunpur",
-    "updated": "23:27:21",
-    "served_by": "f353b491ea31",
+    "updated": "08:29:09",
+    "served_by": "62140ad0a004",
     "source": "live",
-    "age_s": 1.5,
+    "age_s": 0.7,
     "routes": [
         {
             "route": "1",
             "name": "Railway Station to Old Fort",
-            "next_min": 0,
-            "then_min": 8
+            "next_min": 2,
+            "then_min": 10
 ```
 
 The usual slip: **`web` does not wait for `api`.** Then nginx may start before the API's container exists, fail to look up
@@ -371,10 +380,10 @@ start everything again for Check:
 
 ```bash run
 cd /workspace/11-compose
-docker compose up -d 2>&1 | grep -E "Volume|Started|rror"
+docker compose up -d 2>&1 | grep -E "Volume|Started|rror|failed|yaml|invalid"
 docker compose down 2>&1 | grep Removed
 docker volume ls --filter name=busboard
-docker compose up -d 2>&1 | grep -E "Volume|Started|rror"
+docker compose up -d 2>&1 | grep -E "Volume|Started|rror|failed|yaml|invalid"
 ```
 
 ```text

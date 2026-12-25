@@ -262,7 +262,8 @@ default, saying how the image was built (chapter 19's deep dive).
 
 :::step{type=task task=two_platforms title="Your turn: the web front for two CPUs" file="21-bake/platforms.sh" line="1-3"}
 Write `21-bake/platforms.sh`. It makes sure that the builder `multi` exists, as above. Then it builds the web front, the folder
-`web`, for amd64 and arm64, and pushes it to your registry as `localhost:5000/busboard-web:1.0`.
+`web`, for amd64 and arm64, and pushes it to your registry as `localhost:5000/busboard-web:1.0`. (Check runs your script too, and
+looks at what it pushed.)
 
 Run it, and look at what arrived:
 

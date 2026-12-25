@@ -389,7 +389,8 @@ restore-test
 ```
 
 The backup restores into a database that never saw Busboard, with the same six stops. Check runs your job once more, restores that
-dump itself, compares the counts, and runs your `restore.sh`.
+dump itself and compares the counts. Then it puts a dump of its own into `backups/`, the newest one, with one stop more, and runs your
+`restore.sh`. The right answer is then 6 live and 7 restored: so your script shows which dump it takes, and which database it counts.
 
 The usual slip: **no wait before the restore.** A new Postgres needs some seconds. A `pg_restore` that comes too early finds
 nobody:

@@ -149,7 +149,7 @@ secrets:
   door_code:
     file: ./door_code.txt
 END
-docker compose build 2>&1 | grep -E "RUN|Built|rror"
+docker compose build 2>&1 | grep -E "RUN|Built|rror|failed|yaml|invalid"
 docker compose run --rm box
 echo "the same image, without Compose:"; docker run --rm locker-box:1
 echo "copies of the code in the image: $(docker save locker-box:1 | grep -a -c 4471-east)"
@@ -187,7 +187,7 @@ token inside the image:
 
 ```bash run
 cd /workspace/18-secrets
-docker compose build feed 2>&1 | grep -E "RUN python|Built|rror"
+docker compose build feed 2>&1 | grep -E "RUN python|Built|rror|failed|yaml|invalid"
 docker save busboard-feed:2.2 | grep -a -c "vcb-live-feed-3f9a71c2"
 ```
 
@@ -203,7 +203,7 @@ Busboard builds the API too, so it takes a minute or two.)
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/18-secrets
-docker compose up -d --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker compose logs feed 2>&1 | tail -1
 ```
 
@@ -247,7 +247,7 @@ Delete the TODOs. Build and look:
 
 ```bash run
 cd /workspace/18-secrets
-docker compose build feed 2>&1 | grep -E "RUN|fetch_map:|Built|rror"
+docker compose build feed 2>&1 | grep -E "RUN|fetch_map:|Built|rror|failed|yaml|invalid"
 docker save busboard-feed:2.2 | grep -a -c "vcb-live-feed-3f9a71c2"
 docker history --no-trunc --format "{{.CreatedBy}}" busboard-feed:2.2 | grep fetch_map
 ```
@@ -267,7 +267,7 @@ command, not the secret. Now run it:
 
 ```bash run
 cd /workspace/18-secrets
-docker compose up -d --wait 2>&1 | grep -E "Started|rror"
+docker compose up -d --wait 2>&1 | grep -E "Started|rror|failed|yaml|invalid"
 docker compose exec feed ls -la /run/secrets/
 docker compose exec feed sh -c "env | grep -ci token"
 docker compose logs feed 2>&1 | tail -1
@@ -331,7 +331,7 @@ Save the file, apply it, and ask Docker again:
 
 ```bash run
 cd /workspace/18-secrets
-docker compose up -d --wait 2>&1 | grep -E "db-1 (Recreated|Healthy)|rror"
+docker compose up -d --wait 2>&1 | grep -E "db-1 (Recreated|Healthy)|rror|failed|yaml|invalid"
 docker inspect -f "{{range .Config.Env}}{{println .}}{{end}}" busboard-db-1 | grep PASSWORD
 docker compose exec db psql -U postgres -tAc "SELECT count(*) FROM stops"
 ```

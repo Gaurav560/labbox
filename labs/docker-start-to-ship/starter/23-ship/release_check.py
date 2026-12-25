@@ -21,6 +21,7 @@ IMAGE = "busboard-api:1.0.0"
 PROD_REPO = "localhost:5000/busboard-api"
 BUDGET_MB = 250
 SERVICES = ["db", "cache", "api", "feed", "web"]
+LABELS = {"version": "1.0.0", "source": "https://git.varunpur-citybus.example/busboard", "revision": "1.0.0-release"}
 
 
 def _run(cmd: list[str], here: str, timeout: int = 200) -> subprocess.CompletedProcess:
@@ -42,9 +43,9 @@ def image_items(here: str, say=lambda text: None):
     test = (cfg.get("Healthcheck") or {}).get("Test")
     yield "has a HEALTHCHECK", bool(test) and test != ["NONE"], "HEALTHCHECK in the Dockerfile" if test else "missing"
     labels = cfg.get("Labels") or {}
-    for key in ("version", "source", "revision"):
+    for key, wanted in LABELS.items():
         value = labels.get(f"org.opencontainers.image.{key}", "")
-        yield f"label org.opencontainers.image.{key}", value == "1.0.0" if key == "version" else value not in ("", "unknown"), value or "missing"
+        yield f"label org.opencontainers.image.{key}", value == wanted, (value if value == wanted else f"{value}, not {wanted}") if value else "missing"
     token_file = Path(here) / "secrets" / "feed_token.txt"
     token = token_file.read_text().strip().encode() if token_file.exists() else b""
     saved = subprocess.run(["docker", "save", IMAGE], capture_output=True, timeout=200).stdout
@@ -74,7 +75,7 @@ def _registry_digest(tag: str) -> str | None:
 
 
 def _containers() -> dict[str, list[dict]]:
-    ids = docker("ps", "-q", "--filter", "label=com.docker.compose.project=busboard").stdout.split()
+    ids = docker("ps", "-q", "--filter", "label=com.docker.compose.project=busboard", "--filter", "label=com.docker.compose.oneoff=False").stdout.split()
     out: dict[str, list[dict]] = {}
     if ids:
         for c in json.loads(docker("inspect", *ids).stdout):

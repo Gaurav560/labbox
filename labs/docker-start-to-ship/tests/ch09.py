@@ -1,10 +1,12 @@
 """Chapter 9: multi-stage builds, a small runtime image and tests inside the build."""
 import json
+import re
 import shutil
 import tempfile
+import uuid
 from pathlib import Path
 
-from common import Fail, build_error, docker, get_json, http_get, last_words, reason
+from common import Fail, build_error, docker, get_json, http_get, instructions, last_words, reason
 
 IMAGE = "busboard-api:0.5"
 BUDGET_MB = 200
@@ -14,6 +16,27 @@ LABEL = "org.opencontainers.image.version"
 def _old_image(message: str, expected=None, actual=None) -> Fail:
     """A fault of the image, not of the Dockerfile: the learner may have repaired the file and not built since."""
     return Fail(f"{message} Repaired already? Then build it again: docker build --build-arg VERSION=0.5.0 -t {IMAGE} .", expected, actual)
+
+
+def _stages(here: str) -> dict[str, tuple[str, list[tuple[str, str]]]]:
+    """name -> (the image or stage it stands on, its instructions); a stage without a name gets its number."""
+    out: dict[str, tuple[str, list[tuple[str, str]]]] = {}
+    for word, rest in instructions(f"{here}/Dockerfile"):
+        if word == "FROM":
+            words = [w for w in rest.split() if not w.startswith("--")]
+            name = words[2] if len(words) > 2 and words[1].upper() == "AS" else str(len(out))
+            out[name.lower()] = (words[0], [])
+        elif out:
+            out[list(out)[-1]][1].append((word, rest))
+    return out
+
+
+def _keeps_the_cache(stage: list[tuple[str, str]], name: str) -> None:
+    """Every pip install of the stage has the cache mount of chapter 6."""
+    bare = next((rest for word, rest in stage if word == "RUN" and re.search(r"pip3?(?:\s+-\S+)*\s+install", rest) and "type=cache" not in rest), None)
+    if bare:
+        raise Fail(f"The stage {name} installs its packages without the cache mount of chapter 6, so pip downloads all of them again after every change "
+                   "of the list.", expected="RUN --mount=type=cache,target=/root/.cache/pip pip install ...", actual=f"RUN {bare}"[:160])
 
 
 def small_image(here: str) -> str:
@@ -85,6 +108,17 @@ def small_image(here: str) -> str:
         raise _old_image(f"{IMAGE} does not know that it is version 0.5.0. The argument, the label and the variable of chapter 8 belong in "
                    "the runtime stage.",
                    expected="0.5.0 in the label and at /version", actual=f"/version says {version}")
+    stages = _stages(here)
+    if "runtime" not in stages:
+        raise Fail("The image is right, but the last stage has no name. The task calls it runtime: a name is how people, --target and COPY --from find a "
+                   "stage.", expected="FROM python:3.15-slim AS runtime", actual=f"FROM {list(stages.values())[-1][0]}" if stages else "no stage")
+    _keeps_the_cache(stages["builder"][1], "builder")
+    plain = docker("build", "-q", "-t", "labbox-check-09-plain", here, timeout=300)  # no argument: every step is in the cache
+    default = json.loads(docker("image", "inspect", "labbox-check-09-plain").stdout or "[{}]")[0].get("Config") or {}
+    docker("rmi", "-f", "labbox-check-09-plain")
+    if plain.returncode == 0 and (default.get("Labels") or {}).get(LABEL) != "dev":
+        raise Fail("The image knows its version, but the number does not come from the argument: built without --build-arg, it should say dev, as in "
+                   "chapter 8.", expected="dev when nothing is passed", actual=(default.get("Labels") or {}).get(LABEL) or "no label")
     return (f"{IMAGE} is {size_mb:.0f} MB, with no compiler and no test tools, and it still runs the API: the build "
             "stages did their work, and only their result was shipped.")
 
@@ -92,6 +126,9 @@ def small_image(here: str) -> str:
 def test_stage(here: str) -> str:
     tmp = Path(tempfile.mkdtemp(prefix="check09-")) / "ctx"
     shutil.copytree(here, tmp, ignore=shutil.ignore_patterns("__pycache__"))
+    probe = tmp / "tests" / "test_arrivals.py"
+    if probe.exists():  # a new comment: so pytest runs in this build, and does not come from the cache
+        probe.write_text(probe.read_text().rstrip("\n") + f"\n# {uuid.uuid4().hex}\n")
     try:
         ok = docker("build", "--progress=plain", "--target", "test", "-t", "labbox-check-09-test", str(tmp), timeout=400)
         out = ok.stderr + ok.stdout
@@ -101,12 +138,19 @@ def test_stage(here: str) -> str:
         if ok.returncode != 0:
             raise Fail(f"docker build --target test fails on your folder as it is: {build_error(ok)}",
                        expected="the tests pass", actual="the build stops")
+        base, steps = _stages(here).get("test", ("?", []))
+        if base.lower() != "builder":
+            raise Fail("The stage test does not start from the stage builder, so it has to install everything a second time, and it tests other packages than "
+                       "the ones that are shipped.", expected="FROM builder AS test", actual=f"FROM {base} AS test")
+        _keeps_the_cache(steps, "test")
+        if not re.search(r"\b\d+ passed", out):
+            raise Fail("The stage test builds, but no test ran in it: pytest never said how many passed.", expected="3 passed",
+                       actual=next((f"RUN {rest}" for word, rest in reversed(steps) if word == "RUN"), "no RUN line")[:160])
         routes = tmp / "app" / "routes.json"
         data = json.loads(routes.read_text())
         data["routes"] = data["routes"][:-1]  # a planted bug: a route disappears from the board
         routes.write_text(json.dumps(data))
-        bad = docker("build", "--progress=plain", "--no-cache-filter", "test", "--target", "test", "-t", "labbox-check-09-test",
-                     str(tmp), timeout=400)
+        bad = docker("build", "--progress=plain", "--target", "test", "-t", "labbox-check-09-test", str(tmp), timeout=400)
         if bad.returncode == 0:
             raise Fail("With a route removed from app/routes.json, docker build --target test still passed: does the test "
                        "stage copy the code and run pytest?", expected="the build fails", actual="it passed")

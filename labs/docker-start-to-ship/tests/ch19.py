@@ -1,10 +1,12 @@
 """Chapter 19: no HIGH or CRITICAL finding that has a fix; a software bill of materials."""
 import json
+import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
-from common import Fail, docker, tail
+from common import Fail, as_learner, commands_of, docker, need_build, reason, tail
 
 IMAGE = "busboard-api:1.0"
 SYFT = "1.58.0"
@@ -20,7 +22,8 @@ def zero_high_cves(here: str) -> str:
     r = docker("image", "inspect", IMAGE)
     if r.returncode != 0:
         raise Fail(f"There is no image {IMAGE} yet: cd {here} && docker compose build api", expected=IMAGE, actual="no such image")
-    size = f"{json.loads(r.stdout)[0]['Size'] / 1e6:.0f} MB"
+    need_build(here, "api")
+    size = f"{json.loads(docker('image', 'inspect', IMAGE).stdout)[0]['Size'] / 1e6:.0f} MB"
     if docker("run", "--rm", "--entrypoint", "sh", IMAGE, "-c", "command -v gcc", timeout=60).returncode == 0:
         raise Fail(f"{IMAGE} still stands on the full Python image: it ships a compiler (gcc) and hundreds of packages that the running API "
                    "never uses. Put the runtime stage on the slim image, and build again.", expected="no gcc in the image",
@@ -42,7 +45,7 @@ def zero_high_cves(here: str) -> str:
         lines = [f"{v['PkgName']} {v['InstalledVersion']}" for v in found]
         raise Fail(f"{IMAGE} ({size}) still has {len(found)} HIGH or CRITICAL finding{'s' * (len(found) > 1)} with a fix: "
                    f"{', '.join(lines[:4])}{', ...' if len(lines) > 4 else ''}."
-                   + (f" There is still a pip, which carries setuptools, in {pips[0]}." if pips and "setuptools" in lines[0] else ""),
+                   + (f" There is still a pip, which carries setuptools, in {' and in '.join(pips)}." if pips and "setuptools" in lines[0] else ""),
                    expected="0 findings with a fix", actual=str(len(found)))
     if pips:
         raise Fail(f"Trivy has nothing left to report, but the running image still has a pip, in {' and in '.join(pips)}: only the list that Trivy "
@@ -51,9 +54,56 @@ def zero_high_cves(here: str) -> str:
             "out of the running image removed the last one that had a fix.")
 
 
+def _saved_copy(here: str, since: float) -> Path | None:
+    """A file of 50 MB and more, written since then where a script may leave the saved copy of the image."""
+    for folder in ("/tmp", here, "/home/learner"):
+        for p in Path(folder).rglob("*"):
+            try:
+                if p.is_file() and not p.is_symlink() and p.stat().st_size > 50e6 and p.stat().st_mtime >= since:
+                    return p
+            except OSError:
+                pass
+    return None
+
+
+def _run_the_script(here: str, path: Path) -> None:
+    """sbom.sh makes the list, today and at the next release: Check runs it. The list that was there comes back when it fails."""
+    if path.exists() and path.stat().st_uid == 0:
+        raise Fail("sbom.cdx.json belongs to root: Syft ran as root and wrote into your folder. Delete it (rm -f sbom.cdx.json works, because the "
+                   "folder is yours), and let sbom.sh run Syft as yourself, with --user.", expected="your file", actual="root's file")
+    old = path.read_bytes() if path.exists() else None
+
+    def put_back() -> None:
+        if old is not None:
+            path.write_bytes(old)
+            who = as_learner()
+            if who:
+                os.chown(path, who["user"], who["group"])
+
+    began = time.time() - 1
+    try:
+        r = subprocess.run(["bash", "sbom.sh"], cwd=here, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=140, **as_learner())
+    except subprocess.TimeoutExpired:
+        put_back()
+        raise Fail("Check ran your sbom.sh, and it did not end within 140 seconds. If it is quicker when you run it yourself, the machine was busy: press "
+                   "Check once more.", expected="a script that ends", actual="still running")
+    left = _saved_copy(here, began)
+    if left:
+        size = left.stat().st_size / 1e6
+        left.unlink(missing_ok=True)
+    if not path.exists() or path.stat().st_mtime < began or path.stat().st_size == 0:
+        put_back()
+        other = next((p.name for p in Path(here).glob("*.json") if p.stat().st_mtime >= began and p != path), "")
+        said = next((x.strip() for x in r.stderr.splitlines() if re.search(r"could not|rror", x)), "") or tail(reason(r), 250)
+        raise Fail("Check ran your sbom.sh, and it wrote no list into sbom.cdx.json. " + (f"It wrote {other}: the task names another file." if other else
+                   f"It said: {said[:300]}"), expected="a new sbom.cdx.json", actual=other or f"exit code {r.returncode}")
+    if left:
+        raise Fail(f"sbom.sh leaves the saved copy of the image behind: {left}. Let it delete the copy at the end. (Check has removed this one.)",
+                   expected="deleted", actual=f"{size:.0f} MB in {left}")
+
+
 def sbom(here: str) -> str:
-    script = Path(here) / "sbom.sh"
-    code = "\n".join(x for x in (script.read_text() if script.exists() else "").splitlines() if not x.strip().startswith("#"))
+    code = commands_of(f"{here}/sbom.sh")
     path = Path(here) / "sbom.cdx.json"
     if "syft" not in code:
         raise Fail("sbom.sh does not run Syft yet." + (" The list is there, but the next release needs the script to make it again."
@@ -64,9 +114,7 @@ def sbom(here: str) -> str:
     if re.search(r"anchore/syft:latest", code) or not re.search(SYFT.replace(".", r"\.") + r"|@sha256:[0-9a-f]{64}", code):
         raise Fail("sbom.sh runs the newest Syft, whatever that is on the day of the release. A tool is a dependency too: name its version in the "
                    "script, or its digest.", expected=f"anchore/syft:v{SYFT}", actual=(re.findall(r"\S*anchore/syft\S*", code) or ["no version"])[0])
-    if not path.exists() or path.stat().st_size == 0:
-        raise Fail(f"There is no sbom.cdx.json in the chapter's folder yet, or it is empty. Run it: cd {here} && bash sbom.sh",
-                   expected="sbom.cdx.json", actual="empty" if path.exists() else "no such file")
+    _run_the_script(here, path)
     if path.stat().st_uid == 0:
         raise Fail("sbom.cdx.json belongs to root: Syft ran as root and wrote into your folder. Delete it (rm -f sbom.cdx.json "
                    "works, because the folder is yours), and run Syft as yourself with --user.", expected="your file", actual="root's file")
@@ -89,9 +137,5 @@ def sbom(here: str) -> str:
     if "pip" in comps:
         raise Fail(f"The list still has pip in it: it was made from an image that still had pip. Make it again from the current {IMAGE}.",
                    expected="no pip", actual=f"pip {comps['pip']}")
-    left = [f for f in re.findall(r"(/[\w./-]+\.tar(?:\.gz)?)", code) if Path(f).exists()]
-    if left:
-        raise Fail(f"The saved copy of the image is still there: {left[0]}. Let sbom.sh delete it at the end.", expected="deleted",
-                   actual=f"{Path(left[0]).stat().st_size / 1e6:.0f} MB in {left[0]}")
     return (f"sbom.cdx.json has {len(doc.get('components', []))} entries for {IMAGE}, from libc6 to fastapi {pins.get('fastapi', '')}: when the next "
             "big vulnerability is announced, one search tells you whether Busboard is affected.")

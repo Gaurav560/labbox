@@ -411,7 +411,8 @@ image; you may ignore them too.)
 
 Why only **241 bytes** of context? BuildKit remembers the context of the previous build and sends only the files that changed
 since; here that was the new `.dockerignore`. So the size a rebuild prints is not a fair measure of what you ignore.
-Check measures it properly: it sends your folder to a fresh build and looks at what arrives.
+Check measures it properly: it sends your folder to a fresh build and looks at what arrives. It also tries your rules on a folder of
+its own that has all three things in it, and next month's recording too.
 
 The usual slips:
 

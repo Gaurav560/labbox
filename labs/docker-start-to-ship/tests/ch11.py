@@ -4,7 +4,7 @@ import re
 import subprocess
 import time
 
-from common import Fail, compose_config, docker, get_json, inspect, need_container, need_project, tail
+from common import Fail, compose_config, docker, get_json, inspect, need_applied, need_container, need_project, tail
 
 UP = "docker compose up -d --build"
 IMAGES = {"db": "postgres:19-alpine", "cache": "redis:8.12-alpine", "api": "busboard-api:0.7", "feed": "busboard-feed:2.0",
@@ -50,6 +50,13 @@ def _described(here: str) -> None:
                    actual=", ".join(f"{p.get('published')}:{p.get('target')}" for p in services["web"].get("ports") or []) or "no port")
 
 
+def _name(service: str) -> str:
+    """The name of the service's container: Compose's own, or the one that container_name gives it."""
+    r = docker("ps", "-a", "--filter", "label=com.docker.compose.project=busboard", "--filter", f"label=com.docker.compose.service={service}",
+               "--filter", "label=com.docker.compose.oneoff=False", "--format", "{{.Names}}")
+    return next(iter(r.stdout.split()), f"busboard-{service}-1")
+
+
 def compose_up(here: str) -> str:
     _described(here)
     need_project(here, UP)
@@ -57,11 +64,12 @@ def compose_up(here: str) -> str:
     ps = {row["Service"]: row for row in map(json.loads, r.stdout.splitlines())}
     down = [s for s in IMAGES if ps.get(s, {}).get("State") != "running"]
     if down:
-        need_container(f"busboard-{down[0]}-1", f"Start the project: {UP}")
+        need_container(_name(down[0]), f"Start the project: {UP}")
         logs = docker("compose", "-p", "busboard", "logs", "--no-log-prefix", "--tail", "4", down[0])
         who = f"{', '.join(down[:-1])} and {down[-1]} are" if down[1:] else f"{down[0]} is"
         raise Fail(f"{who} not running. The last lines of {down[0]}'s log: {tail(logs.stdout + logs.stderr)}",
                    expected="all five running", actual=f"{down[0]} is {ps.get(down[0], {}).get('State', 'not there')}")
+    need_applied(here, ("api", "feed", "web"), UP)
     data = {}
     for _ in range(20):
         try:
@@ -81,7 +89,8 @@ def compose_up(here: str) -> str:
 
 
 def compose_tidy(here: str) -> str:
-    db = (compose_config(here).get("services") or {}).get("db") or {}
+    cfg = compose_config(here)
+    db = (cfg.get("services") or {}).get("db") or {}
     r = subprocess.run(["docker", "compose", "config", "-q"], cwd=here, capture_output=True, text=True, timeout=60)
     if "obsolete" in r.stderr:
         said = re.search(r"the attribute .* is obsolete", r.stderr)
@@ -89,15 +98,16 @@ def compose_tidy(here: str) -> str:
                    expected="no warnings", actual=said.group(0) if said else "a warning")
     if db.get("ports"):
         raise Fail("db still publishes a port. The API reaches it on the project's own network; nothing outside needs it.",
-                   expected="no ports on db", actual=", ".join(str(p.get("published")) for p in db["ports"]))
+                   expected="no ports on db", actual=", ".join(str(p.get("published") or f"{p.get('target')} on any free port") for p in db["ports"]))
     vols = [v for v in db.get("volumes") or [] if v.get("type") == "volume" and v.get("source") == "db-data"]
     if not vols or vols[0].get("target", "").rstrip("/") != "/var/lib/postgresql":
         raise Fail("db does not keep its data in the named volume db-data, at the folder where Postgres 19 keeps it.",
                    expected="db-data at /var/lib/postgresql",
-                   actual=", ".join(f"{v.get('source')} at {v.get('target')}" for v in db.get("volumes") or []) or "no volume")
+                   actual=", ".join(f"{v.get('source') or 'a volume without a name'} at {v.get('target')}" for v in db.get("volumes") or []) or "no volume")
     need_project(here, UP)
-    c = inspect("busboard-db-1")
-    if c is None or c["HostConfig"].get("PortBindings") or "busboard_db-data" not in [m.get("Name") for m in c.get("Mounts") or []]:
+    c = inspect(_name("db"))
+    volume = ((cfg.get("volumes") or {}).get("db-data") or {}).get("name") or "busboard_db-data"  # name: in the file changes it
+    if c is None or c["HostConfig"].get("PortBindings") or volume not in [m.get("Name") for m in c.get("Mounts") or []]:
         raise Fail("compose.yaml is tidy, but the database that runs now was made from the file as it was before. Apply the change: "
                    f"cd {here} && docker compose up -d", expected="db with the volume and without a port", actual="the old container" if c else "no db")
     return ("compose.yaml is tidy: no obsolete version line, no database port, and the data in a named volume that "

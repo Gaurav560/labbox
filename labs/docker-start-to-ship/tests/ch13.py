@@ -1,12 +1,13 @@
 """Chapter 13: migrations as a one-off job; Redis that survives a crash."""
 import json
+import re
 import subprocess
 import tempfile
 import time
 import uuid
 from pathlib import Path
 
-from common import Fail, compose_config, docker, inspect, last_words, need_container, need_project, tail
+from common import Fail, _own_name, compose_config, docker, inspect, last_words, need_container, need_project, one_dollar, tail
 
 TRY = "labbox-migrate-try"
 
@@ -93,6 +94,13 @@ def migrate_route(here: str) -> str:
         raise Fail("migrate may write into your migrations folder: a job that only reads files gets them read-only (:ro).",
                    expected="./migrations:/migrations:ro", actual="./migrations:/migrations")
     waits = ((job.get("depends_on") or {}).get("db") or {}).get("condition")
+    image = str(job.get("image") or "no image").removeprefix("docker.io/").removeprefix("library/").split("@")[0]
+    if image != "postgres:19-alpine":
+        raise Fail("migrate does not run the image of the task. psql comes from it, and it should be the version of the database.",
+                   expected="postgres:19-alpine", actual=image)
+    if job.get("restart") not in (None, "no") and not str(job.get("restart")).startswith("on-failure"):
+        raise Fail(f"migrate has restart: {job['restart']}, so Docker starts the job again each time it is done, and api waits for ever for it to end. A "
+                   "job runs once: take that line out.", expected="no restart policy for a job", actual=f"restart: {job['restart']}")
     if waits != "service_healthy" and "pg_isready" not in str(job.get("command")):
         raise Fail("migrate does not wait until db is healthy. It may work now, while db is up; on a fresh start the job would run before "
                    "Postgres answers, and fail.", expected="migrate waits for db: service_healthy", actual=waits or "it does not wait")
@@ -110,6 +118,8 @@ def migrate_route(here: str) -> str:
             break
         time.sleep(1)
         state = _job_state("busboard-migrate-1")
+    if not state:
+        _own_name("busboard-migrate-1")
     if state in ("", "created 0"):
         db = inspect("busboard-db-1")
         if db is not None and not db["State"]["Running"]:
@@ -119,7 +129,7 @@ def migrate_route(here: str) -> str:
                    "changed compose.yaml. Run docker compose up -d --wait and read what it says.", expected="migrate: exited 0",
                    actual="created, never started" if state else "no container")
     if state != "exited 0":
-        raise Fail(f"migrate has not finished successfully. Its last lines: {last_words('busboard-migrate-1')}", expected="exited 0",
+        raise Fail(f"migrate has not finished successfully. Its last lines: {last_words('busboard-migrate-1')}.{one_dollar(here)}", expected="exited 0",
                    actual=state)
     need_container("busboard-db-1", "docker compose up -d --wait")
     seven = _psql("SELECT count(*) FROM stops WHERE route = '7'")
@@ -158,11 +168,14 @@ def redis_persist(here: str) -> str:
     _need_answer("runs")
     aof = _redis("config", "get", "appendonly").split()
     if aof[-1:] != ["yes"]:
-        raise Fail("The running cache has the append-only file off. Start redis-server with --appendonly yes "
-                   "(command: in compose.yaml) and docker compose up -d.", expected="appendonly yes", actual=" ".join(aof) or "no answer")
-    if "busboard_cache-data" not in [m.get("Name") for m in c.get("Mounts", [])]:
+        written = re.search(r"--appendonly\W+yes\b", " ".join(map(str, cache.get("command") or [])))
+        raise Fail("The running cache has the append-only file off. " + ("compose.yaml switches it on, so this Redis was started before the change. Apply the "
+                   "file: docker compose up -d --wait" if written else "Start redis-server with --appendonly yes (command: in compose.yaml), and then docker "
+                   "compose up -d --wait."), expected="appendonly yes", actual=" ".join(aof) or "no answer")
+    real = (cfg.get("volumes") or {}).get("cache-data", {}).get("name") or "busboard_cache-data"  # name: in the file changes it
+    if real not in [m.get("Name") for m in c.get("Mounts", [])]:
         raise Fail("compose.yaml gives cache the volume, but the running cache does not have it yet: docker compose up -d --wait",
-                   expected="busboard_cache-data at /data", actual="another volume")
+                   expected=f"{real} at /data", actual="another volume")
     marker = f"check-{uuid.uuid4().hex[:8]}"
     _redis("set", "labbox:marker", marker)
     time.sleep(2)
@@ -172,6 +185,10 @@ def redis_persist(here: str) -> str:
     _need_answer("was killed and started again by the checks")
     got = _redis("get", "labbox:marker")
     _redis("del", "labbox:marker")
+    if got != marker and _redis("config", "get", "appendonly").split()[-1:] == ["no"]:
+        raise Fail("The append-only file was on, but only in the Redis that ran: somebody switched it on by hand (config set). After the crash Redis started "
+                   "without it, and the key was lost. The switch belongs in compose.yaml, in the command of cache.", expected="appendonly yes after every start",
+                   actual="appendonly no after the crash")
     if got != marker:
         raise Fail("The checks wrote a key, waited 2 s, killed Redis with signal 9 and started it again: the key was lost.",
                    expected=marker, actual=got or "(nothing)")

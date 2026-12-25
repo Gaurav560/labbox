@@ -111,7 +111,7 @@ Write `20-registries/push.sh`. After it has run, two things are true:
    release) and as `localhost:5000/busboard-api:1.0` (the newest 1.0.x).
 
 The script has to work every time you run it. So it begins like the scripts of chapter 0 and chapter 10: it removes an old
-`registry` container first. The images are safe in the volume.
+`registry` container first. The images are safe in the volume. (Check runs your script too, and looks at what it made.)
 
 Build Busboard's two images first (the first build takes a minute or two), then run your script. Only the API goes into the registry;
 the feed's image is for later, when Busboard starts:

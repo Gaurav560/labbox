@@ -142,8 +142,8 @@ a rebuild is needed.
 In `14-dev-loop/compose.override.yaml`, replace the TODO under `api` with two watch rules (a new key of `api`, at the same
 level as `command:`):
 
-- a change in the code, `api/app`, is **copied** to the place where the image keeps the code. Look into `api/Dockerfile` for
-  that place: `WORKDIR` and the last `COPY` tell you;
+- a change in the code, `api/app`, is **copied** to the place where the image keeps the code, and nothing starts again: uvicorn loads
+  changed code by itself. Look into `api/Dockerfile` for that place: `WORKDIR` and the last `COPY` tell you;
 - a change in `api/requirements.txt` **rebuilds** the image, because new packages have to be installed.
 
 Then start watching, in the background as before. The loop shows the first thing that Watch says: `Watch enabled`, or what is

@@ -1748,6 +1748,454 @@
    "where": "setup/03-debugging.sh, fixed()",
    "was": "At the first opening of chapter 3 no broken board was planted: a container that did not exist counted as a repaired one.",
    "now": "A missing container is planted; only an existing, repaired one is kept."
+  },
+  {
+   "round": 4,
+   "where": "tests/ch00.py, run_board_proto",
+   "was": "Any image and any folder passed: python:3.15, python:3.14-slim, a copy of the folder in /tmp, docker cp without a mount.",
+   "now": "The image of the task and this chapter's folder are asked for, each with its own answer; a digest, docker.io/library/ in front or the folder above are fine.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch00.py, run_board_proto",
+   "was": "-e PORT=80 -p 8080:80 was refused before anybody asked port 8080.",
+   "now": "What answers on port 8080 counts; only when nothing answers, the right side of -p is explained.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/common.py, container_of and run_again (chapters 0, 1, 3, 4, 7, 10)",
+   "was": "Check judged the container that was there, also when run.sh was repaired already and only not run again: the learner read about a mistake that was not in the file any more. When Docker refused the script, the answer was 'There is no container yet, write the docker run command'.",
+   "now": "Check runs the learner's script itself (twice, when there was no container) and judges what it makes now; Docker's own reason is shown.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/common.py, run_again",
+   "was": "A script whose last line failed (curl a moment after the start) was refused, although its container ran. A docker run without -d was noticed after 60 seconds.",
+   "now": "The container counts, not the exit code of a later line. A missing -d is seen after 3 seconds, because such a container is attached.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/common.py, need_container",
+   "was": "'port is already allocated' ended with 'Fix the command'; a container stopped with docker stop with 'Fix that cause'; an option behind the image name with 'exec: \"--restart\": executable file not found'; python's 'can't open file' without the option that is missing.",
+   "now": "Each has its own sentence: who holds the port and how to free it, start it again, options go before the image name, -w or -v is missing. --rm that swallows the log is named too.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch00.py, restart_and_edit",
+   "was": "A route without 'route' crashed the check (KeyError); \"30\" in quotes, 0 or a misspelled key ended in five lines of a Python traceback; a route outside the list was answered with 'still has the six routes it started with'.",
+   "now": "Every route is checked before the board is asked: which one, which key, and what it should be.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/common.py, as_learner (chapters 0, 1, 3, 4, 7, 10, 19 to 23)",
+   "was": "Check ran the learners' scripts as root: a file that a script writes belonged to root afterwards, and the next run by hand failed with Permission denied; $(id -u) was 0; buildx did not find the learner's builder.",
+   "now": "They run as the learner.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch02.py, pin_digest",
+   "was": "Everything that ended in python:3.15-slim and held a digest passed: FROM or image: in front, quotes, a comment behind it, a blank behind the @, 65 characters, two pins for one image. docker pull, which the lesson uses as proof, refuses such a line.",
+   "now": "The line must be the name and nothing else (docker.io/library/ in front is fine), one line for Python; a digest that is too short or too long is counted; a pin behind the # is named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch02.py, find_layer",
+   "was": "Two hashes passed when the right one stood first; a hash with one letter too many passed; a hash behind the # was 'no layer yet'.",
+   "now": "One name is asked for, with the reason why a search without grep -x finds three; 64 characters exactly; the # is named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch04.py, postgres_volume",
+   "was": "postgres:19 (Debian) passed, although the task names postgres:19-alpine; the image by its digest and POSTGRES_PASSWORD_FILE were refused.",
+   "now": "The image itself is compared, under any of its names; the password is tried for real, over the network.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch04.py, postgres_volume",
+   "was": "Two states nobody had planned: a volume from an earlier try with another password (it keeps the old one), and a database whose first container was removed while it was still setting itself up. Both passed in silence, and nobody could log in from another container.",
+   "now": "Both are said, with the way out (ALTER USER, or an empty volume and stops.sql once more).",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch04.py, postgres_volume",
+   "was": "A run.sh that throws the volume away at each run and loads stops.sql by itself passed: the stops were there, but nothing was kept, and keeping is what the chapter is about.",
+   "now": "Check compares the database's own number (system_identifier) before and after a run: 'the new busdb began with an empty database ... does run.sh remove the volume?'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch04.py, read_only_proto",
+   "was": "Any image, any folder at /app and further writable places (a second tmpfs, a volume) passed, although the task allows one place only; PORT=80 with -p 8084:80 and --network host were refused.",
+   "now": "All three are asked for; what answers on port 8084 counts.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch08.py, env_config",
+   "was": "ENV BOARD_CITY Varunpur BOARD_REFRESH_S 5, quotes around the whole line, a comma between the variables and blanks around = were answered with 'The image has no ENV defaults ... yet' or 'Got the city Varunpur, and a refresh of 5'.",
+   "now": "Check shows each value in quotes and says what the slip did: the first variable got the rest of the line; a comma becomes a part of the value; no blank around the =.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch08.py, version_label",
+   "was": "ARG VERSION above the pip step passed, although the task names the place and the lesson measures what it costs.",
+   "now": "Refused with the reason: every RUN below the ARG runs again for each new version. A misspelled label key and single quotes around $VERSION are named too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch10.py, both tasks",
+   "was": "Check looked at the containers that were there, then ran run.sh over them: a network made once by hand passed, although the lesson says that Check finds it out; a script that was repaired but not run again was judged by its old containers.",
+   "now": "Check runs run.sh itself, once over what is there and once as on another machine (containers and networks removed, the volume kept).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch10.py, wire_by_name",
+   "was": "A volume with another name passed. A wrong password ended in 'The API cannot reach its database or its cache by name' after a whole minute; with the script repaired, the volume still had the old password, and the learner went in a circle.",
+   "now": "The named volume and its folder are asked for; the password is named at once, with the way out when the volume keeps an old one.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "chapters/10-networking.md",
+   "was": "'Check runs your script again before it looks' and 'once more'.",
+   "now": "What Check does now, in both tasks.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch13.py, migrate_route",
+   "was": "The image of the job was not looked at. With container_name the learner was sent to 'docker compose up' again and again; so in every chapter with Compose.",
+   "now": "postgres:19-alpine is asked for. tests/common.py names a container_name and what to do; a restart policy on a job and a single $f are named too.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch13.py, redis_persist (and ch11.py, compose_tidy)",
+   "was": "volumes: cache-data: { name: ... } was refused for ever, because Check looked for the name busboard_cache-data.",
+   "now": "The name that compose.yaml gives counts. An append-only file that was switched on by hand only is named.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapters/13-postgres-redis.md, 5 commands",
+   "was": "The pattern ended with |rror: Docker's own message about a slip in the file (yaml: line 24: ..., additional properties ..., failed to solve) never appeared, and the learner saw nothing at all.",
+   "now": "It ends with |rror|failed|yaml|invalid, as in the other chapters. The outputs that the lesson shows were checked.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "chapters/16 to 23, api/app/main.py, comment of access_log (starter and solution, 16 files)",
+   "was": "'the id that ties it to the same request in nginx's log', but nginx's log has no id (left open in round 3).",
+   "now": "'with its id: the one that the caller sent as X-Request-ID, or a new one'. No line moved.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch18.py, no_leak",
+   "was": "A bind mount under volumes: passed for a secret; so did a second copy of the token as its source, and a copy that is made and removed in one RUN step. A secret with a target of its own was refused.",
+   "now": "Each is asked for as the task says it; the paths and names of a long-form secret count. A feed that was not started again after the change is told so (before: 'give the container the feed_token secret', which the file already did).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch18.py, no_leak",
+   "was": "When the build failed (another id, the old path), the image from before was judged: 'it was built before that. Build it again', for ever.",
+   "now": "Check builds feed from the files as they are and shows why it stops; different ids in Dockerfile and compose.yaml are named.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch18.py, recover_token (and ch17.py, docker_group_root)",
+   "was": "A right token behind a #, with a letter lost or in capitals was sent back to search the layers.",
+   "now": "Each has its own answer; the token of today's feed and a layer's name too.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "chapters/18-secrets.md, 6 commands",
+   "was": "The pattern ended with |rror: Docker's own message about a slip in the file (yaml: line 24: ..., additional properties ..., failed to solve) never appeared, and the learner saw nothing at all.",
+   "now": "It ends with |rror|failed|yaml|invalid, as in the other chapters. The outputs that the lesson shows were checked.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch19.py, sbom",
+   "was": "Check read the text of sbom.sh and the list that lay there: a script that does not work passed with a list made by hand.",
+   "now": "Check runs sbom.sh as the learner (the list from before comes back when it fails), reads the list that it writes, and looks for the saved copy wherever it is. The lesson says so.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch19.py, zero_high_cves",
+   "was": "After a failed build the old image was judged.",
+   "now": "tests/common.py, need_build: Check builds from the files as they are now; also in chapters 12, 17 and 18.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "chapters/19-supply-chain.md, 3 commands",
+   "was": "The pattern ended with |rror: Docker's own message about a slip in the file (yaml: line 24: ..., additional properties ..., failed to solve) never appeared, and the learner saw nothing at all.",
+   "now": "It ends with |rror|failed|yaml|invalid, as in the other chapters. The outputs that the lesson shows were checked.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "chapters/23-ship.md, 8 commands",
+   "was": "The pattern ended with |rror: Docker's own message about a slip in the file (yaml: line 24: ..., additional properties ..., failed to solve) never appeared, and the learner saw nothing at all.",
+   "now": "It ends with |rror|failed|yaml|invalid, as in the other chapters. The outputs that the lesson shows were checked.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch23.py and release_check.py (starter and solution)",
+   "was": "The label items for source and revision only looked whether something was there: a wrong address, the revision 1.0.0 and swapped labels passed, in Check and in release_check.py. A container of docker compose run counted as a second api.",
+   "now": "Both compare with the three wanted values and show 'X, not Y'; one-off containers are left out.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch23.py, release_image",
+   "was": "The same digest behind both bases, a pinned base without its tag, labels written into the Dockerfile in place of the arguments, and an ARG without the default unknown passed.",
+   "now": "Each is refused with its reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch01.py, boxed_limits",
+   "was": "The image and the program of the box were not looked at, although the task names both (left open in round 3, for fear of refusing right answers).",
+   "now": "busybox:1.38 (also by digest) and sleep 3600 (also behind sh -c, exec or through --entrypoint) are asked for.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch01.py, oom_answer",
+   "was": "OOM passed for the flag's name.",
+   "now": "The whole name is asked for; 'OOM killed' in two words, the JSON line and a sentence still pass.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch03.py, both tasks",
+   "was": "Only the port and /health were asked for: another image or another folder passed, although 'the new container keeps everything that was right about the old one'.",
+   "now": "Image and folder too. The learner's script is run first, so a repair that was written and not run is judged by what it makes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch03.py, fix_bind_address, cause.txt",
+   "was": "One of four words was enough: 'BIND was wrong' passed, and so did 'it listened on 0.0.0.0, and it has to listen on 127.0.0.1' (left open in round 3).",
+   "now": "The address has to be named, and not the wrong way round. At 15:25 somebody else narrowed the second rule (only a plain sentence about the past, 'it listened on 0.0.0.0', is refused) and let 'loop back' and 'local host' count; I tried everything again with that version. Of my wordings, tried without a machine, all fourteen right ones pass and eight of nine wrong ones are refused.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch05.py, dockerignore",
+   "was": "Check looked at what lies in the folder today: **/*.py*, a rule that keeps the whole program out of the next image, passed with praise, and so did deleting .env and the recordings in place of ignoring them.",
+   "now": "The rules are tried on a folder of the checks' own with the code, the three things and next month's recording. Comments behind a pattern and commas are named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch05.py, dockerignore",
+   "was": "recordings/** was refused, because an empty folder recordings arrived.",
+   "now": "A file has to arrive, not an empty folder.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch05.py, build_api",
+   "was": "Alpine passed for the slim image, and single files for the whole build context.",
+   "now": "Both are named with the reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/05-first-dockerfile.md, task dockerignore",
+   "was": "The lesson said only that Check sends the learner's folder to a fresh build.",
+   "now": "It also says that Check tries the rules on a folder of its own, with next month's recording in it.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch06.py, cache_order",
+   "was": "Only main.py was looked for in the image: without routes.json, with app/ copied flat, or with the packages written into the RUN line the task passed, although 'the finished image must hold the same files as before'.",
+   "now": "What the build receives is compared with what the image holds (Dockerfile and .dockerignore may stay out), and pip has to read requirements.txt.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch06.py, _pip_step",
+   "was": "pip --no-cache-dir install -r ... was 'no RUN line with pip install'.",
+   "now": "Options in front of install, python -m pip and a heredoc are read.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch06.py, cache_mount",
+   "was": "No target=, the mount behind pip install, PIP_NO_CACHE_DIR: each ended in an error about something else.",
+   "now": "Each is named. (tests/common.py, build_error, leaves pip's notices about a new release away.)",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch07.py, clean_stop",
+   "was": "The options of uvicorn could be left out: Check only waited for 'Application startup complete' and for a quick stop.",
+   "now": "uvicorn has to listen on http://0.0.0.0:8080, as before.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch09.py, small_image",
+   "was": "The name runtime, the cache mount and the build argument were not looked at, although the task names them.",
+   "now": "All three are, each with its reason; the image has to say dev when nobody passes a version.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch09.py, test_stage",
+   "was": "Any stage called test passed that failed on a missing route.",
+   "now": "It has to start from builder, keep the cache mount, and pytest has to say how many tests passed (Check adds a comment to the test file, so the answer never comes from the cache; the check is quicker for it).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/11-compose.md, 3 commands",
+   "was": "The pattern ended with |rror: Docker's own message about a slip in the file (yaml: line 24: ..., additional properties ..., failed to solve) never appeared, and the learner saw nothing at all.",
+   "now": "It ends with |rror|failed|yaml|invalid, as in the other chapters. The outputs of the first task are recorded anew in a real terminal: the warning about version now passes the filter too, in the longer form that Compose uses behind a |.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "chapters/11-compose.md, task compose_up",
+   "was": "Nothing said what the filter does, nor how to get out of an up that broke off half way (chapter 15 says it, four chapters later).",
+   "now": "A paragraph: the last words of the grep let complaints through; repair the file, docker compose down, then the same up; what lies in volumes stays.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch11.py, both tasks",
+   "was": "What ran was not compared with the file: a change that was never applied passed. A name given with container_name led compose_tidy to 'apply the change: docker compose up -d' for ever.",
+   "now": "Compose's own hash tells whether the containers were made from the file as it is now; the container is found by its service, whatever its name.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch12.py, healthchecks",
+   "was": "A check of the cache with a typo (redis-cli pinq) passed: redis-cli ends with exit code 0 on 'ERR unknown command' too.",
+   "now": "Check reads what the healthcheck printed, and says so.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch12.py, both tasks",
+   "was": "--interval behind CMD was answered with 'interval 0s'; the wrong port with the middle of a Python traceback; || exit 0 with 'the first task asks for a quicker one'.",
+   "now": "Each has its own sentence: the options go before CMD, the check asks port 8000 and the API listens on 8080, something behind the command hides the error. The api is built from the files as they are first.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch14.py, profiles_include",
+   "was": "tools.yaml passed as soon as the word adminer stood anywhere in it.",
+   "now": "Compose reads tools.yaml alone, and the service has to be in it. The profile's real name and the name behind include: are shown; docker.io/library/adminer:6.3.2 is fine.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch14.py, watch_rules",
+   "was": "Swapped actions and a rebuild rule on api/ were both 'api's watch rules lack a rebuild'. A rule on api/ with ignore: or include: was refused.",
+   "now": "Each is named; a rule that sees requirements.txt and not the code passes in every form.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch15.py, both tasks",
+   "was": "What was written in compose.yaml and not applied yet was called missing.",
+   "now": "Check compares the file with what runs (Compose's own hash) and says: apply the file.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch16.py, log_rotation and json_logs",
+   "was": "max-size: 10240k (the same 10 MB) was refused; LOG_FORMAT with a blank behind json was shown as 'LOG_FORMAT is json'.",
+   "now": "The size is compared, not its spelling; the value is shown in quotes.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch17.py, hardened_stack",
+   "was": "user: in compose.yaml passed for USER in the image, although the task asks for the image; a login shell, a home folder and cap_add passed too.",
+   "now": "Each is asked for as the task says it. Check builds from the files first, and says when the running api comes from the older image.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch17.py, hardened_stack",
+   "was": "RUN adduser -D (Alpine's form, in many guides) prints its help on this image and ends without an error: the build goes on, and nobody was made. The learner read that the image has no such user, with the line in front of their eyes.",
+   "now": "Check names it, and points to useradd.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch20.py, push_tags",
+   "was": "Check first looked at what lay there, and ran push.sh only at its end. A right script that had not been run yet was refused ('There is no container named registry yet'). A script that gives the tag 1.0.0 to another image was told 'Run push.sh again', for ever; a registry in the foreground had 'stopped with exit code 2. Fix that cause'.",
+   "now": "Check runs push.sh first (twice, when no registry was there) and judges what it made: which image the script tags, docker run without -d, what the script said. The lesson says that Check runs it.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch20.py, prod_digests",
+   "was": "A digest without sha256: was 'not named by a digest yet'; one with a letter lost was 'not the one the registry has'.",
+   "now": "Both are named: sha256: is missing, or 63 characters in place of 64.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch21.py, bake_targets",
+   "was": "The secret passed as soon as the word feed_token stood in it: id=token passed (the file is called feed_token.txt), and so did the database's password as its source. The build did not fail either, because the step comes from the cache. Without -f, Bake also filled the gaps from compose.yaml.",
+   "now": "The id and the file are compared, and Check builds from docker-bake.hcl alone, as the lesson says.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch21.py, two_platforms",
+   "was": "Check first asked the registry: a right script that had not been run yet was refused, and a script that pushes another name or nothing was told 'Run bash platforms.sh and read what it says' again and again. A quiet script (its output thrown away) was refused: 'it said: (nothing)'. Accepted: a create line that fails at every second run (Check ran the script as root, who had no such builder), and one without the two options, which could not push on a new machine. An image of another folder passed too.",
+   "now": "Check runs platforms.sh first, as the learner, reads in the registry's log what arrived, and names what was pushed instead. The create line needs its two options, as the lesson shows them; the image has to be the web front. The lesson says that Check runs the script.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch22.py, backup_restore, the script",
+   "was": "Every script passed that printed the same number twice: one that counts the live database twice, one that takes the oldest dump, one that restores into the live database, and two echo lines without any restore.",
+   "now": "Check puts a dump of its own into backups/, the newest one, with one stop more. The right answer is then 6 live and 7 restored, so it shows which dump the script takes and which database it counts. The lesson says so.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch22.py, two_replicas",
+   "was": "A container that docker compose run had left behind counted as a third copy of the API.",
+   "now": "One-off containers are left out.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/ch22.py, backup_restore, the job",
+   "was": "A job that writes its dump into its own container ended with seven lines of Compose's progress; restore.sh without set -e passed, although the task asks for it.",
+   "now": "The way of the lost dump is said (-f has to name the mounted folder); set -e is asked for with its reason.",
+   "kind": "stuck"
   }
  ],
  "not_fixed": [
@@ -1775,6 +2223,11 @@
    "where": "12-healthchecks.md, the shop",
    "what": "The lamp needs 5 seconds, the whole start 11.",
    "why": "The rest is Docker creating three things on a busy machine; nothing wrong, and the number differs by chance."
+  },
+  {
+   "where": "tests/ch03.py, fix_bind_address, cause.txt",
+   "what": "The reason is free text. 'bound to 0.0.0.0 in place of localhost' passes since the change of 15:25, and so may other wrong wordings that name 127.0.0.1.",
+   "why": "A stricter rule for a sentence would refuse right wordings; the container itself is judged strictly."
   }
  ],
  "report_was_wrong": [
@@ -1884,5 +2337,17 @@
    "cmds": "38 + 38 commands; to look at 0; lost folder 0. Left differences are times, ids, images that were there already, and three traces of the tool itself: in chapters 12 and 17 the first build is silent for more than 30 seconds, so it starts the next block on top of it; in 17, 20 and 21 it runs with the finished solution. The changed blocks of chapter 12 were run by hand one after the other: they print what the lesson shows, also when repeated.",
    "answers_tried_by_hand": "For every changed check: the solution and the starter (test-lab), my own answer of part 1, a second right answer, and the typical wrong one. ch12: socket form (passes with a remark), dashes in depends_on. ch14: no rules, wrong level, sync+restart. ch15: the slip mem_limit: 64 repeated for real, then Check's advice followed, green. ch17: own, groupadd with short options, no useradd, another name, no --shell. ch20: production without the scary line, two slips of push.sh. ch21: VERSION as \"TAG\", as \"1.0.0\", missing. ch22: docker run --rm with docker stop (3 of 3 green), a trap, an empty newest dump, only an empty dump, no dump, no password, nothing cleared up, replicas without deploy."
   }
+ },
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid (docker-start-to-ship, strict, after the last change); no em dash, no __pycache__ in the lab",
+  "test_lab": "fix.sh test docker-start-to-ship, all 24 chapters in one run: 'docker-start-to-ship: starter fails every task, solution passes every task' (24 times 0/2 on the starter, 24 times 2/2 on the solution). Green at the first try, nothing had to be repeated. Chapters 3 and 14, which somebody else touched at 15:25, once more after that: the same line.",
+  "cmds": "fix.sh cmds for the 12 chapters whose lesson or starter changed: '125 commands; to look at 2; lost folder 0; shown output lines matched 927/1147 = 81%', and Check after the whole chapter 'all 2 tasks pass' in all 12. The two to look at are right: the tool runs with the finished solution, so grep -c finds no token (18) and ls finds no pip (19). No line gets through the new filters that the lesson does not show.",
+  "answers_tried_by_hand": "422 answers for 18 tasks (117 right, 305 wrong), each in a learner's machine with the learner's own commands. After the last change of a check all of them were tried once more against the final checks: every right one passes, every wrong one is refused. My own answer of every task also went through the whole Check of its chapter. No answer failed once and then passed on its own."
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid (docker-start-to-ship, strict, after the last change); no em dash, no __pycache__ in the lab",
+  "test_lab": "fix.sh test docker-start-to-ship, all 24 chapters in one run: 'docker-start-to-ship: starter fails every task, solution passes every task' (24 times 0/2 on the starter, 24 times 2/2 on the solution). Green at the first try, nothing had to be repeated. Chapters 3 and 14, which somebody else touched at 15:25, once more after that: the same line.",
+  "cmds": "The same run (5, 11, 16, 17, 20, 21, 22 of this list), and chapter 11 once more after its last change: '10 commands; to look at 0; lost folder 0'. The two outputs of its first task were taken from a real terminal, with the version line still in the file, as the learner has it there.",
+  "answers_tried_by_hand": "463 answers for 30 tasks (137 right, 326 wrong), tried and tried again in the same way: every right one passes, every wrong one is refused by the final checks. My own answer of every task also went through the whole Check of its chapter. No answer failed once and then passed on its own."
  }
 }
