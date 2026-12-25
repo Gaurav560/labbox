@@ -420,16 +420,6 @@ chapters:
   - /lab/setup/13.sh
   setup_user: learner
   tasks:
-  - id: health_check
-    title: 'health.sh: UP or DOWN'
-    xp: 30
-    hints:
-    - 'curl is content with any answer. What tells good from bad is the status code: the option -w can print it.'
-    - 'Catch the code in a variable with $( ), throw the body away with -o /dev/null, and give curl at most 3 seconds with --max-time.'
-    - 'Then an if: is the code 200? Print UP. Else print DOWN and exit 1. In strict mode, put || true behind the line with curl.'
-    examples:
-    - call: bash health.sh http://localhost:8080/health
-      gives: UP (with the app running)
   - id: fetch_tonight
     title: fetch tonight's plan from the running app
     xp: 20
@@ -440,6 +430,16 @@ chapters:
     examples:
     - call: head -3 tonight-fetched.json
       gives: '{ "date": ...'
+  - id: health_check
+    title: 'health.sh: UP or DOWN'
+    xp: 30
+    hints:
+    - 'curl is content with any answer. What tells good from bad is the status code: the option -w can print it.'
+    - 'Catch the code in a variable with $( ), throw the body away with -o /dev/null, and give curl at most 3 seconds with --max-time.'
+    - 'Then an if: is the code 200? Print UP. Else print DOWN and exit 1. In strict mode, put || true behind the line with curl.'
+    examples:
+    - call: bash health.sh http://localhost:8080/health
+      gives: UP (with the app running)
 - id: services
   title: Services, logs and cron
   file: chapters/14-services.md
