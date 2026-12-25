@@ -72,8 +72,8 @@ drills:
       ```java
       String a = readName();          // line 1
       String b = readName();          // line 2
-      if (a == b) print("same");      // line 3
-      else print("different");        // line 4
+      if (a == b) System.out.println("same");  // line 3
+      else System.out.println("different");    // line 4
       ```
     options: ["Line 1", "Line 3: use a.equals(b)", "Line 4"]
     answer: 1
