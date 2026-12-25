@@ -76,6 +76,9 @@ def test_task_steps():
                 raise
             return r.failed(name, _unfinished(e), "three lines of text", str(e))
         lines = _record()
+        if _count(lines) == "1 crew, 1 parts order, 0 SMS":
+            return r.failed(name, "The SMS gateway timed out, and then the job ended without an SMS. " + ("Your except catches the timeout, so nobody hears of it, and there is nothing left to resume. " if r.catches_all("flow.py") else "")
+                            + "The error has to come out: then a resume carries on at the SMS.", "1 crew, 1 parts order, 1 SMS", _count(lines))
         if _count(lines) != "1 crew, 1 parts order, 1 SMS":
             return r.failed(name, "A job crashed at the SMS and was resumed, and the record of the board shows work that was done twice or not at all. The result of a step is saved only when its function is a task.",
                             "1 crew, 1 parts order, 1 SMS", _count(lines))
@@ -114,7 +117,8 @@ def test_approval_in_flow():
             for estimate, answer in [(65_000, {"approve": True, "note": "go ahead"}), (54_000, {"approve": False, "note": "no budget"}), (50_001, {"approve": False}), (90_000, {"approve": True})]:
                 job, config, result, question = ask(estimate)
                 if question is None:
-                    return r.failed(name, f"A job of Rs {estimate:,} ran without the engineer. It has to stop and hand her a question.", "a question", result)
+                    hidden = " interrupt stops the function by raising an exception, and an except that catches every error takes the pause for a mistake. Leave interrupt outside of the try." if r.catches_all("flow.py") else ""
+                    return r.failed(name, f"A job of Rs {estimate:,} ran without the engineer. It has to stop and hand her a question.{hidden}", "a question", result)
                 want = {"job": job, "estimate": estimate, "question": "Approve this repair?"}
                 if not isinstance(question, dict) or any(question.get(k) != v for k, v in want.items()):
                     return r.failed(name, "The job stops, but the question is not complete. The engineer needs the job, the estimate and the question.", want, question)
@@ -136,6 +140,12 @@ def test_approval_in_flow():
                 if result != want:
                     note = "her note in the brackets" if answer.get("note") else "empty brackets, because she left no note"
                     return r.failed(name, f"Nothing was booked after the no, which is right. But repair_job should return a list with one line: the job, the word refused, and {note}.", want, result)
+            other = r.with_constant("flow.py", "APPROVAL_OVER", 20_000)
+            if other:
+                job, config = _fresh()
+                other.repair_job.invoke({"job": job, "estimate": 30_000}, config)
+                if not other.repair_job.get_state(config).interrupts:
+                    return r.failed(name, "Check set APPROVAL_OVER to 20,000, and a job for Rs 30,000 still ran without the engineer. Compare the estimate with APPROVAL_OVER, not with a number of your own.", "a question", "no question")
         except TypeError as e:
             if not _unfinished(e):
                 raise

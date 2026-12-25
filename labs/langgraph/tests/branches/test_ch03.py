@@ -6,7 +6,7 @@ def test_route_by_kind():
         import graph
         cases = [("dirty_water", "health_team"), ("billing", "billing_office"), ("leak", "repair_crew"), ("no_water", "repair_crew"), ("other", "repair_crew")]
         for kind, want in cases:
-            got = graph.choose_team({"kind": kind, "text": "", "street": "station road", "zone": "South", "tries": 1})
+            got = r.way(graph.choose_team(r.state(graph.choose_team, kind=kind, text="", street="station road", zone="South", tries=1)))
             if got != want:
                 nodes = graph.build_graph().get_graph().nodes
                 if got is None:
@@ -32,7 +32,7 @@ def test_route_by_kind():
 def _wrong_name(graph):
     """What after_find_zone answered when it did not name one of its three nodes: (the attempt, the answer), or None."""
     for zone, tries in [("South", 1), ("", 1), ("", graph.MAX_TRIES), ("North", graph.MAX_TRIES)]:
-        got = graph.after_find_zone({"text": "", "kind": "leak", "street": "a street", "zone": zone, "tries": tries})
+        got = r.way(graph.after_find_zone(r.state(graph.after_find_zone, text="", kind="leak", street="a street", zone=zone, tries=tries)))
         if not isinstance(got, str) or got not in ("route", "find_zone", "ask_citizen"):
             found = f"the street was found ({zone})" if zone else "no street was found"
             return f"after try {tries}, when {found},", got
@@ -65,5 +65,11 @@ def test_retry_loop(monkeypatch):
             want = f"{tries} {'try' if tries == 1 else 'tries'}, zone {zone!r}, {team}..."
             if final.get("tries") != tries or final.get("zone") != zone or not final.get("team", "").startswith(team):
                 return r.failed("retry_loop", f"\"{street}\": {message}", want, got)
+        other = r.with_constant("graph.py", "MAX_TRIES", 3)
+        if other:
+            other.choose_team = lambda state: "repair_crew"
+            tries = other.build_graph().invoke({"text": "No water since morning", "street": "Shivaji Path"}, {"recursion_limit": 40}).get("tries")
+            if tries != 3:
+                return r.failed("retry_loop", "Check set MAX_TRIES to 3, and a street that nobody finds did not get three tries. Compare tries with MAX_TRIES, not with a number of your own.", "3 tries", f"{tries} tries")
         r.passed("retry_loop", "A loop with a limit: try again once with the corrected spelling, then ask a person.")
     r.task("retry_loop", check)

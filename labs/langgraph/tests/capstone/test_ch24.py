@@ -80,8 +80,7 @@ def test_route_intent():
                     raise
                 return r.failed(name, f"Your router makes an Intent again out of the form, and Intent refuses the word {kind}: the run would end here, and nobody would read the message. Read the word out of the dictionary. Then any word can go to other.",
                                 f"{kind} -> {want!r}", "ValidationError")
-            if isinstance(got, (list, tuple)) and len(got) == 1:
-                got = got[0]
+            got = r.way(got)
             if got is None:
                 return r.failed(name, f"route_intent gives nothing back for the kind {kind}. It should return the name of a node.", repr(want), "None")
             if got != want:

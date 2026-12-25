@@ -17,6 +17,8 @@ def test_trim_history(fake):
                  (2, ["citizen 1", "harsh 1"], "A short chat stays as it is.")]
         for n, want, message in cases:
             got = recent(_chat(n))
+            if isinstance(got, (list, tuple)) and any(not hasattr(m, "content") for m in got):
+                return r.failed("trim_history", "recent should return messages, as it got them: the model reads from them who said what. Your list holds something else.", "a list of messages", f"a list of {type(got[0]).__name__}")
             got = [m.content for m in got] if got is not None else None
             if got != want:
                 if got is None:
@@ -28,6 +30,11 @@ def test_trim_history(fake):
                 elif got and got[0] == "citizen 1" and n > KEEP:
                     message = "The start of the chat was kept, and the newest message was cut off. Keep the end."
                 return r.failed("trim_history", message, want, got)
+        other = r.with_constant("chat.py", "KEEP", 2)
+        if other:
+            got = [m.content for m in other.recent(_chat(10)) or []]
+            if got != ["citizen 5", "harsh 5"]:
+                return r.failed("trim_history", "Check set KEEP to 2, and recent did not follow: ten messages should be cut to the last two then. Use KEEP, not a number of your own.", ["citizen 5", "harsh 5"], got)
         fake.script = lambda b: Reply("ok")
         app = build_trimmed()
         config = {"configurable": {"thread_id": "t"}}
@@ -48,8 +55,9 @@ def test_summarise_old(fake):
         written = "Sunita Pawar, 14 Tilak Nagar lane 3, no water since Monday."
         fake.script = lambda b: Reply(written)
         chat = _chat(8)
+        given = list(chat)
         try:
-            update = summarise({"messages": chat, "summary": "an earlier summary"}) or {}
+            update = r.plain(summarise(r.state(summarise, messages=given, summary="an earlier summary"))) or {}
         except ValueError as e:  # Pydantic's ValidationError is one
             if "RemoveMessage" not in str(e):
                 raise
@@ -75,7 +83,8 @@ def test_summarise_old(fake):
         except ValueError as e:
             return r.failed("summarise_old", f"The reducer could not use the messages in your update: {e}")
         if left != ["h4", "r4"]:
-            why = ("No message left the state." if len(left) == 8 else "Every message left the state, also the last two." if not left
+            why = ("Your code took the messages out of the list that it was given. The saved state never hears of that, so they are back at the next message." if len(left) == 8 and len(given) < 8
+                   else "No message left the state." if len(left) == 8 else "Every message left the state, also the last two." if not left
                    else "The wrong messages left the state.")
             return r.failed("summarise_old", f"{why} The update should remove the messages in old, and only those.", "the last two messages stay: h4, r4", ", ".join(left) or "none")
         app, config = build_summarised(), {"configurable": {"thread_id": "t"}}

@@ -33,6 +33,9 @@ def test_parallel_branches():
             return r.failed("parallel_branches", "assign should run once, after both lookups are done.", want, shown)
         if final.get("plan") != "South zone crew and a survey of the old main (repeated complaints)":
             return r.failed("parallel_branches", "assign needs the zone and the history.", "South zone crew and a survey of the old main (repeated complaints)", final.get("plan"))
+        other = g.invoke({"street": "Tilak Nagar"}).get("plan")
+        if other != "East zone crew":
+            return r.failed("parallel_branches", "The plan for Tilak Nagar is not right. assign builds it from what the two lookups found for this street.", "East zone crew", other)
         # An edge that is missing here does no harm yet, because both branches are one node long.
         before = {e.source for e in g.get_graph().edges if e.target == "assign"}
         for name in ("zone_lookup", "history_lookup"):
@@ -55,13 +58,18 @@ def test_evaluator_loop(fake):
                  (False, MAX_DRAFTS, END, f"After {MAX_DRAFTS} drafts the loop ends, even when the notice is still not good."),
                  (True, MAX_DRAFTS, END, "A good notice ends the loop, whichever draft it is.")]
         for good, drafts, want, message in cases:
-            got = next_step({"good": good, "drafts": drafts, "facts": "", "draft": "", "feedback": ""})
+            got = r.way(next_step(r.state(next_step, good=good, drafts=drafts, facts="", draft="", feedback="Well done." if good else "")))  # only good decides
             if got != want:
                 if got is None:
                     message += " Here next_step returned nothing: this case needs a return too."
                 elif got == "END" and want == END:
                     message = "next_step returned the text \"END\", and no node has that name. END is a name that graph.py imports from langgraph.graph: return it without quotes."
                 return r.failed("evaluator_loop", f"good={good}, drafts={drafts}: {message}", r.node(want), r.node(got))
+        other = r.with_constant("graph.py", "MAX_DRAFTS", 2)
+        if other:
+            got = r.way(other.next_step(r.state(other.next_step, good=False, drafts=2, facts="", draft="", feedback="Add the date.")))
+            if got != END:
+                return r.failed("evaluator_loop", "Check set MAX_DRAFTS to 2, and after two drafts the loop still went on. Compare drafts with MAX_DRAFTS, not with a number of your own.", "END", r.node(got))
         grades = iter([{"good": False, "feedback": "Add the end time."}, {"good": True, "feedback": ""}])
         fake.script = lambda b: Reply(json.dumps(next(grades))) if b.get("response_format") else Reply(f"draft {len(fake.chat_requests)}")
         final = build_notice_loop().invoke({"facts": "Old Market, Thursday, 10 to 16"}, {"recursion_limit": 20})

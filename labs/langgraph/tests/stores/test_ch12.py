@@ -5,7 +5,9 @@ from fake_openai import Reply
 
 
 def _script(fake, language):
-    fake.script = lambda b: Reply(json.dumps({"language": language})) if b.get("response_format") else Reply("reply")
+    """The model names this language, in whichever way it is asked for the form Prefs: a schema, or a tool. Else a reply."""
+    fake.script = lambda b: (Reply.tool(fake.tool_names(b)[0], {"language": language}) if b.get("tools") else
+                             Reply(json.dumps({"language": language})) if b.get("response_format") else Reply("reply"))
 
 
 def _send(store, phone, text, thread):
@@ -80,11 +82,13 @@ def test_use_preference(fake, monkeypatch):
                     raise
                 return r.failed("use_preference", f"A phone without a profile stopped the run ({type(e).__name__}: {e}). get returns None when there is nothing: then the language is English.",
                                 "Reply in English", "AttributeError")
-            system = " ".join(fake.texts(fake.chat_requests[-1], "system"))
+            system = " ".join(fake.texts(fake.chat_requests[-1], "system") + fake.texts(fake.chat_requests[-1], "user"))
             if f"Reply in {language}," not in system:
                 got = system.split("Reply in ", 1)[-1].split(", in at most", 1)[0][:60]
                 if got.startswith(("{", "Item(")):
                     why = "The instruction holds " + ("the whole dictionary" if got[0] == "{" else "the whole envelope") + ", not the one word in it. Take out the language."
+                if got == "English" and r.catches_all(chat.respond):
+                    why += " An except that catches every error may hide a slip here: get returns an envelope, and your dictionary is in its .value."
                 return r.failed("use_preference", f"Phone {phone} should be answered in {language}. {why}", f"Reply in {language}", f"Reply in {got}")
         r.passed("use_preference", "A brand-new thread knew the citizen's language from the store, and a new citizen gets English.")
     r.task("use_preference", check)

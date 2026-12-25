@@ -23,7 +23,7 @@ def test_find_checkpoint():
             found, want = snapshot_before(app, "C-1", node), _before(app, "C-1", node)
             if found is None:
                 return r.failed("find_checkpoint", f"The history has a checkpoint just before {node}, but snapshot_before found none. The next of a snapshot is a tuple, not a text. "
-                                "And the newest checkpoint is the end of the run: look at all of them before you return None.", f"a snapshot with next = {want.next}", "None")
+                                "And the newest checkpoint is the end of the run: look at all of them, in the thread that the function is given, before you return None.", f"a snapshot with next = {want.next}", "None")
             if not hasattr(found, "values") or not hasattr(found, "next"):
                 return r.failed("find_checkpoint", "Return the snapshot itself: its next, its values and its config are needed later.", "a StateSnapshot", repr(found)[:200])
             if found.config["configurable"]["thread_id"] != "C-1":
@@ -33,7 +33,10 @@ def test_find_checkpoint():
             if found.config != want.config:
                 return r.failed("find_checkpoint", f"Two complaints came in on this thread, so there are two checkpoints before {node}. Return the newest one.",
                                 f"step {want.metadata['step']}: {want.values['text']}", f"step {found.metadata['step']}: {found.values.get('text')}")
-        nowhere = snapshot_before(app, "C-1", "nowhere")
+        try:
+            nowhere = snapshot_before(app, "C-1", "nowhere")
+        except StopIteration:
+            return r.failed("find_checkpoint", "No checkpoint was about to run a node called nowhere, and next(...) stopped with StopIteration. The answer should be None then: next takes such an answer as its second argument.", "None", "StopIteration")
         if nowhere is not None:
             return r.failed("find_checkpoint", "No checkpoint was about to run a node called nowhere. Then the answer is None.", "None", f"a snapshot with next = {getattr(nowhere, 'next', nowhere)}")
         r.passed("find_checkpoint", "You found the exact moment just before route, and just before reply.")
@@ -72,6 +75,8 @@ def test_correct_and_rerun(monkeypatch):
                                 want, done.get("reply"))
             if done.get("kind") != fields["kind"]:
                 return r.failed("correct_and_rerun", "correct was called with other fields this time. Write the fields it is given, not fixed ones.", fields, {k: done.get(k) for k in fields})
+            if done.get("reply") and done.get("severity") != fields["severity"]:
+                return r.failed("correct_and_rerun", "The graph ran on, but not every field was written into the checkpoint. Hand over all of fields.", fields, {k: done.get(k) for k in fields})
             if done.get("reply") != want:
                 return r.failed("correct_and_rerun", "The correction was saved, but the rest of the graph did not run again from there: there is no new reply.", want, done.get("reply"))
             if updates[-1].parent_config["configurable"]["checkpoint_id"] != moment.config["configurable"]["checkpoint_id"]:

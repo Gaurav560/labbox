@@ -11,8 +11,7 @@ def _command(got):
     from langgraph.types import Command
     if not isinstance(got, Command):
         return None, None
-    goto = got.goto[0] if isinstance(got.goto, (list, tuple)) and len(got.goto) == 1 else got.goto
-    return goto, got.update if isinstance(got.update, dict) else {}
+    return r.way(got.goto), dict(got.update or {})  # an update may be a list of pairs too
 
 
 def _turns(team, update, before):
@@ -40,7 +39,7 @@ def test_supervisor_route(fake, monkeypatch):
             fake.script = lambda b, c=choice: Reply(json.dumps({"next": c, "reason": "a reason"}))
             state = {"messages": [("user", "My bill doubled.")]}
             try:
-                got = team.supervisor(state if turns is None else {**state, "turns": turns})
+                got = team.supervisor(r.state(team.supervisor, **state, **({} if turns is None else {"turns": turns})))
             except KeyError as e:
                 if e.args[0] != "turns":
                     raise
@@ -59,6 +58,11 @@ def test_supervisor_route(fake, monkeypatch):
                                 f"turns: {before + 1}", "turns: not in the update")
             if after != before + 1:
                 return r.failed(name, "The specialist is right, but the number of turns is not. It should be one more than before.", f"turns: {before + 1}", f"turns: {after}")
+        other = r.with_constant("team.py", "MAX_TURNS", 2)
+        if other:
+            goto, _ = _command(other.supervisor(r.state(other.supervisor, messages=[("user", "My bill doubled.")], turns=2)))
+            if goto != END:
+                return r.failed(name, "Check set MAX_TURNS to 2, and after two turns the run still went on. Compare the turns with MAX_TURNS, not with a number of your own.", "END", r.node(goto))
         r.passed(name, "The supervisor picks who acts next, and the run always ends.")
     r.task("supervisor_route", check)
 
@@ -90,13 +94,17 @@ def test_specialist_report(fake, monkeypatch):
             return len(asked), end["messages"]
 
         fake.script = script
-        got = team.specialist("billing", team.BILLING, team.BILLING_TOOLS)({"messages": [("user", "My number is 98220. My bill doubled.")]})
+        billing = team.specialist("billing", team.BILLING, team.BILLING_TOOLS)
+        got = billing(r.state(billing, messages=[("user", "My number is 98220. My bill doubled.")]))
         if isinstance(got, dict) and (not r.messages(got) or whole_run()[0] < 3):  # an update alone is right too, if the learner drew the edges back
             return r.failed(name, "The node returns only an update. No edge leads out of a specialist, so the run would end here. A Command can say where to go and carry the update.", 'a Command to "supervisor"', repr(got)[:200])
         goto, update = ("supervisor", got) if isinstance(got, dict) else _command(got)
         if goto != "supervisor":
             return r.failed(name, "After its work, a specialist hands the case back to the supervisor.", "supervisor", "no Command" if goto is None else r.node(goto))
         said = [m for m in r.messages(update) if m.type != "human" or m.name]  # the citizen's message may come along: the state has it already
+        if not said and any(r.text(m) == REPORT for m in r.messages(update)):
+            return r.failed(name, "Only the text of the report is in the update. LangGraph makes a message of the citizen out of a bare text, and nobody has signed it. The variable report is a message with the name of the specialist: put that one there.",
+                            "a message named billing", "a text")
         if not said:
             return r.failed(name, "The run goes back to the supervisor, but the report does not. Put it into the update, under messages.", REPORT, "no message in the update")
         if len(said) > 1:

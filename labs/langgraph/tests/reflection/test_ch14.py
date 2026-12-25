@@ -1,6 +1,5 @@
 import json
 import re
-from types import ModuleType
 
 import r
 from fake_openai import Reply
@@ -110,26 +109,9 @@ def _not_a_command(got, way: str) -> str:
     return ""
 
 
-def _where(command) -> str:
-    """LangGraph takes one name, or a list of names."""
-    goto = command.goto
-    return goto[0] if isinstance(goto, (list, tuple)) and len(goto) == 1 else goto
-
-
 def _update(command) -> dict:
     """LangGraph takes a dictionary, or a list of pairs."""
     return dict(command.update or {})
-
-
-def _with_max_rounds(number: int):
-    """The learner's file once more, with another value of MAX_ROUNDS; None when that line is not there any more."""
-    with open("reflection.py") as f:
-        source, found = re.subn(r"^MAX_ROUNDS\s*=\s*\d+", f"MAX_ROUNDS = {number}", f.read(), flags=re.M)
-    if found != 1:
-        return None
-    module = ModuleType("reflection_with_other_limit")
-    exec(compile(source, "reflection.py", "exec"), module.__dict__)
-    return module
 
 
 def test_revise_or_finish(fake, monkeypatch):
@@ -151,7 +133,7 @@ def test_revise_or_finish(fake, monkeypatch):
             problems[:] = found
             command = module.check_answer(r.state(module.check_answer, messages=list(history), **({} if rounds is None else {"rounds": rounds})))
             wrong = _not_a_command(command, f"at check {(rounds or 0) + 1}, {'with a problem' if found else 'without a problem'}")
-            return (wrong, None, {}) if wrong else ("", _where(command), _update(command))
+            return (wrong, None, {}) if wrong else ("", r.way(command.goto), _update(command))
 
         for rounds in (None, 1, 2):
             wrong, goto, _ = ask(rounds, [])
@@ -214,7 +196,7 @@ def test_revise_or_finish(fake, monkeypatch):
         except GraphRecursionError:
             return r.failed(name, "The run went round and round and never ended. Does every draft that goes back carry the new number in rounds?", "at most three drafts", "no end after 30 steps")
 
-        other = _with_max_rounds(1)
+        other = r.with_constant("reflection.py", "MAX_ROUNDS", 1)
         if other:
             other.check = reflection.check  # not the model: one problem for this one question
             verdicts[:] = [[claim]]

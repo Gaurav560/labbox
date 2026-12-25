@@ -5,19 +5,20 @@ def test_fan_out():
     def check():
         from langgraph.types import Send
         from graph import build_storm_graph, fan_out
-        texts = ["a leak", "brown water"]
-        sends = fan_out({"complaints": texts})
+        texts = ["a leak", "brown water", "a leak"]  # two citizens may write the same words
+        sends = fan_out(r.state(fan_out, complaints=texts))
         if not sends:
-            return r.failed("fan_out", "fan_out returned no work, so no complaint is triaged. It needs one Send for each complaint.", "2 Sends", sends)
+            return r.failed("fan_out", "fan_out returned no work, so no complaint is triaged. It needs one Send for each complaint.", f"{len(texts)} Sends", sends)
         if isinstance(sends, Send) or not isinstance(sends, (list, tuple)):
-            return r.failed("fan_out", "fan_out should return a list, with one Send for each complaint.", "a list of 2 Sends", sends)
+            return r.failed("fan_out", "fan_out should return a list, with one Send for each complaint.", f"a list of {len(texts)} Sends", sends)
         if not all(isinstance(s, Send) for s in sends):
-            return r.failed("fan_out", "fan_out returned something that is not a Send. A node's name alone starts the node once, with the whole night as its input.", "2 Sends", sends)
+            return r.failed("fan_out", "fan_out returned something that is not a Send. A node's name alone starts the node once, with the whole night as its input.", f"{len(texts)} Sends", sends)
         if any(s.node != "triage_one" for s in sends):
             return r.failed("fan_out", "Each Send should start the node triage_one.", "triage_one", [s.node for s in sends])
         if len(sends) != len(texts):
-            return r.failed("fan_out", f"There are {len(texts)} complaints, and fan_out returned {len(sends)} Send{'s' if len(sends) != 1 else ''}. If there is a loop, does the return stand after it?", f"{len(texts)} Sends", f"{len(sends)}: {sends}")
-        if [s.arg for s in sends] != [{"text": t} for t in texts]:
+            why = "Two of them have the same words, and each one still needs its own triage." if len(sends) == 2 else "If there is a loop, does the return stand after it?"
+            return r.failed("fan_out", f"There are {len(texts)} complaints, and fan_out returned {len(sends)} Send{'s' if len(sends) != 1 else ''}. {why}", f"{len(texts)} Sends", f"{len(sends)}: {sends}")
+        if sorted(str(r.plain(s.arg)) for s in sends) != sorted(str({"text": t}) for t in texts):  # in any order: they all run at the same time
             return r.failed("fan_out", "Each run should get its own small input: a dictionary with one complaint under the key text.", [{"text": t} for t in texts], [s.arg for s in sends])
         final = build_storm_graph().invoke({"complaints": ["Pipe burst", "No water", "Brown water", "Bill wrong"]})
         if len(final.get("tickets", [])) != 4 or final.get("summary") != "4 complaints, 1 urgent":
@@ -31,7 +32,7 @@ def _what_is_wrong(estimate, node, status, rule):
     """Which part of plan's own answer is wrong, as (message, expected, got), or None when its answer is right."""
     from langgraph.types import Command
     from graph import build_repair_graph, plan
-    rs, got = f"Rs {estimate:,}", plan({"kind": "leak", "estimate": estimate})
+    rs, got = f"Rs {estimate:,}", plan(r.state(plan, kind="leak", estimate=estimate))
     if got is None:
         return f"{rs}: plan returned nothing. Every way through plan ends with the return of a Command.", "a Command", "None"
     if not isinstance(got, Command):
@@ -68,5 +69,11 @@ def test_command_goto():
             got = g.invoke({"kind": "leak", "estimate": estimate}).get("status")
             if got != status + added:
                 return r.failed("command_goto", f"Rs {estimate:,}: plan answers as it should, but the whole graph ends with another status. Does {node} still run after plan, and only that node?", status + added, got)
+        other = r.with_constant("graph.py", "APPROVAL_OVER", 20_000)
+        if other:
+            goto = r.way(other.plan(r.state(other.plan, kind="leak", estimate=30_000)).goto)
+            if goto != "engineer_approval":
+                return r.failed("command_goto", "Check set APPROVAL_OVER to 20,000, and a repair for Rs 30,000 still did not go to the engineer. Compare the estimate with APPROVAL_OVER, not with a number of your own.",
+                                "goto: engineer_approval", f"goto: {goto}")
         r.passed("command_goto", "The node chose where to go and what to write, in one return value.")
     r.task("command_goto", check)

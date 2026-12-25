@@ -16,6 +16,21 @@ def _reducer(key):
     return extra[-1] if extra and callable(extra[-1]) else None
 
 
+def _how_it_is_written() -> str:
+    """A slip in the line of log that Python does not mind, or ""."""
+    from typing import get_args, get_type_hints
+    from graph import Ticket
+    line = get_type_hints(Ticket, include_extras=True).get("log")
+    if line is None:
+        return "The class Ticket has no key log now. A key stands there as its name, a colon and its type. With an equals sign it is not a key of the state."
+    kind, *extra = get_args(line) if hasattr(line, "__metadata__") else (line,)
+    if extra and isinstance(extra[-1], str):
+        return "The reducer of log stands in quotes, so it is only a text. LangGraph needs the function itself: its name, without quotes."
+    if extra and callable(kind) and not isinstance(kind, type) and not get_args(kind) and extra[-1] is not None:
+        return "Annotated takes the type first, and the reducer after it. In the line of log they have changed places."
+    return ""
+
+
 def _two_updates():
     """The log after two nodes of our own, each with one line, on the learner's Ticket."""
     from langgraph.graph import END, START, StateGraph
@@ -31,6 +46,8 @@ def _two_updates():
 
 def test_log_reducer(monkeypatch):
     def check():
+        if problem := _how_it_is_written():
+            return r.failed("log_reducer", problem)
         app = _whole_graph(monkeypatch, "severity", str)
         reducer = _reducer("log")
         if reducer is not None and reducer(["line one"], ["line two"]) is None:

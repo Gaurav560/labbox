@@ -1114,6 +1114,125 @@
    "was": "Checks that call a node by hand gave it a dictionary, also when the learner's state is a dataclass or a Pydantic model.",
    "now": "Two small functions more, r.state and r.value: the state as LangGraph hands it to the node. Nothing that was there has changed.",
    "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/r.py",
+   "was": "Every check had to solve the same things for itself.",
+   "now": "Four functions more: r.way (a list with one name is a way too), r.plain, r.catches_all (an except that may hide the slip) and r.with_constant (the learner's file once more with another number for one constant). r.value has a default. Chapters 14 and 24 use them in place of their own copies.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/branches/test_ch03.py, both tasks",
+   "was": "A state that the learner had made a dataclass or a Pydantic model was refused ('dict object has no attribute ...'), although the graph ran. A routing function that returns a list with one name was refused.",
+   "now": "Both accepted.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/branches/test_ch03.py, task retry_loop",
+   "was": "tries < 2, with a number written by hand, passed.",
+   "now": "The file is also run with MAX_TRIES = 3; the message says to compare with MAX_TRIES.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/patterns/test_ch05.py, both tasks",
+   "was": "3 written by hand in place of MAX_DRAFTS passed, and so did a plan written by hand. A state that the learner had made a dataclass or a Pydantic model was refused ('dict object has no attribute ...'), although the graph ran. A list with one name was refused.",
+   "now": "MAX_DRAFTS = 2 and a second street are tried; dataclass, Pydantic model and list pass.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/send-command/test_ch06.py, both tasks",
+   "was": "A set of complaints passed, although two that are alike became one. 50,000 written by hand passed. A state that the learner had made a dataclass or a Pydantic model was refused ('dict object has no attribute ...'), although the graph ran. Sends in another order were refused, although they all run at the same time.",
+   "now": "Three complaints, two of them alike, in any order. The file is also run with APPROVAL_OVER = 20,000.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/threads/test_ch07.py, task thread_memory",
+   "was": "ask that always returned the first answer of the chat passed. A memory in a variable of the file ended in 'No checkpointer set'.",
+   "now": "The second answer has to come back; the variable is named, and why main.py finds it empty.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/long-chats/test_ch08.py, both tasks",
+   "was": "4 written by hand in place of KEEP passed. Old messages deleted from the list by hand passed, although the saved state never hears of it. A state that the learner had made a dataclass or a Pydantic model was refused ('dict object has no attribute ...'), although the graph ran.",
+   "now": "KEEP = 2 is tried. The node gets a list of its own, and the message says why the deleted messages come back.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/time-travel/test_ch11.py, both tasks",
+   "was": "next(...) without a default: only 'StopIteration'. A correction with one field of two: 'the rest of the graph did not run again', which was untrue.",
+   "now": "Both causes are named.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/stores/test_ch12.py, both tasks",
+   "was": "with_structured_output(..., method='function_calling') stopped with 'NoneType has no attribute language', because the fake never answered through a tool. The instruction in a human message was refused.",
+   "now": "The fake answers in the way it is asked; the language is looked for in both kinds of messages. An except that hides the slip with the envelope is named.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/agentic-rag/test_ch15.py, both tasks",
+   "was": "A state that the learner had made a dataclass or a Pydantic model was refused ('dict object has no attribute ...'), although the graph ran. A list with one name was refused. A bare except and true/false changed over were told about 'an if on the whole answer object'.",
+   "now": "Accepted, and the two slips have true messages.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/multi-agent/test_ch17.py, both tasks",
+   "was": "4 written by hand in place of MAX_TURNS passed. A state that the learner had made a dataclass or a Pydantic model was refused ('dict object has no attribute ...'), although the graph ran. The bare text of the report was told 'no message in the update'.",
+   "now": "MAX_TURNS = 2 is tried, the Pydantic model passes, and the bare text is explained: LangGraph makes an unsigned message of the citizen out of it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/streaming/test_ch18.py, task stream_tokens",
+   "was": "Three answers passed: the finished reply cut into words, a fixed phone number, and two runs, one for each mode, which pay for the reply twice.",
+   "now": "The model has to be asked once, and as a stream; the second run asks for another phone. Each has its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/functional-api/test_ch19.py, both tasks",
+   "was": "50,000 written by hand passed. An except that swallows the SMS timeout was told to make its functions tasks, which they were.",
+   "now": "APPROVAL_OVER = 20,000 is tried; an except around the SMS or around interrupt is named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/testing/test_ch20.py, both tasks",
+   "was": "Nothing was judged wrongly, but a comma in place of ==, the right name read out of the desk's own TEAMS, an except around the assert, and an engineer who says yes got only the general advice.",
+   "now": "The check reads the learner's test and names each of the four.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/research-team/test_ch23.py, task fan_out_questions",
+   "was": "A state that the learner had made a dataclass or a Pydantic model was refused ('dict object has no attribute ...'), although the graph ran. The questions in another order were refused, although the task says that all researchers work at the same time. state['questions'][:3] passed.",
+   "now": "Any order, one, three and five questions.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/research-team/test_ch23.py, task check_citations",
+   "was": "The records read from the folder sources, so that the argument known was ignored, passed.",
+   "now": "The function is also called with other records; the start of the report in place of the paragraph's is named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/state/test_ch02.py, task log_reducer",
+   "was": "log = Annotated[...] with an equals sign, the type and the reducer changed over, and the reducer in quotes got a message about the last node's line.",
+   "now": "Each of the three is named.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -1524,5 +1643,11 @@
   "test_lab": "why-graphs, model-nodes, durable, interrupts, agent-graph, reflection, subgraphs, server, capstone: starter 0/2 and solution 2/2 in each; 'langgraph: starter fails every task, solution passes every task'. The other 15 chapters too, because tests/common/r.py is shared: the same line.",
   "cmds": "reflection (the only lesson changed): 7 commands, all exit 0, need the real model 0, lost folder 0, shown output lines matched 6/20; the 3 that differ differ only in the model's words",
   "answers_tried_by_hand": "494 answers (176 right, 318 wrong) against the final checks, run with the lab's own run_checks.sh in its image: every right one passes, every wrong one is refused. The same answers were replayed against the checks as they were before (all but two, which would have gone in circles until the time was up): 22 right ones refused, 25 wrong ones accepted, and one more by luck, 2 times out of 6. One answer of each of the nine chapters also went through the real Check in a learner's machine: PASS for all 18 tasks."
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid (strict); no em dash in the lab",
+  "test_lab": "all 24 chapters, because tests/common/r.py is shared: 24 starters 0/2, 24 solutions 2/2; 'langgraph: starter fails every task, solution passes every task'",
+  "cmds": "not run: no lesson and no starter file was changed in this part",
+  "answers_tried_by_hand": "338 answers for the 30 tasks (125 right, 213 wrong) against the final checks, run with the lab's own run_checks.sh in its image: every right one passes, every wrong one is refused. The same answers against the checks as they were before: 17 right ones refused, 15 wrong ones accepted. The answers of interrupts, reflection and capstone from the first part again (169, all as wanted), because these checks use the changed helper. One answer of each of the 15 chapters, mostly in a style that was refused before, went through the real Check in a learner's machine: PASS for all 30 tasks."
  }
 }

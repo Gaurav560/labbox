@@ -34,7 +34,7 @@ def test_grade_documents(fake):
             fake.script = lambda b, value=relevant: Reply.tool("Grade", {"relevant": value}) if b.get("tools") else Reply(json.dumps({"relevant": value}))
             asked = len(fake.chat_requests)
             try:
-                got = rag.grade_documents(_state(rewrites))
+                got = r.way(rag.grade_documents(r.state(rag.grade_documents, **_state(rewrites))))
             except KeyError as e:
                 if e.args[0] != "rewrites":
                     raise
@@ -47,7 +47,11 @@ def test_grade_documents(fake):
                                 "an answer in the shape of Grade", "a text")
             if got != want:
                 if got == "answer" and not relevant:
-                    why += " The model said relevant=false, and you went on to answer. An if on the whole answer object is always true: look at its field relevant."
+                    fake.script = lambda b: Reply.tool("Grade", {"relevant": True}) if b.get("tools") else Reply(json.dumps({"relevant": True}))
+                    turned = r.way(rag.grade_documents(r.state(rag.grade_documents, **_state(rewrites)))) == "rewrite_question"
+                    why += (" The model said relevant=false, and you went on to answer. With relevant=true you rewrite the question: the two are the wrong way round." if turned
+                            else " Your except catches every error and answers. So it hides what went wrong before it, for example a state that has no key rewrites yet." if r.catches_all(rag.grade_documents)
+                            else " The model said relevant=false, and you went on to answer. An if on the whole answer object is always true: look at its field relevant.")
                 return r.failed("grade_documents", why, repr(want), r.node(got))
         told = _told(fake, body)
         if rag.GRADE not in told:
@@ -69,7 +73,7 @@ def test_rewrite_question(fake, monkeypatch):
         fake.script = lambda b: Reply(BETTER)
         for rewrites in (None, 1):
             try:
-                update = rag.rewrite_question(_state(rewrites))
+                update = rag.rewrite_question(r.state(rag.rewrite_question, **_state(rewrites)))
             except KeyError as e:
                 if e.args[0] != "rewrites":
                     raise
@@ -97,7 +101,7 @@ def test_rewrite_question(fake, monkeypatch):
             return r.failed(name, "The citizen's question did not reach the model, so it had nothing to rewrite.", "REWRITE and the question", told)
 
         # The whole graph, with a grade that never fits: search, rewrite, search again with the new words, answer.
-        monkeypatch.setattr(rag, "grade_documents", lambda state: "answer" if state.get("rewrites", 0) >= 1 else "rewrite_question")
+        monkeypatch.setattr(rag, "grade_documents", lambda state: "answer" if r.value(state, "rewrites", 0) else "rewrite_question")
         fake.reset()
 
         def script(b):

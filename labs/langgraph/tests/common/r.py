@@ -4,7 +4,10 @@ import dataclasses
 import inspect
 import json
 import os
+import re
+import sys
 import traceback
+from types import ModuleType
 from typing import get_type_hints
 
 
@@ -106,9 +109,47 @@ def state(function, **values):
     return cls(**values) if dataclasses.is_dataclass(cls) or hasattr(cls, "model_fields") else values
 
 
-def value(state, key: str):
+def value(state, key: str, default=None):
     """One value of the state, whether it is a dictionary or an object."""
-    return state[key] if isinstance(state, dict) else getattr(state, key)
+    return state.get(key, default) if isinstance(state, dict) else getattr(state, key, default)
+
+
+def catches_all(code) -> bool:
+    """Is there an except for every error in this function (or in this file, by its name)? It may hide the slip that the
+    check is looking at."""
+    try:
+        text = open(code).read() if isinstance(code, str) else inspect.getsource(code)
+    except (OSError, TypeError):
+        return False
+    return bool(re.search(r"except( Exception| BaseException)?( as \w+)?:", text))
+
+
+def plain(value):
+    """An object of a Pydantic class or a dataclass as a dictionary; everything else as it is."""
+    if hasattr(value, "model_dump"):
+        return value.model_dump()
+    return dataclasses.asdict(value) if dataclasses.is_dataclass(value) and not isinstance(value, type) else value
+
+
+def way(answer):
+    """Where a routing function or the goto of a Command leads: LangGraph takes one name, or a list with one name."""
+    return answer[0] if isinstance(answer, (list, tuple)) and len(answer) == 1 else answer
+
+
+def with_constant(path: str, name: str, number: int):
+    """The learner's file once more, with another number for one of its constants: a number written by hand in the code
+    does not follow. None when there is no such line, or when the file cannot run a second time: a line that the learner
+    added at the bottom to try something may need what is not there now."""
+    with open(path) as f:
+        source, found = re.subn(rf"^{name}\s*=\s*[\d_]+(?=\s*(#.*)?$)", f"{name} = {number}", f.read(), flags=re.M)
+    if found != 1:
+        return None
+    module = sys.modules[f"with_{name}_{number}"] = ModuleType(f"with_{name}_{number}")
+    try:
+        exec(compile(source, path, "exec"), module.__dict__)
+    except Exception:  # noqa: BLE001
+        return None
+    return module
 
 
 def node(name) -> str:

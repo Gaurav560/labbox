@@ -50,7 +50,10 @@ def test_stream_tokens(fake):
         from langgraph.config import get_stream_writer
         from langgraph.graph import END, START, StateGraph
 
+        phones = []
+
         def lookup(state):  # this task does not depend on the learner's own lookup
+            phones.append(r.value(state, "phone"))
             get_stream_writer()({"progress": FIRST})
             time.sleep(0.4)
             get_stream_writer()({"progress": SECOND})
@@ -74,6 +77,7 @@ def test_stream_tokens(fake):
         for pair in stream.events(graph(), "98220"):
             got.append(pair)
             at.append(time.perf_counter())
+        asked = list(fake.chat_requests)
         if any(not isinstance(pair, tuple) or len(pair) != 2 for pair in got):
             return r.failed("stream_tokens", "events should yield pairs: a word for the kind, and the text.", '("token", "T-4471: ")', got[:3])
         kinds = [kind for kind, _ in got]
@@ -91,10 +95,17 @@ def test_stream_tokens(fake):
             return r.failed("stream_tokens", "The pieces of the reply arrive, but the two progress events are missing or changed. Stream the mode custom too.", [FIRST, SECOND], progress)
         if "".join(tokens) != REPLY or kinds != sorted(kinds):
             return r.failed("stream_tokens", "The progress should come first, and then the pieces of the reply, all of them, in the order of the stream.", REPLY, "".join(tokens))
+        if len(asked) > 1:
+            return r.failed("stream_tokens", "The pieces are right, but the graph ran more than once: the lookup waited twice, and the reply was paid for twice. One run can carry both modes, as in the example with the pumps.",
+                            "one call to the model", f"{len(asked)} calls")
+        if asked and not asked[-1].get("stream"):
+            return r.failed("stream_tokens", "These pieces were cut out of the finished reply, so the citizen still waits for all of it. The pieces that the model writes come in the stream mode messages.", "pieces from the model", "one finished reply, cut up")
         if at[1] - at[0] < 0.2:
             return r.failed("stream_tokens", "All the pairs arrived together, when the run was over. The screen needs each one at the moment it comes: yield it inside the loop.",
                             "the second event about 0.4 s after the first", f"{at[1] - at[0]:.1f} s after the first")
-        mixed = "".join(t for k, t in stream.events(graph("classify"), "98220") if k == "token")
+        mixed = "".join(t for k, t in stream.events(graph("classify"), "70300") if k == "token")
+        if phones[-1] != "70300":
+            return r.failed("stream_tokens", "events was asked for phone 70300, and the graph got another one. Give the graph the phone that events gets.", "70300", phones[-1])
         if mixed != REPLY:
             return r.failed("stream_tokens", "In a graph with a second model, in a node named classify, its words reached the citizen's screen too. Only the node reply writes to the citizen.", REPLY, mixed)
         r.passed("stream_tokens", "Progress first, then the reply piece by piece: nobody stares at an empty screen.")

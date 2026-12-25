@@ -16,15 +16,20 @@ def test_thread_memory(fake):
         from langgraph.checkpoint.memory import InMemorySaver
         from chat import ask, build_graph
         fake.reset()  # forget what a line at the bottom of the file asked while it was loaded
-        fake.script = lambda b: Reply("noted")
+        fake.script = lambda b: Reply(f"answer {len(fake.chat_requests)}")
         given = InMemorySaver()
         app = build_graph(given)
         ask(app, "98220", "No water in Tilak Nagar")
-        ask(app, "98220", "Any update?")
+        second = ask(app, "98220", "Any update?")
         want = ["No water in Tilak Nagar", "Any update?"]
         if _said(fake) != want:
             why = "Is the graph compiled with the checkpointer it was given?" if not app.checkpointer else "Does ask name the same thread for the same phone?"
             return r.failed("thread_memory", f"The second message from phone 98220 reached the model without the first one. {why}", want, _said(fake))
+        if not app.checkpointer:
+            return r.failed("thread_memory", "The model got both messages, but your own code keeps them in a variable. Every run of main.py is a new program, and there the variable is empty. Compile the graph with the checkpointer that build_graph is given.",
+                            "a graph with the given checkpointer", "a graph without one")
+        if second != "answer 2":
+            return r.failed("thread_memory", "The chat is remembered, but ask did not return Harsh's newest answer: it is the text of the last message.", "answer 2", second)
         ask(app, "70300", "Any update?")
         if _said(fake) != ["Any update?"]:
             return r.failed("thread_memory", "Phone 70300 got the messages of phone 98220. Each phone number needs a thread of its own.", ["Any update?"], _said(fake))

@@ -1,4 +1,5 @@
 """The learner's tests are run on the correct desk (they must pass) and on desks with one bug planted (they must fail)."""
+import ast
 import os
 import re
 import shutil
@@ -51,6 +52,21 @@ def _why(log: str) -> str:
     return f"line {number}: `{code}`. {error}"
 
 
+def _slip(task: str, name: str) -> str:
+    """A slip in the learner's test that explains why it cannot fail, or ""."""
+    tree = next(n for n in ast.walk(ast.parse(open("test_desk.py").read())) if isinstance(n, ast.FunctionDef) and n.name == name)
+    parts = list(ast.walk(tree))
+    if any(isinstance(n, ast.Assert) and n.msg is not None and isinstance(n.test, (ast.Subscript, ast.Name, ast.Attribute, ast.Constant)) for n in parts):
+        return "A comma in an assert does not compare: what stands behind it is only the text to show when the assert fails. Compare the two with ==."
+    if any(isinstance(n, ast.Try) for n in parts):
+        return "An except in your test catches the failed assert too, so the test can never fail. Take the try away."
+    if task == "test_routes" and any(isinstance(n, ast.Name) and n.id == "TEAMS" for n in parts):
+        return "Your test reads the right name out of the desk itself, so it takes over the desk's mistake. Write the name that must be right into the test."
+    if task == "test_interrupts" and re.search(r"[\"']approve[\"']\s*[:=]\s*True", ast.unparse(tree)):
+        return "In your test the engineer says yes. Refuse the repair, as the task asks: then her no is tested."
+    return ""
+
+
 def check_task(task: str):
     name, bugs = TASKS[task]
 
@@ -71,7 +87,7 @@ def check_task(task: str):
             return r.failed(task, f"{name} fails on the correct desk, in {why}.{look}", "passes on the correct desk", "failed")
         for (bug, _, _, hint), p in zip(bugs, runs[1:]):
             if p.returncode == 0:
-                return r.failed(task, f"On the correct desk your test passes, which is right. But it also passes on a desk where {bug}. {hint}", "the test fails on the broken desk", "it passed")
+                return r.failed(task, f"On the correct desk your test passes, which is right. But it also passes on a desk where {bug}. {_slip(task, name) or hint}", "the test fails on the broken desk", "it passed")
         r.passed(task, f"Your test passes on the correct desk, and it noticed {'both' if len(bugs) == 2 else f'all {len(bugs)}'} planted bugs.")
     r.task(task, check)
 
