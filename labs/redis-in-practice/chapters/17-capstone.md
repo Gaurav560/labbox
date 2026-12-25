@@ -460,6 +460,90 @@ What would you tell the team in the morning? Try the repair for the first one on
 lifetime of 30 minutes, and look at its timer again. (Nothing checks this. You know how.)
 :::
 
+:::step{type=try title="On your own: a hundred boxes of mangoes" file="17-capstone/app.py" line="10-21"}
+The incident is over, and the team has one more wish. On Friday at 8 pm, Basket sells the first mangoes of the year: 100 boxes for one
+rupee each, one box for each customer. The whole city will press at the same second, and many will press twice. Last year's program sold
+113 boxes, to 77 customers.
+
+Build a sale that cannot go wrong. `POST /sale/{customer}` on port 8000 answers `200`, which means yes, or `409`. The packers read the
+stream `mango:orders`, with one entry for each box and the field `customer` (chapter 12). This time there is no Check and no TODO.
+Everything else is your design. Only let all your keys begin with `mango:`.
+
+| On Friday | What must come out |
+|---|---|
+| 500 customers press twice each, 50 at the same moment | exactly 100 customers hear yes, and each of them has one order |
+| a customer who has a box presses again, even when all are gone | yes again, and still one order |
+| everybody else | `409` |
+| the app dies in the middle of the rush. It is started again, and everybody presses once more | the same: 100 customers, 100 orders, and nobody with a yes and no order |
+
+This writes a program that plays the 500 customers:
+
+```bash run
+cat > /workspace/17-capstone/rush.py <<'END'
+"""Friday, 8 pm: 500 customers, 50 at the same moment, and everybody presses twice."""
+import random
+from concurrent.futures import ThreadPoolExecutor
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import redis
+
+
+def press(customer):
+    try:
+        return customer, urlopen(Request(f"http://localhost:8000/sale/{customer}", method="POST"), timeout=30).status
+    except HTTPError as e:
+        return customer, e.code
+    except OSError:
+        return customer, "no answer"
+
+
+with ThreadPoolExecutor(50) as pool:
+    answers = list(pool.map(press, [c for c in random.sample(range(1, 501), 500) for _ in range(2)]))
+said = [answer for _, answer in answers]
+yes = {customer for customer, answer in answers if answer == 200}
+orders = [int(entry["customer"]) for _, entry in redis.Redis(host="redis", decode_responses=True).xrange("mango:orders")]
+print("answers:", {answer: said.count(answer) for answer in sorted(set(said), key=str)})
+print("customers with a yes:", len(yes))
+print("orders:", len(orders), "from", len(set(orders)), "customers")
+print("a yes, but no order:", len(yes - set(orders)))
+END
+```
+
+Let them press, in the second terminal:
+
+```bash
+cd /workspace/17-capstone && python3 rush.py
+```
+
+```text
+answers: {200: 200, 409: 800}
+customers with a yes: 100
+orders: 100 from 100 customers
+a yes, but no order: 0
+```
+
+Then the worst moment. Start the app without `--reload`, as a single process: `uvicorn app:app --host 0.0.0.0 --port 8000`. In the second
+terminal, sweep the old sale away, begin a new one, and kill the app as soon as 30 boxes are sold:
+
+```bash
+cd /workspace/17-capstone && redis-cli --scan --pattern 'mango:*' | xargs redis-cli UNLINK
+python3 rush.py & until [ "$(redis-cli XLEN mango:orders)" -ge 30 ]; do :; done; pkill -9 -f "uvicorn app:app"; wait
+```
+
+Start the app again, and let everybody press once more with `python3 rush.py`. Now the four lines must be the same as above. Do all this
+five times, because not every blow hits the worst moment.
+
+| You see | Look here |
+|---|---|
+| `orders: 113 from 77 customers` | somebody looked first and sold afterwards (chapter 10) |
+| `a yes, but no order: 231` | the customer was written down before it was clear that a box is left |
+| only after a blow, `a yes, but no order: 1` | the box and its order are two steps, and the app died between them |
+
+Chapters 5, 10 and 12 have the pieces. Take as long as you like, tomorrow too. One way to do it is further down, in "Go deeper: where to
+go from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 A dashboard must count the keys matching `session:*` every minute, on a Redis that other apps use too. What should it use?
@@ -505,6 +589,38 @@ Name a kind of data you would not keep only in Redis, and explain why.
 :::
 
 :::step{type=deep-dive title="Go deeper: where to go from here"}
+**One way to sell a hundred boxes.** Look here after your own try. Yours may look different and be just as good. This goes to the end of
+`app.py`, and `HTTPException` into its import, as in chapter 10:
+
+```python
+SELL = r.register_script("""
+if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then return 1 end           -- presses again
+if redis.call('SCARD', KEYS[1]) >= tonumber(ARGV[2]) then return 0 end        -- sold out
+redis.call('SADD', KEYS[1], ARGV[1])
+redis.call('XADD', KEYS[2], '*', 'customer', ARGV[1])
+return 1
+""")
+
+
+@app.post("/sale/{customer}")
+def buy_mangoes(customer: int):
+    """One box of mangoes for each customer, 100 boxes in all."""
+    if not SELL(keys=["mango:buyers", "mango:orders"], args=[customer, 100]):
+        raise HTTPException(status_code=409, detail="Sold out.")
+    return {"customer": customer, "box": "yours"}
+```
+
+- **Look, sell and write the order: one script.** No other customer comes in between (chapter 10). And when the app dies, the script has
+  run to its end or not at all, because it runs inside Redis. In an earlier version of ours, the script sold the box, and Python wrote the
+  order afterwards. Rush after rush was right. Then came the blows: after 11 of 22, a customer or two had a yes and no order.
+- **The buyers are the counter.** `SCARD` says how many boxes are sold. A second number could one day say something else.
+- **First "do you have one?", then "is one left?"** The other way round, a customer with a box hears no at the end of the sale.
+- **What else is right.** `WATCH`, `MULTI` and `EXEC` (chapter 10) write both or nothing, too. They need more trips, and whoever is
+  disturbed begins again. A lock (chapter 11) around the steps passed all our blows, but only by luck: the gap between the box and the order
+  is still there, just harder to hit.
+- **What it does not protect from.** If Redis itself dies, the last second of orders can be lost (chapter 15). And in a cluster, both keys
+  must be in one slot, with names like `{mango}:buyers` and `{mango}:orders` (chapter 16).
+
 You have covered what most teams use Redis for every day. Some directions for later:
 
 **An encrypted Redis (TLS).** The server needs a certificate, a file that proves who it is, and a key that belongs to it. In a
