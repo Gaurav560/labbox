@@ -188,7 +188,8 @@ A failed conversion can carry a bad value into the next sum without ringing an a
 
 :::step{type=task task=safe_sum title="Your turn: add the good, report the bad"}
 In `ages.js`, make `safeSum(values)` add up every value that is a number (decimals too) and collect the ones that are
-not, giving back `{ total, bad }`. Text like `"3 songs"` is not a number, although it starts with one.
+not, giving back `{ total, bad }`. Text like `"3 songs"` is not a number, although it starts with one. The bad values
+stand in `bad` just as they came in, in the same order, and one that comes twice is in it twice.
 
 `safeSum(["10", "x", "2.5", ""])` gives `{ total: 12.5, bad: ["x", ""] }`: the empty text is bad too, even though
 `Number("")` is 0. Zero and negative numbers are numbers like any other: `safeSum(["0", "-3", "5"])` gives

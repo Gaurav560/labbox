@@ -131,7 +131,8 @@ We ran it on this file: `2030`, which is 1200 + 830.
 :::step{type=task task=read_playlist title="Your turn: read the playlist"}
 Open `library.js` and make `readPlaylist(path)` give back an array of `{ title, seconds }` objects, with `seconds` as
 a **number**. Skip the header, blank lines, rows with no title, and rows whose seconds are missing or not a whole
-number. A missing file throws, and `readFileSync` already does that for you.
+number (digits only: `0` is one, `-5` and `12.5` are not). Every other row is a song and stays. A missing file throws,
+and `readFileSync` already does that for you.
 
 On `playlist.csv`, it gives four songs: Monsoon Drive (245), Neon Lanes (198), Slow Sunday (312) and Night Train
 (301).
@@ -141,7 +142,9 @@ cd /workspace/16-files-and-cli && node library.js
 ```
 
 Before you start it prints `[]`. Then press **Check**. The check uses small files of its own, each with one bad row in
-the middle: seconds like `-5` or `12.5`, seconds that are missing, a row with no comma at all.
+the middle: seconds like `-5` or `12.5`, seconds that are missing, a row with no comma at all. Two more files hold only
+good songs: one was written on Windows, with the invisible `\r` at the end of every line, and one ends right behind its
+last song, with no new line after it.
 
 The usual slip, tried against the real check: testing the seconds with `Number.isNaN(Number(seconds))`. That refuses
 `abc`, but it lets `-5` through as a song of minus five seconds, and a row with empty seconds through as `0` (chapter

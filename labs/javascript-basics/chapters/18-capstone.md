@@ -142,6 +142,11 @@ without a file.
 
 If the podcasts come out as `378.30000000000007` and the audiobooks as `240.99999999999997`, your adding is fine. That
 is chapter 3's `0.1 + 0.2` again, and only the rounding is missing. Then press **Check**.
+
+The check uses small files of its own, and in some of them a battery died in the middle of a line. One line says only
+`2026-03-02,radio`, without its last comma, and one has nothing but the date. One says `20 min`, which is not a number,
+although it starts with one. All of these are rows to skip. And one file ends right behind its last row, with no new line
+after it: that row is good.
 :::
 
 :::step{type=task task=monthly_report title="Your turn: the monthly report"}
@@ -153,7 +158,7 @@ In `report.js`, make `monthlyReport(path)` give back an object with these five p
 | `count` | how many good rows |
 | `average` | total divided by count, rounded to 2 decimals, or `0` when there are no good rows |
 | `perCategory` | the minutes per category, rounded to 2 decimals |
-| `badLines` | the line numbers of rows with no category, or with minutes that are missing or not a number; blank lines are skipped, not reported |
+| `badLines` | the line numbers of rows with no category, or with minutes that are missing or not a number, each number once; blank lines are skipped, not reported |
 
 For the five lines in "Guess first", it gives a total of `67.5`, a count of `2`, an average of `33.75` and bad lines
 `[3, 4]`. On the whole month:

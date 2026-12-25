@@ -49,8 +49,11 @@ chapters:
     - Two lines, two console.log calls, the words exactly as shown, capitals and full stops included.
     examples:
     - call: node mixtape.js
-      gives: 'Hello! I am Mixtape. / I will play your songs.'
-      note: two lines
+      gives: 'Hello! I am Mixtape.'
+      note: first line
+    - call: node mixtape.js
+      gives: 'I will play your songs.'
+      note: second line
   - id: fix_first_errors
     title: 'fixme.js: fix it until it runs'
     hints:
@@ -59,8 +62,8 @@ chapters:
     - After that fix, run it again. A ReferenceError means a name is spelled wrong.
     examples:
     - call: node fixme.js
-      gives: 'Mixtape is starting... / Ready to play your songs. / Songs in the playlist: 12'
-      note: three lines
+      gives: 'Mixtape is starting...'
+      note: then two more lines
 - id: 01-first-program
   title: Functions
   file: chapters/02-functions.md
@@ -535,7 +538,11 @@ chapters:
       Math.floor and the remainder, two digits for the seconds. Look for the longest song only when there are songs.
     examples:
     - call: node cli.js playlist.csv
-      gives: '4 songs, 17:36 in all / Longest: Slow Sunday'
+      gives: '4 songs, 17:36 in all'
+      note: first line
+    - call: node cli.js playlist.csv
+      gives: 'Longest: Slow Sunday'
+      note: second line
     - call: node cli.js missing.csv
       gives: 'File not found: missing.csv'
       note: stderr, exit code 1

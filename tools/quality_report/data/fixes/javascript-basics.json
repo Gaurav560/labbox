@@ -823,6 +823,118 @@
    "where": "chapters/14-classes.md, a question",
    "was": "Outside a class the answer would be another one.",
    "now": "`play` is a method of the class `Song`. `const f = song.play; f();` What is `this` inside `play` now?"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, greet",
+   "was": "an answer that knows only Asha and Kabir passed, and one that makes the first letter a capital",
+   "now": "a third name, mia lin, is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, greet",
+   "was": "<Asha>, {name}, $(name), the word name, quotes in the text and commas in return were told 'mind the comma, the space and the exclamation mark'",
+   "now": "each slip has its own reason",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, for every task",
+   "was": "return console.log(...) and return alone on its line were told 'the function has no return'; the starter's own return \"\"; or return 0; above the learner's line had no reason; n === NaN, text.trim(); on a line of its own, .has on an array, .includes on a Set, Return and def neither",
+   "now": "a reason for each, in the shared helpers",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, total_minutes",
+   "was": "an answer that knows only the examples passed, and minutes % 60",
+   "now": "3 hours and 75 minutes are tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, percent",
+   "was": "guards that ask for Infinity or p === NaN after the division passed: percent(0, 0) gave NaN",
+   "now": "percent(0, 0) is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, format_rupees",
+   "was": "one sentence answered eight different slips, and 100.toFixed(2) was told 'a quote is not closed'",
+   "now": "a reason for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, count_words",
+   "was": "\\w+ and \\W+ passed, which make three words of don't stop",
+   "now": "\"don't stop\" is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, clean_name",
+   "was": "one recipe answered seventeen different slips",
+   "now": "a reason for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, word_counts",
+   "was": "word.toLowerCase without ( ) was told 'counts.function toLowerCase() { [native code] } always means the property with the name function...', and counts[key] ?? 0 + 1 'add 1 to the count'",
+   "now": "the missing brackets and the order of ?? and + are named; a second list is tried",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, safe_sum, and chapters/13-errors.md",
+   "was": "a repeated bad value reported once passed; toFixed on the total was told '+ joined the texts'",
+   "now": "a value that comes twice is tried, and the task text says so",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, fetch_all and retry",
+   "was": "an answer for exactly three items was told 'it answered too early'; throwing error.message 'it should throw \"fail 2\", but it threw \"fail 2\"'; a third try that worked and was not given back 'gave up after 3 tries'; an await in a plain arrow 'a ( is not closed'",
+   "now": "the real cause is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, read_playlist, and chapters/16-files-and-cli.md",
+   "was": "a last line cut off blindly, no trim() for a Windows file, and a song of 0 seconds thrown away passed",
+   "now": "three new files, named in the task text",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, playlist_cli",
+   "was": "'File not found' on both channels passed; process.argv[1] was told 'make the first task pass'; a missing catch showed 'node:fs:627'",
+   "now": "refused with a reason; the real cause is named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, read_totals, and chapters/18-capstone.md",
+   "was": "parseFloat ('20 min'), a break at the first bad row, a crash on a line cut short, a last row cut off, and one decimal passed",
+   "now": "five new cases, named in the lesson",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, monthly_report, and chapters/18-capstone.md",
+   "was": "a row with two faults noted twice, parseFloat, and a last row cut off passed",
+   "now": "three new cases; the table says 'each number once'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, examples of hello_mixtape, fix_first_errors and playlist_cli",
+   "was": "two or three printed lines stood in one text with ' / ' between them, which a beginner can copy",
+   "now": "one example for each line",
+   "kind": "task"
   }
  ],
  "not_fixed": [
@@ -934,5 +1046,11 @@
    "cmds": "my ten chapters, 61 commands. 03-decisions to 07-objects: \"29 commands; to look at 0\". 09-array-methods to testing: \"32 commands; to look at 3; shown output lines matched 80/82\": the three are the errors that the lessons show on purpose (scope.js, the package before npm install, the red test); only times differ. The REPL and the debugger were typed into a real terminal by hand; the shuffle differs by chance.",
    "answers_tried_by_hand": "For every one of the 20 tasks: my own answer, at least two clearly different right answers and at least four typical wrong ones, with the changed check.js in the lab's machine (48 right and 116 wrong versions of the task files, most of them with an answer to both tasks). Every right answer passes and every wrong one is refused with a message; one version that I had called wrong is right after all (tests with 3725 in place of 3600 catch all three planted bugs). My own answers and one wrong version for each chapter also went through the real Check (fix.sh learner check)."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ javascript-basics, 1 of 1 labs valid",
+  "test_lab": "✓ javascript-basics: starter fails every task, solution passes every task (all 19 chapters, at the end)",
+  "cmds": "hello-js, 10-errors, files-and-cli, 13-capstone: 28 commands; shown output lines matched 84/93; the rest is meant so: the unrepaired fixme.js, a crash that the lesson shows, a program that waits for typing",
+  "answers_tried_by_hand": "126 right and 414 wrong answers for 18 tasks: all judged rightly after the repair; my own answers also through the Check button of a learner's machine"
  }
 }
