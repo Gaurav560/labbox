@@ -42,6 +42,7 @@ notes images, at the owner's request: their 106 notes pages are still the old on
 | 27 | evals-and-observability | Evals and observability (new course: Ledgerline; researched first, `reports/LLM evals and observability courses.md`) | 26 | done (26 of 26), conclusion in 26 release-review, no notes pages | 4 Dec |
 | 28 | agent-from-scratch | Build your own AI agent from scratch (micro course: Gearlog) | 8 | done (8 of 8), conclusion in 08 gearlog, no notes pages | 4 Dec |
 | 29 | docker-start-to-ship | Docker from zero to ship (new course: Busboard; researched first, `reports/Docker courses.md`) | 24 | done (24 of 24), conclusion in 23 ship, 26 photos, 5 diagrams, no notes pages | 10 Dec |
+| 30 | kubernetes-from-zero | Kubernetes from zero (new course: Busboard continued, one k3s node in a Sysbox machine) | 25 | done (25 of 25), conclusion in 24 ship, 24 photos, no notes pages | 10 Dec |
 
 The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs); the owner picks the next lab.
 
@@ -50,6 +51,9 @@ The order above is a suggestion (AI labs first, as LabBox is marketed as AI labs
 Updated as work happens (owner, 26 November: "keep noting what we are doing"). One line per finished chapter, per
 finding that changed code or content, and per small task. Details of each chapter are in `CHANGELOG.md`.
 
+- 25 Dec: every coding task of every lab tried with many answers of other people's making, right and wrong (numbers: `reports/LabBox quality report.html`); a hint may not hold a solution line without its last sign either.
+- 25 Dec: a learner took each of the 293 chapters that nobody had taken in the first rounds, so all 535 have been taken by somebody who did not write them; the pages walked through as a visitor and as a learner; quiz questions judged one by one.
+- 24 Dec: full quality test of every lab (owner, by voice): compared with the best courses, every command run with gpt-6-luna, today's versions everywhere, new steps instead of new chapters (`COURSE_GAPS.md` has what a new chapter would need). Branches `quality-fixes` and `design/ukiyo-quality-fixes`.
 - 10 Dec: pre-launch item 3 built: Caddy carries VS Code and Preview websockets (forward_auth to /api/proxy/auth), owner chose Caddy over nginx (DECISIONS.md); backend CPU per 3,000 messages 0.22 s -> 0.01 s.
 - 10 Dec: go-basics CI failure fixed (check script tests a scratch copy); CI runs test-lab as root (runner uid 1001 broke checks, setups, Postgres, Redis in 21 labs), builds every base and parent lab images first.
 - 10 Dec: kubernetes-from-zero ch 15 to 24 (Parts 4 and 5) built; 15 more photos (24 in all); ALL 25 chapters test-lab green in one run (about 20 min); listed (DevOps track: five nodes, one per part; test_test_lab entry).
