@@ -106,6 +106,7 @@ def numbers(tests: dict, size: dict, s: Path, state: dict) -> dict:
             "R_FAIR": fair_words(),
             "R_WORDS": sentence_words(),
             "R_STEP": step_words(),
+            "R_CHALLENGES": challenge_words(),
             "R_RESET": f"{len(reset)} of {n} labs",
             "R_COVERAGE": f"{sum(first) / len(first):.0f}% of the core topics before, {sum(after) / len(after):.0f}% after ({len(after)} of {n} labs checked again)" if after
             else f"{sum(first) / len(first):.0f}% of the core topics",
@@ -130,6 +131,14 @@ def step_words() -> str:
     right, wrong = (sum(t[k] for _, t in new) for k in ("right_tried", "wrong_tried"))
     return (f"{len(new)} new tasks in {len({lab for lab, _ in new})} labs, and {len(tasks) - len(new)} later tasks that no longer say how. The new ones were tried with {right} right answers of different kinds and "
             f"{wrong} wrong ones before a learner sees them; Check judges all of them rightly.")
+
+
+def challenge_words() -> str:
+    """The hidden lab behind the Challenges page: 20 daily and 6 weekly coding tasks (answers/challenges.json and challenges-2.json)."""
+    tasks = [t for f in sorted((DATA / "answers").glob("challenges*.json")) for t in json.loads(f.read_text())["tasks"]]
+    n = lambda k: sum(t.get(k, 0) or 0 for t in tasks)
+    return (f"{len(tasks)} challenges. {n('right_tried')} right answers: {n('right_refused_before_repair')} were refused before the repairs. {n('wrong_tried')} wrong ones: "
+            f"{n('wrong_accepted_before_repair')} passed before the repairs. Check judges all of them rightly now.") if tasks else "not run yet"
 
 
 def fresh_words() -> str:
