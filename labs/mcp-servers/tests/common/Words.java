@@ -136,7 +136,7 @@ final class Words {
     /** Does the error about a cursor say how to go on: without one, from the first page, or with the one from the page before? */
     static boolean saysHowToGoOn(String error) {
         String t = plain(error);
-        return t.contains("cursor") && (has(t, "\\b(?:re)?start\\w*|\\bfirst\\b|\\bagain\\b|\\bleav(?:e|ing)\\b|\\bwithout\\b|\\bomit|\\bbegin|\\bprevious\\b|unchanged|\\bdrop\\b|\\bempty\\b|\\bnewest\\b|page (?:one|1)\\b|\\breset\\b|\\breload\\b|\\bnull\\b|\\banew\\b|afresh|\\bno cursor\\b"
+        return has(t, "cursor|bookmark|token") && (has(t, "\\b(?:re)?start\\w*|\\bfirst\\b|\\bagain\\b|\\bleav(?:e|ing)\\b|\\bwithout\\b|\\bomit|\\bbegin|\\bprevious\\b|unchanged|\\bdrop\\b|\\bempty\\b|\\bnewest\\b|page (?:one|1)\\b|\\breset\\b|\\breload\\b|\\bnull\\b|\\banew\\b|afresh|\\bno cursor\\b"
                 + "|new list|from the top|(?:only|just|alone|with)(?: the| a| its| your)? service|service (?:only|alone)|\\b(?:with no|remove|skip|clear)\\b|\\bke bina\\b|\\bretry\\b|\\boriginal\\b|\\bnone\\b|the one (?:that|you|from|at|on)\\b")
                 || then(t, "\\b(?:use|take|send|pass|try|call|ask|get|give|look|repeat|go|fetch|request)\\b", "\\bcursor\\b[^.!?;]{0,40}\\b(?:page|you|last|end)\\b|\\bpage\\b|\\bincident_history\\b|\\bservice\\b|\\blist\\b"));
     }

@@ -146,8 +146,9 @@ def fresh_words() -> str:
     if not (DATA / "words_fresh.json").is_file():
         return ""
     f = json.loads((DATA / "words_fresh.json").read_text())
-    return (f" These numbers flatter the checks a little, because the same sentences were used for the repair. Of {f['tried']} new sentences that no check had seen, "
-            f"{f['before']} were refused by the old checks and {f['after']} by the new ones ({f['repaired']} of them pass since). So now and then an unusual sentence is still refused; the message then says which idea is missing.")
+    return (f" These numbers flatter the checks, because the same sentences were used for the repair. So somebody else wrote new and unusual ones for {f['tasks']} of these tasks, {f['tried']} in all. "
+            f"{f['first']} of them were refused at first sight, and {f['first'] - f['now']} of those pass since. {f['rightly']} are refused rightly, because they leave out something that the program needs. "
+            "Now and then an unusual sentence will still be refused; the message then says which idea is missing.")
 
 
 def sentence_words() -> str:

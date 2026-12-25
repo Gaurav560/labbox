@@ -55,7 +55,7 @@ class Ch11Check {
             "(?<!\\b(is|are|was|has|have|had|with|finds?|found|get|gives?) )\\b(no|nothing) ([\\w'-]+[ ,]+){0,5}?" + INVENT + "\\b",
             "\\b" + INVENT + " (nothing|no)\\b",
             // nobody speaks of inventing without forbidding it, unless he allows or orders it: "it is a sin to invent a fare"; but not "then make something up", and not "Invent a time"
-            "\\b(invent(ed|ing|ions?)|fabricat(ed|ing|ions?)|hallucinat(ed|ing|ions?)|made[- ]up|making (\\w+ ){0,3}up)\\b",
+            "\\b(invent(ed|ing|ions?)|fabricat(ed|ing|ions?)|hallucinat(ed|ing|ions?)|guess(ing|work)(?! is (fine|ok|okay|allowed|welcome))|made[- ]up|making (\\w+ ){0,3}up)\\b",
             "(?<!\\b(may|can|could|should|must|will|then|and|or|just|please) )(?<![.!?;:,\\n\"'] {0,2})(?<!^ {0,2})\\b(invent|fabricate|hallucinate|make (\\w+ ){0,3}up)\\b",
             "\\b" + INVENT + "\\W+(\\w+\\W+){0,10}?(not|never|forbidden|prohibited|banned|nobody|wrong|worse|bad|dangerous|mistake|lie|unacceptable)\\b",
             "\\b(leave out|omit) ([\\w'-]+ ){0,3}" + THING + "\\b",

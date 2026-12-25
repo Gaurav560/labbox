@@ -1,0 +1,203 @@
+{
+ "lab": "kubernetes-from-zero",
+ "tasks": [
+  {
+   "chapter": "first-pod",
+   "task": "api_pod",
+   "right_tried": 6,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "docker.io/library/busboard-api:1.1.0 is the same image and was refused. The advice to apply pull-always.yaml, the file that is wrong on purpose, is gone. New ways out: a pod that cannot be changed (delete it, then apply), an image that was never built, a pod in another namespace, a file that the cluster refuses, a back-off after several kills."
+  },
+  {
+   "chapter": "first-pod",
+   "task": "kill_and_pause",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "With the first task still open, it asked to kill a container that did not exist; now it says that there is nothing to kill yet. Check waits when Docker's container has ended and the kubelet has not started the next one. An answer without its tag is named as that; backticks around the answer do not count."
+  },
+  {
+   "chapter": "api-objects",
+   "task": "namespace_and_pod",
+   "right_tried": 8,
+   "right_refused_before_repair": 3,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Refused before: kubectl create --save-config (it leaves the same copy of the file as apply), an old pod that is just ending, a new pod that is just starting. A learner whose file is right and whose first apply came before the namespace was told to write a line that stands there already."
+  },
+  {
+   "chapter": "api-objects",
+   "task": "cluster_facts",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "A wrong fact came with advice about a pod's manifest that has nothing to do with it."
+  },
+  {
+   "chapter": "config-secrets",
+   "task": "api_config",
+   "right_tried": 4,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Pressed directly after apply, Check looked at an old pod and refused; now it waits for the rollout. envFrom beside containers: the advice was to apply the file, which the cluster refuses; now the unknown field is named. A prefix, a Secret in place of the ConfigMap, a wrong name and keys named one by one have their own words."
+  },
+  {
+   "chapter": "config-secrets",
+   "task": "feed_secret",
+   "right_tried": 6,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Refused before: the feed's pod still starting, or the old pod still there after a corrected permission. 0600 was told that more than the owner may use the file. New words for a Secret in the namespace default, a key with the file's name, a Secret that holds the path, a mount at the file's own path. Failures of this task no longer advise to apply the API's file."
+  },
+  {
+   "chapter": "probes",
+   "task": "api_probes",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "The task names every number, and Check looked only at products: readiness with 3 failures, or every 10 s, or with 10 s to answer, startup every 10 s, liveness every 30 s or every 5 s or with the default timeout all passed. A port with a name of the learner's own was refused. With Postgres still stopped from the lesson's try, Check waited two minutes and blamed the API; now it says so at once."
+  },
+  {
+   "chapter": "probes",
+   "task": "outage_drill",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "'-h 127.0.0.1' written as one word took four minutes and ended without the cause; now it is named at once. A probe that does not pass is quoted with the kubelet's own words."
+  },
+  {
+   "chapter": "resources",
+   "task": "resources_everywhere",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: a CPU limit on the API, and a default CPU limit in the LimitRange, copied from the library's example; the task gives one to db alone. Refused before: cpu and memory in the quota, the short names of requests.cpu and requests.memory. A quota with limits.cpu stops every rollout: Check waited and gave no cause."
+  },
+  {
+   "chapter": "resources",
+   "task": "hog_resize",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "A learner who gave the hog 512Mi was told to resize it once more, and ended in a circle: this cluster makes a limit larger in place, not smaller (tried on two pods). Check and lesson say so now and name the way out. Failures no longer advise to apply the files of the other task."
+  },
+  {
+   "chapter": "rbac",
+   "task": "deployer_role",
+   "right_tried": 4,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted before: a binding that gives the Role to the account default as well, so to every pod of Busboard. Refused before: the account named by its user name. A rule with resourceNames was told to compare its verbs. An older binding that a corrected file leaves behind is named now, with the command that takes it away."
+  },
+  {
+   "chapter": "rbac",
+   "task": "dispatcher_no_tokens",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "roleRef kind Role was asked which ClusterRole it names; a ClusterRoleBinding of this name was told that a RoleBinding is missing, and an old one kept the corrected file wrong. While a restart is under way, Check waits."
+  },
+  {
+   "chapter": "observability",
+   "task": "prometheus_scraping",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted before: a policy entry with podSelector alone, because Prometheus went on reading through a connection from before the change. Check now knocks as a new Prometheus, too, and more than once, since a new pod is refused in its first seconds. An API image that was never built, and a namespace asked for by a label that it does not have, are named as the cause."
+  },
+  {
+   "chapter": "observability",
+   "task": "alert_rules",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "A limit of 40 seconds in place of 30 passed: Check tried 20 and 45 seconds, and now tries 29 and 31 as well."
+  },
+  {
+   "chapter": "helm",
+   "task": "chart_quality",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Accepted before: managed-by typed as the word Helm, although the task says that it must come from Helm. A typed value also passed while the TODO, whose text has the name .Release.Service, was still in the file. The causes now named: appVersion in place of the version, another sign than a dash, a schema that refuses the chart's own number, names that JSON Schema does not know (min, max)."
+  },
+  {
+   "chapter": "helm",
+   "task": "release_lifecycle",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted before: the rollback of an upgrade to 5 seconds, and of an upgrade of the city that the cluster had even refused (Helm notes that down as a revision, too). The task asks for 10 seconds and for its rollback."
+  },
+  {
+   "chapter": "ship",
+   "task": "release_chart",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: appVersion changed together with version, although the task says that it stays; and a CronJob made again from chapter 14's file (the lesson's table pointed to that chapter alone), whose pod the level restricted refuses, so that no backup would have run. An upgrade that was cut off is named with its way out."
+  },
+  {
+   "chapter": "ship",
+   "task": "release_drill",
+   "right_tried": 4,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted before: a backup of 0 bytes (an older script, whose pg_dump was refused in the pod's first seconds, and which went on). Refused before: answers in words, such as 'the claim data-db-0'. The drill now waits for db-0, for fresh arrivals and for an answer to /api/stops, 150 seconds at most; before it gave up after 100, or at the first answer that did not come."
+  }
+ ]
+}

@@ -1,7 +1,8 @@
 {
- "tried": 121,
- "before": 36,
- "after": 15,
- "repaired": 14,
- "note": "76 last wordings of the first helper, and 45 unusual prompts for Spring AI's system_prompt by the coordinator (first sight: 1, 5, 2, 0 refused)"
+ "tasks": 35,
+ "tried": 517,
+ "first": 32,
+ "now": 4,
+ "rightly": 3,
+ "note": "76 last wordings of the first helper (7 refused, 6 repaired) and the cross-check of 25 December, 15:45 to 16:15: unusual sentences by somebody who had not repaired these checks (words/cross_me.json in the work folder)"
 }
