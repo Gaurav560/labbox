@@ -145,8 +145,8 @@ class Ch10Check {
                     return;
                 }
                 String about = aboutCursor(t);
-                if (!about.toLowerCase().contains("cursor") || !about.matches("(?is).*\\b(unchanged|back|as (it )?is|as you|exactly|same|verbatim|untouched|unmodified|copy|"
-                        + "(do not|don.?t|never|without) (chang|edit|modify|build|alter)\\w*)\\b.*")) {
+                String wish = Words.cursorGoesBack(about);
+                if (wish == null) {
                     R.fail("cursor_pages", "the description does not say what to do with a cursor, so a model may try to build one itself. Tell it to pass the cursor back "
                             + "unchanged.", "a description that says so", about.strip());
                     return;
@@ -155,7 +155,7 @@ class Ch10Check {
                 var seen = new ArrayList<String>();
                 Map<String, Object> args = new HashMap<>(Map.of("service", "CHECKOUT"));
                 int pages = 0;
-                String last = "", firstCursor = null;
+                String front = null, last = "", firstCursor = null;
                 while (pages < 20) {
                     var r = call(c, "incident_history", args);
                     last = text(r);
@@ -163,6 +163,7 @@ class Ch10Check {
                         R.fail("cursor_pages", "page " + (pages + 1) + " of checkout's history came back as an error.", "a page", last);
                         return;
                     }
+                    if (front == null) front = last;
                     var page = ids(last);
                     pages++;
                     if (page.size() > HistoryStore.PAGE_SIZE) {
@@ -199,7 +200,8 @@ class Ch10Check {
                             seen.size() + " incidents" + (seen.isEmpty() ? "" : ", " + seen.get(0) + " first"));
                     return;
                 }
-                if (!last.matches("(?is).*\\b(all|every|last|end|ends|no (more|other|further|older|next)|nothing|final|complete|done|finished|oldest)\\b.*")) {
+                String end = Words.saysLast(front, last);
+                if (end == null) {
                     R.fail("cursor_pages", "the last page simply stops, so a model cannot tell whether something is missing. Say on it that this is all.",
                             "for example: That is all " + expected.size() + ".", last.substring(Math.max(0, last.length() - 200)));
                     return;
@@ -212,8 +214,7 @@ class Ch10Check {
                                 "isError true", text(bad));
                         return;
                     }
-                    if (!text(bad).toLowerCase().contains("cursor") || !text(bad).matches("(?is).*\\b((re)?start\\w*|first|again|leave|leaving|without|omit|begin\\w*|previous|unchanged|drop|empty|newest|page (one|1)"
-                            + "|(only|just)( the| a| its| your)? service|(with no|remove|skip|clear)\\b.{0,12}\\bcursor)\\b.*")) {
+                    if (!Words.saysHowToGoOn(text(bad))) {
                         R.fail("cursor_pages", "the cursor \"" + made + "\"" + inside(made) + " is refused, but the words do not help the model to go on (when your code throws, they are Java's words). "
                                 + "Say that this cursor is not one of Opsdesk's, and how to start again.", "an error about the cursor that says how to start again", text(bad));
                         return;
@@ -229,7 +230,7 @@ class Ch10Check {
                     }
                 }
                 R.pass("cursor_pages", "A client walked checkout's " + expected.size() + " past incidents in " + pages
-                        + " pages by passing back your cursors, and a made-up cursor or another service's was refused.");
+                        + " pages by passing back your cursors, and a made-up cursor or another service's was refused." + wish + end);
             }
         });
     }

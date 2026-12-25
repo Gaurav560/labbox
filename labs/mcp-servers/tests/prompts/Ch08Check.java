@@ -49,11 +49,6 @@ class Ch08Check {
         BRIEF.put("the section actions", "action");
     }
 
-    /** Many ways to say "do not guess": never invent, use only these facts, write UNKNOWN, mark it TO CONFIRM, ... */
-    static final java.util.regex.Pattern NO_GUESSING = java.util.regex.Pattern.compile("(?is)\\b(guess\\w*|invent\\w*|assum\\w*|speculat\\w*|fabricat\\w*|"
-            + "hallucinat\\w*|mak(e|ing) (\\w+ )?up|made[- ]up|unknown\\w*|(un)?confirm\\w*|missing|not (given|known|listed|sure|certain|in the)|only|stick to|"
-            + "(do not|don.?t) know|leave \\w+ (out|blank|empty|open))\\b");
-
     static McpSchema.EmbeddedResource embedded(McpSchema.GetPromptResult r) {
         for (var m : r.messages()) if (m.content() instanceof McpSchema.EmbeddedResource e) return e;
         return null;
@@ -131,7 +126,7 @@ class Ch08Check {
                 var r = c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", Map.of("incident_id", "INC-2041", "audience", "leadership")));
                 String ask = firstText(r);
                 for (String must : List.of("INC-2041", "Card payments time out", "leadership", "timeline", "root cause")) {
-                    if (!ask.toLowerCase().contains(must.toLowerCase())) {
+                    if (!ask.toLowerCase().replace("root-cause", "root cause").contains(must.toLowerCase())) {
                         R.fail("postmortem_prompt", "the prompt's first message should hold the incident's facts, the audience and the sections to "
                                 + "write; \"" + must + "\" is missing.", "facts, audience, sections", ask);
                         return;
@@ -151,7 +146,8 @@ class Ch08Check {
                             + "what the brief says.", "every fact, and the five sections", brief);
                     return;
                 }
-                if (!NO_GUESSING.matcher(brief).find()) {
+                String wish = Words.noGuessing(brief);
+                if (wish == null) {
                     R.fail("postmortem_prompt", "the facts and the sections are there, but nothing tells the model what to do where a fact is missing. Then it fills "
                             + "the gap by itself, and it sounds right. Tell it not to guess.", "an instruction not to guess", brief);
                     return;
@@ -165,7 +161,7 @@ class Ch08Check {
                     return;
                 }
                 String plain = firstText(c.getPrompt(new McpSchema.GetPromptRequest("write_postmortem", Map.of("incident_id", "INC-2041"))));
-                if (!plain.contains("engineers")) {
+                if (!plain.toLowerCase().contains("engineer")) {
                     R.fail("postmortem_prompt", "without an audience, write for engineers.", "engineers", plain);
                     return;
                 }
@@ -195,7 +191,7 @@ class Ch08Check {
                 }
                 R.pass("postmortem_prompt", "The on-call policy is in the list of documents, and a client can read it. write_postmortem turns "
                         + "a menu click into a full brief: the incident's facts, the audience, the sections, and the runbook embedded. A missing or "
-                        + "unknown incident is refused.");
+                        + "unknown incident is refused." + wish);
             }
         });
     }

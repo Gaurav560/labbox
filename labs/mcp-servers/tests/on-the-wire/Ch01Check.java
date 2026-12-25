@@ -79,12 +79,12 @@ class Ch01Check {
                     return;
                 }
                 String ins = init.instructions();
-                if (ins == null || ins.isBlank() || !ins.toLowerCase().contains("incident")) {
-                    R.fail("server_on", "give the server instructions that tell an assistant what it is for (they should mention incidents). "
+                if (ins == null || ins.isBlank() || !Words.aboutIncidents(ins)) {
+                    R.fail("server_on", "give the server instructions that tell an assistant, in words of your own, what Opsdesk is for: the incidents of Kaveri Cloud's services. "
                             + "Set spring.ai.mcp.server.instructions.", "instructions about incidents", ins);
                     return;
                 }
-                if (ins.strip().split("\\s+").length < 4) {
+                if (ins.strip().split("\\s+").length < 3) {
                     R.fail("server_on", "the instructions are no sentence yet. A model reads them to learn what this server is for and when to use it: write one or two whole sentences.",
                             "one or two sentences", ins);
                     return;

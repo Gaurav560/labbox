@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -44,15 +43,10 @@ class Ch05Check {
 
     /** What a model would miss in an error about one bad date, or null when everything is there. */
     static String missing(String error, String argument, String sent, String today) {
-        if (!error.matches("(?s).*(?<![A-Za-z])" + argument + "(?![A-Za-z]).*")) return "the name of the argument (" + argument + ")";
+        if (!Words.names(error.replace(sent, ""), argument)) return "the name of the argument (" + argument + ")";
         if (!error.contains(sent)) return "what was sent (" + sent + ")";
         if (!error.contains(today)) return "today's date (" + today + ", from TODAY.get())";
-        String rest = error.replace(sent, "");
-        long dates = Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(rest).results().count();
-        boolean format = dates > 1
-                || rest.matches("(?is).*(year|y{2,4})\\W{0,3}(month|m{2})\\W{0,3}(day|d{2}).*")
-                || rest.matches("(?is).*(like|such as|e\\.g\\.|example|written|format)[^.]{0,20}\\d{4}-\\d{2}-\\d{2}.*");
-        return format ? null : "the format with an example (like 2026-12-03)";
+        return Words.showsFormat(error.replace(sent, "")) ? null : "the format with an example (like 2026-12-03)";
     }
 
     McpSchema.CallToolResult between(McpSyncClient c, String from, String to) {

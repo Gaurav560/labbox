@@ -106,7 +106,7 @@ class Ch13Check {
                     return;
                 }
                 String note = text(r).replace("CHECK-SUMMARY: card payments time out for some checkout shops.", "").trim();
-                if (!note.contains("incident_timeline") || !note.matches("(?is).*(model|\\bAI\\b|LLM).*")) {
+                if (!note.toLowerCase().contains("incident_timeline") || !Words.machineWrote(note.toLowerCase().replace("incident_timeline", ""))) {
                     R.fail("summarise_logs", "the summary is there, but nothing tells the reader that a language model wrote it, or where the facts are. "
                             + "After the model's text, add a short note that says so and names the tool incident_timeline.",
                             "the summary, then a note like: written by a language model, details with incident_timeline", text(r));
@@ -145,7 +145,7 @@ class Ch13Check {
                     return;
                 }
                 String words = t.lines().filter(l -> !l.matches("^\\W*\\d{2}:\\d{2} .*")).reduce("", (x, y) -> x + " " + y).strip();
-                if (words.split("\\s+").length < 4) {
+                if (!Words.modelIsAway(words)) {
                     R.fail("summarise_logs", "with the model switched off, the key events came, and nothing says why there is no summary. Begin with a sentence: the summary model did not answer.",
                             "a sentence, then the key events", shown);
                     return;

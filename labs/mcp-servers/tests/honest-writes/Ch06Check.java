@@ -113,13 +113,13 @@ class Ch06Check {
                             "a success, already acknowledged by meera", (Boolean.TRUE.equals(again.isError()) ? "an error: " : "") + text(again));
                     return;
                 }
-                if (Boolean.TRUE.equals(kabir.isError()) || !text(kabir).contains("meera") || text(kabir).contains("acknowledged by kabir") || !after.contains("meera")) {
+                if (Boolean.TRUE.equals(kabir.isError()) || !text(kabir).contains("meera") || text(kabir).contains("acknowledged by kabir") && Words.takenBy(text(kabir), "kabir") || !after.contains("meera")) {
                     R.fail("idempotent_ack", "INC-2041 is Meera's. When Kabir asks for it, nothing may change, and the answer is a success that says who has it: in "
                             + "Opsdesk, whoever comes first keeps the incident.", "already acknowledged by meera", text(kabir) + (after.contains("meera") ? "" : " | the next call: " + after));
                     return;
                 }
                 var growth = call(c, "acknowledge_incident", Map.of("id", "INC-2043", "engineer", "kabir"));
-                if (Boolean.TRUE.equals(growth.isError()) || !text(growth).toLowerCase().contains("growth") || text(growth).contains("by kabir")) {
+                if (Boolean.TRUE.equals(growth.isError()) || !text(growth).toLowerCase().contains("growth") || Words.takenBy(text(growth), "kabir")) {
                     R.fail("idempotent_ack", "INC-2043 was acknowledged before Opsdesk kept names, so acknowledgedBy is empty for it, but its status is "
                             + "ACKNOWLEDGED. Nothing may change: answer that its own team, the growth team, already has it.",
                             "already acknowledged by the growth team", text(growth));
@@ -166,9 +166,10 @@ class Ch06Check {
                     return;
                 }
                 String description = String.valueOf(rb.description());
-                if (!description.matches("(?is).*\\b(each|every|one more|once|twice|again|another|repeat\\w*|second|further|per call)\\b.*")) {
-                    R.fail("destructive_rollback", "a model reads the description before it calls the tool, and yours does not say what a repeated call does. Say that each "
-                            + "call goes back one more version.", "a description that mentions it", description);
+                String wish = Words.repeats(description);
+                if (wish == null) {
+                    R.fail("destructive_rollback", "a model reads the description before it calls the tool, and it cannot learn from yours what a repeated call does: each call goes back one more version. "
+                            + "Say that in words of your own.", "a description that says it", description);
                     return;
                 }
                 for (String reason : List.of("", "   ")) {
@@ -200,7 +201,7 @@ class Ch06Check {
                     return;
                 }
                 R.pass("destructive_rollback", "rollback_deploy is labelled destructive and not idempotent, and it behaves that way: two calls "
-                        + "took checkout from v413 to v412 to v411. A careful client will ask before calling it.");
+                        + "took checkout from v413 to v412 to v411. A careful client will ask before calling it." + wish);
             }
         });
     }

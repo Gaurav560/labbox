@@ -201,6 +201,7 @@ class Ch12Check {
     @Test
     void urlApproval() {
         R.task("url_approval", () -> {
+            String remark;
             var p = new Person(true, true);
             try (var c = p.client) {
                 p.form.set(answer(ElicitResult.Action.ACCEPT, true));
@@ -221,11 +222,13 @@ class Ch12Check {
                             "/approvals/CHG-...", u.url() + ", id " + u.elicitationId());
                     return;
                 }
-                if (!text(r).contains(u.elicitationId()) || !text(r).matches("(?is).*(nothing|no change|\\bnot\\b|n't\\b|unchanged|still runs|v413).*")) {
+                String wish = Words.nothingYet(text(r), "v413");
+                if (!text(r).contains(u.elicitationId()) || wish == null) {
                     R.fail("url_approval", "the engineer has the page now. Your answer should tell the model two things: which request is open, and that nothing was changed yet. Without the second, "
                             + "it may report a rollback that never happened.", u.elicitationId() + " is open, nothing was changed yet", text(r));
                     return;
                 }
+                remark = wish;
                 if (!p.forms.isEmpty()) {
                     R.fail("url_approval", "do not ask the engineer to confirm before the change is approved: stop after sending the approval page, "
                             + "and say that nothing changed yet.");
@@ -318,7 +321,7 @@ class Ch12Check {
             }
             R.pass("url_approval", "During the freeze, checkout's rollback opened a change approval page instead of acting; approving it told the "
                     + "client (elicitation complete), and the next call rolled back after the engineer confirmed. The approval counted for that one change only, "
-                    + "and a client that cannot open pages got the address.");
+                    + "and a client that cannot open pages got the address." + remark);
         });
     }
 }
