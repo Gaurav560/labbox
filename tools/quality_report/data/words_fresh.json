@@ -1,8 +1,8 @@
 {
  "tasks": 35,
- "tried": 517,
- "first": 32,
- "now": 4,
+ "tried": 441,
+ "first": 25,
+ "now": 3,
  "rightly": 3,
- "note": "76 last wordings of the first helper (7 refused, 6 repaired) and the cross-check of 25 December, 15:45 to 16:15: unusual sentences by somebody who had not repaired these checks (words/cross_me.json in the work folder)"
+ "note": "The cross-check of 25 December, 15:45 to 16:15: unusual sentences by somebody who had not repaired these checks and had not read them (words/cross_me.json in the work folder)"
 }

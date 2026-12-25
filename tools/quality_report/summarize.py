@@ -147,7 +147,7 @@ def fresh_words() -> str:
         return ""
     f = json.loads((DATA / "words_fresh.json").read_text())
     return (f" These numbers flatter the checks, because the same sentences were used for the repair. So somebody else wrote new and unusual ones for {f['tasks']} of these tasks, {f['tried']} in all. "
-            f"{f['first']} of them were refused at first sight, and {f['first'] - f['now']} of those pass since. {f['rightly']} are refused rightly, because they leave out something that the program needs. "
+            f"{f['first']} of them were refused at first sight, and {f['first'] - f['now']} of those pass since. The other {f['rightly']} are refused rightly, because they leave out something that the program needs. "
             "Now and then an unusual sentence will still be refused; the message then says which idea is missing.")
 
 
