@@ -379,6 +379,15 @@ def test_code_in_a_picture_must_be_in_a_code_block(labs_dir: Path):
     assert any("'shelfOf.get(\"Dune\")' in a picture" in e for e in errors(labs_dir / "java-basics"))
 
 
+def test_a_table_needs_headings(labs_dir: Path):
+    path = labs_dir / "java-basics" / "chapters" / "02-methods.md"
+    whole = path.read_text()
+    said = lambda: [w for w in cli.validate_lab(labs_dir / "java-basics", check_image=False, strict=True).errors if "without headings" in w]  # noqa: E731
+    assert said() == []  # also not for an empty cell in the body of a table
+    path.write_text(whole.replace(":::step{type=recap", "| | |\n|---|---|\n| a | b |\n\n:::step{type=recap", 1))
+    assert len(said()) == 1 and "chapters/02-methods.md:" in said()[0]
+
+
 def test_pictures_only_where_ideas_are_taught(labs_dir: Path):
     ch = labs_dir / "java-basics" / "chapters" / "02-methods.md"
     good = ch.read_text()

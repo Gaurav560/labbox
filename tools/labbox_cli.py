@@ -183,6 +183,10 @@ def _given_away(answers: set[str], hint: str) -> list[str]:
     return sorted(found, key=len, reverse=True)
 
 
+# "| | |" above "|---|---|"
+EMPTY_TABLE_HEAD = re.compile(r"^\|(?: *\|)+ *\n\|(?: *:?-+:? *\|)+ *$", re.M)
+
+
 def content_lint(lab: LabConfig, folder: Path) -> tuple[list[str], list[str]]:
     """The content standard (v2 spec section 9), as far as a machine can check it. (errors, warnings)."""
     errors: list[str] = []
@@ -212,8 +216,11 @@ def content_lint(lab: LabConfig, folder: Path) -> tuple[list[str], list[str]]:
         if ch.minutes is None or not 8 <= ch.minutes <= 60:
             warnings.append(f"chapter {ch.id}: minutes should be 10 to 60 (is {ch.minutes})")
     for f in [folder / "lab.yaml", *sorted((folder / "chapters").rglob("*.md"))]:
-        if f.is_file() and AUTHOR_TODO in f.read_text(encoding="utf-8"):
+        text = f.read_text(encoding="utf-8") if f.is_file() else ""
+        if AUTHOR_TODO in text:
             warnings.append(f"{f.relative_to(folder)}: still has {AUTHOR_TODO} markers")
+        for m in EMPTY_TABLE_HEAD.finditer(text):
+            warnings.append(f"{f.relative_to(folder)}:{text.count(chr(10), 0, m.start()) + 1}: a table without headings shows an empty grey bar: name its columns")
     if not lab.cover:
         warnings.append("no cover image yet (scripts/labbox cover <lab> --logo <tech>)")
     if (folder / "AUTHORING.md").exists():
