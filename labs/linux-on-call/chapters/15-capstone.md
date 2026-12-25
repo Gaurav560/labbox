@@ -214,8 +214,8 @@ On a real server, one crontab line runs it every minute:
 * * * * * /workspace/15-capstone/watchdog.sh
 ```
 
-cron calls the script by its name here, so the script needs an `x`, exactly like `start.sh` did. (This lab machine has no cron,
-chapter 14. In the next step you play cron yourself.)
+cron calls the script by its name here, so the script needs an `x`, exactly like `start.sh` did. (This lab machine has no cron
+service, chapter 14. In the next step you play cron yourself.)
 :::
 
 :::step{type=task task=capstone_watch title="Your turn: watchdog.sh" file="15-capstone/watchdog.sh" line="7"}
@@ -257,6 +257,83 @@ The usual slips, each one tried against the check:
 - The log line outside the "it is down" branch. Then the log grows every minute, on a healthy app too.
 :::
 
+:::step{type=try title="On your own: a new version, and nobody notices"}
+The eclipse is over, and Tara stayed on the air until the last minute. At breakfast, Anjali has one more wish. The plan changes
+every night, so every afternoon a new version of the app arrives from the same laptop, and yesterday one took you off the air. She
+wants **one command that anybody at Tara can run, even in the middle of an eclipse**. `./release.sh FOLDER` puts the new version on
+the air, or leaves the old one there, and no visitor notices.
+
+A version is the whole folder: code, plan, settings and start script. As yesterday, `start.sh` arrives without its `x`, and the
+`logs` folder is missing. This plays three afternoons, and keeps a copy of your app in `safe`. (Finish this chapter's tasks first.)
+
+```bash run
+cd /workspace/15-capstone
+[ -d safe ] || cp -a app safe
+for version in comma port good; do
+  mkdir -p new/$version
+  cp safe/server.py safe/start.sh safe/app.env safe/tonight.json new/$version/
+  chmod -x new/$version/start.sh
+  sed -i 's/2026-11-23/2026-11-24/; s/Jupiter/Andromeda Galaxy/' new/$version/tonight.json
+done
+sed -i 's/"dish": 3}/"dish": 3},/' new/comma/tonight.json
+sed -i 's/8090/8009/' new/port/app.env
+```
+
+This time there is no Check, no TODO and no recipe: `release.sh` is a new file, and how it works is up to you. You are done when this
+is true:
+
+| `./release.sh` with | What is in the folder | Exit code | The plan on port 8090 | Questions without an answer |
+|---|---|---|---|---|
+| `new/comma` | a comma too many in the plan, so the app dies at its start | 1 | the old one | none |
+| `new/port` | two digits swapped in `app.env`: port 8009 | 1 | the old one, again | 100 at most |
+| `nowhere`, or nothing at all | | 1 | the old one | none |
+| `new/good` | the plan for 24 November, and all in order | 0 | the new one | 10 at most |
+
+With every 1 comes the reason, on standard error. And two more things that a careful engineer looks at: exactly one copy of the app
+runs afterwards, and `app/logs/app.log` still has all its lines of last night.
+
+See for yourself. Here a visitor asks about ten times a second while your script works:
+
+```bash
+cd /workspace/15-capstone
+while sleep 0.1; do
+  curl -s --max-time 1 -o /dev/null -w "%{http_code}\n" localhost:8090/tonight
+done > visitors.txt &
+./release.sh new/good; echo "exit $?"
+sleep 1
+kill $!
+curl -s localhost:8090/tonight | jq -r .date
+sort visitors.txt | uniq -c
+pgrep -fa "[s]erver.py"
+```
+
+Our own script gives this (`000` is a question without an answer):
+
+```text
+On the air: new/good
+exit 0
+2026-11-24
+      1 000
+     10 200
+14809 python3 server.py
+```
+
+A wrong result tells you where to look:
+
+| You see | Look here |
+|---|---|
+| dozens of `000` for `new/comma` | the old version was stopped before anybody knew whether the new one works |
+| exit 0, and still the old date | somebody answers on port 8090, but who? (chapter 13) |
+| two lines from `pgrep` | a copy that should be gone still runs, on another port |
+| `app.log` has become shorter | the log went away together with the old version |
+
+Take as long as you like, tomorrow too. Chapters 2, 8, 10, 12 and 13 have what you need. When all four lines are true, break a fourth
+folder in a way of your own. Does your script notice? (To begin again:
+`pkill -f "[s]erver.py"; rm -rf app; cp -a safe app; ./app/start.sh`.)
+
+One way to do it is further down, in "Go deeper: where to go from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 Why did the app fail even after `start.sh` was executable and the `logs` folder existed?
@@ -284,6 +361,71 @@ a line in it means something: the app fell over, at this time, and was brought b
 :::
 
 :::step{type=deep-dive title="Go deeper: where to go from here"}
+**One way to write `release.sh`.** Look here after your own try. Yours may look different and be just as good.
+
+```bash
+#!/usr/bin/env bash
+# release.sh FOLDER: puts the version in FOLDER on the air. If it is no good, the one of now stays, or comes back.
+set -euo pipefail
+
+die() { echo "release.sh: $*" >&2; exit 1; }
+
+plan() {                    # plan PORT: what /tonight says there. It asks for up to 5 seconds.
+  for _ in {1..50}; do
+    curl -sf --max-time 1 "http://localhost:$1/tonight" && return
+    sleep 0.1
+  done
+  return 1
+}
+
+change() {                  # change NEXT LAST: the folder NEXT becomes the app, and the app of now is kept as LAST
+  pkill -KILL -f "[p]ython3 server.py" || true
+  while pgrep -f "[p]ython3 server.py" > /dev/null; do sleep 0.05; done
+  rm -rf "$2"
+  mv app "$2"
+  mv "$1" app
+  mv "$2/logs" app/         # the log belongs to the app, not to a version
+  ./app/start.sh > /dev/null
+}
+
+[ -f "${1:-}/server.py" ] || die "which version? For example: ./release.sh new/good"
+version=$(readlink -f "$1")   # before the cd, so that a short path is enough
+cd /workspace/15-capstone
+
+# 1. A copy of our own, with the x that the laptop forgets, and without a log from there
+rm -rf next
+cp -r "$version" next
+rm -rf next/logs
+chmod +x next/start.sh
+
+# 2. A rehearsal, on a port where nobody asks. The app on 8090 goes on.
+python3 next/server.py 8099 > rehearsal.log 2>&1 &
+rehearsal=$!
+trap 'kill "$rehearsal" 2> /dev/null || true' EXIT
+new=$(plan 8099) || die "$1 does not start: $(tail -n 1 rehearsal.log)"
+
+# 3. On the air. If 8090 does not say the same as the rehearsal, back to the version from before.
+change next before
+[ "$(plan 8090)" = "$new" ] && { echo "On the air: $1"; exit 0; }
+change before broken
+plan 8090 > /dev/null || die "neither $1 nor the version from before comes up on port 8090"
+die "$1 does not come up on port 8090. The version from before is on the air again."
+```
+
+- **A rehearsal comes first.** The new version runs beside the old one, on port 8099, where nobody asks. `new/comma` dies there, and no
+  visitor ever sees it. (The script starts `server.py` itself, as in chapter 13. `start.sh` always takes its port from `app.env`.)
+- **What counts is what the visitors get.** So the script compares the plan on port 8090 with the plan of the rehearsal. Our first
+  version only asked `/health`, and stopped the app by the number in `app.pid`. Then we let `watchdog.sh` run beside it, again and
+  again, through 50 releases. Once it stepped in at a bad moment, and an old copy kept the port. From then on, every second release
+  said "On the air" about a plan that nobody could see. The script above got 50 of 50 right.
+- **There is always a way back.** The version that worked waits in `before`, and `mv` only changes names, so the change takes a moment
+  (chapter 2). `new/port` passes the rehearsal and fails on the air: that costs five seconds of silence. And when the plan itself is
+  wrong, which no script can know, `./release.sh before` brings yesterday's back.
+- **The log moves along,** because it belongs to the app, and not to one version of it.
+- **Two other ways are just as right.** A folder for every version, and a link that points to the one on the air (chapter 2), lets you
+  go back more than one step. And settings can stay on the server: the port belongs to this machine, not to a laptop (chapter 12). Then
+  `new/port` cannot happen at all.
+
 You now know the Linux that most engineers use every day, and the habits that make on-call nights short. Some
 directions for later:
 

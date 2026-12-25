@@ -37,21 +37,25 @@ You control it with `systemctl`:
 | `journalctl -u tara` | its logs (`-f` to follow, `--since "1 hour ago"`) |
 
 **One honest word before you try them.** This lab's machine is a **container**, a lightweight box inside a bigger server, and
-containers usually run without systemd. Look at its process number 1, and ask where the two tools of this chapter are:
+containers usually run without systemd. Look at its process number 1, and then ask for the services:
 
 ```bash run
 ps -o pid,comm -p 1
-which systemctl crontab
+systemctl status
 ```
 
 ```text
     PID COMMAND
       1 docker-init
+System has not been booted with systemd as init system (PID 1). Can't operate.
+Failed to connect to bus: Host is down
 ```
 
-PID 1 is a tiny program that only looks after the others, and `which` prints nothing: neither `systemctl` nor `crontab` is
-installed here. So in this chapter you **read** what a real server says, you **write** the files exactly as on a real server,
-and the check reads them the way systemd and cron would.
+PID 1 is a tiny program here that only looks after the others, so nobody answers `systemctl`. Remember this message: you will meet
+it again in containers, and it does not mean that something is broken.
+
+So in this chapter you **read** what a real server says, and you **write** the files exactly as on a real server. Then they are put
+to work right here: systemd's own checker reads your service file, and a small program runs a timetable while you watch.
 
 On a real Ubuntu 26.04 computer, `systemctl status cron --no-pager -n 0` says this about a healthy service (`-n 0` leaves out
 its last log lines):
@@ -101,17 +105,7 @@ From the power button to PID 1, others have their turn first:
 
 (In this lab's machine, `/boot` is an empty folder. A container has no kernel of its own: it uses the one of the computer around it.)
 
-**When the machine does not come back.** Go to its console: the screen, or for a cloud server the serial console on the provider's
-website. Three things are worth knowing there:
-
-- A bad line in `/etc/fstab` (chapter 9) stops the boot in **emergency mode**: a shell for root, and nothing else. Repair the line,
-  then `reboot`.
-- In GRUB's menu, `e` lets you add words to the kernel's line. `systemd.unit=rescue.target` starts **rescue mode**: a shell for root
-  with the disks mounted, and almost no services. (A **target** is a state that systemd brings the machine to. The normal one comes
-  in the next step.)
-- Once it runs again, `journalctl -b -1` shows the journal of the boot before this one, up to its last line.
-
-If there is no way in at all, the disk can still be attached to another server, mounted there, and repaired.
+When a machine does not come back at all, "Go deeper" at the end of this chapter shows the ways in.
 
 **Check yourself:** since the restart last night one service is missing, and everything else runs. Where do you look? (`systemctl status`
 with its name. The line `Loaded` says whether it is `enabled`, and the line `Active` says whether it was started and failed.)
@@ -244,8 +238,35 @@ Read the two side by side:
 `ExecStart` looks like a line for the shell, but no shell reads it. `>>`, `|` and `&` mean nothing there. A command that needs them
 goes into a script, and `ExecStart` starts the script.
 
-**On a real server.** From here on it needs systemd and `sudo`, so it is for a server of your own. Everything below was run on a
-practice server with Ubuntu 24.04, named `tara`:
+**Let systemd read it.** `systemd-analyze verify` reads a unit file the way systemd does, and says what is wrong with it. It needs no
+running systemd. So you can use it here, and later on any Linux computer, before a file goes to the real server:
+
+```bash run
+systemd-analyze verify wind.service && echo "fine"
+```
+
+```text
+fine
+```
+
+Now give it a copy with one small letter in it, `Execstart`:
+
+```bash run
+sed 's/^ExecStart/Execstart/' wind.service > /tmp/slip.service
+systemd-analyze verify /tmp/slip.service
+```
+
+```text
+/tmp/slip.service:9: Unknown key name 'Execstart' in section 'Service', ignoring.
+slip.service: Service has no ExecStart=, ExecStop=, or SuccessAction=. Refusing.
+Unit slip.service has a bad unit file setting.
+```
+
+It names the file, the line and the word. It also looks whether the program at the start of `ExecStart` exists. But it cannot know what
+you **meant**: a wrong folder, a wrong port, or a script that is not there gets no complaint.
+
+**On a real server.** From here on it needs a running systemd and `sudo`, so it is for a server of your own. Everything below was run
+on a practice server with Ubuntu 24.04, named `tara`:
 
 ```other-machine
 $ sudo adduser --system --group --home /srv/wind wind
@@ -326,14 +347,17 @@ Write `tara.service` in `/workspace/14-services`, for the observatory's app on t
 | [Install] | wanted by `multi-user.target` |
 
 Three sections and eight `Key=value` lines, each on a line of its own. The names of the keys are all in the two steps before this
-one: look which key says what the table asks for. The comment line at the top may stay. Press **Check**.
+one: look which key says what the table asks for. The comment line at the top may stay.
+
+Then let systemd read your file: `systemd-analyze verify tara.service`. It says nothing when it has nothing to complain about. Press
+**Check**, which also knows what the table asks for.
 
 The usual slips, each one tried against the check:
 
 - `ExecStart=python3 server.py 8080`, the way you would type it in a terminal. That leans on two other settings being right.
   The table gives the full command, and Check asks for it.
-- A key in the wrong section, like `User=` under `[Unit]`. systemd ignores it there, and the app would run as root. Check says
-  where it belongs.
+- A key in the wrong section, like `User=` under `[Unit]`. systemd ignores it there, and the app would run as root. `verify` names
+  the line, and Check says where the key belongs.
 - A comment behind a value, `User=tara  # not root`. systemd takes the whole rest of the line as the user's name.
 :::
 
@@ -404,6 +428,54 @@ Minute first, then hour: `30 7` is 07:30. The day of the week is the last time f
 :::
 :::
 
+:::step{type=try title="Watch a job run"}
+The cron service runs as root, and systemd starts it, so a container has no cron. Many teams use **supercronic** there: a small
+program that reads the same crontab lines and runs them as a normal user. It is in this machine.
+
+Write a crontab with one job for every minute, and let supercronic work with it. `timeout 65` runs a command and ends it after 65
+seconds, so one full minute is sure to be among them:
+
+```bash run
+cd /tmp
+echo '* * * * * date >> /tmp/ticks.txt' > every-minute.txt
+timeout 65 supercronic every-minute.txt
+cat ticks.txt
+```
+
+```text
+WARN[2026-12-25T07:16:04Z] process reaping disabled, not pid 1
+INFO[2026-12-25T07:16:04Z] read crontab: every-minute.txt
+INFO[2026-12-25T07:17:00Z] starting
+INFO[2026-12-25T07:17:00Z] job succeeded
+INFO[2026-12-25T07:17:09Z] received terminated, shutting down
+INFO[2026-12-25T07:17:09Z] waiting for jobs to finish
+INFO[2026-12-25T07:17:09Z] exiting
+Fri Dec 25 07:17:00 UTC 2026
+```
+
+(In your terminal, the lines `starting` and `job succeeded` also name the job. The warning is no mistake: looking after ended
+processes is the work of PID 1, and supercronic is not PID 1 here.)
+
+First, nothing happens. Then the clock reaches the full minute, and the job runs: its line in `ticks.txt` ends in `:00`. cron works the
+same way. It does not count from the moment you saved the file. It looks at the clock once a minute, and starts what matches. So a job
+with `*/10` runs at minute 0, 10, 20 and so on, and not ten minutes after you wrote it.
+
+With `-test`, supercronic only reads a file, and names a line that it cannot understand:
+
+```bash run
+echo '0 25 * * 1 /srv/tara/report.sh' > wrong.txt
+supercronic -test wrong.txt
+```
+
+```text
+WARN[2026-12-25T07:17:39Z] process reaping disabled, not pid 1
+INFO[2026-12-25T07:17:39Z] read crontab: wrong.txt
+FATA[2026-12-25T07:17:39Z] bad crontab line: '0 25 * * 1 /srv/tara/report.sh' (use -debug for details)
+```
+
+No day has an hour 25. Which hour you meant, it cannot know.
+:::
+
 :::step{type=task task=cron_lines title="Your turn: Tara's crontab" file="14-services/crontab.txt" line="3"}
 Add three jobs to `crontab.txt` in `/workspace/14-services`, one line each, with full paths:
 
@@ -412,14 +484,16 @@ Add three jobs to `crontab.txt` in `/workspace/14-services`, one line each, with
 3. `/srv/tara/health.sh` every **5 minutes**.
 
 It helps to say each time in words first, field by field: "minute ..., hour ..., any day of the month, any month, ...". Then turn
-the words into the five fields. Press **Check**.
+the words into the five fields.
+
+`supercronic -test crontab.txt` tells you whether every line can be read. Then press **Check**, which also knows the times.
 
 The usual slips, each one tried against the check:
 
 - Hour and minute swapped, `9 0 * * 1`. That is 00:09 on Mondays.
 - `5 * * * *` for "every 5 minutes". That really means "at minute 5 of every hour".
 - A first try that is still there above the right line. cron would run the job on both schedules.
-- No Enter at the end of the last line. The three schedules are right, and cron still refuses the file.
+- No Enter at the end of the last line. The three schedules are right, and cron still refuses the file. (supercronic does not mind.)
 :::
 
 :::step{type=example title="Worked example: the backup that cron runs"}
@@ -517,7 +591,19 @@ when a unit changed on disk and was not reloaded.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: timers, and how init came to be"}
+:::step{type=deep-dive title="Go deeper: a machine that does not come back, timers, and how init came to be"}
+**When the machine does not come back.** Go to its console: the screen, or for a cloud server the serial console on the provider's
+website. Three things are worth knowing there:
+
+- A bad line in `/etc/fstab` (chapter 9) stops the boot in **emergency mode**: a shell for root, and nothing else. Repair the line,
+  then `reboot`.
+- In GRUB's menu, `e` lets you add words to the kernel's line. `systemd.unit=rescue.target` starts **rescue mode**: a shell for root
+  with the disks mounted, and almost no services. (A **target** is a state that systemd brings the machine to. The normal one is
+  `multi-user.target`.)
+- Once it runs again, `journalctl -b -1` shows the journal of the boot before this one, up to its last line.
+
+If there is no way in at all, the disk can still be attached to another server, mounted there, and repaired.
+
 **systemd timers** are the modern alternative to cron: a `.timer` unit next to a `.service` unit. Ubuntu itself uses
 them, for example to download package lists twice a day. This is its `apt-daily.timer`:
 
@@ -536,6 +622,37 @@ WantedBy=timers.target
 
 `Persistent=true` runs a missed job after the machine was off; `RandomizedDelaySec` spreads millions of machines over
 twelve hours, so they do not all hit the download servers at once. `systemctl list-timers` shows them all.
+
+A timer's times are written in another way than cron's. `systemd-analyze calendar` reads them, and says when the next one comes. This
+is report.sh, every Monday at 09:00:
+
+```bash run
+systemd-analyze calendar "Mon *-*-* 09:00"
+```
+
+```text
+  Original form: Mon *-*-* 09:00
+Normalized form: Mon *-*-* 09:00:00
+    Next elapse: Mon 2026-12-28 09:00:00 UTC
+       From now: 3 days left
+```
+
+**Fewer rights for a service.** `User=` is the first step, and systemd has many more. `systemd-analyze security` looks at about eighty of
+them, and ends with a mark between 0 (locked in) and 10 (free to do anything):
+
+```bash run
+cd /workspace/14-services
+systemd-analyze security --offline=true --no-pager wind.service | tail -n 1
+```
+
+```text
+→ Overall exposure level for wind.service: 9.0 UNSAFE 😨
+```
+
+Four lines more under `[Service]` cost nothing, and stop a good deal: `NoNewPrivileges=yes` (no way to more rights, not even with
+`sudo`), `ProtectSystem=strict` (all disks are read-only for it), `ProtectHome=yes` (the home folders are out of sight) and
+`PrivateTmp=yes` (a `/tmp` of its own). With them, the mark is 8.3. A service that writes files then also needs
+`ReadWritePaths=` with their folder. Do not hunt for a 0: add a line, start the service, and see whether it still works.
 
 **A short history of init.** Unix's first program, `init`, ran a list of shell scripts at boot, one after the other.
 As servers grew, booting got slow and services had no one to restart them. **Upstart** (Ubuntu, 2006) and **systemd**
@@ -557,11 +674,13 @@ You can now:
 
 - explain what systemd does as PID 1, and use `systemctl` (`status`, `start`, `stop`, `restart`, `enable`,
   `daemon-reload`) and `journalctl -u`;
-- say what happens when a machine boots, see with `uptime -s` when it last did, and find a way in when it does not come back;
+- say what happens when a machine boots, and see with `uptime -s` when it last did;
 - read and write a unit file: `[Unit]`, `[Service]` with `ExecStart`, `User`, `WorkingDirectory`, `Environment`,
   `Restart`, and `[Install]`, and say which line of an old start script it replaces;
+- let systemd read a unit file before it goes to a server, with `systemd-analyze verify`;
 - find out why a service did not start: `systemctl status` first, then its journal;
-- read and write crontab lines, with `*`, lists, ranges and `*/N`, and remember that a job starts at home, without your PATH;
+- read and write crontab lines, with `*`, lists, ranges and `*/N`, and say when a job runs, where it starts, and what it does not
+  know: your PATH;
 - pack a folder with `tar`, list it, unpack it somewhere else, and prove with `diff -r` that a backup can be restored.
 
 Next, chapter 15, the capstone: the observatory's app is down on the night of an eclipse, and you are on call.
