@@ -1,2 +1,2 @@
-# TODO (task fix_bind_address): in one line below, why could nothing reach board-broken-2 from outside?
+# TODO (task fix_bind_address): in one line below: on which address did board-broken-2 listen, and why could nothing reach it from outside?
 

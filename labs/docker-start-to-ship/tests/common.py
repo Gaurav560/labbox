@@ -112,13 +112,27 @@ def need_awake(*names: str) -> None:
                    f"then press Check: {start_again(*slept)}", expected="running", actual="stopped by the break")
 
 
+def _cut_off(name: str) -> None:
+    """A docker compose up that ends in the middle (an error in one service, Ctrl + C) while it replaces containers can leave
+    the new one as 4cdf25f937d2_NAME. Compose never gives that one its name back, so the learner would run up for ever."""
+    named = docker("ps", "-a", "--filter", "label=com.docker.compose.project", "--format", "{{.Names}}").stdout.split()
+    half = next((x for x in named if re.fullmatch(r"[0-9a-f]{12}_" + re.escape(name), x)), None)
+    if half:
+        again = start_again(inspect(half)).replace(" && docker compose", " && docker compose down && docker compose", 1)
+        raise Fail(f"The container {name} is there, but under another name: {half}. An earlier docker compose up ended while it was replacing "
+                   f"the container, and Compose does not repair the name by itself. Take the project down and start it again (what the "
+                   f"volumes hold stays): {again}", expected=name, actual=half)
+
+
 def need_container(name: str, how: str) -> dict:
     """The container's inspect data; a kind failure when it is missing, never started, stopped or restarting forever."""
     c = inspect(name)
     if c is None:
+        _cut_off(name)
         raise Fail(f"There is no container named {name} yet. {how}", expected=f"a container named {name}", actual="none")
     st = c["State"]
-    if st.get("Status") == "created" and not st.get("Error") and "com.docker.compose.project" in (c["Config"].get("Labels") or {}):
+    if st.get("Status") == "created" and "com.docker.compose.project" in (c["Config"].get("Labels") or {}) and (
+            not st.get("Error") or "context canceled" in st["Error"]):  # canceled: Compose gave up because of another service
         raise Fail(f"{name} was created, but never started: docker compose up gave up before that, perhaps because of another service. Run "
                    f"it once more and read its last lines: {start_again(c)}", expected="running", actual="created, never started")
     if st.get("Status") == "created":
@@ -221,7 +235,10 @@ def compose_config(here: str, *files: str) -> dict:
     args = ["docker", "compose", *[x for f in files for x in ("-f", f)], "config", "--format", "json"]
     r = subprocess.run(args, cwd=here, capture_output=True, text=True, timeout=60)
     if r.returncode != 0:
-        raise Fail(f"Compose cannot use {' with '.join(files) or 'compose.yaml'}: {tail(r.stderr)}",
+        why = tail(r.stderr)
+        if "false schema" in why:
+            why += ". (Compose knows no such key at this place: it is misspelled, or it belongs under another key.)"
+        raise Fail(f"Compose cannot use {' with '.join(files) or 'compose.yaml'}: {why}",
                    expected="a valid Compose file", actual="an error")
     return json.loads(r.stdout)
 

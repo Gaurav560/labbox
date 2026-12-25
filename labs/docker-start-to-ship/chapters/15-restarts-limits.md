@@ -95,7 +95,7 @@ earlier chapter that still holds port 8080:
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/15-restarts-limits
-docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}\t{{.PIDs}}"
 ```
 
@@ -133,6 +133,11 @@ Error response from daemon: Minimum memory limit allowed is 6MB
 ```
 
 Always write the unit: `64m`, `1g`.
+
+**After an error like this one, run `docker compose down` before the next `up`.** Do the same when you have stopped an `up` with
+Ctrl + C. Compose was in the middle of replacing containers, and it can leave one behind under another name, such as
+`4cdf25f937d2_busboard-db-1`. It never gives that one its own name back, and the next `up` may fail, or wait for ever. `down` clears
+the half-finished work away. Your data stays in the volumes.
 
 Press **Check**.
 :::
@@ -210,7 +215,7 @@ back whatever the reason it ended, also after the machine was restarted. But whe
 stopped. Apply it:
 
 ```bash run
-cd /workspace/15-restarts-limits && docker compose up -d --wait 2>&1 | grep -E "Started|rror"
+cd /workspace/15-restarts-limits && docker compose up -d --wait 2>&1 | grep -E "Started|rror|failed|yaml|invalid"
 docker inspect -f "{{.HostConfig.RestartPolicy.Name}}" busboard-feed-1
 ```
 

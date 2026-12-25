@@ -11,6 +11,11 @@ BUDGET_MB = 200
 LABEL = "org.opencontainers.image.version"
 
 
+def _old_image(message: str, expected=None, actual=None) -> Fail:
+    """A fault of the image, not of the Dockerfile: the learner may have repaired the file and not built since."""
+    return Fail(f"{message} Repaired already? Then build it again: docker build --build-arg VERSION=0.5.0 -t {IMAGE} .", expected, actual)
+
+
 def small_image(here: str) -> str:
     r0 = docker("image", "inspect", IMAGE)
     if r0.returncode != 0:
@@ -18,14 +23,14 @@ def small_image(here: str) -> str:
                    expected=f"an image {IMAGE}", actual="none")
     size_mb = json.loads(r0.stdout)[0]["Size"] / 1e6
     if size_mb > BUDGET_MB:
-        raise Fail(f"{IMAGE} is {size_mb:.0f} MB. Its last stage must start from python:3.15-slim and copy in only the "
+        raise _old_image(f"{IMAGE} is {size_mb:.0f} MB. Its last stage must start from python:3.15-slim and copy in only the "
                    "virtual environment and the app.", expected=f"under {BUDGET_MB} MB", actual=f"{size_mb:.0f} MB")
     gcc = docker("run", "--rm", "--entrypoint", "sh", IMAGE, "-c", "command -v gcc")
     if gcc.returncode == 0:
-        raise Fail(f"{IMAGE} still contains a C compiler ({gcc.stdout.strip()}): the final stage is not the slim one.",
+        raise _old_image(f"{IMAGE} still contains a C compiler ({gcc.stdout.strip()}): the final stage is not the slim one.",
                    expected="no compiler", actual=gcc.stdout.strip())
     if docker("run", "--rm", "--entrypoint", "python", IMAGE, "-c", "import pytest").returncode == 0:
-        raise Fail(f"{IMAGE} still contains pytest: the test tools belong in the test stage only.", expected="no pytest",
+        raise _old_image(f"{IMAGE} still contains pytest: the test tools belong in the test stage only.", expected="no pytest",
                    actual="pytest is installed")
     builder = docker("build", "--progress=plain", "--target", "builder", "-t", "labbox-check-09-builder", here, timeout=400)
     try:
@@ -45,15 +50,15 @@ def small_image(here: str) -> str:
         docker("rmi", "-f", "labbox-check-09-builder")
     prefix = docker("run", "--rm", "--entrypoint", "python", IMAGE, "-c", "import sys; print(sys.prefix)").stdout.strip()
     if prefix != "/opt/venv":
-        raise Fail(f"In {IMAGE}, `python` is not the one of the virtual environment. The runtime stage copies /opt/venv from the "
+        raise _old_image(f"In {IMAGE}, `python` is not the one of the virtual environment. The runtime stage copies /opt/venv from the "
                    "builder and puts /opt/venv/bin first on its own PATH.", expected="python from /opt/venv", actual=f"python from {prefix or '(none)'}")
     held = docker("run", "--rm", "--entrypoint", "ls", IMAGE, "-A", "/app")
     extra = [f for f in held.stdout.split() if f not in ("app", "__pycache__")]
     if held.returncode != 0 or "app" not in held.stdout.split():
-        raise Fail(f"{IMAGE} has no folder /app/app: the program itself is missing. Your folder's app/ belongs in /app.",
+        raise _old_image(f"{IMAGE} has no folder /app/app: the program itself is missing. Your folder's app/ belongs in /app.",
                    expected="/app/app in the image", actual=(held.stdout + held.stderr).strip()[-120:] or "an empty /app")
     if extra:
-        raise Fail(f"/app in {IMAGE} holds more than the program: {', '.join(extra)}. The runtime stage needs only app/ from "
+        raise _old_image(f"/app in {IMAGE} holds more than the program: {', '.join(extra)}. The runtime stage needs only app/ from "
                    "your folder.", expected="only app/", actual=", ".join(["app"] + extra))
     name = "labbox-check-09"
     docker("rm", "-f", name)
@@ -74,11 +79,11 @@ def small_image(here: str) -> str:
     if code != 200:
         raise Fail(f"{IMAGE} is small, but the API in it does not answer /health.", expected=200, actual=code)
     if config != {"city": "Varunpur", "refresh_s": 5}:
-        raise Fail("The runtime stage does not have the defaults of chapter 8 any more.",
+        raise _old_image("The runtime stage does not have the defaults of chapter 8 any more.",
                    expected={"city": "Varunpur", "refresh_s": 5}, actual=config)
     if version != "0.5.0" or (json.loads(r0.stdout)[0]["Config"].get("Labels") or {}).get(LABEL) != "0.5.0":
-        raise Fail(f"{IMAGE} does not know that it is version 0.5.0. The argument, the label and the variable of chapter 8 belong in "
-                   "the runtime stage, and the build needs --build-arg VERSION=0.5.0.",
+        raise _old_image(f"{IMAGE} does not know that it is version 0.5.0. The argument, the label and the variable of chapter 8 belong in "
+                   "the runtime stage.",
                    expected="0.5.0 in the label and at /version", actual=f"/version says {version}")
     return (f"{IMAGE} is {size_mb:.0f} MB, with no compiler and no test tools, and it still runs the API: the build "
             "stages did their work, and only their result was shipped.")

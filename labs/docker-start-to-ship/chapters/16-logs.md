@@ -26,7 +26,7 @@ Which driver, and with what limits? Start this chapter's Busboard and ask:
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/16-logs
-docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker info --format "{{.LoggingDriver}}"; grep log- /etc/docker/daemon.json
 docker inspect -f "{{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}} {{.LogPath}}" busboard-api-1
 ```
@@ -171,7 +171,7 @@ stands. (`db` in the same file shows what an environment looks like in Compose.)
 
 ```bash run
 cd /workspace/16-logs
-docker compose up -d --wait 2>&1 | grep -E "Started|rror"
+docker compose up -d --wait 2>&1 | grep -E "Started|rror|failed|yaml|invalid"
 curl -s -H "X-Request-ID: stn-0002" localhost:8080/api/arrivals | head -c 70; echo
 curl -s localhost:8080/api/stops | head -c 70; echo
 docker compose logs api --no-log-prefix | tail -3
@@ -201,7 +201,8 @@ docker compose logs web --no-log-prefix | grep arrivals | tail -1
 ```
 
 The API took 15.3 ms, and nginx's own log shows the same request in the same second, 00:39:26. (nginx passes the caller's
-`X-Request-ID` header on to the API untouched.)
+`X-Request-ID` header on to the API untouched. Its own line does not show the id. For that, its setting `log_format` would have to
+name `$http_x_request_id`.)
 
 One honest detail: in development, the first lines of the API's log are still plain text,
 
@@ -260,7 +261,7 @@ apply it:
 
 ```bash run
 cd /workspace/16-logs
-docker compose up -d --wait 2>&1 | grep -E "Started|rror"
+docker compose up -d --wait 2>&1 | grep -E "Started|rror|failed|yaml|invalid"
 docker inspect -f "{{.Name}} {{.HostConfig.LogConfig.Type}} {{json .HostConfig.LogConfig.Config}}" $(docker compose ps -q)
 ```
 

@@ -113,18 +113,21 @@ Write `20-registries/push.sh`. After it has run, two things are true:
 The script has to work every time you run it. So it begins like the scripts of chapter 0 and chapter 10: it removes an old
 `registry` container first. The images are safe in the volume.
 
-Build the image first (the first build takes a minute or two), then run your script:
+Build Busboard's two images first (the first build takes a minute or two), then run your script. Only the API goes into the registry;
+the feed's image is for later, when Busboard starts:
 
 ```bash run
 cd /workspace/20-registries
-docker compose build api 2>&1 | grep -E "Image|rror"
-bash push.sh 2>&1 | grep -E "Pushed|exists|digest|rror|denied"
+docker compose build 2>&1 | grep -E "Image|rror|failed|yaml|invalid"
+bash push.sh 2>&1 | grep -E "Pushed|exists|digest|rror|denied|invalid|unknown|requires"
 curl -s localhost:5000/v2/_catalog; echo; curl -s localhost:5000/v2/busboard-api/tags/list; echo
 ```
 
 ```text
  Image busboard-api:1.0 Building
+ Image busboard-feed:2.2 Building
  Image busboard-api:1.0 Built
+ Image busboard-feed:2.2 Built
 7a815793bf5f: Pushed
 d6e503a4aa6f: Pushed
 41ea0da245d9: Pushed
@@ -299,13 +302,13 @@ Now Busboard. Finish `20-registries/compose.prod.yaml`, so that with both files 
 - runs the image that your registry has as `1.0.0`, named by its digest;
 - has no `build` any more.
 
-Then start Busboard the way production does:
+(The feed is still built on this machine. It takes the same step in chapter 23.) Then start Busboard the way production does:
 
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/20-registries
 docker compose -f compose.yaml -f compose.prod.yaml config --format json | python3 -c "import sys,json; a=json.load(sys.stdin)['services']['api']; print(a['image']); print('build:', a.get('build'))"
-docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Image|api-1 Healthy|rror"
+docker compose -f compose.yaml -f compose.prod.yaml up -d --wait 2>&1 | grep -E "Image|api-1 Healthy|rror|failed|yaml|invalid"
 docker inspect -f "{{.Config.Image}}" busboard-api-1
 ```
 
@@ -317,8 +320,9 @@ build: None
 localhost:5000/busboard-api@sha256:60c2152aa739ed508107637e41567eb0d93ecd5374686e3d4ea3576f838944cf
 ```
 
-The running API is the image with that digest, pulled from the registry. A real depot server would have only the
-Compose files, the files that they mount, and access to the registry: no source code, no builder. (In chapter 23 you make that move.)
+The running API is the image with that digest. (Docker still had it from the build, so it did not have to fetch it.) A real depot
+server has only the Compose files, the files that they mount, and access to the registry: no source code, no builder. It fetches the
+image from the registry. In chapter 23 you make that move.
 
 The usual slip: **the image ID instead of the digest.** `docker images` shows the hash of the image's config. The registry does
 not know it as a manifest, and the pull fails:

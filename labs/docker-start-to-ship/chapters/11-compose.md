@@ -430,7 +430,7 @@ needed, no addresses written down.
 
 :::step{type=predict title="Quick check (2 of 2)"}
 :::question
-You run `docker compose down` and then `docker compose up -d`. Is the database's data still there?
+The database keeps its files in a named volume. You run `docker compose down` and then `docker compose up -d`. Is the data still there?
 :::
 - [x] Yes
 - [ ] No, because `down` removes everything that `up` has made
@@ -449,8 +449,9 @@ machines, replacing failed ones and scaling with load is what an orchestrator li
 **Reading the final configuration.** `docker compose config` prints the file as Compose understands it after merging
 every file and filling in every default: the best way to check what will really happen.
 
-**Two networks.** The two sides of chapter 10, `front` and `busnet`, are written with one more key. The networks are declared at the end of
-the file, like volumes, and each service names the ones it joins:
+**Two networks.** In chapter 10 you made two: `front`, for whoever may talk to the API, and `busnet`, for Busboard's own containers. A
+Compose file needs one more key for that. The networks are declared at the end of the file, like volumes, and each service names the ones
+it joins. (The inner network, chapter 10's `busnet`, is called `back` here.)
 
 ```yaml
 services:

@@ -48,10 +48,14 @@ def bake_targets(here: str) -> str:
     if fixed:
         raise Fail(f"With TAG=9.9.9 the tag of {' and '.join(fixed)} does not change. The tag should use the variable TAG.",
                    expected="busboard-NAME:9.9.9", actual=", ".join(later[fixed[0]].get("tags") or []))
-    version = [(p["target"]["api"].get("args") or {}).get("VERSION") for p in (plan, {"target": later})]
-    if version != ["1.0.0", "9.9.9"]:
-        raise Fail("The API's image does not learn its version: its build argument VERSION should have the value of TAG.",
-                   expected="VERSION is TAG", actual=f"VERSION is {version[0] or 'not set'}")
+    now, then = [(p["target"]["api"].get("args") or {}).get("VERSION") for p in (plan, {"target": later})]
+    if now != "1.0.0":
+        word = " In quotes, TAG is only a word of three letters. A variable stands alone, without quotes." if now == "TAG" else ""
+        raise Fail("The API's image does not learn its version: its build argument VERSION should have the value of the variable TAG." + word,
+                   expected="VERSION is 1.0.0, the value of TAG", actual=f'VERSION is the word "{now}"' if now else "no VERSION")
+    if then != "9.9.9":
+        raise Fail("With TAG=9.9.9 the API's build argument VERSION does not change. It should take the value of the variable TAG.",
+                   expected="VERSION is 9.9.9", actual=f"VERSION is {then}")
     if "feed_token" not in json.dumps(targets["feed"].get("secret") or ""):
         raise Fail("In docker-bake.hcl, target feed has no secret with the id feed_token, and its Dockerfile needs one. (Your own build may "
                    "work all the same: Bake then takes the secret from compose.yaml. This file should be complete without it.)",

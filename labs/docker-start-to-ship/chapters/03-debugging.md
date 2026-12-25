@@ -17,9 +17,9 @@ working container, and explain the second fault in one line.
 :::
 
 :::step{type=try title="The scene" file="03-debugging/board.py" line="17-20"}
-When you opened this chapter, its setup planted both boards (from the same `board.py` as chapter 0, copied into
-`03-debugging/`). Start with a fresh pair: this script removes both and plants them again. Run it whenever you want the two
-faults back. (After a break you need not: the machine brings both boards back by itself, and one you have fixed stays fixed.)
+This script puts both boards on your machine, with their faults. They run the same `board.py` as chapter 0, copied into
+`03-debugging/`. Run it now, and again whenever you want the two faults back: it removes both boards first. (After a break you
+need not: the machine brings both boards back by itself, and one you have fixed stays fixed.)
 
 ```bash run
 bash /lab/setup/03-debugging.sh
@@ -63,6 +63,7 @@ And the exit codes you will meet most:
 |---|---|
 | 0 | the program finished normally (for a server, that it stopped on purpose, or that its command was wrong and did nothing) |
 | 1 | the program raised an error (Python prints a traceback in the logs) |
+| 2 | the program started, but could not use what it was given: `python board.py` where there is no `board.py`, for example |
 | 126 | the command was found but could not be run (not executable) |
 | 127 | **the command was not found** |
 | 137 | killed with signal 9: by `docker stop` after its timeout, by `docker kill`, or by the out-of-memory killer (chapter 1) |
@@ -79,8 +80,8 @@ Codes above 128 are always 128 plus the number of the signal that ended the prog
 - [ ] The port it wants on this machine is already taken
 - [x] The command it was told to run was not found
 :::explain
-127 is the shell's "command not found". A typo in the command, a program the image does not have, or a script whose
-path is wrong all give 127. The logs will show which.
+127 is the shell's "command not found". A typo in the command, a program the image does not have, or a start script that
+is not where the command says all give 127. The logs will show which.
 :::
 :::
 
@@ -122,7 +123,8 @@ curl: (56) Recv failure: Connection reset by peer
 curl exit: 56
 ```
 
-"Connection reset": something accepted the connection at port 8082 and then dropped it. **The logs:**
+"Connection reset": something accepted the connection at port 8082 and then dropped it. (Or you see `curl: (52) Empty reply
+from server`. It means the same, and which of the two comes is chance: run the line a few times.) **The logs:**
 
 ```bash run
 docker logs board-broken-2
@@ -186,8 +188,9 @@ from the image. The six `proxy` lines come from this lab machine: it has no open
 a helper called a proxy, so its Docker tells every container where that helper is. A Docker on your laptop does not add
 them. Ignore them here, and wherever else you see them in this course.
 
-The first line is the interesting one: `BIND=127.0.0.1`. Whoever started this board set it with `-e`, and `board.py`
-reads `BIND` (line 19) to choose its address.
+One line is left, and it is the interesting one: `BIND=127.0.0.1`. (Here it stands at the top. Yours may stand between the
+proxy lines, because Docker writes these seven in another order each time.) Whoever started this board set it with `-e`, and
+`board.py` reads `BIND` (line 19) to choose its address.
 :::
 
 :::step{type=concept title="Whose 127.0.0.1?"}
@@ -376,7 +379,8 @@ What has to change is the address `board.py` listens on. Read line 19 of `board.
 and what is it when nobody sets it? There are two good ways to fix this. One is to say nothing; the other writes
 the right address down, which is clearer for the next person.
 
-Then write one line in `03-debugging/cause.txt`: why could nothing reach the old board from outside?
+Then write one line in `03-debugging/cause.txt`: on which address did the old board listen, and why could nothing reach it
+from outside?
 
 ```bash run
 cd /workspace/03-debugging && bash fix2.sh
@@ -482,7 +486,7 @@ You can now:
 
 - run the debugging routine: `docker ps -a`, `docker logs`, `docker inspect`, `docker exec`;
 - open a shell in a running container (`docker exec -it`) or in a new one (`docker run -it --rm`), and say what is left after `exit`;
-- read exit codes: 0, 1, 126, 127, 137 and 143, and the 128 + signal rule;
+- read exit codes: 0, 1, 2, 126, 127, 137 and 143, and the 128 + signal rule;
 - recognise "command not found" (127) and fix a container by replacing it;
 - recognise "works inside, unreachable outside", and explain why a server in a container must listen on `0.0.0.0`;
 - debug without changing the patient, with a tool container that shares its network namespace;

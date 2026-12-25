@@ -21,6 +21,11 @@ def watch_rules(here: str) -> str:
     sync = [w for w in watch if w.get("action") == "sync" and f"{code}/".startswith(w.get("path", "").rstrip("/") + "/")
             and os.path.normpath(w.get("target", "") + "/" + os.path.relpath(code, w.get("path", "/"))) == "/app/app"]
     rebuild = [w for w in watch if w.get("action") == "rebuild" and w.get("path", "").endswith("/api/requirements.txt")]
+    slow = [w for w in watch if w.get("action") == "sync+restart" and w.get("path", "").rstrip("/") == code and w.get("target", "").rstrip("/") == "/app/app"]
+    if slow and rebuild and not sync:
+        raise Fail("The files arrive in the right place, but with sync+restart the whole container starts again after every edit. That is for "
+                   "settings which a program reads only at its start. uvicorn loads changed code by itself: copying is enough.",
+                   expected="the action that only copies", actual="sync+restart")
     if not sync or not rebuild:
         lacks = " and ".join(x for x, there in (("a sync of api/app to the folder where the image keeps the code", sync),
                                                  ("a rebuild when api/requirements.txt changes", rebuild)) if not there)

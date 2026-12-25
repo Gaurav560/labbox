@@ -77,7 +77,7 @@ In `22-prod-compose/compose.yaml`, replace the TODO under `api`: the service run
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/22-prod-compose
-docker compose up -d --build --wait 2>&1 | grep -E "Image|api-[12] Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|api-[12] Healthy|rror|failed|yaml|invalid"
 docker compose ps --format "table {{.Name}}\t{{.Status}}"
 ```
 
@@ -174,7 +174,7 @@ docker compose exec web nginx -s reload
 sleep 1; docker stop $old; docker compose exec web nginx -s reload; docker rm $old
 wait; echo "answers by HTTP code:"; sort /tmp/codes.txt | uniq -c
 docker compose down 2>&1 | grep -c Removed
-docker compose up -d --wait 2>&1 | grep -E "api-[12] Healthy|rror"
+docker compose up -d --wait 2>&1 | grep -E "api-[12] Healthy|rror|failed|yaml|invalid"
 ```
 
 ```text
@@ -356,6 +356,9 @@ total 4
 The first list comes from the job, if yours ends with `ls -l` like the gates' job. The second is your own look at the same file: the
 owner is number 1000 in there, and here that number has your name, `learner`.
 
+If `pg_dump` asks for a `Password:`, or says `password authentication failed`, the job did not get the password: look at `PGPASSWORD`
+again. A run that failed leaves a file of 0 bytes in `backups/`. Delete it: `restore.sh`, which comes next, takes the newest file.
+
 **The proof.** `22-prod-compose/restore.sh` takes the newest dump and does with it what you saw with the keys:
 
 1. it starts a fresh Postgres in a container named `restore-test`, and waits until it is ready;
@@ -401,10 +404,10 @@ Press **Check**.
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Why is the web front published on port 8080, and not the API?
+Two copies of the API run now. Why is only the web front published on port 8080?
 :::
 - [ ] nginx answers faster than Python, so it has to stand in front
-- [x] Two containers cannot publish the same port
+- [x] Two copies cannot share one published port, and the front reaches both
 - [ ] The API listens on another port inside its container
 :::explain
 One published front spreads the requests over however many copies run behind it. That is the shape of almost every production

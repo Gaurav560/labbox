@@ -1,5 +1,6 @@
 """Chapter 12: healthchecks, and start-up order that waits for health."""
 import json
+import re
 import time
 
 from common import Fail, compose_config, docker, need_container, need_project, tail
@@ -73,8 +74,12 @@ def healthchecks(here: str) -> str:
     until = time.time() + 90
     for name in ("busboard-db-1", "busboard-cache-1", "busboard-api-1"):
         _need_healthy(name, max(2, until - time.time()))
+    asks = " ".join(services["db"]["healthcheck"]["test"])
+    early = "" if re.search(r"-h\b|--host|127\.0\.0\.1|localhost", asks) else (
+        " (One thing about db: without -h 127.0.0.1 its check asks through the socket file, and that says yes too early while a new "
+        "volume is still being set up.)")
     return ("db, cache and api all report healthy: Docker now knows not just that each one runs, but that each one "
-            "works, by asking it every few seconds.")
+            "works, by asking it every few seconds." + early)
 
 
 def startup_order(here: str) -> str:

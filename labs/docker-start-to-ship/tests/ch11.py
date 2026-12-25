@@ -59,7 +59,8 @@ def compose_up(here: str) -> str:
     if down:
         need_container(f"busboard-{down[0]}-1", f"Start the project: {UP}")
         logs = docker("compose", "-p", "busboard", "logs", "--no-log-prefix", "--tail", "4", down[0])
-        raise Fail(f"{' and '.join(down)} is not running. The last lines of {down[0]}'s log: {tail(logs.stdout + logs.stderr)}",
+        who = f"{', '.join(down[:-1])} and {down[-1]} are" if down[1:] else f"{down[0]} is"
+        raise Fail(f"{who} not running. The last lines of {down[0]}'s log: {tail(logs.stdout + logs.stderr)}",
                    expected="all five running", actual=f"{down[0]} is {ps.get(down[0], {}).get('State', 'not there')}")
     data = {}
     for _ in range(20):

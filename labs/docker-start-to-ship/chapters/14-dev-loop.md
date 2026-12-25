@@ -28,7 +28,7 @@ Start this chapter's Busboard and look at the merged result:
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/14-dev-loop
-docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker compose config --format json | python3 -c "import sys,json; print(json.load(sys.stdin)['services']['api']['command'])"
 ```
 
@@ -120,7 +120,7 @@ change in `html/` to the folder nginx serves: the new text was there without a n
 again when the `Dockerfile` changes, because no copying can replace a build.
 
 `docker compose watch` starts the project if needed and keeps watching until you stop it. `--no-up` watches only. In a
-terminal of its own you stop it with Ctrl + C. Here the `&` at the end of the line put it in the background. (Your terminal answers
+terminal of its own you stop it with Ctrl + C. Here the `&` behind the command put it in the background. (Your terminal answers
 such a line with something like `[1] 4711`, the number of the new process.) That number is also in `watch.pid`, to stop it:
 
 ```bash run
@@ -146,12 +146,13 @@ level as `command:`):
   that place: `WORKDIR` and the last `COPY` tell you;
 - a change in `api/requirements.txt` **rebuilds** the image, because new packages have to be installed.
 
-Then start watching, in the background as before:
+Then start watching, in the background as before. The loop shows the first thing that Watch says: `Watch enabled`, or what is
+wrong with your rules:
 
 ```bash run
 cd /workspace/14-dev-loop
 nohup docker compose watch --no-up > /tmp/watch.log 2>&1 & echo $! > /tmp/watch.pid
-for i in $(seq 30); do grep "Watch enabled" /tmp/watch.log && break; sleep 1; done
+for i in $(seq 30); do grep -v nohup /tmp/watch.log && break; sleep 1; done
 ```
 
 ```text
@@ -288,7 +289,7 @@ Compare the two views:
 cd /workspace/14-dev-loop
 echo "without:"; docker compose config --services
 echo "with the profile:"; docker compose --profile tools config --services
-docker compose --profile tools up -d adminer 2>&1 | grep -E "Image|Started|rror"
+docker compose --profile tools up -d adminer 2>&1 | grep -E "Image|Started|rror|failed|yaml|invalid"
 curl -s --retry 5 --retry-all-errors -o /dev/null -w "adminer answers %{http_code}\n" localhost:8090/
 ```
 
@@ -315,8 +316,9 @@ adminer answers 200
 ```
 
 Without the profile, Busboard's own six services (`migrate` included); with it, `adminer` too. (Compose lists services in
-no fixed order.) On your own computer you would now open `http://localhost:8090` and log in as `postgres` with the password
-`busboard`. The Preview tab of this lab shows port 8080 only, so here `curl` has to be enough to see it answer.
+no fixed order.) On your own computer you would now open `http://localhost:8090`, choose **PostgreSQL** as the system (the form
+starts with MySQL), and log in as `postgres` with the password `busboard`. The Preview tab of this lab shows port 8080 only, so here
+`curl` has to be enough to see it answer.
 
 Put the tool away when you are done, with the profile once more. A plain `docker compose down` does not see it, and would leave it
 running:

@@ -1412,6 +1412,342 @@
    "now": "It says what is true (tried): this machine reaches Docker Hub, also for a push, but no other registry; the reason to do it at home is that the token would lie readable on a computer that is not yours",
    "kind": "untrue",
    "round": 3
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/08-configuration.md, a question",
+   "was": "Two options were right: a build argument is also gone when the program runs.",
+   "now": "Docker refuses the build, because a build argument cannot hold a password"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/22-prod-compose.md, a question",
+   "was": "No option really said why the front is published and not the API.",
+   "now": "Two copies of the API run now. Why is only the web front published on port 8080?"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/11-compose.md, a question",
+   "was": "The answer depends on the named volume, and the question did not name it.",
+   "now": "The database keeps its files in a named volume. You run `docker compose down` and then `docker compose up -d`. Is the data still there?"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-debugging.md, step 'The scene', line 20",
+   "was": "'When you opened this chapter, its setup planted both boards.' At the first opening nothing is planted (a fault in setup/03-debugging.sh, see outside): docker ps -a was empty.",
+   "now": "The text claims nothing about the opening any more: the first command puts both boards on the machine. True with the present image and with a repaired one.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-debugging.md, step 'Board 2', lines 184-193",
+   "was": "'The first line is the interesting one: BIND=127.0.0.1.' Docker writes the proxy lines and BIND in a random order; BIND came first in 1 of 8 tries.",
+   "now": "'One line is left, and it is the interesting one', with the reason why the order differs.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-debugging.md, step 'Board 2', line 126",
+   "was": "Only 'curl: (56) Connection reset by peer' was explained; the same command answers 'curl: (52) Empty reply from server' about as often (9 of 20).",
+   "now": "Both are named, and that chance decides which one comes.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-debugging.md, exit codes, lines 66 and 83, recap",
+   "was": "'a script whose path is wrong' gives 127. `python nofile.py` and `sh nofile.sh` end with 2 here, and 2 was not in the table.",
+   "now": "127 is said of a start script that is not where the command says; the table has a line for 2; the recap too.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-debugging.md, task fix_bind_address, and the TODO in cause.txt (starter, solution)",
+   "was": "The task asked only why nothing could reach the board; Check also wants the address it listened on.",
+   "now": "The task and the TODO ask for the address and the reason.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch03.py, fix_entrypoint",
+   "was": "With the right command in fix1.sh and only the removal of the old container missing, the message sent the learner to look at the command.",
+   "now": "It names the old container that still holds the name (Conflict), or says that the script has not been run yet.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-first-dockerfile.md, line 309",
+   "was": "'Chapter 9 pins all of them' (the fourteen packages). Nothing in the course ever does.",
+   "now": "What follows from it (other versions next month), and how a team lists all fourteen: pip freeze (run and checked).",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-first-dockerfile.md, step 'Meet the API'",
+   "was": "ls -la showed the sizes of an older starter (134 and 289 bytes).",
+   "now": "Today's listing, pasted from the machine (183 and 318).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch05.py, build_api",
+   "was": "FROM python:3.15 passed, although the task says python:3.15-slim.",
+   "now": "Refused, with a message that names the FROM line.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch05.py, build_api",
+   "was": "After a repair of the Dockerfile without a new build, the message still said that the instruction is missing.",
+   "now": "Three messages add: is it in your Dockerfile by now? Then build the image again, with the command.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-layer-cache.md, line 372",
+   "was": "Go's modules in /root/go/pkg/mod. In the official Go image they lie in /go/pkg/mod, so the mount would stay empty, without an error.",
+   "now": "/go/pkg/mod (in the official Go image).",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-pid1-signals.md, lines 246-251",
+   "was": "'you know what a CMD is worth' and 'A second instruction divides the two' had to be read twice.",
+   "now": "What CMD does is said; the second instruction separates the program from its arguments.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch07.py, clean_stop",
+   "was": "A list in single quotes, or with a comma missing, got 'the CMD is in shell form', without the reason; for CMD exec uvicorn the message said that /bin/sh is process 1, which is not true.",
+   "now": "It says why Docker cannot read the list (double quotes, commas) and shows the line; for exec it says what is still missing.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch09.py, small_image",
+   "was": "Eight messages about the image did not say that a repaired Dockerfile needs a new build.",
+   "now": "They end with that question and the build command.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "lab.yaml, multi-stage, example of test_stage",
+   "was": "'did not complete: exit code: 1' is not what Docker prints.",
+   "now": "'did not complete successfully: exit code: 1'.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/11-compose.md, 'Two networks'",
+   "was": "The sentence said front and busnet, the file below it front and back.",
+   "now": "It says that chapter 10's busnet is called back here.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch11.py, compose_up",
+   "was": "'db and api and feed and web is not running'",
+   "now": "'db, api, feed and web are not running'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/01-namespaces-cgroups.md, history and recap",
+   "was": "'namespaces from 2002 to 2013', but the table names the cgroup namespace, which came in Linux 4.6 (2016).",
+   "now": "The history names it; the recap says 'one by one since 2002'.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/01-namespaces-cgroups.md, table of the limits",
+   "was": "--pids-limit: 'at most 100 processes'.",
+   "now": "The kernel counts every thread too.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/01-namespaces-cgroups.md, small pointers",
+   "was": "'(next step)' pointed at the history; 'one detail you would not guess' was never named; the process number 79 was not explained.",
+   "now": "The right step; the detail is named (the option for swap); one sentence says who took the numbers in between.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/common.py, need_container (shared helper); 15-restarts-limits.md, after the usual slip of limits_everywhere",
+   "was": "A 'docker compose up' that ends in the middle of replacing containers (the lesson's own slip mem_limit: 64, or Ctrl + C) leaves a container called 4cdf25f937d2_busboard-db-1. Compose never repairs the name; the next 'up' fails, hangs, or comes up healthy under the wrong name. Check then said for ever 'There is no container named busboard-db-1 yet. Start the project', the command the learner had just run.",
+   "now": "Check names the container that is there and the way out: cd <chapter> && docker compose down && docker compose up -d --wait. The lesson says it right after the slip. Reproduced twice, the advice followed, Check green.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/common.py, need_container",
+   "was": "A container that Compose had created and then given up ('context canceled' in Docker's state) was explained with 'Fix the command and run it again'.",
+   "now": "It says that 'docker compose up' gave up before the start, perhaps because of another service, and to run it once more.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch22.py, backup_restore",
+   "was": "A right restore.sh with 'docker run -d --rm' and 'docker stop' was refused now and then ('it leaves the container restore-test behind'): docker stop comes back a moment before the container is gone.",
+   "now": "Check gives the container up to 15 seconds to disappear.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch22.py, backup_restore",
+   "was": "After a job that failed once, its empty .dump stayed the newest file. Check removed its own good dump before it ran restore.sh, so the script took the empty one and was blamed.",
+   "now": "restore.sh runs while Check's new dump is still the newest. When only an empty file is there, Check says so. A failed run of Check leaves no empty file behind, and a job that waits for ever is told as such.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "chapters 12, 14, 15, 16, 17, 20, 22: 18 commands of the kind docker compose up ... | grep -E \"...|rror\"",
+   "was": "The filter hid Docker's own messages: 'validating compose.yaml: ... must be a string', 'yaml: line 10: ...', 'invalid compose project', 'failed to solve'. After a slip the learner saw nothing, or the old containers as if the new version ran.",
+   "now": "|rror|failed|yaml|invalid: every message of 16 typical slips, tried one by one, comes through. Chapter 12 explains it once, with what 'false schema' means.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "12-healthchecks.md, the power cut",
+   "was": "sleep 6 before looking: on a busy machine the API was still 'running', and the proof of the chapter was missing.",
+   "now": "docker wait busboard-api-1 (explained), output taken again.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "12-healthchecks.md, both cases of the readiness question",
+   "was": "sleep 4: on a busy machine both answers were 'Connection refused', and the API died because the database was stopped before it had started.",
+   "now": "A loop waits for 'Uvicorn running' in the log, output taken again.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "12-healthchecks.md, both tasks",
+   "was": "How to read what a failed check said was not told; the common slip of the long depends_on (dashes of a list) was not named.",
+   "now": "{{.Output}} is named; the slip stands there with Compose's message.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch12.py, healthchecks",
+   "was": "pg_isready without -h passed in silence, although the lesson explains why that says yes too early.",
+   "now": "Still passes, with one sentence about the socket file.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "14-dev-loop.md, start of the watch",
+   "was": "With wrong or missing rules the loop waited 30 seconds and showed nothing.",
+   "now": "It shows the first thing Watch says: 'Watch enabled', or what is wrong.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "14-dev-loop.md, Adminer at home",
+   "was": "'log in as postgres': the form starts with MySQL, so the login fails.",
+   "now": "Choose PostgreSQL as the system first.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "14-dev-loop.md, the notice page",
+   "was": "'the & at the end of the line'",
+   "now": "'the & behind the command'",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch14.py, watch_rules",
+   "was": "sync+restart was refused with 'lack a sync of api/app'.",
+   "now": "The answer says why copying is enough: uvicorn loads changed code by itself.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "starter/15-restarts-limits/compose.yaml, TODO",
+   "was": "'Suggested: ...', but Check wants exactly these numbers.",
+   "now": "'with the numbers of the task: ...'",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "16-logs.md, nginx's line",
+   "was": "'the same request id in nginx's log': the line shown has no id.",
+   "now": "It says so, and what log_format would need: $http_x_request_id.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "17-lock-down.md, the usual slip",
+   "was": "The reason of the failed build was quoted, but not visible with the lesson's command.",
+   "now": "'failed to solve' now comes through; the text says where the reason stands and that the old container runs on.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch17.py, hardened_stack",
+   "was": "USER 10001 without any useradd passed, although the task asks for the user busboard (without it the program belongs to the group root).",
+   "now": "Check looks for uid=10001(busboard); a login shell that is left gets one sentence.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "20-registries.md, push_tags and prod_digests",
+   "was": "Only the API was built, so production first asked Docker Hub for the feed and printed 'pull access denied ... denied: requested access to the resource is denied', the very slip the lesson warns of.",
+   "now": "Both images are built first (output taken again); the text says that the feed takes the step to the registry in chapter 23.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "20-registries.md and tests/ch20.py, prod_digests",
+   "was": "'pulled from the registry', 'the server never builds anything itself': neither happened.",
+   "now": "What really happened: Docker still had the image; a depot server fetches it.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "20-registries.md, the filter behind push.sh",
+   "was": "'unknown flag' and 'requires at least 1 argument' of a script with a slip were hidden.",
+   "now": "They come through.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/ch21.py, bake_targets",
+   "was": "VERSION = \"TAG\" was answered with 'Expected VERSION is TAG | Got VERSION is TAG'.",
+   "now": "Expected 1.0.0, the value of TAG; got the word \"TAG\"; a variable stands without quotes. A fixed 1.0.0 has its own answer.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "21-bake.md",
+   "was": "The test stage was given as an example of sharing, but this build leaves it out; 'a minute or two' stood above 3.9 s; the locker's 10 was not explained.",
+   "now": "All three said as they are.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/common.py, compose_config",
+   "was": "'services.api.replicas false schema' was passed on as it is.",
+   "now": "With: Compose knows no such key at this place, it is misspelled or belongs under another key.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "22-prod-compose.md, the job",
+   "was": "Without PGPASSWORD pg_dump asks for a password, takes the next line of the block for it, and leaves an empty dump as the newest file.",
+   "now": "Two sentences: what the message means, and to delete the empty file.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "kind": "other",
+   "where": "setup/03-debugging.sh, fixed()",
+   "was": "At the first opening of chapter 3 no broken board was planted: a container that did not exist counted as a repaired one.",
+   "now": "A missing container is planted; only an existing, repaired one is kept."
   }
  ],
  "not_fixed": [
@@ -1419,6 +1755,26 @@
    "where": "chapters/20-registries.md, 21-bake.md, 23-ship.md (docker run ... -v registry-data:/var/lib/registry registry:3)",
    "what": "once in 26 tries, right after a build while the computer was at load 50, the command failed with: make mountpoint \"/var/lib/registry\": mkdirat ... no such file or directory",
    "why": "it comes from Docker's storage inside the lab machine, not from the lesson: the same command worked on the next try and 25 of 25 times after that; running it again is the way out"
+  },
+  {
+   "where": "tests/ch01.py, boxed_limits",
+   "what": "The image busybox:1.38 and the command sleep 3600 are not checked, only the name, the hostname and the three limits.",
+   "why": "The task is about the limits; another image makes no other lesson of it. Left as it is, so that no right answer is refused."
+  },
+  {
+   "where": "tests/ch03.py, cause.txt",
+   "what": "One of four words is enough (127.0.0.1, localhost, loopback, bind), so a wrong sentence with one of them passes.",
+   "why": "A stricter rule for free text would refuse right wordings; every wrong sentence that a beginner is likely to write was refused."
+  },
+  {
+   "where": "api/app/main.py in chapters 16 to 23, comment of access_log",
+   "what": "'the id that ties it to the same request in nginx's log', but nginx's log has no id.",
+   "why": "The same file stands in chapters that are not mine (18, 19, 23), and learners have it already. The lesson now says it right."
+  },
+  {
+   "where": "12-healthchecks.md, the shop",
+   "what": "The lamp needs 5 seconds, the whole start 11.",
+   "why": "The rest is Docker creating three things on a busy machine; nothing wrong, and the number differs by chance."
   }
  ],
  "report_was_wrong": [
@@ -1514,5 +1870,19 @@
    "round": 3
   }
  ],
- "idea_not_used": "A docker:dind container as the depot: the official page of the image says that --privileged is required for Docker-in-Docker, which the order excludes."
+ "idea_not_used": "A docker:dind container as the depot: the official page of the image says that --privileged is required for Docker-in-Docker, which the order excludes.",
+ "tests_round_3": {
+  "docker-start-to-ship-a": {
+   "validate": "docker-start-to-ship: 1 of 1 labs valid (strict)",
+   "test_lab": "namespaces-cgroups, debugging, first-dockerfile, layer-cache, pid1-signals, multi-stage, compose: starter 0/2 and solution 2/2 in each; 'docker-start-to-ship: starter fails every task, solution passes every task'",
+   "cmds": "98 commands; to look at 0; lost folder 0; shown output lines matched 450/601 = 75% (what differs are ids, times, sizes and the order of build steps); Check after each whole chapter: all 2 tasks pass, seven times. Two sentences of chapters 7 and 11 were polished after this run, no command changed.",
+   "answers_tried_by_hand": "Part 1: 14 tasks, all passed at the first try; 14 different right answers, one for each task, and 13 more variants accepted; 55 wrong ones refused with a message that helps. Part 2, against the changed checks of chapters 3, 5, 7, 9 and 11: the starter fails, my own answer and a second right one pass, the wrong ones (old container not removed, script not run, typo copied, full Python image, image not built again, single quotes, missing comma, exec, no --build-arg, COPY . .) are refused with the new messages."
+  },
+  "docker-start-to-ship-b": {
+   "validate": "1 of 1 labs valid (strict)",
+   "test_lab": "docker-start-to-ship: starter fails every task, solution passes every task (two runs: healthchecks, dev-loop, restarts-limits, logs; then lock-down, registries, bake, prod-compose; 0/2 and 2/2 for each of the eight)",
+   "cmds": "38 + 38 commands; to look at 0; lost folder 0. Left differences are times, ids, images that were there already, and three traces of the tool itself: in chapters 12 and 17 the first build is silent for more than 30 seconds, so it starts the next block on top of it; in 17, 20 and 21 it runs with the finished solution. The changed blocks of chapter 12 were run by hand one after the other: they print what the lesson shows, also when repeated.",
+   "answers_tried_by_hand": "For every changed check: the solution and the starter (test-lab), my own answer of part 1, a second right answer, and the typical wrong one. ch12: socket form (passes with a remark), dashes in depends_on. ch14: no rules, wrong level, sync+restart. ch15: the slip mem_limit: 64 repeated for real, then Check's advice followed, green. ch17: own, groupadd with short options, no useradd, another name, no --shell. ch20: production without the scary line, two slips of push.sh. ch21: VERSION as \"TAG\", as \"1.0.0\", missing. ch22: docker run --rm with docker stop (3 of 3 green), a trap, an empty newest dump, only an empty dump, no dump, no password, nothing cleared up, replicas without deploy."
+  }
+ }
 }

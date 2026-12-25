@@ -41,13 +41,13 @@ cd /workspace/05-first-dockerfile && ls -la && du -sh recordings
 
 ```text
 total 32
-drwxrwxr-x  4 learner learner 4096 Dec 23 21:37 .
+drwxrwxr-x  4 learner learner 4096 Dec 25 00:29 .
 drwxrwxr-x 26 learner learner 4096 Dec 23 20:03 ..
--rw-rw-r--  1 learner learner  134 Dec 23 21:34 .dockerignore
--rw-r--r--  1 learner learner   97 Dec 23 21:37 .env
--rw-rw-r--  1 learner learner  289 Dec 23 20:03 Dockerfile
+-rw-rw-r--  1 learner learner  183 Dec 23 21:39 .dockerignore
+-rw-r--r--  1 learner learner   97 Dec 25 00:29 .env
+-rw-rw-r--  1 learner learner  318 Dec 23 21:39 Dockerfile
 drwxrwxr-x  2 learner learner 4096 Dec 23 20:03 app
-drwxr-xr-x  2 learner learner 4096 Dec 23 21:37 recordings
+drwxr-xr-x  2 learner learner 4096 Dec 25 00:29 recordings
 -rw-rw-r--  1 learner learner   33 Dec 23 21:36 requirements.txt
 121M    recordings
 ```
@@ -306,7 +306,8 @@ What each step tells you:
   `CACHED` means that the builder already had the result (chapter 6). Lines in the pip step start with the seconds since
   that step began.
 - pip was asked for two packages and installed fourteen: FastAPI's and uvicorn's own dependencies, at whatever versions
-  were newest that day. Chapter 9 pins all of them.
+  were newest that day. The same Dockerfile may install others next month. A team that wants to rule that out writes all
+  fourteen into the file, each with its version: `docker run --rm busboard-api:0.1 pip freeze` prints that list.
 - Two warnings: pip runs as **root** (chapter 17 changes that), and BuildKit's own **build check** `JSONArgsRecommended`
   is about the `CMD` line (chapter 7 explains the signals it means).
 :::

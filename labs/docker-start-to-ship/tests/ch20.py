@@ -93,4 +93,4 @@ def prod_digests(here: str) -> str:
         raise Fail(f"compose.prod.yaml is right, but the api that runs now was started from another name. Start production with both files: {UP}",
                    expected="the image by its digest", actual=runs[:80])
     return ("Production names the API by its digest, and that is what runs: exactly the bytes that were tested and pushed, whatever "
-            "anyone does to the tags. The server never builds anything itself.")
+            "anyone does to the tags. The server fetches this image, it does not build it.")

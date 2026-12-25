@@ -34,9 +34,9 @@ rest. The first build takes a minute or two:
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/12-healthchecks
-docker compose up -d db cache 2>&1 | grep -E "Image|Started|rror"
+docker compose up -d db cache 2>&1 | grep -E "Image|Started|rror|failed|yaml|invalid"
 for i in $(seq 60); do docker compose exec db pg_isready -h 127.0.0.1 && break; sleep 1; done
-docker compose up -d --build 2>&1 | grep -E "Image|Started|rror"
+docker compose up -d --build 2>&1 | grep -E "Image|Started|rror|failed|yaml|invalid"
 curl -sf --retry 5 --retry-all-errors localhost:8080/api/deps; echo
 ```
 
@@ -71,7 +71,8 @@ Now do what the power cut did, the hard way: stop the database, and start a fres
 ```bash run
 cd /workspace/12-healthchecks
 docker compose stop db 2>&1 | grep Stopped
-docker compose up -d --force-recreate --no-deps api 2>&1 | grep Started; sleep 6
+docker compose up -d --force-recreate --no-deps api 2>&1 | grep Started
+docker wait busboard-api-1
 docker compose ps -a --format "table {{.Service}}\t{{.State}}\t{{.Status}}"
 docker compose logs api 2>&1 | grep -E "psycopg|startup failed" | tail -2
 ```
@@ -79,19 +80,20 @@ docker compose logs api 2>&1 | grep -E "psycopg|startup failed" | tail -2
 ```text
  Container busboard-db-1 Stopped
  Container busboard-api-1 Started
+3
 SERVICE   STATE     STATUS
-api       exited    Exited (3) 2 seconds ago
-cache     running   Up 32 seconds
-db        exited    Exited (0) 8 seconds ago
-feed      running   Up 10 seconds
-web       running   Up 12 seconds
+api       exited    Exited (3) Less than a second ago
+cache     running   Up About a minute
+db        exited    Exited (0) 4 seconds ago
+feed      running   Up 15 seconds
+web       running   Up 16 seconds
 api-1  | psycopg.OperationalError: failed to resolve host 'db': [Errno -5] No address associated with hostname
 api-1  | ERROR:    Application startup failed. Exiting.
 ```
 
-(`--no-deps` starts only `api`, not what it depends on; `--force-recreate` makes a new container.) The API could not
-reach `db` and exited. And `web` is still `running`, cheerfully passing requests to nothing. Start the database
-again, and look:
+(`--no-deps` starts only `api`, not what it depends on; `--force-recreate` makes a new container. `docker wait` waits
+until a container has ended, and prints its exit code: 3.) The API could not reach `db` and exited. And `web` is still
+`running`, cheerfully passing requests to nothing. Start the database again, and look:
 
 ```bash run
 cd /workspace/12-healthchecks
@@ -196,11 +198,12 @@ says yes when the real server is up.
 
 A check needs its tool inside the image. `python:3.15-slim` has no `curl`, but it has Python, and one line of `urllib`
 makes a request. It ends with an error, and exit code 1, when the answer is not a success. Try both cases on the running API,
-the second time without its database:
+the second time without its database. (The loop waits until the API has started.)
 
 ```bash run
 cd /workspace/12-healthchecks
-docker compose up -d --no-deps api 2>&1 | grep Started; sleep 4
+docker compose up -d --no-deps api 2>&1 | grep Started
+for i in $(seq 30); do docker compose logs api | grep "Uvicorn running" && break; sleep 1; done
 ask() { docker compose exec api python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=2)" 2>&1 | tail -1; echo "exit code: ${PIPESTATUS[0]}"; }
 ask
 docker compose stop db 2>&1 | grep Stopped; ask
@@ -209,6 +212,7 @@ docker compose start db 2>&1 | grep Started
 
 ```text
  Container busboard-api-1 Started
+api-1  | INFO:     Uvicorn running on http://0.0.0.0:8080 (Press CTRL+C to quit)
 exit code: 0
  Container busboard-db-1 Stopped
 urllib.error.HTTPError: HTTP Error 503: Service Unavailable
@@ -237,7 +241,7 @@ if one becomes unhealthy):
 
 ```bash run
 cd /workspace/12-healthchecks
-docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker compose ps --format "table {{.Service}}\t{{.Status}}"
 ```
 
@@ -259,7 +263,12 @@ feed      Up About a minute
 web       Up About a minute
 ```
 
-`(healthy)` stands after the status of `api`, `cache` and `db`. Docker keeps the last five results of every check:
+`(healthy)` stands after the status of `api`, `cache` and `db`. (The last words of the `grep` let complaints through: about a
+slip in one of your files, or a build that failed. Such a line means that the new version does not run. `false schema` in it means
+that Compose knows no such key at this place: look at the spelling, and at the indentation. If you want to see everything, leave the
+`| grep` part away.)
+
+Docker keeps the last five results of every check:
 
 ```bash run
 docker inspect -f '{{range .State.Health.Log}}{{.Start.Format "15:04:05"}} exit code {{.ExitCode}}{{println}}{{end}}' busboard-api-1
@@ -273,7 +282,8 @@ docker inspect -f '{{range .State.Health.Log}}{{.Start.Format "15:04:05"}} exit 
 23:42:21 exit code 0
 ```
 
-Every check exited with 0, five seconds after the one before.
+Every check exited with 0, five seconds after the one before. When a check fails, you want to know what it said: put
+`{{.Output}}` behind `{{.ExitCode}}` in the same line.
 
 The usual slip: **`curl` in the API's healthcheck.** The slim image has no `curl`, so every check fails with
 `exec: "curl": executable file not found in $PATH`, and the API is reported unhealthy forever while working perfectly. Check
@@ -347,7 +357,7 @@ and watch the order:
 ```bash run
 cd /workspace/12-healthchecks
 docker compose down -v 2>&1 | grep Removed
-time docker compose up -d --build --wait 2>&1 | grep -E "Healthy|Started|Waiting|rror"
+time docker compose up -d --build --wait 2>&1 | grep -E "Healthy|Started|Waiting|rror|failed|yaml|invalid"
 ```
 
 ```text
@@ -407,6 +417,10 @@ api is healthy after about 5 s
 ```
 
 Three failed checks, 5 seconds apart, make about 15 seconds. Check does the same, so leave the project running.
+
+The usual slip: **the dashes of a list in the long form**, as in `- db: { condition: service_healthy }`. Compose then refuses the
+whole file and starts nothing: `services.api.depends_on.0 must be a string`. The long form is a map, like the shop's: names
+with a colon, without dashes.
 
 Press **Check**.
 :::

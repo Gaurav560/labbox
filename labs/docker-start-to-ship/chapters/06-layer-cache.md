@@ -369,7 +369,7 @@ builds (chapter 9).
 
 **Other languages, same pattern.** Node copies `package.json` and `package-lock.json`, runs `npm ci`, then copies the
 code; Go copies `go.mod` and `go.sum`, runs `go mod download`, then copies the code; Java with Maven copies `pom.xml`
-first. Every one has a cache folder worth a cache mount (`/root/.npm`, `/root/go/pkg/mod`, `/root/.m2`).
+first. Every one has a cache folder worth a cache mount: `/root/.npm`, `/go/pkg/mod` (in the official Go image), `/root/.m2`.
 :::
 
 :::step{type=recap}

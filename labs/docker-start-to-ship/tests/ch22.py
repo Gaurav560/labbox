@@ -73,17 +73,33 @@ def backup_restore(here: str) -> str:
     need_container("busboard-db-1", f"Start the project: {UP}")
     folder = Path(here) / "backups"
     before = {p: p.stat().st_mtime for p in folder.glob("*.dump")}
-    r = subprocess.run(["docker", "compose", "--profile", "ops", "run", "--rm", "backup"], cwd=here, capture_output=True, text=True, errors="replace",
-                       timeout=100)
+    job = "docker compose --profile ops run --rm backup"
+    try:
+        r = subprocess.run(job.split(), cwd=here, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=100)
+    except subprocess.TimeoutExpired:
+        raise Fail(f"Check ran your job ({job}), and it did not end within 100 seconds. Does it wait for something, such as a password?",
+                   expected="a job that ends", actual="still running")
     written = sorted((p for p in folder.glob("*.dump") if p.stat().st_mtime != before.get(p)), key=lambda p: p.stat().st_mtime)
     if r.returncode != 0 or not written:
-        raise Fail(f"Check ran your job (docker compose --profile ops run --rm backup), and it wrote no .dump file into backups/. It said: "
-                   f"{tail((r.stderr or '') + (r.stdout or ''))}", expected="a new file in backups/", actual=f"exit code {r.returncode}, no new file")
+        for p in written:  # pg_dump makes its file before it fails: do not leave the empty one behind
+            if p not in before:
+                p.unlink(missing_ok=True)
+        raise Fail(f"Check ran your job ({job}), and no dump came out of it. It said: {tail((r.stderr or '') + (r.stdout or ''))}",
+                   expected="a new dump in backups/", actual=f"exit code {r.returncode}, no new dump")
     dump = written[-1]
-    ours = dump not in before  # a name that counts only minutes may be the learner's own dump of this minute: leave that one
+    try:
+        live = _good(dump)
+        _script(here, live, before)
+    finally:
+        if dump not in before:  # a name that counts only minutes may be the learner's own dump of this minute: leave that one
+            dump.unlink(missing_ok=True)
+    return (f"A new dump of your job restored into a fresh Postgres with all {live} stops, the same as the live database, and your restore.sh "
+            "shows it too: a backup you have restored is a backup; one you have not is a hope.")
+
+
+def _good(dump: Path) -> str:
+    """The number of stops, when the job's new dump gives a fresh Postgres as many as the live database has."""
     if len(re.findall(r"\d", dump.name)) < 10:
-        if ours:
-            dump.unlink()
         raise Fail(f"Your job calls the file {dump.name}. The next run would write over it, and yesterday's backup is gone. The name needs the "
                    "date and the time, as in the gates' job.", expected="busboard-DATE-TIME.dump", actual=dump.name)
     try:
@@ -103,15 +119,20 @@ def backup_restore(here: str) -> str:
         if not restored or restored != live:
             raise Fail("Your job's backup restores, but not with the stops that the live database has.", expected=f"{live} stops",
                        actual=f"{restored} stops" if restored else "no table stops")
+        return live
     finally:
         docker("rm", "-f", SCRATCH)
-        if ours:
-            dump.unlink(missing_ok=True)
+
+
+def _script(here: str, live: str, before: dict) -> None:
+    """The learner's restore.sh proves a backup, and clears up behind itself. It runs while the job's new dump is still the newest one:
+    the learner's own newest may be the empty file of a run that failed."""
     if not commands_of(f"{here}/restore.sh").strip():
         raise Fail("The backup is good. Now write restore.sh, the script that proves it.", expected="live and restored stops", actual="only comments")
-    if not before:
-        raise Fail("The job works. Now run it yourself, so that backups/ has a dump for restore.sh: docker compose --profile ops run --rm backup",
-                   expected="a dump in backups/", actual="an empty folder")
+    if not any(p.stat().st_size for p in before):
+        raise Fail("The job works. Now run it yourself, so that backups/ has a dump for restore.sh: docker compose --profile ops run --rm backup"
+                   + (". (What lies there is empty: a run that failed left it behind. Delete it.)" if before else ""),
+                   expected="a dump in backups/", actual="a file of 0 bytes" if before else "an empty folder")
     try:
         script = subprocess.run(["bash", "restore.sh"], cwd=here, capture_output=True, text=True, errors="replace", timeout=150)
     except subprocess.TimeoutExpired:
@@ -120,8 +141,9 @@ def backup_restore(here: str) -> str:
     if script.returncode != 0 or said.get("restored") != live or said.get("live") != live:
         raise Fail(f"The backup is good, but your restore.sh does not prove it. It said: {tail(script.stdout + script.stderr)}",
                    expected=f"live: {live} stops and restored: {live} stops", actual=f"exit code {script.returncode}, {said or 'no such lines'}")
-    if docker("ps", "-aq", "--filter", "name=^restore-test$").stdout.strip():
-        raise Fail("restore.sh proves the backup, but it leaves the container restore-test behind. Its last line should remove it.",
-                   expected="no restore-test", actual="restore-test still there")
-    return (f"A new dump of your job restored into a fresh Postgres with all {live} stops, the same as the live database, and your restore.sh "
-            "shows it too: a backup you have restored is a backup; one you have not is a hope.")
+    for _ in range(30):  # docker stop of a container with --rm comes back a moment before the container is gone
+        if not docker("ps", "-aq", "--filter", "name=^restore-test$").stdout.strip():
+            return
+        time.sleep(0.5)
+    raise Fail("restore.sh proves the backup, but it leaves the container restore-test behind. Its last line should remove it.",
+               expected="no restore-test", actual="restore-test still there")

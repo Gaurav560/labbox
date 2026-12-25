@@ -1,0 +1,595 @@
+{
+ "lab": "docker-start-to-ship",
+ "chapters": [
+  {
+   "id": "namespaces-cgroups",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Julia Evans' 'How Containers Work' zine and the container chapters of 'Docker Deep Dive' (Poulton): as deep, with more to run by hand; it does not build a namespace by hand with unshare, as Liz Rice's talk does",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/01-namespaces-cgroups.md:159 and 515",
+     "quote": "users (the hardest) were finished in Linux 3.8 in **2013**, the same year Docker appeared",
+     "what_happens": "The table two steps earlier lists seven namespaces, the cgroup namespace among them; that one came in Linux 4.6 (2016), so the recap's 'namespaces from 2002 to 2013' is not true for the list the learner has just read.",
+     "fix": "Say that the cgroup namespace came last, in Linux 4.6 in 2016, and correct the recap."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-namespaces-cgroups.md:96",
+     "quote": "it sees its own limits as the whole world (next step)",
+     "what_happens": "The next step is the history; the limits come one step later.",
+     "fix": "Say 'in a moment' or name the step."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-namespaces-cgroups.md:210",
+     "quote": "at most 100 processes at once",
+     "what_happens": "The kernel counts threads too, so a server with a few processes and many threads meets this limit much earlier than the learner expects.",
+     "fix": "Add: threads count as well."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/01-namespaces-cgroups.md:250",
+     "quote": "with one detail you would not guess",
+     "what_happens": "The next step never says which detail that was (the exit code? the swap?).",
+     "fix": "Name it, or drop the promise."
+    }
+   ],
+   "commands": {
+    "ran": 29,
+    "worked": 29,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "boxed_limits",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "I had seen the hints by accident before I began (they stand in the head of lab.yaml); I wrote the answer from the lesson."
+    },
+    {
+     "id": "oom_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "I had seen the hints by accident before I began (they stand in the head of lab.yaml); I wrote the answer from the lesson."
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "boxed_limits",
+     "what": "docker create and docker start instead of docker run -d, -h and -m, half a CPU as --cpu-period and --cpu-quota, the old box stopped and removed only if it exists; then a second one with --rm, -m 65536k and sh -c",
+     "accepted": true,
+     "message": "Check ran your run.sh once more, and the new boxed has its own hostname and its limits, enforced by the kernel"
+    },
+    {
+     "task": "oom_answer",
+     "what": "memhog detached, the folder mounted read-only at another path; the answer written as 'State.OOMKilled = true' and as 'oomkilled'",
+     "accepted": true,
+     "message": "memhog was stopped at its limit by the kernel's out-of-memory killer"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "boxed_limits",
+     "what": "no line that removes the old box; options after the image name; --pids-limit forgotten; typed by hand with an empty run.sh; no -d",
+     "refused": true,
+     "message": "Docker answered Conflict ... Begin run.sh with a line that removes the old one / its process limit is not 50 / run.sh did not start it / did not come back within 60 seconds. Is -d missing",
+     "helps": true
+    },
+    {
+     "task": "oom_answer",
+     "what": "137, SIGKILL, Dead, all five flags; the right word with --rm, without a limit, or after docker kill",
+     "refused": true,
+     "message": "one flag there is true / names more than one flag / There is no container named memhog yet / This memhog has no memory limit",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "debugging",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the debugging chapters of 'Docker in Practice' and Ivan Velichko's (iximiuz) lessons on debugging containers: the same tools, better ordered for a beginner",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "setup/03-debugging.sh:10 (in the image)",
+     "quote": "docker inspect -f \"{{json .Config}}\" \"$1\" 2>/dev/null | grep -qv -- \"$2\"",
+     "what_happens": "The platform runs this setup with 'after-break' when the chapter is opened. For a container that does not exist, docker inspect -f prints an empty line, grep -v matches it, and the script believes that the board is fixed. Nothing is planted, but 'Planted board-broken-1 and board-broken-2.' is printed. The lesson says 'When you opened this chapter, its setup planted both boards'; docker ps -a shows nothing. Only the lesson's own first command saves the learner.",
+     "fix": "Treat a missing container as not fixed (ask docker inspect for its exit code first)."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/03-debugging.md:184-189",
+     "quote": "Read it from the bottom: the last four lines come from the image. ... The first line is the interesting one: `BIND=127.0.0.1`",
+     "what_happens": "Docker writes the six proxy lines and BIND in a random order at every start. In eight tries BIND was the first line once. The first line of most learners is HTTPS_PROXY or NO_PROXY, and the text calls that one the interesting one.",
+     "fix": "Say 'the one that is left is the interesting one' and that the order changes."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/03-debugging.md:121-125",
+     "quote": "curl: (56) Recv failure: Connection reset by peer",
+     "what_happens": "The same command answers 'curl: (52) Empty reply from server' about as often (6 of 18 tries, and my first one). The text explains only the reset.",
+     "fix": "Show one and name the other: both mean that something took the connection and dropped it."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/03-debugging.md:83",
+     "quote": "or a script whose path is wrong all give 127",
+     "what_happens": "Only when the script is the command itself. `python nofile.py` and `sh nofile.sh` end with 2 in this machine, and 2 is not in the table of exit codes, although chapter 0's most likely slip (no mounted folder) ends with it.",
+     "fix": "Say so, and give 2 a line in the table."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/03-debugging.md:379",
+     "quote": "why could nothing reach the old board from outside?",
+     "what_happens": "'It only accepted connections that came from inside the same container.' answers that question, but Check wants the address too. Its message says so; the task does not.",
+     "fix": "Ask in the task for the address it listened on and the reason."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task fix_entrypoint",
+     "quote": "board-broken-1 is still not running, and its exit code is still 127: the command was not found.",
+     "what_happens": "When the command in fix1.sh is right and only the removal of the old container is missing, the message still sends the learner to look at the command.",
+     "fix": "Name the leftover container when the script's docker run ended in a Conflict."
+    }
+   ],
+   "commands": {
+    "ran": 21,
+    "worked": 21,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_entrypoint",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_bind_address",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fix_entrypoint",
+     "what": "docker stop and docker rm instead of rm -f, --mount type=bind,...,readonly, --restart unless-stopped, and the command still inside sh -c, with python3 -u",
+     "accepted": true,
+     "message": "board-broken-1 is fixed."
+    },
+    {
+     "task": "fix_bind_address",
+     "what": "no BIND at all, \"$PWD\" as the folder; the cause in six other wordings (localhost, loopback, BIND was set to 127.0.0.1, not on 0.0.0.0)",
+     "accepted": true,
+     "message": "Fixed and explained."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fix_entrypoint",
+     "what": "docker start board-broken-1; the old container not removed; -p 8080:8081; fixed by hand with an empty script",
+     "refused": true,
+     "message": "its exit code is still 127: the command was not found / port 8081 of this machine does not lead to its port 8080 / fix1.sh did not start it",
+     "helps": true
+    },
+    {
+     "task": "fix_bind_address",
+     "what": "-p 0.0.0.0:8082:8080 with BIND still 127.0.0.1; the right container, but the cause blames the published port",
+     "refused": true,
+     "message": "port 8082 is published, but nothing answers there from outside ... on which address does it listen? / cause.txt does not say why it did not before",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "first-dockerfile",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Docker's own 'Writing a Dockerfile' guide and the image chapters of 'Docker Deep Dive': clearer than both about what the build context carries along",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/05-first-dockerfile.md:46-48",
+     "quote": "134 Dec 23 21:34 .dockerignore",
+     "what_happens": "The starter files have grown since this was printed: ls -la shows 183 and 318 bytes for .dockerignore and Dockerfile, not 134 and 289.",
+     "fix": "Paste the listing of today's starter."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/05-first-dockerfile.md:309",
+     "quote": "installed fourteen: FastAPI's and uvicorn's own dependencies, at whatever versions were newest that day. Chapter 9 pins all of them.",
+     "what_happens": "Nothing in chapter 9, or anywhere in the course, pins them: requirements.txt holds two packages up to the last chapter. The learner waits for something that never comes. (Seen when I followed every pointer to another chapter, at the start of part 2.)",
+     "fix": "Say what follows from it (another month, other versions) and how a team lists all fourteen: pip freeze."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check, task build_api",
+     "quote": "start from `python:3.15-slim`",
+     "what_happens": "`FROM python:3.15` passes, although the task names the slim image and every size in the rest of the chapter depends on it. (Seen in part 2.)",
+     "fix": "Refuse the full image with a message that names the FROM line."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "build_api",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "dockerignore",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "build_api",
+     "what": "CMD as a JSON list, ENV PIP_NO_CACHE_DIR=1 in place of --no-cache-dir, python -m pip, COPY ./ /app/, a syntax line; then ENTRYPOINT with python -m uvicorn plus CMD with only the options",
+     "accepted": true,
+     "message": "busboard-api:0.1 runs Busboard's API on any machine with Docker"
+    },
+    {
+     "task": "dockerignore",
+     "what": "a list of what may go in (*, !app, !requirements.txt, then the cache rules); **/.env; /recordings/ with a leading slash",
+     "accepted": true,
+     "message": "The build context is down to 20 kB"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "build_api",
+     "what": "no --host; EXPOSE missing; pip's cache kept; WORKDIR missing; pip install missing; built without the tag",
+     "refused": true,
+     "message": "Uvicorn running on http://127.0.0.1:8080 ... with --host 0.0.0.0 / it does not note the port / pip left its download cache in the image: 7 MB / does not work in /app / uvicorn: not found / There is no image busboard-api:0.1 yet",
+     "helps": true
+    },
+    {
+     "task": "dockerignore",
+     "what": "__pycache__/ and *.pyc without **/; .env forgotten; paths that start with the folder's own name; not built again",
+     "refused": true,
+     "message": "a name without a path matches only at the top of the folder / The build still receives .env / was built before it: it still contains /app/.env. Build it again",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "layer-cache",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's own pages 'Build cache' and 'Optimize cache usage in builds': the same ground, but here every rule is seen happening first (the diary in the cache mount is better than any example there)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/06-layer-cache.md:372",
+     "quote": "Every one has a cache folder worth a cache mount (`/root/.npm`, `/root/go/pkg/mod`, `/root/.m2`).",
+     "what_happens": "In the official golang image GOPATH is /go, so the modules lie in /go/pkg/mod. A learner who copies this path gets a mount that stays empty and no error: exactly the fault that this chapter teaches to avoid. Docker's own page uses /go/pkg/mod.",
+     "fix": "Write /go/pkg/mod (in the official golang image)."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cache_order",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cache_mount",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cache_order",
+     "what": "no COPY of requirements.txt at all: a bind mount (--mount=type=bind,source=requirements.txt) on the RUN line, then COPY . .; and a second one that copies only app/ after pip",
+     "accepted": true,
+     "message": "A change to app/main.py now rebuilds only the last COPY: the pip step stays CACHED"
+    },
+    {
+     "task": "cache_mount",
+     "what": "a cache mount with an id at /var/pip-cache and PIP_CACHE_DIR set on the same line, over three lines with backslashes, python -m pip; and a mount of the whole /root/.cache",
+     "accepted": true,
+     "message": "pip took every package it already had from the cache mount and downloaded only the new one"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cache_order",
+     "what": "COPY requirements.txt added, but COPY . . still above pip; the code never copied",
+     "refused": true,
+     "message": "the pip step ran again ... which files are copied before pip, and does pip need them all? / the changed app/main.py never reached the image",
+     "helps": true
+    },
+    {
+     "task": "cache_mount",
+     "what": "--no-cache-dir kept beside the mount; the mount at /pip-cache, which pip does not use",
+     "refused": true,
+     "message": "pip is told not to use any cache, so it stays empty / pip, run by root, keeps its downloads in /root/.cache/pip: is the mount there?",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "pid1-signals",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "the tini README, Docker's 'docker container run --init' page and Hynek Schlawack's 'Why Your Dockerized Application Isn't Receiving Signals': the same facts, but in the order in which a beginner needs them, and every one shown running",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-pid1-signals.md:246",
+     "quote": "you know what a `CMD` is worth: write something behind the image's name, and it replaces the whole `CMD`",
+     "what_happens": "I read it twice. 'Is worth' sounds like a judgement; what is meant is what CMD does.",
+     "fix": "'and you know what CMD does'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, task clean_stop",
+     "quote": "the CMD in api/Dockerfile is in shell form, so /bin/sh is process 1 and never passes docker stop's signal on",
+     "what_happens": "For `CMD ['uvicorn', ...]` with single quotes the learner believes that this is the list; the message does not name the quotes. For `CMD exec uvicorn ...` the sentence is not true: there uvicorn is process 1 (the build check still warns).",
+     "fix": "Name the single quotes, and say for exec what is still missing."
+    }
+   ],
+   "commands": {
+    "ran": 17,
+    "worked": 17,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "clean_stop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "no_zombies",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "clean_stop",
+     "what": "ENTRYPOINT [\"uvicorn\", \"app.main:app\"] with the options in CMD, written over two lines with a backslash and as --host=0.0.0.0",
+     "accepted": true,
+     "message": "docker stop took 0.7 s and uvicorn exited with code 0"
+    },
+    {
+     "task": "no_zombies",
+     "what": "docker stop and docker rm instead of rm -f, --init=true, --detach, --restart unless-stopped, set -eu",
+     "accepted": true,
+     "message": "feed runs under docker-init"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "clean_stop",
+     "what": "a list in single quotes; the whole command as one string; (CMD exec uvicorn is refused too, because the build check still warns)",
+     "refused": true,
+     "message": "the CMD in api/Dockerfile is in shell form ... The feed worker's Dockerfile shows the other form / In the list, every word is a string of its own",
+     "helps": true
+    },
+    {
+     "task": "no_zombies",
+     "what": "--init after the image; no --init; the old container not removed; typed by hand with an empty script",
+     "refused": true,
+     "message": "exec: \"--init\": executable file not found / feed has no init process / Begin run-feed.sh with a line that removes the old one / run-feed.sh did not start it",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "multi-stage",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's 'Multi-stage builds' guide and Itamar Turner-Trauring's articles on Python images: more complete than the guide, and the step about Alpine, distroless and scratch is the best short account of that choice that I know",
+   "problems": [],
+   "commands": {
+    "ran": 15,
+    "worked": 15,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "small_image",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "test_stage",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "small_image",
+     "what": "a global ARG VERSION before the first FROM and a bare ARG VERSION in the runtime, pip called by its path (/opt/venv/bin/pip) instead of a PATH in the builder, one ENV line for everything with VIRTUAL_ENV, COPY app app",
+     "accepted": true,
+     "message": "busboard-api:0.5 is 154 MB, with no compiler and no test tools, and it still runs the API"
+    },
+    {
+     "task": "test_stage",
+     "what": "the folder copied first, the test tools installed with python -m pip, and the variable only on the RUN line: RUN BOARD_REFRESH_S=5 /opt/venv/bin/pytest -q",
+     "accepted": true,
+     "message": "docker build --target test passes on your code and fails when a route goes missing"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "small_image",
+     "what": "no PATH in the last stage; no PATH in the builder, so that pip installs beside the environment; COPY . . in the last stage; --build-arg forgotten",
+     "refused": true,
+     "message": "`python` is not the one of the virtual environment / it has no uvicorn in /opt/venv/bin / /app holds more than the program / does not know that it is version 0.5.0",
+     "helps": true
+    },
+    {
+     "task": "test_stage",
+     "what": "no BOARD_REFRESH_S; RUN pytest -q || true; CMD in place of RUN; the stage built on the slim image instead of the builder",
+     "refused": true,
+     "message": "KeyError: 'BOARD_REFRESH_S' / With a route removed from app/routes.json, docker build --target test still passed: does the test stage copy the code and run pytest?",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "compose",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's 'Compose quickstart' and Nana Janashia's Compose video: this one has the reader write a real five-service file, and names the 2026 habits (no version line, no open database port) that most guides still get wrong",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/11-compose.md:452-466",
+     "quote": "The two sides of chapter 10, `front` and `busnet`, are written with one more key.",
+     "what_happens": "The sentence says busnet, the file below it says back. I looked for busnet in the file and wondered whether a name was missing.",
+     "fix": "Say that the inner network is called back here."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "Check, task compose_up",
+     "quote": "db and api and feed and web is not running.",
+     "what_happens": "The message when several containers are not up yet.",
+     "fix": "'db, api, feed and web are not running'"
+    }
+   ],
+   "commands": {
+    "ran": 17,
+    "worked": 17,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "compose_up",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "(My terminal tool gave the prompt back while the first build still ran, so I pressed Check once too early; the same file passed as soon as the command had ended. A learner sees the command end.)",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "compose_tidy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "compose_up",
+     "what": "every long form: ports with target and published, volumes with type, source, target and read_only, build with context and dockerfile, depends_on as a map with condition: service_started, the services in another order",
+     "accepted": true,
+     "message": "Five services from one file"
+    },
+    {
+     "task": "compose_tidy",
+     "what": "volumes: db-data: {} at the top of the file, the mount as type: volume with source and target, the password as a list entry",
+     "accepted": true,
+     "message": "compose.yaml is tidy"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "compose_up",
+     "what": "web without depends_on; feed without init; ./nginx.conf instead of ./web/nginx.conf; api's image not named; nginx.conf mounted writable",
+     "refused": true,
+     "message": "web does not say that it starts after api / feed runs without Docker's init / web does not get web/nginx.conf from your folder / The image of api is not busboard-api:0.7 / the task asks for a read-only mount",
+     "helps": true
+    },
+    {
+     "task": "compose_tidy",
+     "what": "the volume not declared; the folder of old Postgres guides (/var/lib/postgresql/data); ./db-data; the port kept as 127.0.0.1:5432:5432",
+     "refused": true,
+     "message": "refers to undefined volume db-data / Expected db-data at /var/lib/postgresql / db still publishes a port",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every claim is shown running, on a machine that has a Docker of its own: the two PID numbers of one process, the zombies that docker top hides, the diary in the cache mount, the package that is there and not found. And Check answers a wrong try with the one sentence that a good colleague would say.",
+ "weakest_thing": "Small things that chance decides: chapter 3 explains an output (the first line of the environment, one curl error) that many learners will see differently, and the setup of that chapter plants nothing at the first opening, although the lesson says so.",
+ "world_class": "yes",
+ "why": "All 14 tasks of these seven chapters passed at the first try with code written from the lesson alone, every different right answer was accepted, and 55 beginner's mistakes were refused with a message that names the mistake. The explanations stand beside the best zines and books on the subject, and the commands really print what the lesson shows. What I found is small: one wrong path in a side remark, a few outputs that vary, and one setup script that does nothing the first time."
+}

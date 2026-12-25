@@ -243,11 +243,12 @@ Press **Check**.
 :::
 
 :::step{type=try title="A program and its arguments: ENTRYPOINT with CMD"}
-Until now every Dockerfile of Busboard ended with `CMD`, and you know what a `CMD` is worth: write something behind the image's name, and
-it replaces the whole `CMD`. For a server that is right. For a tool it is a nuisance: you would have to type the program's name every time.
+Until now every Dockerfile of Busboard ended with `CMD`, and you know what `CMD` does: it holds the command that runs when
+you give no other. Write something behind the image's name, and it replaces the whole `CMD`. For a server that is right. For a tool it is a nuisance: you
+would have to type the program's name every time.
 
-A second instruction divides the two. **`ENTRYPOINT`** is the program, and it always runs. **`CMD`** then holds only the arguments that
-the program gets when you give none. Here is the voice that calls out the stops in Varunpur's buses. Its program is `echo`, and its
+A second instruction separates the program from its arguments. **`ENTRYPOINT`** is the program, and it always runs. **`CMD`** then holds
+only the arguments that the program gets when you give none. Here is the voice that calls out the stops in Varunpur's buses. Its program is `echo`, and its
 first argument is fixed as well:
 
 ```bash run

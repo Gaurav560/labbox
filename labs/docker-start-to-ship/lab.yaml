@@ -354,7 +354,7 @@ chapters:
           - call: docker build -q --target test /workspace/09-multi-stage
             gives: "sha256:d8f0... (an image id: every test passed)"
           - call: "the same, with a route missing in app/routes.json"
-            gives: "ERROR: ... process \"/bin/sh -c pytest -q\" did not complete: exit code: 1"
+            gives: "ERROR: ... process \"/bin/sh -c pytest -q\" did not complete successfully: exit code: 1"
   - id: networking
     title: Container networking
     file: chapters/10-networking.md

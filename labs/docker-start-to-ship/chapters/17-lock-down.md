@@ -24,7 +24,7 @@ inside the API:
 ```bash run
 docker ps -q --filter publish=8080 | xargs -r docker rm -f
 cd /workspace/17-lock-down
-docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|Healthy|rror|failed|yaml|invalid"
 docker compose exec api id
 docker compose exec api sh -c "grep CapEff /proc/1/status; echo hello > /app/app/hello.txt && echo wrote into the app"
 ```
@@ -133,7 +133,7 @@ Rebuild and look again:
 
 ```bash run
 cd /workspace/17-lock-down
-docker compose up -d --build --wait 2>&1 | grep -E "Image|api-1 Healthy|rror"
+docker compose up -d --build --wait 2>&1 | grep -E "Image|api-1 Healthy|rror|failed|yaml|invalid"
 docker compose exec api id
 docker compose exec api sh -c "grep CapEff /proc/1/status; echo hello > /tmp/hello.txt && echo wrote to /tmp; echo hello > /app/app/hello.txt"
 docker inspect -f "user={{.Config.User}} readonly={{.HostConfig.ReadonlyRootfs}} capdrop={{.HostConfig.CapDrop}} secopt={{.HostConfig.SecurityOpt}}" busboard-api-1
@@ -157,7 +157,8 @@ User 10001, **no capabilities at all** (all zeros), its code untouchable, `/tmp`
 healthy. Busboard did not notice; an attacker would.
 
 The usual slip: **`USER 10001` above `RUN useradd`.** Every `RUN` after a `USER` line runs as that user, so a later step that
-needs root fails, and the build stops:
+needs root fails. The build stops with `failed to solve`, and the old container runs on, still as root. Without the `| grep` part you
+also see the reason:
 
 ```text
 useradd: Permission denied.
@@ -214,7 +215,7 @@ so they stay on it. Save the file, start Busboard again, and look once more:
 
 ```bash run
 cd /workspace/17-lock-down
-docker compose up -d --wait 2>&1 | grep -E "front|rror"
+docker compose up -d --wait 2>&1 | grep -E "front|rror|failed|yaml|invalid"
 docker compose exec web nc -zv -w 2 db 5432
 docker compose exec web nc -zv -w 2 cache 6379
 docker compose exec web nc -zv -w 2 api 8080

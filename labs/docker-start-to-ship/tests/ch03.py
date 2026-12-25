@@ -1,4 +1,5 @@
 """Chapter 3: debugging two broken containers."""
+import re
 from pathlib import Path
 
 from common import Fail, answer_line, commands_of, docker, http_get, inspect, need_container, run_again
@@ -26,6 +27,15 @@ def fix_entrypoint(here: str) -> str:
     if c is None:
         raise Fail(f"There is no container named board-broken-1. {REPLANT}", expected="board-broken-1", actual="none")
     if c["State"]["Status"] == "exited" and c["State"]["ExitCode"] == 127:
+        script = commands_of(Path(here) / "fix1.sh")
+        if "pyhton" in " ".join(c["Config"]["Cmd"] or []) and "pyhton" not in script and re.search(r"\brun\b", script):
+            # The new command is written, and the old container is still there: the command is not what to look at.
+            removes = re.search(r"(?<!-)\b(rm|rename)\b", script)
+            raise Fail("board-broken-1 is still the old container. " + (
+                "Your fix1.sh would replace it: run the script (bash fix1.sh) and read what Docker answers." if removes else
+                "Your fix1.sh starts a new one, but a dead container keeps its name, so Docker answers Conflict. Begin the script "
+                "with a line that removes the old one: docker rm -f board-broken-1."),
+                expected="a new board-broken-1", actual="the old one, exit code 127")
         raise Fail("board-broken-1 is still not running, and its exit code is still 127: the command was not found. docker logs "
                    "board-broken-1 shows which word; compare the command (docker inspect -f '{{json .Config.Cmd}}' "
                    "board-broken-1) with the one that starts the board in chapter 0.", expected="running",

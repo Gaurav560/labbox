@@ -1,0 +1,873 @@
+{
+ "lab": "docker-start-to-ship",
+ "chapters": [
+  {
+   "id": "healthchecks",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's own guide 'Control startup and shutdown order in Compose' and the healthcheck lectures of Bret Fisher's Docker Mastery",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "12-healthchecks.md:74",
+     "quote": "docker compose up -d --force-recreate --no-deps api 2>&1 | grep Started; sleep 6",
+     "what_happens": "On a busy machine the API needs 6 to 7 seconds before it even asks for its database. After the fixed 6 seconds my table said 'api running Up 7 seconds' and no psycopg line came, while the lesson shows 'exited' and goes on with 'The API could not reach db and exited'. The proof of the whole chapter was not on my screen.",
+     "fix": "Wait for the event, not for a number of seconds: docker wait busboard-api-1 returns when the container has stopped."
+    },
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "12-healthchecks.md:203-207",
+     "quote": "docker compose up -d --no-deps api 2>&1 | grep Started; sleep 4",
+     "what_happens": "Twice in a row I got 'Connection refused' and exit code 1 for BOTH cases, because the API was not up after 4 seconds (it took 6.4). The lesson's point (0 with the database, 1 without) was lost, and the database was stopped before the API had started, so the API died again.",
+     "fix": "Ask until the first answer comes (a loop or the curl --retry line that the chapter already uses), then stop the database."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "12-healthchecks.md:240 and 350",
+     "quote": "docker compose up -d --build --wait 2>&1 | grep -E \"Healthy|Started|Waiting|rror\"",
+     "what_happens": "I wrote the long depends_on as a list (- db: { condition: service_healthy }), a very common slip. The lesson's command then printed nothing at all: Compose's own message 'validating .../compose.yaml: services.api.depends_on.0 must be a string' has no word that the grep lets through. An empty screen does not tell a beginner that nothing was started.",
+     "fix": "Let Compose's complaints about the file pass the filter too, and show this slip with its message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "12-healthchecks.md:278",
+     "quote": "every check fails with `exec: \"curl\": executable file not found in $PATH`",
+     "what_happens": "The lesson says what a failed check prints, but its docker inspect line shows only exit codes, so a learner with an unhealthy API does not know how to read that text.",
+     "fix": "Say that {{.Output}} in the same template prints what the check said."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "12-healthchecks.md:193, task healthchecks",
+     "quote": "Asked through the socket, `pg_isready` says yes too early",
+     "what_happens": "A db check without -h 127.0.0.1 passes in silence, although the lesson has just explained why that one says yes too early. Passing is right (the task only asks whether Postgres accepts connections), but one sentence in the answer would help.",
+     "fix": "Accept it, and mention the socket in the message."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "healthchecks",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "startup_order",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "healthchecks",
+     "what": "API: HEALTHCHECK in the shell form with http.client and sys.exit; db: CMD-SHELL with psql -c 'SELECT 1' and its own timeout; cache: the one-line string redis-cli ping | grep PONG",
+     "accepted": true,
+     "message": "db, cache and api all report healthy"
+    },
+    {
+     "task": "startup_order",
+     "what": "the condition written once as a YAML anchor (x-ready: &ready) and used for all four dependencies",
+     "accepted": true,
+     "message": "Every service now starts only when what it needs is healthy"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "healthchecks",
+     "what": "curl in the API's healthcheck",
+     "refused": true,
+     "message": "busboard-api-1 is not healthy. Its last check said: ... exec: \"curl\": executable file not found in $PATH",
+     "helps": true
+    },
+    {
+     "task": "healthchecks",
+     "what": "the check asks /health instead of /health/ready",
+     "refused": true,
+     "message": "busboard-api:0.8 has no HEALTHCHECK that asks /health/ready. It belongs in api/Dockerfile, and the image must be built again",
+     "helps": true
+    },
+    {
+     "task": "startup_order",
+     "what": "web left on the short list depends_on: [api]",
+     "refused": true,
+     "message": "web does not wait until api is healthy. Got web waits only until api has started",
+     "helps": true
+    },
+    {
+     "task": "startup_order",
+     "what": "a list of maps (- db: { condition: service_healthy })",
+     "refused": true,
+     "message": "Compose cannot use compose.yaml: ... services.api.depends_on.0 must be a string",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "dev-loop",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's own 'Use Compose Watch' guide and its FastAPI/Python language guide",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "14-dev-loop.md:318",
+     "quote": "On your own computer you would now open `http://localhost:8090` and log in as `postgres` with the password `busboard`.",
+     "what_happens": "Adminer's login form starts with the system 'MySQL / MariaDB'. ADMINER_DEFAULT_SERVER fills in only the server name. Who follows the sentence at home gets a refused connection until they find the first field.",
+     "fix": "Say: choose PostgreSQL as the system first."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "14-dev-loop.md:123",
+     "quote": "Here the `&` at the end of the line put it in the background.",
+     "what_happens": "The & stands in the middle of the line, behind it comes echo $! > watch.pid.",
+     "fix": "Say: the & after the command."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "task watch_rules",
+     "quote": "Expected one rule that syncs, one that rebuilds | Got sync+restart",
+     "what_happens": "sync+restart for api/app also copies the files. It is refused with 'lack a sync of api/app', which does not say why plain sync is wanted here.",
+     "fix": "Name the reason in the message: uvicorn reloads by itself, a restart of the container for every edit is not needed."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "watch_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "profiles_include",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "watch_rules",
+     "what": "the rebuild rule first, and one sync rule for the whole folder api to /app with an ignore list",
+     "accepted": true,
+     "message": "Compose Watch copied a new file into the running API within seconds"
+    },
+    {
+     "task": "profiles_include",
+     "what": "include in the long form (- path: ./tools.yaml), the environment as a list, the port as target and published, and a depends_on: [db]",
+     "accepted": true,
+     "message": "The tools live in their own file, included by compose.yaml"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "watch_rules",
+     "what": "the target one folder too high (/app)",
+     "refused": true,
+     "message": "api's watch rules lack a sync of api/app to the folder where the image keeps the code. Got sync .../api/app /app",
+     "helps": true
+    },
+    {
+     "task": "watch_rules",
+     "what": "the path as in the example, without api/ (./app)",
+     "refused": true,
+     "message": "the same, and Got sync /workspace/14-dev-loop/app /app/app shows the wrong path",
+     "helps": true
+    },
+    {
+     "task": "profiles_include",
+     "what": "the ports the wrong way round (8080:8090)",
+     "refused": true,
+     "message": "adminer is there, but not as asked: ... its port 8080 published as 8090. Got ... 8080 to 8090",
+     "helps": true
+    },
+    {
+     "task": "profiles_include",
+     "what": "no profile",
+     "refused": true,
+     "message": "adminer starts with everything else: give it profiles: [tools] so it starts only when asked",
+     "helps": true
+    },
+    {
+     "task": "profiles_include",
+     "what": "profiles: tools without brackets",
+     "refused": true,
+     "message": "Compose cannot use compose.yaml: validating .../tools.yaml: services.adminer.profiles must be a array",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "restarts-limits",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Docker's documentation on resource constraints and restart policies, and the production chapters of 'Docker Deep Dive' by Nigel Poulton",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "15-restarts-limits.md:95-100 and 128-135, check of both tasks",
+     "quote": "The usual slip: **`mem_limit: 64`** without a unit.",
+     "what_happens": "I made exactly this slip while the containers of the project were running (as they are after chapter 14), then repaired it. The failed 'up' had stopped half way through replacing the containers, and Compose left the new database container under a temporary name, 4cdf25f937d2_busboard-db-1. The next 'up' said 'Error dependency db failed to start'; the one after it brought everything up healthy, with that name. From then on Check refuses right work for ever: 'There is no container named busboard-db-1 yet. Start the project: docker compose up -d --build --wait', which is the command I had just run, with every line Healthy. Nothing in the lesson or the message says that 'docker compose down' first is the way out. A Ctrl + C in the middle of an 'up' leads to the same place, in every chapter with Compose.",
+     "fix": "Check should find a service's container by Compose's own labels, or at least name the temporary container and the cure (docker compose down, then up). The lesson should say after the slip: down first, then up."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "starter 15-restarts-limits/compose.yaml:10",
+     "quote": "Suggested: db 256m, cache 64m, api 256m, feed 64m, web 32m",
+     "what_happens": "The TODO calls the numbers a suggestion, the lesson's table gives them as the task, and Check wants exactly them. Because the lesson itself says that web is 'tight', I gave it 64m and was refused.",
+     "fix": "The TODO should say that these are the numbers to use."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "limits_everywhere",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "feed_restarts",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "limits_everywhere",
+     "what": "the deploy: resources: limits: form for db (0.25gb, \"0.5\", pids 200), a YAML anchor with a merge key for the others",
+     "accepted": true,
+     "message": "Every service has a ceiling (db 256 MB, cache 64 MB, api 256 MB, feed 64 MB, web 32 MB)"
+    },
+    {
+     "task": "feed_restarts",
+     "what": "only one policy fits the three wishes; tried written in quotes and behind other keys",
+     "accepted": true,
+     "message": "Check killed the worker; Docker restarted it (restart count 1 to 2)"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "limits_everywhere",
+     "what": "feed forgotten",
+     "refused": true,
+     "message": "feed runs without a limit on memory and CPUs and processes. Give it one in compose.yaml, then apply it: docker compose up -d",
+     "helps": true
+    },
+    {
+     "task": "limits_everywhere",
+     "what": "web with 64m",
+     "refused": true,
+     "message": "web has a limit, but not the one the task asks for. Expected 32 MB of memory for web, got 64 MB",
+     "helps": true
+    },
+    {
+     "task": "limits_everywhere",
+     "what": "mem_limit: 64 without a unit, then repaired",
+     "refused": true,
+     "message": "There is no container named busboard-db-1 yet. Start the project: docker compose up -d --build --wait",
+     "helps": false
+    },
+    {
+     "task": "feed_restarts",
+     "what": "on-failure",
+     "refused": true,
+     "message": "With on-failure, feed stays down when its program ends with exit code 0. It must come back whatever the reason.",
+     "helps": true
+    },
+    {
+     "task": "feed_restarts",
+     "what": "always",
+     "refused": true,
+     "message": "With always, a feed that somebody stopped by hand comes back when the machine restarts. A stop by hand must stay a stop.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "logs",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's documentation on logging drivers and 'Configure logging', and the logs chapter of 'The Twelve-Factor App'",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "16-logs.md:174 and 263",
+     "quote": "docker compose up -d --wait 2>&1 | grep -E \"Started|rror\"",
+     "what_happens": "I wrote the setting as LOG_FORMAT=json under environment: (the form of the command line). Compose refused the whole file with 'validating .../compose.yaml: services.api.environment must be a mapping', but the grep of the lesson's command lets only 'Started' and 'rror' through, so the first command said nothing and the next lines showed the old API as if nothing were wrong.",
+     "fix": "Let Compose's complaints about the file pass the filter."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "16-logs.md:161 and 203",
+     "quote": "the same request id in nginx's log and the API's log ties them together",
+     "what_happens": "The rule is right, but Busboard's own nginx line, shown right after, has no id at all: only the second (00:39:26) ties the two lines together. The comment in api/app/main.py even says 'the id that ties it to the same request in nginx's log'. I looked for the id in the line and did not find it.",
+     "fix": "Say that nginx writes the id only when its log_format names $http_x_request_id, and that Busboard's does not."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "json_logs",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "log_rotation",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "json_logs",
+     "what": "the environment as a list (- LOG_FORMAT=json)",
+     "accepted": true,
+     "message": "Every API log line is now a JSON object"
+    },
+    {
+     "task": "log_rotation",
+     "what": "the anchor on the inner block only (logging: *small), options on one line, other name",
+     "accepted": true,
+     "message": "All five services log through the local driver with rotation (3 files of 10 MB at most)"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "json_logs",
+     "what": "LOG_FORMAT=json as a text under environment:",
+     "refused": true,
+     "message": "Compose cannot use compose.yaml: ... services.api.environment must be a mapping",
+     "helps": true
+    },
+    {
+     "task": "json_logs",
+     "what": "LOG_FORMAT: JSON in capitals",
+     "refused": true,
+     "message": "The API that runs now still writes text: LOG_FORMAT is not json in its environment. Got LOG_FORMAT is JSON",
+     "helps": true
+    },
+    {
+     "task": "log_rotation",
+     "what": "driver json-file with the limits",
+     "refused": true,
+     "message": "db does not keep its log the way the task asks. Expected driver local, max-size 10m, max-file 3, got driver json-file",
+     "helps": true
+    },
+    {
+     "task": "log_rotation",
+     "what": "one service (web) forgotten",
+     "refused": true,
+     "message": "web does not keep its log the way the task asks",
+     "helps": true
+    },
+    {
+     "task": "log_rotation",
+     "what": "the shared block below the services",
+     "refused": true,
+     "message": "Compose cannot use compose.yaml: yaml: line 10: unknown anchor 'logs' referenced",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "lock-down",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's security documentation, the OWASP Docker Security Cheat Sheet and Liz Rice's book 'Container Security'",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "17-lock-down.md:136 and 159-165",
+     "quote": "docker compose up -d --build --wait 2>&1 | grep -E \"Image|api-1 Healthy|rror\"",
+     "what_happens": "I made the slip that the lesson itself names (USER above RUN useradd). The build failed, but the lesson's command showed only 'Image ... Building' twice and then the OLD container: uid=0(root), user= readonly=false capdrop=[]. The message that the lesson quotes ('useradd: Permission denied.') never came to my screen, because grep lets only 'rror' through and Docker writes 'failed to solve: ... did not complete successfully'. It looks as if my four settings were ignored.",
+     "fix": "Let a failed build pass the filter ('failed'), in every command of this kind."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "hardened_stack",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "docker_group_root",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "hardened_stack",
+     "what": "groupadd and useradd with the short options and /bin/false, USER 10001:10001; /tmp as a tmpfs under volumes: with a size; cap_drop: - all; no-new-privileges without :true",
+     "accepted": true,
+     "message": "api runs as uid 10001 with no capabilities, cannot gain any, and cannot write anywhere but /tmp"
+    },
+    {
+     "task": "docker_group_root",
+     "what": "docker run --mount type=bind,src=/root,dst=/x,ro ... > key.txt, so the file holds only the key, without the TODO line",
+     "accepted": true,
+     "message": "You read a root-only file without being root"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "hardened_stack",
+     "what": "USER 10001 above RUN useradd (the build fails, the old container runs on)",
+     "refused": true,
+     "message": "api still runs as root. The runtime stage needs the user busboard (uid 10001), and a line that switches to it. Then build again",
+     "helps": true
+    },
+    {
+     "task": "hardened_stack",
+     "what": "USER busboard, the name instead of the number",
+     "refused": true,
+     "message": "api does not run as root any more, but not as the number 10001 either. Write the number, not a name",
+     "helps": true
+    },
+    {
+     "task": "hardened_stack",
+     "what": "tmpfs forgotten",
+     "refused": true,
+     "message": "api is not locked down yet: it has no folder in memory at /tmp. The booth in the lesson shows the key for each.",
+     "helps": true
+    },
+    {
+     "task": "docker_group_root",
+     "what": "the key that the lesson prints",
+     "refused": true,
+     "message": "That is the key the lesson shows, from the machine it was written on. Every machine has its own: read yours.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "registries",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Docker's documentation on registries and Docker Hub, and the registry chapter of 'Docker Deep Dive' by Nigel Poulton",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "20-registries.md:120 and 304-318",
+     "quote": "docker compose build api 2>&1 | grep -E \"Image|rror\"",
+     "what_happens": "Only the API's image is built. When production is started at the end, the feed's image is missing on a machine that has not done chapters 18 and 19, so Compose first asks Docker Hub for it and prints 'Image busboard-feed:2.2 pull access denied for busboard-feed, repository does not exist or may require 'docker login': denied: requested access to the resource is denied'. That is word for word the slip that the lesson has just warned of. I thought that I had done something wrong. Then Compose built the feed, right under the sentence 'never build anything itself'. The lesson shows none of these lines.",
+     "fix": "Build both images in the first block, so that production finds them; and say that only the API goes through the registry in this chapter."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "20-registries.md:320",
+     "quote": "The running API is the image with that digest, pulled from the registry.",
+     "what_happens": "Nothing was pulled: the image was built and pushed on this machine, so Docker already had it under this digest. The output above the sentence shows no 'Pulling' line for it either.",
+     "fix": "Say that it was still here, and that a depot server would fetch it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "20-registries.md:245 and the answer of prod_digests",
+     "quote": "never build anything itself",
+     "what_happens": "With both files the feed still has its build: key, and it was built here. The lesson and Check ('The server never builds anything itself') speak as if everything came from the registry.",
+     "fix": "One sentence: the feed takes the same step later in the course."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "push_tags",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "prod_digests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "push_tags",
+     "what": "--restart=always, --mount type=volume, an until loop for the registry, a loop for the tags, docker push --all-tags",
+     "accepted": true,
+     "message": "busboard-api is in your registry as 1.0.0 and 1.0"
+    },
+    {
+     "task": "prod_digests",
+     "what": "the name with tag and digest (localhost:5000/busboard-api:1.0.0@sha256:...), build: !reset {}",
+     "accepted": true,
+     "message": "Production names the API by its digest, and that is what runs"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "push_tags",
+     "what": "pushing busboard-api:1.0.0 without the registry in the name, a registry without the named volume",
+     "refused": true,
+     "message": "The registry does not keep its images in the named volume registry-data, so they are lost with the container.",
+     "helps": true
+    },
+    {
+     "task": "push_tags",
+     "what": "only the tag 1.0.0 pushed",
+     "refused": true,
+     "message": "The registry does not have busboard-api under the tag 1.0 yet. Give busboard-api:1.0 that name, with the registry in front, and push the name.",
+     "helps": true
+    },
+    {
+     "task": "prod_digests",
+     "what": "the image ID instead of the digest",
+     "refused": true,
+     "message": "That is the image's ID on this machine. The registry names the image by another hash, the digest: push.sh prints it at the end.",
+     "helps": true
+    },
+    {
+     "task": "prod_digests",
+     "what": "build not taken away",
+     "refused": true,
+     "message": "With both files, Compose would still build api on the server: the build of compose.yaml is still there after the merge.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "bake",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Docker's documentation on Bake and on multi-platform builds",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "task bake_targets, the answer to a wrong VERSION",
+     "quote": "Expected VERSION is TAG | Got VERSION is TAG",
+     "what_happens": "I put the variable's name in quotes (VERSION = \"TAG\"), a natural slip in a file where nearly every value has quotes. Check is right to refuse it, but the page then shows the same words as expected and as got, so I could not see what was wrong.",
+     "fix": "Show the values: expected the value of TAG (1.0.0), got the word \"TAG\"; and say that a variable stands without quotes."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "21-bake.md:161",
+     "quote": "shares everything it can: the API's test stage starts from its builder stage",
+     "what_happens": "The test stage is not built here at all. My output, like the lesson's, has only [api builder] and [api runtime] lines, and chapter 9 says that a normal build skips the tests. As an example of sharing it does not fit.",
+     "fix": "Say that the cache is shared, and that the test stage is skipped because no image needs it."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "21-bake.md:138-159",
+     "quote": "so it takes a minute or two",
+     "what_happens": "The text says a minute or two, the output below says 3.9 s (from a full cache). Mine took 2 min 13 s.",
+     "fix": "Say that the time shown is a build with a full cache."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "21-bake.md:51-59",
+     "quote": "docker run --rm sign:1; docker run --rm locker:1",
+     "what_happens": "The second program prints a bare 10. What it counts is hidden in a long printf line; I had to read it twice.",
+     "fix": "One sentence: the locker prints how long its door code is."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "bake_targets",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "two_platforms",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "bake_targets",
+     "what": "a second variable, a function that makes the tags, the secret as an object, the targets in another order",
+     "accepted": true,
+     "message": "One command builds Busboard's three images, at the same time, from one file"
+    },
+    {
+     "task": "two_platforms",
+     "what": "docker buildx ls | grep to look for the builder, and the build through Bake: docker buildx bake --builder multi --set web.platform=... --set web.tags=... --push web",
+     "accepted": true,
+     "message": "busboard-web:1.0 is one name for two images, amd64 and arm64"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "bake_targets",
+     "what": "tags without brackets",
+     "refused": true,
+     "message": "Bake cannot use docker-bake.hcl on its own ... Unsuitable value: list of string required, but have string. The line: tags = ...",
+     "helps": true
+    },
+    {
+     "task": "bake_targets",
+     "what": "VERSION = \"TAG\", the name in quotes",
+     "refused": true,
+     "message": "The API's image does not learn its version: its build argument VERSION should have the value of TAG. Expected VERSION is TAG | Got VERSION is TAG",
+     "helps": false
+    },
+    {
+     "task": "bake_targets",
+     "what": "one tag written out (1.0.0) instead of the variable",
+     "refused": true,
+     "message": "With TAG=9.9.9 the tag of feed does not change. The tag should use the variable TAG.",
+     "helps": true
+    },
+    {
+     "task": "bake_targets",
+     "what": "the secret forgotten (the build works all the same, through compose.yaml)",
+     "refused": true,
+     "message": "target feed has no secret with the id feed_token ... Bake then takes the secret from compose.yaml. This file should be complete without it.",
+     "helps": true
+    },
+    {
+     "task": "two_platforms",
+     "what": "no --builder multi",
+     "refused": true,
+     "message": "The registry has the image, but not from your platforms.sh. Check ran it again, and it said: ERROR: ... Multi-platform build is not supported for the docker driver.",
+     "helps": true
+    },
+    {
+     "task": "two_platforms",
+     "what": "--load instead of --push",
+     "refused": true,
+     "message": "... docker exporter does not currently support exporting manifest lists",
+     "helps": true
+    },
+    {
+     "task": "two_platforms",
+     "what": "only linux/arm64",
+     "refused": true,
+     "message": "The registry does not have busboard-web:1.0 for both kinds of CPU yet. Got linux/arm64",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "prod-compose",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Docker's guide 'Use Compose in production', the PostgreSQL manual on pg_dump, and the deployment chapters of 'Docker Deep Dive'",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "task backup_restore, the last test of Check",
+     "quote": "restore.sh proves the backup, but it leaves the container restore-test behind. Its last line should remove it.",
+     "what_happens": "My restore.sh starts the container with docker run -d --rm and ends with docker stop restore-test, so Docker removes it by itself. That is right, and the container was gone when I looked. Check looked in the same moment that docker stop returned and refused my first try; three more tries with the same files passed. A learner who writes sensible code is told that a line is missing which is there.",
+     "fix": "Give the container a few seconds to disappear before calling it left behind."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "task backup_restore, after a job that failed once",
+     "quote": "The backup is good, but your restore.sh does not prove it ... pg_restore: error: input file is too short (read 0, expected 5)",
+     "what_happens": "My first job had no password. pg_dump had already made its file, so an empty .dump stayed in backups/. I repaired the job and pressed Check without running the job by hand first. Check said that the backup is good, but blamed my restore.sh, which was right: it had taken the empty file of the failed run as the newest one.",
+     "fix": "Run restore.sh while Check's own new dump is still the newest, or say that an empty dump of a failed run lies in backups/."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "22-prod-compose.md:80",
+     "quote": "docker compose up -d --build --wait 2>&1 | grep -E \"Image|api-[12] Healthy|rror\"",
+     "what_happens": "I wrote replicas: 2 directly under api, without deploy:. Compose refused the file ('services.api.replicas false schema'), but the lesson's filter showed nothing at all. Check then repeats 'false schema', which means nothing to a beginner.",
+     "fix": "Let complaints about the file pass the filter, and let Check translate 'false schema': the key does not belong at this place."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "22-prod-compose.md:339-346",
+     "quote": "the password from the environment variable `PGPASSWORD`",
+     "what_happens": "Without the password the lesson's block goes wrong in a confusing way: pg_dump asks 'Password:', takes the next line of the block (ls -l backups) for the answer, and says 'password authentication failed'. A dump of 0 bytes stays behind as the newest file.",
+     "fix": "Two sentences: that message means that PGPASSWORD is missing in the job, and the empty file should be deleted."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "two_replicas",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "backup_restore",
+     "first_try": false,
+     "tries": 2,
+     "why_failed": "docker run --rm and docker stop: Check looked for the container before Docker had finished removing it",
+     "fault": "check",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "two_replicas",
+     "what": "scale: 2 on the service instead of deploy: replicas: 2",
+     "accepted": true,
+     "message": "Two copies of the API answer behind one name"
+    },
+    {
+     "task": "backup_restore",
+     "what": "the job with entrypoint sh, a block of lines, PGHOST and PGUSER in the environment and > instead of -f; restore.sh with functions, a trap for the clean-up, an until loop and pg_restore fed through docker exec -i",
+     "accepted": true,
+     "message": "A new dump of your job restored into a fresh Postgres with all 6 stops"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "two_replicas",
+     "what": "replicas: 2 without deploy:",
+     "refused": true,
+     "message": "Compose cannot use compose.yaml: ... services.api.replicas false schema",
+     "helps": false
+    },
+    {
+     "task": "two_replicas",
+     "what": "a second copy added while the web front runs",
+     "refused": true,
+     "message": "Two api containers run, but every request through the web front went to the same one. ... start it again after scaling (docker compose up -d --force-recreate web).",
+     "helps": true
+    },
+    {
+     "task": "backup_restore",
+     "what": "the job without the password",
+     "refused": true,
+     "message": "Check ran your job, and it wrote no .dump file into backups/. It said: ... fe_sendauth: no password supplied",
+     "helps": true
+    },
+    {
+     "task": "backup_restore",
+     "what": "the job without user 1000",
+     "refused": true,
+     "message": "The job does not run as user 1000, so its files would not belong to you.",
+     "helps": true
+    },
+    {
+     "task": "backup_restore",
+     "what": "the job without the profile",
+     "refused": true,
+     "message": "The job backup would run at every start of Busboard. It belongs in the profile ops, so that it runs only on request.",
+     "helps": true
+    },
+    {
+     "task": "backup_restore",
+     "what": "no wait before the restore",
+     "refused": true,
+     "message": "The backup is good, but your restore.sh does not prove it. It said: ... pg_restore: error: connection to server on socket ... failed",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every claim is proved in the learner's own machine a minute after it is made: the leak that the kernel stops, the root-only file read through the docker group, 38 failed requests during an update and then 250 of 250 without one. And most answers of Check name the exact slip.",
+ "weakest_thing": "The commands of the lessons filter Docker's output with grep, and the filter also swallows the errors: a refused compose file or a failed build leaves an empty screen or the old containers. And one failed 'docker compose up' can leave a container under a temporary name, after which Check refuses right work until the learner finds 'docker compose down' alone.",
+ "world_class": "almost",
+ "why": "In depth, honesty and examples these eight chapters are as good as the best Docker courses and books I know, and 15 of my 16 tasks passed at the first try. What is missing is the bad day: a learner who makes one of the usual slips in the Compose chapters often does not see Docker's own message, and in chapter 15 can get stuck behind a right answer. Those are repairs of a few words and a few lines, not of the course."
+}

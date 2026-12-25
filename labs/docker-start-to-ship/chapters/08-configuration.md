@@ -386,7 +386,7 @@ usable everywhere.
 A teammate builds with `--build-arg DB_PASSWORD=...` so the program can reach the database. What is wrong?
 :::
 - [x] Anyone who can pull the image can read the password
-- [ ] The password is gone when the build ends, so the program cannot use it
+- [ ] Docker refuses the build, because a build argument cannot hold a password
 - [ ] Nothing, as long as the password is not written in the Dockerfile
 :::explain
 The value is stored in the image's history, where `docker history` shows it. It is also fixed at build time, instead of set

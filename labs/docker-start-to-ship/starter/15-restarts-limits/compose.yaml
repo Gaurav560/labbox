@@ -7,7 +7,7 @@ include:
 
 services:
   # TODO (task limits_everywhere): limits on every service: memory (mem_limit), CPUs (cpus) and processes
-  #   (pids_limit). Suggested: db 256m, cache 64m, api 256m, feed 64m, web 32m; 0.5 CPU each; 200 processes.
+  #   (pids_limit), with the numbers of the task: db 256m, cache 64m, api 256m, feed 64m, web 32m; 0.5 CPU each; 200 processes.
 
   db:
     image: postgres:19-alpine

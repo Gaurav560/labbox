@@ -6,7 +6,7 @@
 set -e
 cd /workspace/03-debugging
 fixed() {  # $1 = container, $2 = what a planted one has in its command or settings
-  [ "${1:-}" ] && docker inspect -f "{{json .Config}}" "$1" 2>/dev/null | grep -qv -- "$2"
+  config=$(docker inspect -f "{{json .Config}}" "$1" 2>/dev/null) && ! printf "%s" "$config" | grep -q -- "$2"  # a missing one is not fixed
 }
 docker pull -q python:3.15-slim >/dev/null
 # 1: a typo in the command. The container starts, its shell cannot find the program, and it exits.

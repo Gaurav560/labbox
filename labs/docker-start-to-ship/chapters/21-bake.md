@@ -82,7 +82,8 @@ a yellow sign, edition 1
 }
 ```
 
-Read it against the plan that `--print` shows:
+The locker prints how long its door code is: 10 characters, with the end of the line. The code itself is in no image. Now read the
+file against the plan that `--print` shows:
 
 - A **variable** stands alone as a value (`NUMBER`), or inside a string (`"sign:${NUMBER}"`).
 - **`args`** are the build arguments of chapter 8, **`secret`** is the option `--secret` of chapter 18, **`tags`** is a list,
@@ -135,7 +136,7 @@ busboard-feed:1.0.1
 busboard-web:1.0.1
 ```
 
-Then build. The first time it downloads the full Python image for the API's builder stage, so it takes a minute or two:
+Then build. The first time it may have to download the full Python image for the API's builder stage, and takes a minute or two:
 
 ```bash run
 cd /workspace/21-bake
@@ -158,8 +159,9 @@ user    0m0.152s
 sys     0m0.056s
 ```
 
-BuildKit builds the three at the same time, and shares everything it can: the API's test stage starts from its builder stage,
-and what the cache has from earlier chapters is not built again.
+BuildKit builds the three at the same time, and what its cache has from earlier chapters is not built again. Here it had nearly
+everything, so four seconds were enough. (The API's test stage is missing in the list: no image needs it, so BuildKit leaves it out,
+as in chapter 9.)
 
 The usual slip: **`tags = "..."`** without the brackets. Bake shows the line and stops: `Unsuitable value: list of string
 required, but have string`. Tags are a list; write `["..."]` even for one tag.

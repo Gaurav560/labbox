@@ -77,6 +77,9 @@ python board.py
 number **1** inside the container is `python board.py`. Outside it is 607; inside it is 1. One process, two numbers,
 because the container has its own **process numbering**. That is the first wall.
 
+(Why 79, and not 2? Docker runs a small helper inside the container while it starts something there. The helper takes numbers
+too, and then it is gone.)
+
 (`grep "[b]oard.py"` is an old trick: the brackets stop `grep` from finding its own command line in the list.)
 :::
 
@@ -93,7 +96,7 @@ Each container gets one of every kind below, except **user**, which has to be sw
 | **net** | network cards, addresses and ports | its own address and its own port 8080, which is why `-p` is needed |
 | **ipc** | shared memory between programs | programs in other containers cannot share memory with it |
 | **user** | user and group numbers | root inside can be an ordinary user outside (this whole machine runs in one, see the deep dive) |
-| **cgroup** | its view of the limits | it sees its own limits as the whole world (next step) |
+| **cgroup** | its view of the limits | it sees its own limits as the whole world (you see them after the history) |
 
 See the walls for yourself. A container with only `ps` running sees exactly one process, its own:
 
@@ -157,7 +160,7 @@ was a separate machine.
 Linux added namespaces one kind at a time. The first, for mounts, arrived in Linux 2.4.19 in **2002**, borrowing an
 idea from Plan 9, a research operating system from Bell Labs. Hostnames and shared memory followed in 2006, process
 numbers in 2008, the network around 2009, and users (the hardest) were finished in Linux 3.8 in **2013**, the same year
-Docker appeared.
+Docker appeared. The one for cgroups followed in Linux 4.6 in **2016**.
 
 Limits came from Google. In **2006** two of its engineers, Paul Menage and Rohit Seth, started work on "process
 containers": a way to group processes and cap what the whole group may use, because Google ran many programs on each
@@ -207,7 +210,7 @@ docker run --rm --memory 128m --cpus 0.25 --pids-limit 100 busybox:1.38 cat /sys
 | Docker option | Kernel file | Means |
 |---|---|---|
 | `--memory 128m` | `memory.max` = `134217728` | at most 128 MB of memory (128 x 1024 x 1024 bytes) |
-| `--pids-limit 100` | `pids.max` = `100` | at most 100 processes at once, so a program that starts processes in a loop cannot take over the machine |
+| `--pids-limit 100` | `pids.max` = `100` | at most 100 processes at once, so a program that starts processes in a loop cannot take over the machine (the kernel counts every thread too) |
 | `--cpus 0.25` | `cpu.max` = `25000 100000` | 25,000 microseconds of CPU time in every 100,000: a quarter of one CPU |
 
 Docker turned your options into numbers in kernel files, and from then on the kernel does the enforcing, not Docker.
@@ -246,8 +249,8 @@ happens?
 - [ ] It slows down when it reaches 64 MB, like the CPU limit
 :::explain
 Memory cannot be "slowed down". When a cgroup reaches `memory.max` and nothing can be freed, the kernel kills a process
-in that cgroup, and only in that cgroup: nothing else on the machine is touched. The next step shows it happen, with
-one detail you would not guess.
+in that cgroup, and only in that cgroup: nothing else on the machine is touched. The next step shows it happen, and why
+a second option belongs beside `--memory`.
 :::
 :::
 
@@ -512,7 +515,7 @@ You can now:
 
 - show that a container is an ordinary process on the machine, with `docker top`, `ps` and `docker exec`;
 - name the namespaces (pid, mnt, uts, net, ipc, user, cgroup) and what each one hides;
-- tell where they came from: namespaces from 2002 to 2013, cgroups from Google, merged in January 2008;
+- tell where they came from: namespaces one by one since 2002, cgroups from Google, merged in January 2008;
 - limit a container's memory, swap, CPU and processes, and read the limits in `/sys/fs/cgroup`;
 - read how a container ended in `docker inspect`, and recognise an out-of-memory kill: exit code 137 with `OOMKilled` true;
 - watch live use with `docker stats`.

@@ -7,6 +7,7 @@ from pathlib import Path
 from common import Fail, build_error, docker, get_json, http_get, reason, tail
 
 IMAGE = "busboard-api:0.1"
+AGAIN = f"Is it in your Dockerfile by now? Then build the image again: docker build -t {IMAGE} ."
 
 
 def _image() -> dict:
@@ -20,7 +21,7 @@ def _image() -> dict:
 def build_api(here: str) -> str:
     cfg = _image()
     if (cfg.get("WorkingDir") or "/").rstrip("/") != "/app":
-        raise Fail(f"{IMAGE} does not work in /app: the instruction for the working folder is missing or names another folder.",
+        raise Fail(f"{IMAGE} does not work in /app: the instruction for the working folder is missing or names another folder. {AGAIN}",
                    expected="/app", actual=cfg.get("WorkingDir") or "/")
     name = "labbox-check-05"
     docker("rm", "-f", name)
@@ -39,14 +40,20 @@ def build_api(here: str) -> str:
             raise Fail("/health did not answer as expected.", expected='200 {"status":"ok"}', actual=f"{code} {body[:80]}")
         data = get_json("http://127.0.0.1:18085/api/arrivals")
         cache = docker("exec", name, "du", "-sm", "/root/.cache/pip").stdout.split()
+        gcc = docker("exec", name, "sh", "-c", "command -v gcc").stdout.strip()
     finally:
         docker("rm", "-f", name)
+    python = next((x.partition("=")[2] for x in cfg.get("Env") or [] if x.startswith("PYTHON_VERSION=")), "none")
+    if gcc or not python.startswith("3.15"):
+        raise Fail(f"{IMAGE} works, but it does not start from python:3.15-slim. " + ("It brings a C compiler (gcc), so it is the full Python "
+                   "image, 1 GB bigger for nothing." if gcc else f"Its base has Python {python}.") + " Look at your FROM line, then build again.",
+                   expected="python:3.15-slim", actual="the full image, with gcc" if gcc else f"Python {python}")
     if "8080/tcp" not in (cfg.get("ExposedPorts") or {}):
         raise Fail(f"{IMAGE} works, but it does not note the port it listens on. One instruction records it for people and "
-                   "tools.", expected="8080/tcp", actual=", ".join(cfg.get("ExposedPorts") or {}) or "no port noted")
+                   f"tools. {AGAIN}", expected="8080/tcp", actual=", ".join(cfg.get("ExposedPorts") or {}) or "no port noted")
     if cache:
         raise Fail(f"{IMAGE} works, but pip left its download cache in the image: {cache[0]} MB that nobody will use. pip has an "
-                   "option for that.", expected="no pip cache", actual=f"/root/.cache/pip, {cache[0]} MB")
+                   f"option for that. {AGAIN}", expected="no pip cache", actual=f"/root/.cache/pip, {cache[0]} MB")
     return (f"{IMAGE} runs Busboard's API on any machine with Docker: /health answers and /api/arrivals has "
             f"{len(data.get('routes', []))} routes. Everything it needs is inside the image.")
 

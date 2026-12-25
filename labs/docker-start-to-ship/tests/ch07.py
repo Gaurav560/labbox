@@ -1,17 +1,42 @@
 """Chapter 7: PID 1 and signals. A clean, fast stop for the API; no zombies in the feed worker."""
+import json
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from common import Fail, build_error, docker, last_words, need_container, reason, run_again
+from common import Fail, build_error, commands_of, docker, last_words, need_container, reason, run_again
 
 TAG = "labbox-check-07"
+
+
+def _not_a_list(dockerfile: str) -> str:
+    """The CMD or ENTRYPOINT line that is no JSON list of words, so that Docker takes it for shell form ('' if none)."""
+    for line in re.sub(r"\\\s*\n\s*", " ", commands_of(dockerfile)).splitlines():
+        m = re.match(r"\s*(?:CMD|ENTRYPOINT)\s+(.*)", line, re.I)
+        if m:
+            try:
+                if isinstance(json.loads(m.group(1)), list):
+                    continue
+            except ValueError:
+                pass
+            return line.strip()
+    return ""
 
 
 def clean_stop(here: str) -> str:
     api = str(Path(here) / "api")
     chk = docker("build", "--check", api, timeout=120)
     if "JSONArgsRecommended" in chk.stdout + chk.stderr:
+        line = _not_a_list(f"{api}/Dockerfile")
+        if re.match(r"\w+\s+\[", line):  # meant as a list, but Docker could not read it as one
+            raise Fail("docker build --check still warns JSONArgsRecommended: Docker cannot read your list, so it takes the line for shell "
+                       "form. JSON wants double quotes around every word (no single ones) and a comma between two words.",
+                       expected='["word", "word"]', actual=line)
+        if re.match(r"\w+\s+exec\s", line):
+            raise Fail("With exec, uvicorn does become process 1. But the line is still in shell form, and docker build --check still "
+                       "warns. The task asks for the form that needs no shell at all: the feed worker's Dockerfile shows it.",
+                       expected="a JSON list of words", actual=line)
         raise Fail("docker build --check still warns JSONArgsRecommended: the CMD in api/Dockerfile is in shell form, "
                    "so /bin/sh is process 1 and never passes docker stop's signal on. The feed worker's Dockerfile shows the other "
                    "form.", expected="a JSON list of words", actual="shell form")
