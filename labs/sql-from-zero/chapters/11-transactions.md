@@ -266,7 +266,7 @@ A transaction does not need several tables to be useful. Sometimes it is one cha
 happen together, and a second change that depends on it.
 
 Trip 100 has been called off by its operator: the bus broke down. Every booking on it must be cancelled (kept, for
-the refunds). That is one change on 38 rows, and Postgres already makes a single statement all or nothing, so it never
+the refunds). That is one change on many rows, and Postgres already makes a single statement all or nothing, so it never
 stops halfway through the bus. In a real app the same transaction would also record a refund for each booking and an
 announcement to send, and all of that should happen together or not at all.
 
@@ -279,29 +279,27 @@ Two habits make transactions safe in daily work:
 :::
 
 :::step{type=task task=refund_trip title="Your turn: the trip that was called off"}
-In `11-transactions/refund_trip.sql`, cancel **every confirmed booking on trip 100**, in a transaction. Keep the rows
-(their status becomes `'cancelled'`), and change nothing on any other trip.
+The bus of trip 100 stands in a workshop, and the operator has called the trip off. In `11-transactions/refund_trip.sql`, do what has
+to be done with its bookings. Afterwards, all of this must be true:
 
-Use the habit of chapter 10:
+| What you look at | What must be true |
+|---|---|
+| the bookings of trip 100 | not one of them is `'confirmed'` any more: they all say `'cancelled'` |
+| the rows | all 45 are still there, with the amounts that people paid. The refunds need them |
+| every other trip | nothing has changed |
+| something goes wrong on the way | nothing has changed at all |
 
-1. **Look.** At the `safar=#` prompt, count the bookings that you are about to change. You should count 38. (The trip has
-   45 bookings, and 7 of them were cancelled before.)
-2. **Change.** Write one `UPDATE` with the very same `WHERE`, inside a transaction.
-3. **Compare.** psql must answer `UPDATE 38`, the number that you counted.
+Some of these 45 seats were given back earlier. The others belong to people who are waiting for their money now, so this has to be
+right the first time. How you make sure of that is up to you: you have met good habits for such a moment, in this chapter and in the one
+before it.
 
 ```bash run
 cd /workspace/11-transactions && psql -f refund_trip.sql
 ```
 
-The usual slips:
+psql answers with a number. Before you believe that all is well, ask yourself whether it is the number that you expected.
 
-- **`UPDATE 45`:** the `WHERE` names only the trip, so the 7 old cancellations were written again as well. The result is the
-  same this time. But the count did not match, and that is the moment to look twice.
-- **`WHERE id = 100`:** psql says `UPDATE 1`. That is the booking with the number 100, one seat on another trip. A booking names its
-  trip in `trip_id`.
-- **No `COMMIT`.** psql says `UPDATE 38`, and trip 100 still has its 38 confirmed bookings.
-- **`DELETE` instead of `UPDATE`.** The refunds need the rows, and Check says how many bookings were deleted. This is the
-  way back (it puts all of Safar's tables back as they were on the first day, so run `move_booking.sql` again too):
+And if it did go wrong, this puts all of Safar's tables back as they were on the first day (so run `move_booking.sql` again, too):
 
 ```bash
 psql -f /workspace/restore.sql

@@ -571,7 +571,7 @@ QUERIES = {
                  f"SELECT 99999001, {FREE_TRIP}, (SELECT passenger_id FROM spent ORDER BY total LIMIT 1), 1, 'confirmed', '2026-10-20 10:00', "
                  "(SELECT MAX(total) - MIN(total) FROM spent)",
                  "Right today, but only by luck. DENSE_RANK leaves no gap: with two customers in first place, it calls the next one 2nd. Two are "
-                 "ahead of that one, so RANK says 3rd, and the task asks for RANK().", r"dense_rank"),
+                 "ahead of that one, so its place is the 3rd, and the 2nd is left out: that is how RANK counts.", r"dense_rank"),
                 ("INSERT INTO bookings (id, trip_id, passenger_id, seat_no, status, booked_at, amount_paise) "
                  f"SELECT 99999001, {FREE_TRIP}, 1, 1, 'confirmed', '2026-10-20 10:00', "
                  "(SELECT SUM(amount_paise) FROM bookings WHERE passenger_id = 899 AND status = 'confirmed') "
@@ -1500,8 +1500,9 @@ def in_plan(conn, names, sql):
     return any(f'"{n}"' in plan for n in names)
 
 
-NO_SEARCHES = ("The table searches is missing. Only Reset lab, pressed while chapter 12 is open, builds it again. It also puts your files "
-               "back to the start, so copy what you want to keep first.")
+SEARCHES_BACK = ("Only Reset lab, pressed while chapter 12 is open, builds it again. It also puts your files back to the start, so copy what you want "
+                 "to keep first.")
+NO_SEARCHES = f"The table searches is missing. {SEARCHES_BACK}"
 
 
 def listed(idx):
@@ -1575,6 +1576,143 @@ def index_trip_search(conn):
         return report(t, False, f"{good[0]} is there, but Postgres does not use it for the trip search. Run ANALYZE searches; in psql, then "
                       "press Check again.")
     report(t, True, "The app's trip search now uses one index for all three conditions, instead of reading the whole table.")
+
+
+# The third task gives the question as the app sends it, and a goal: how many pages Postgres may read for it. Pages are the same on a quiet and on
+# a busy computer. The example of the task comes first, then cities and days that the lesson does not name.
+WEEKEND = ("SELECT passenger_id, travel_date, searched_at FROM searches WHERE from_city_id = {} AND to_city_id = {} "
+           "AND travel_date BETWEEN '2026-{}' AND '2026-{}' ORDER BY searched_at DESC LIMIT 50")
+WEEKENDS = [((1, 2, "11-20", "11-22"), "20 to 22 November"), ((8, 3, "12-04", "12-06"), "4 to 6 December"), ((5, 1, "11-01", "11-03"), "1 to 3 November"),
+            ((2, 7, "12-13", "12-15"), "13 to 15 December"), ((6, 4, "11-27", "11-29"), "27 to 29 November")]
+OTHER_SCREENS = ["SELECT * FROM searches WHERE passenger_id = 1042",
+                 "SELECT * FROM searches WHERE from_city_id = 1 AND to_city_id = 2 AND travel_date = '2026-11-20'"]
+MOST_PAGES = 100
+SEARCHES = 2_000_000  # setup/12.sh
+
+
+def measured(conn, sql):
+    """(the steps of the plan that Postgres really ran, the outermost first; the pages it read, from its own memory or from outside)."""
+    with conn.cursor() as cur:
+        cur.execute("EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) " + sql)
+        steps = [cur.fetchone()[0][0]["Plan"]]
+    for step in steps:
+        steps += step.get("Plans", [])
+    return steps, steps[0]["Shared Hit Blocks"] + steps[0]["Shared Read Blocks"]
+
+
+def reading(steps):
+    """The step that reads the table, and how many rows it fetched from there."""
+    scan = next((s for s in steps if s.get("Relation Name") == "searches"), steps[-1])
+    rows = scan["Heap Fetches"] if scan["Node Type"] == "Index Only Scan" else scan["Actual Rows"] + scan.get("Rows Removed by Filter", 0)
+    return scan, round(rows)
+
+
+def for_nothing(conn, steps):
+    """What this plan does for nothing, in words that somebody finds in the plan as well."""
+    (scan, fetched), shown = reading(steps), round(steps[0]["Actual Rows"])
+    lost = scan.get("Rows Removed by Filter", 0)
+    if scan["Node Type"] == "Seq Scan":
+        return "No index helps with this question, so it read the whole table."
+    if any(s["Node Type"] == "Sort" for s in steps):
+        return (f"It fetched {fetched:,} searches from the table{f', kept the {fetched - lost:,} that fit' if lost else ''}, sorted them by their time, and then "
+                f"showed {shown}. It can stop early only when it meets the newest ones first.")
+    if lost:
+        blind = [c for c in ("from_city_id", "to_city_id", "travel_date") if c in scan.get("Filter", "")]
+        riding = one(conn, "SELECT string_agg(a.attname, ', ') FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid CROSS JOIN LATERAL unnest(i.indkey) "
+                     "WITH ORDINALITY AS k(attnum, n) JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum "
+                     "WHERE k.n > i.indnkeyatts AND c.relname = %s", scan.get("Index Name")) or ""
+        return (f"It begins with the newest search and stops after {shown}: good. But on the way it fetched {lost:,} searches from the table for nothing, "
+                f"because it saw only there that their {' or their '.join(blind)} did not fit."
+                + (" (A column behind INCLUDE is only carried along. Postgres tests it in the index only when the index holds every column that the question "
+                   "names.)" if set(riding.split(", ")) & set(blind) else ""))
+    return (f"It fetches only searches that it shows: good. But the searches of one route do not stand together in the index {scan.get('Index Name')}, so it "
+            "read a long stretch of the index to find them.")
+
+
+def index_weekend(conn):
+    t = "index_weekend"
+    kind = one(conn, "SELECT relkind FROM pg_class WHERE oid = to_regclass('searches')")
+    if kind is None:
+        return report(t, False, NO_SEARCHES)
+    if kind in ("v", "m"):
+        what = "a view" if kind == "v" else "a materialized view, a stored answer that knows nothing of the next search"
+        return report(t, False, f"searches is {what} now, and no longer the table. The task leaves the table as it is. {SEARCHES_BACK}", "the table searches",
+                      "a view" if kind == "v" else "a materialized view")
+    rows = one(conn, "SELECT COUNT(*) FROM searches")
+    if rows < SEARCHES * 0.99:
+        return report(t, False, f"searches holds only {rows:,} of its two million searches. A question about a small table is always fast, but the app has lost "
+                      f"all the others. {SEARCHES_BACK}", "2,000,000 searches", f"{rows:,} searches")
+    settled, most = False, 0
+    try:
+        for n, (values, days) in enumerate(WEEKENDS):
+            steps, pages = measured(conn, WEEKEND.format(*values))
+            if pages > MOST_PAGES and not settled:
+                # Postgres does this by itself in the background, about once a minute: it renews the statistics, and the list of the pages that an
+                # Index Only Scan need not look at. The answer must not depend on whether it has come to it already.
+                settled = True
+                try:
+                    conn.execute("VACUUM (ANALYZE) searches")
+                except psycopg.Error:
+                    pass  # another psql holds the table: then the first plan stands
+                steps, pages = measured(conn, WEEKEND.format(*values))
+            fetched = reading(steps)[1]
+            if pages <= MOST_PAGES < fetched:  # many rows on few pages: so somebody has put the table in another order
+                return report(t, False, f"Postgres reads only {pages} pages now, but it still fetches {fetched:,} searches to show 50. They stand side by side only "
+                              "because the whole table was put in a new order, once (CLUSTER does that). Tomorrow's searches come to its end, in no such order. "
+                              f"The task leaves the table as it is, and an index alone can do it. {SEARCHES_BACK}", "the table as it was",
+                              "the table in a new order")
+            if pages > MOST_PAGES:
+                return too_many_pages(conn, t, n, f"With from_city_id = {values[0]}, to_city_id = {values[1]} and {days}", steps, pages)
+            most = max(most, pages)
+    except (psycopg.errors.UndefinedColumn, psycopg.errors.UndefinedFunction, psycopg.errors.InvalidTextRepresentation) as e:
+        return report(t, False, f"The app's question stops with an error now: {first_line(e)}. The task leaves the table as it is. {SEARCHES_BACK}")
+    report(t, True, f"For every route and all the days that Check tried, Postgres reads at most {most} pages, and not 2,386: it meets the newest search first, "
+           f"and stops after 50.{idle_indexes(conn)}")
+
+
+def too_many_pages(conn, t, n, asked, steps, pages):
+    """The message for a question that still reads too many pages: which one, why, and what to do with the first try."""
+    file, boxes = "12-indexes/weekend_index.sql", (f"at most {MOST_PAGES} pages", f"{pages:,} pages")
+    what, sql = f"{asked}, Postgres reads {pages:,} pages, and {MOST_PAGES} is the most.", " ".join(statements(read(file)))
+    with conn.cursor() as cur:
+        cur.execute("SELECT c.relname, i.indrelid::regclass::text, i.indpred IS NOT NULL, i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                    "WHERE c.relnamespace = 'public'::regnamespace AND NOT i.indisprimary ORDER BY c.oid")
+        there = {name: rest for name, *rest in cur.fetchall()}
+    mine = [name for name in dict.fromkeys(name.lower() for name in INDEX_NAME.findall(sql)) if name in there]
+    if not mine and (not sql or re.search(r"\bindex\s+(?:concurrently\s+)?on\b", sql, re.I)):  # made at the prompt, or without a name of its own
+        needed = {s.get("Index Name") for screen in OTHER_SCREENS for s in measured(conn, screen)[0]}
+        mine = [name for name, (table, *_) in there.items() if table == "searches" and name not in needed]
+    if not mine and sql and not re.search(r"\bcreate\s+(?:unique\s+)?index\b", sql, re.I):
+        return report(t, False, f"{what} Nothing in {file} makes an index. The app's question and the table stay as they are, so the help has to come from an "
+                      "index.", *boxes)
+    if not mine:
+        return report(t, False, not_yet(conn, file, what, "It must be CREATE INDEX. After an ERROR, there is no index."), *boxes)
+    elsewhere = next((name for name in mine if there[name][0] != "searches"), None)
+    unfinished = next((name for name in mine if not there[name][2]), None)
+    some = next((name for name, (table, part, _) in there.items() if part and table == "searches"), None) if n else None
+    if elsewhere:
+        what += f" Your index {elsewhere} is on the table {there[elsewhere][0]}, and the app asks the table searches."
+    elif unfinished:
+        what += f" Your index {unfinished} was never finished, so Postgres does not use it."
+    elif some:
+        what = (f"The question of the task is fast enough now, but the app asks for other routes and other days, too. {what} Your index {some} has a WHERE, so "
+                "only some of the searches are in it.")
+        mine = [some]
+    else:
+        what += " " + for_nothing(conn, steps)
+    report(t, False, f"{what} Take your try out with DROP INDEX {', '.join(mine)}; in psql, change your file, and run it again: {run_line(file)}", *boxes)
+
+
+def idle_indexes(conn):
+    """One sentence about the indexes that none of the chapter's three screens uses: the answer is right with them, and they cost something."""
+    used = {s.get("Index Name") for screen in [*OTHER_SCREENS, WEEKEND.format(*WEEKENDS[0][0])] for s in measured(conn, screen)[0]}
+    with conn.cursor() as cur:
+        cur.execute("SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE i.indrelid = 'searches'::regclass AND NOT i.indisprimary ORDER BY 1")
+        idle = [name for (name,) in cur.fetchall() if name not in used]
+    if not idle:
+        return ""
+    return (f" One thing to tidy up: none of the three screens of this chapter uses {' or '.join(idle)}. An index costs space, and time with every new search. "
+            f"DROP INDEX {', '.join(idle)}; takes {'it' if len(idle) == 1 else 'them'} away.")
 
 
 # ---------- chapter 13: designing tables ----------
@@ -1720,7 +1858,7 @@ def buses_operator_id(conn):
 
 
 WRITES = [reviews_table, one_seat_one_booking, add_trip, raise_fares, move_booking, refund_trip,
-          index_passenger, index_trip_search, operators_table, buses_operator_id]
+          index_passenger, index_trip_search, index_weekend, operators_table, buses_operator_id]
 
 
 def guarded(task, check, *args):
@@ -1730,6 +1868,9 @@ def guarded(task, check, *args):
     except psycopg.errors.LockNotAvailable:
         report(task, False, "Check had to wait for another psql that has a transaction open (a BEGIN without its COMMIT or ROLLBACK). "
                "Finish it there with COMMIT; or ROLLBACK;, then press Check again.")
+    except psycopg.errors.QueryCanceled:
+        report(task, False, "The database did not answer within 30 seconds: the computer is very busy just now. That says nothing about your work. Wait a "
+               "moment, then press Check again.")
     except psycopg.Error as e:
         report(task, False, broken(e))
 

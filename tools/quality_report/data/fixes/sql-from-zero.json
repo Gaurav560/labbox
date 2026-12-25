@@ -912,6 +912,24 @@
    "was": "a foreign key at the text column operator: 'your file is right as it is'; the column in the table operators: 'run your file'; a foreign key at both columns passed, and then no operator can be renamed, which is the next step of the lesson",
    "now": "named, with the commands that take them away",
    "kind": "check too loose"
+  },
+  {
+   "where": "chapter 12, new task index_weekend",
+   "was": "index_passenger is the lesson's CREATE INDEX with one column name changed, and no task asked for more than the model.",
+   "now": "A third task gives only the app's question and a goal: at most 100 pages for every route and any three days. Check measures the pages that Postgres really reads; every index that reaches the goal passes, and a message says what the plan still does for nothing.",
+   "round": 4
+  },
+  {
+   "where": "chapter 11, refund_trip",
+   "was": "The text named the statement, the condition and the number to expect.",
+   "now": "A table says what must be true afterwards (all 45 rows kept, amounts untouched, other trips unchanged, all or nothing); the way stands in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 14, top_passengers",
+   "was": "The text led through the query with three questions and named RANK().",
+   "now": "The columns, the order and three facts about the data (34 people with one name, cancelled bookings, equal spends); the way stands in the hints.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1116,5 +1134,8 @@
   "test_lab": "all 14 chapters: starter 0/2 passed, solution 2/2 passed in each; ✓ sql-from-zero: starter fails every task, solution passes every task",
   "cmds": "not run: no lesson and no starter of these chapters was changed",
   "answers_tried_by_hand": "83 right answers and 197 wrong ones for 10 tasks, none of them from the round before, each against the old check and against the repaired one. After the repairs every right answer passes and every wrong one is refused. 7 ways out that the messages give were followed with exactly their commands and end in a PASS. My own answers of all 10 tasks went through the Check button itself. The answers of the round before for chapters 3, 5, 7 and 8 and all answers of the first list for chapters 1, 2, 4, 6 and 14 ran once more, because general functions changed: the same verdicts."
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task (chapters 11, 12, 14); validate strict; all answers on a learner's machine"
  }
 }

@@ -8,7 +8,7 @@ files=(09-tables-and-constraints/reviews.sql 09-tables-and-constraints/one_seat.
        11-transactions/move_booking.sql 11-transactions/refund_trip.sql)
 # The searches table is there only when chapter 12 was opened (test-lab can be asked for some chapters only).
 if [ "$(psql -tAc "SELECT to_regclass('searches') IS NOT NULL")" = t ]; then
-  files+=(12-indexes/passenger_index.sql 12-indexes/trip_search_index.sql)
+  files+=(12-indexes/passenger_index.sql 12-indexes/trip_search_index.sql 12-indexes/weekend_index.sql)
 fi
 files+=(13-designing-tables/operators.sql 13-designing-tables/operator_id.sql)
 for f in "${files[@]}"; do

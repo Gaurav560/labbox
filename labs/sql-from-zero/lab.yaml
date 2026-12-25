@@ -368,9 +368,12 @@ chapters:
     title: the trip that was called off
     xp: 20
     hints:
-    - Every confirmed booking on trip 100 becomes cancelled; nothing is deleted.
-    - One UPDATE in a transaction; count the rows before you commit.
-    - One UPDATE of status, limited to trip 100 and to bookings that are confirmed now.
+    - Begin with a question, and not with a change. At the safar=# prompt, count the bookings of trip 100, one number for each status. Which
+      of them have to change, and how many are that?
+    - The rows stay, so nothing is deleted. One column gets a new value, and only in the bookings that you have just counted. A booking
+      names its trip in trip_id; its own number is id.
+    - Three parts. BEGIN. Then one UPDATE of status, with the same two conditions that found your number, the trip and the status of
+      now. Then COMMIT, because without it Postgres takes everything back when psql closes. psql must answer UPDATE with your number.
     examples:
     - call: confirmed bookings on trip 100
       gives: '0'
@@ -402,6 +405,21 @@ chapters:
     examples:
     - call: EXPLAIN ANALYZE ... the trip search
       gives: your index in the plan
+  - id: index_weekend
+    title: who is still looking?
+    xp: 20
+    hints:
+    - 'Look at the plan as it is now. How many searches does Postgres fetch from the table, and how many does the screen show? What
+      would have to be true, so that it could stop after 50?'
+    - An index hands out its entries in its own order. If the searches of one route stood there by the time of the search, nothing
+      would have to be sorted. Try that first, and look for what is still done for nothing (Rows Removed by Filter).
+    - Now one condition is left that Postgres can only test on the row itself. An index can hold that column too, as its last one.
+      Then it is tested in the index, and only rows that are shown have to be fetched.
+    examples:
+    - call: EXPLAIN ANALYZE ... Pune to Mumbai, 20 to 22 November
+      gives: 100 pages or fewer, instead of 2,386
+    - call: the same for any other route and any other three days
+      gives: 100 pages or fewer
 - id: designing-tables
   title: Designing tables
   file: chapters/13-designing-tables.md
@@ -454,10 +472,12 @@ chapters:
     title: the five best customers
     xp: 20
     hints:
-    - Confirmed spend per passenger, with a rank beside it, and only five rows.
-    - One group for each passenger, by id and name. As in chapter 8, RANK() can stand beside the totals of the groups, and
-      its OVER sorts by the total itself.
-    - Sort by the spend from largest, then by the passenger's id, and keep five rows.
+    - One row of the page stands for one passenger. What makes one passenger different from all others, if not the name? And which
+      bookings must be gone before anything is added up?
+    - In chapter 8, the kinds of bus were ranked by their seats. There were groups, a total for each group, and a rank over that total. The same
+      three parts are in this page. Of the three ways to number rows, one gives equal rows the same place and then leaves places out.
+    - One group for each passenger, by id and name, only from confirmed bookings. RANK() stands beside the totals, and its OVER sorts by the
+      total alone. The last ORDER BY then sorts by the spend from the largest, and after that by the passenger's id. Keep five rows.
     examples:
     - call: psql -f q2.sql
       gives: five rows

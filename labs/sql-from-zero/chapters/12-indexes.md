@@ -13,7 +13,8 @@ They do not need one. They need an **index**. In this chapter you will measure, 
 index of only 14 MB makes such a query about fifty times faster.
 
 :::mission
-Make a passenger's searches fast, and make the app's trip search fast, each with the right index.
+Make a passenger's searches fast, and make the app's trip search fast, each with the right index. Then find out on your own what
+a third screen needs.
 :::
 :::
 
@@ -621,6 +622,51 @@ The usual slips:
 Press **Check**.
 :::
 
+:::step{type=task task=index_weekend title="Your turn: who is still looking?"}
+For a busy weekend, Safar can put an extra bus on the road. But on which route? A new screen in the office helps to decide. It
+is called "who is still looking?", and it shows the **50 newest searches** for one route and three days. This is the question,
+exactly as the app sends it:
+
+```sql
+SELECT passenger_id, travel_date, searched_at
+FROM searches
+WHERE from_city_id = 1 AND to_city_id = 2
+  AND travel_date BETWEEN '2026-11-20' AND '2026-11-22'
+ORDER BY searched_at DESC
+LIMIT 50;
+```
+
+The screen goes through all 56 routes, one after the other, and then it begins again. Even with your index from the last task,
+Postgres reads 2,386 pages for each of them, to show 50 lines. One round is more than a gigabyte of reading.
+
+**The goal: at most 100 pages**, for every route, and for any three days in a row.
+
+| `from_city_id` | `to_city_id` | The three days | Pages now | Pages when you are done |
+|---|---|---|---|---|
+| 1 | 2 | 20 to 22 November | 2,386 | 100 or fewer |
+| 8 | 3 | 4 to 6 December | 2,387 | 100 or fewer |
+| any other | any other | any others | about as many | 100 or fewer |
+
+(The pages are `hit` and `read` together, in the first `Buffers` line of the plan. That line counts everything below it, too.
+Pages are a better measure than milliseconds here, because they hardly change when the computer is busy.)
+
+This time you choose the way. Write what the database needs into `12-indexes/weekend_index.sql`. Three things stay as they are:
+
+- **the question**: the app sends it, and you cannot change the app;
+- **the table** `searches`, with all its rows, because every screen reads it (so a smaller copy does not help);
+- **your two indexes** of this chapter, which the other two screens need.
+
+```bash run
+cd /workspace/12-indexes && psql -f weekend_index.sql
+```
+
+No example in this chapter has the answer ready, and your first idea may not be enough yet. That is normal, for people who do this
+every day as well. They try, count the pages, take the try away again, and think once more.
+
+Press **Check**. It asks for several routes and days. If an index is left over that none of the three screens uses, Check tells you
+that, too.
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 An index exists on `(from_city_id, to_city_id, travel_date)`. For which question does Postgres go down its tree only once?
@@ -687,6 +733,7 @@ You can now:
 - measure a query with `\timing` and `EXPLAIN ANALYZE`, and read Seq Scan, Index Scan, Buffers and Rows Removed by Filter;
 - create an index with `CREATE INDEX`, and see the planner choose it by itself;
 - design an index with several columns for a query: first the columns with `=`, then the range or the sort;
+- find out on your own what a slow question needs: read its plan, count its pages, try an index, and measure again;
 - weigh an index's cost (slower writes, disk) against what it saves (processor time, servers, waiting customers).
 
 Next, chapter 13: designing tables so that every fact lives in one place.

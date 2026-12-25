@@ -1,0 +1,38 @@
+{
+ "lab": "sql-from-zero",
+ "tasks": [
+  {
+   "chapter": "indexes",
+   "task": "index_weekend",
+   "right_tried": 19,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "transactions",
+   "task": "refund_trip",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 5,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  },
+  {
+   "chapter": "capstone",
+   "task": "top_passengers",
+   "right_tried": 3,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 4,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}

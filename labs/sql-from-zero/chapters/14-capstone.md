@@ -244,40 +244,32 @@ tomorrow.
 :::
 
 :::step{type=task task=top_passengers title="Your turn: the five best customers"}
-In `14-capstone/q2.sql`, return **Safar's five best customers by confirmed spend**, with these columns and these names:
+The second page of the report belongs to **Safar's five best customers**: the ones who have spent the most money on confirmed
+bookings. Write the query for it into `14-capstone/q2.sql`. The page needs these columns, with these names:
 
-| Column | Meaning |
+| Column | What stands in it |
 |---|---|
 | `name` | the passenger's name |
-| `trips` | their confirmed bookings |
-| `spent_paise` | the total of their confirmed `amount_paise` |
-| `rank` | `RANK()` by spend, 1 = spent the most |
+| `trips` | how many confirmed bookings they have (two seats on one trip are two bookings) |
+| `spent_paise` | what they paid for these bookings together (`amount_paise`) |
+| `rank` | their place: 1 for the most money. Customers who spent the same share a place, and the place after them is left out |
 
-Most first, equal spends by passenger id, five rows.
+There are five rows, the most money first. When two customers have spent the same, the one with the lower passenger id comes first.
 
-In chapter 8 you saw the kinds of bus ranked by their seats: groups, a total for each group, and a rank over that total.
-That is your model. Three questions lead from there to here:
+You know the five names already, from the last step. So the names are not the goal. The goal is a query that is still right next
+month, when there are other bookings in the table. Three things in Safar's data make that harder than it looks:
 
-1. **One row per what?** 34 passengers are called Vikram Bose, so a name alone does not keep people apart. What do you have
-   to group by?
-2. **Which bookings count?** And in which part of the query does a condition on single bookings belong?
-3. **Which order?** One `ORDER BY` decides the ranks, another one the order of the rows. The second needs one more rule, for
-   customers who spent the same.
+- 34 passengers are called Vikram Bose, and they are 34 different people;
+- the cancelled bookings are still in the table;
+- two customers can have spent exactly the same.
+
+This time you choose the way.
 
 ```bash run
 cd /workspace/14-capstone && psql -f q2.sql
 ```
 
-You should see the five rows of the last step.
-
-The usual slips:
-
-- **`ROW_NUMBER()` instead of `RANK()`.** One of the two 4th places becomes a 5th, and Check asks for the same rank.
-- **Grouped by the name alone.** Then everybody who shares a name becomes one customer. In first place stands Rohan
-  Kulkarni, with 208 trips.
-- **No second rule in the last `ORDER BY`.** The rows may look right today, and Check says `only by luck`.
-
-Press **Check**.
+When you see the five rows of the last step, press **Check**. It also asks your query about a table with a few other bookings in it.
 :::
 
 :::step{type=try title="On your own: the emptiest day of the week"}
