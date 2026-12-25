@@ -186,6 +186,7 @@ In total: 68 steps in existing chapters, 88 chapters, and 6 subjects that need s
 - [x] **Traits in depth: operator overloading, ordering by your own rule, associated types, implementing Iterator** (a chapter). Four of the five courses teach these. Without them much library code is hard to read. **Added 24 December**: chapter 18, '==, < and + for your own type', with supertraits in Go deeper, and chapter 21, 'An iterator of your own'.
 - [x] **Starting your own project: installing Rust, cargo new, cargo add, and reading a line the user types** (a step). The course runs in a ready-made workspace, so a learner who finishes 28 chapters has never created a project or added a crate. **Added 24 December**: chapter 1, 'A project of your own: cargo new', chapter 15, 'Ask the person at the keyboard', and packing a crate in chapter 28.
 - [ ] **Async beyond the first step: select!, streams, not blocking the runtime** (a step). A, B and C cover these, and real async services need them; here they are short notes or absent. **Partly added 24 December**: chapter 26 has a step on select! and one on work that blocks; streams would need another crate.
+- [ ] **A whole service from an empty file** (a chapter). The strictest tester's only wish on 25 December: in the last chapter the learner writes two handlers into a given skeleton. In a chapter of its own, a table of requests and answers would be all that is given, and types, routes, shared state and tests would be the learner's.
 
 ## Web and data
 
