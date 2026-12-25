@@ -272,6 +272,7 @@ class FocusOut(BaseModel):
     path: str | None = None
     line: int = 1
     end_line: int | None = None  # with a step's line range: the lines to highlight
+    older_files: bool = False  # a release left files of before beside the learner's work in this chapter (containers.kept_back)
 
 
 @router.post("/{lab_id}/chapters/{chapter_id}/focus", response_model=FocusOut, dependencies=[Depends(lab_open)])
@@ -312,10 +313,30 @@ async def chapter_focus_route(
     # until then both editors showed a file of the chapter before (24 December).
     if lab.gated_services:
         later.add_task(_start_services, user_id, lab, chapter_id)
+    older = (ch.folder or ch.id) in containers.kept_back(folder)
     if not hit:
-        return FocusOut()
+        return FocusOut(older_files=older)
     path, line = hit
-    return FocusOut(path=path, line=line, end_line=end)
+    return FocusOut(path=path, line=line, end_line=end, older_files=older)
+
+
+class FreshOut(BaseModel):
+    moved_to: str | None = None  # where the learner's own folder is now
+
+
+@router.post("/{lab_id}/chapters/{chapter_id}/fresh", response_model=FreshOut, dependencies=[Depends(lab_open)])
+async def chapter_fresh_route(
+    lab_id: str, chapter_id: str, user: User = Depends(get_current_user), session: Session = Depends(get_session),
+) -> FreshOut:
+    """The chapter's starter files as they are today, for somebody who began it before a release changed them. Their own folder
+    moves to before/, nothing is deleted, and passed tasks stay passed."""
+    lab = get_lab(lab_id)
+    ch = lab.chapter(chapter_id)
+    limits.check_disk(user.id)
+    give_back(session)
+    ws = await asyncio.to_thread(containers.get_workspace, session, user, lab, chapter_id)
+    give_back(session)
+    return FreshOut(moved_to=await asyncio.to_thread(containers.fresh_chapter, lab, ws, ch.folder or ch.id))
 
 
 class StepCodeOut(BaseModel):

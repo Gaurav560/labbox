@@ -69,6 +69,9 @@ image does not have, and Postgres 19 refuses the files of Postgres 16. Now, the 
   Check; keeping the chapter together, 178; leaving out the release's new files too changes nothing more. One chapter was worse, the one whose
   task is to write tests (MCP servers, chapter 11). So the learner's own test files do not count as such work: tests depend on the sources, and
   a Check may put a faulty source of today beside them;
+- the lesson then shows newer code than such a learner has. The lab page offers them today's files for that chapter; their own folder moves to
+  `before/`, and nothing is deleted (added on 25 December, after one of today's Checks could not even be compiled with an old project). Considered:
+  doing it for them (their half-finished work would be gone from where they left it), and "Reset lab" (it deletes all chapters);
 - the one exception is a build file (`pom.xml`) to which a task let the learner add a library: the release's own changes
   are merged into it (`git merge-file`), the learner's lines stay, and a file changed in the same place is left alone;
 - the machine is rebuilt from the new image, with `/workspace` and the learner's own files in the home folder;

@@ -5,6 +5,7 @@ import errno
 import filecmp
 import hashlib
 import io
+import itertools
 import json
 import logging
 import os
@@ -200,6 +201,7 @@ def seed(lab: LabConfig, folder: Path, upto: int | None = None) -> None:
     _write_record(folder, files)
     _mark_tidied(folder)  # made under plan A: nothing to put away later
     _mark_edition(folder, edition(lab))
+    _kept_path(folder).unlink(missing_ok=True)
     log.info("Seeded %s with %d starter files of %s", folder, len(files), lab.id)
 
 
@@ -443,6 +445,19 @@ def _mark_edition(folder: Path, name: str) -> None:
         pass
 
 
+def _kept_path(folder: Path) -> Path:
+    return Path(f"{folder}.kept.json")
+
+
+def kept_back(folder: Path) -> dict[str, list[str]]:
+    """The chapter folders in which a release left files of before, because the learner's own work is there with them
+    (refresh_untouched), and those files. The lab page offers today's ones (fresh_chapter)."""
+    try:
+        return json.loads(_kept_path(folder).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 _TEST_FILE = re.compile(r"/src/test/|/tests?/|/test_[^/]+\.py$|_test\.(go|py)$|\.(test|spec)\.[jt]sx?$")
 
 
@@ -479,8 +494,11 @@ def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
                 log.warning("Left %s in %s as it is: %s", rel, folder, e)
                 behind.append((rel, False))
         own = {rel.split("/")[0] for rel, untouched in behind if not untouched and "/" in rel and Path(rel).name not in BUILD_FILES and not _TEST_FILE.search(rel)}
+        kept: dict[str, list[str]] = {}
         for rel, untouched in behind:
             dst, src, build = folder / rel, lab.starter_dir / rel, Path(rel).name in BUILD_FILES
+            if untouched and not build and rel.split("/")[0] in own:
+                kept.setdefault(rel.split("/")[0], []).append(rel)
             try:
                 if untouched and (build or rel.split("/")[0] not in own):
                     shutil.copy2(src, dst)
@@ -497,10 +515,50 @@ def refresh_untouched(lab: LabConfig, ws: Workspace) -> list[str]:
                 continue
             workspace_files.chown(dst)
             fresh.append(rel)
+        if kept or kept_back(folder):
+            _kept_path(folder).write_text(json.dumps(kept), encoding="utf-8")
         _mark_edition(folder, now)
     if fresh:
         log.info("Brought %d starter files of %s in %s to today's version: %s", len(fresh), lab.id, folder, ", ".join(fresh))
     return fresh
+
+
+BEFORE = "before"  # in the learner's folder: chapters they began again, each as it was
+
+
+def fresh_chapter(lab: LabConfig, ws: Workspace, name: str) -> str | None:
+    """Today's starter files for one chapter folder. The learner's own folder moves to before/<name>, with everything in it;
+    nothing is deleted. Returns where it is now (None: there was none)."""
+    folder = Path(ws.volume_path)
+    files = [f for f in starter_files(lab) if Path(f).parts[0] == name and len(Path(f).parts) > 1]
+    if not files:
+        raise HTTPException(404, "This chapter has no files to start again with.")
+    moved: str | None = None
+    with shared.lock(f"{ws.container_name}:seed"):
+        mine, shelf = folder / name, folder / BEFORE
+        try:
+            if mine.is_symlink() or mine.exists():
+                if shelf.is_symlink() or (shelf.exists() and not shelf.is_dir()):
+                    raise HTTPException(409, f"Your lab has a file called {BEFORE}. Give it another name first: your folder should move there.")
+                shelf.mkdir(exist_ok=True)
+                workspace_files.chown(shelf)
+                to = next(p for p in (shelf / (name if n == 1 else f"{name}-{n}") for n in itertools.count(1)) if not (p.exists() or p.is_symlink()))
+                mine.rename(to)
+                moved = str(to.relative_to(folder))
+            for rel in files:
+                dst = folder / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(lab.starter_dir / rel, dst, follow_symlinks=False)
+        except OSError as e:
+            log.warning("Could not start %s again in %s: %s", name, folder, e)
+            raise HTTPException(409, "Your folder could not be moved. Is one of its files closed with chmod, or is your disk space used up?") from e
+        workspace_files.chown_tree(mine)
+        _write_record(folder, (_read_record(folder) or set()) | set(files))
+        if name in (kept := kept_back(folder)):
+            del kept[name]
+            _kept_path(folder).write_text(json.dumps(kept), encoding="utf-8")
+    log.info("Chapter folder %s of %s in %s begins again; the old one is %s", name, lab.id, folder, moved)
+    return moved
 
 
 def touch(session: Session, ws: Workspace, force: bool = True) -> None:

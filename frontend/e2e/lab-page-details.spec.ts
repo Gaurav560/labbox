@@ -200,3 +200,30 @@ test("a file that a chapter asks for never opens in the middle of a word", async
   await page.locator(`.tab[title="${next}"]`).click();
   await expect(page.locator(".tab.active")).toHaveAttribute("title", next);
 });
+
+/* A release changed the chapter's files while the learner was in the middle of it. Their folder stays as it is, and the lesson
+ * shows other code than they have (25 December: a Java project of before could not even be compiled with today's Check). */
+test("a chapter that was begun before a release can begin again with today's files, and the learner's own are kept", async ({ page }) => {
+  let older = true;
+  await page.route("**/chapters/*/focus", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), ...(older ? { older_files: true } : {}) } });
+  });
+  const { lines, onDisk } = await open(page);
+  const path = (await page.locator(".tab.active").getAttribute("title"))!, folder = path.split("/")[0];
+  const starter = await onDisk(path);
+  await lines.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("# my own work");
+  await expect.poll(() => onDisk(path)).toBe(`${starter}# my own work`);
+  const note = page.getByRole("note").filter({ hasText: "This chapter has newer files than yours" });
+  await expect(note).toBeVisible();
+  older = false;
+  await note.getByRole("button", { name: "Use the new files" }).click();
+  await expect(page.locator(".toast", { hasText: `Yours are all in before/${folder}` })).toBeVisible({ timeout: 20_000 });
+  await expect(note).toHaveCount(0);
+  expect(await onDisk(path)).toBe(starter);
+  expect(await onDisk(`before/${path}`)).toBe(`${starter}# my own work`);
+  await expect(page.locator(".tab.active")).toHaveAttribute("title", path, { timeout: 20_000 });
+  await expect(lines).not.toContainText("my own work");
+});

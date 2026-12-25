@@ -299,7 +299,10 @@ export const api = {
     request<PredictState>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/predict`, { step, choice }),
   /** The file a chapter is about, or (with step) the file that lesson step talks about. */
   chapterFocus: (labId: string, chapterId: string, ide: boolean, step?: number) =>
-    request<{ path: string | null; line: number; end_line: number | null }>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/focus`, step === undefined ? { ide } : { ide, step }, true),
+    request<{ path: string | null; line: number; end_line: number | null; older_files?: boolean }>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/focus`, step === undefined ? { ide } : { ide, step }, true),
+  /** The chapter's starter files as they are today; the learner's own folder moves to before/, nothing is deleted. */
+  freshChapter: (labId: string, chapterId: string) =>
+    request<{ moved_to: string | null }>("POST", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/fresh`),
   stepCode: (labId: string, chapterId: string, step: number) =>
     request<StepCode>("GET", `/api/labs/${q(labId)}/chapters/${q(chapterId)}/steps/${step}/code`),
   chapterSetup: (labId: string, chapterId: string) =>

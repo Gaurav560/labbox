@@ -170,6 +170,10 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
   and the letters landed in the chapter's file. A test of the Git course lost "og" and Enter that way. While somebody types on the page (the
   terminal, a question to the tutor), VS Code's focus calls wait now; a click into it, or Tab, gives it the keyboard as before
   (`ide_bridge.js`, `IdePane.tsx`, `e2e/vscode-returns.spec.ts`: 8 of 8 runs green in both designs, red on the old pages).
+- **Whoever is in the middle of a chapter when a release changes it can take the new files** (25 December). Such a chapter keeps the learner's folder
+  as it is, so the lesson would show other code than they have. The lab page says so now, above the lesson, with two buttons: "Use the new
+  files" (their folder moves to `before/`, whole, and today's starter files come in its place) and "Keep mine". Nothing is ever deleted, and passed
+  tasks stay passed (`containers.kept_back`, `fresh_chapter`, `POST /api/labs/<lab>/chapters/<id>/fresh`).
 - **A chapter's folder has its chapter's number** (25 December). In Python, JavaScript and Java from zero a chapter had joined the middle of the
   course later, and from there on chapter 13 lived in folder `12-...`, with an excuse in the lesson. The folders are renamed. A learner's own folder
   is renamed too, with everything in it, before anything new is copied in (`folder_was` in lab.yaml, `containers.follow_renames`), and the history

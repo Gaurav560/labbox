@@ -211,6 +211,81 @@ def test_the_history_comes_from_every_earlier_commit(tmp_path):
     assert found["demo"]["01-first/pom.xml"] == [old] and found[containers.HISTORY_TEXTS] == {old: "<version>4.2.0</version>\n"}
 
 
+# ---------- today's files for a chapter that somebody began before the release ----------
+
+
+def _half_done(tmp_path: Path) -> tuple[SimpleNamespace, SimpleNamespace, Path]:
+    """The learner has worked in App.java; Store.java, which they never touched, is of an earlier release."""
+    starter = tmp_path / "labs" / "demo" / "starter"
+    (starter / "03-trips").mkdir(parents=True)
+    (starter / "03-trips" / "App.java").write_text("// TODO (task hello): with the new store\n")
+    (starter / "03-trips" / "Store.java").write_text("class Store { Store(Folder shared) {} }\n")
+    lab = SimpleNamespace(id="demo", starter_dir=starter)
+    _history(lab, {"03-trips/App.java": ["// TODO: hello\n"], "03-trips/Store.java": ["class Store {}\n"]})
+    ws = _learner(tmp_path, {"03-trips/App.java": "// my own work\n", "03-trips/Store.java": "class Store {}\n", "notes.txt": "mine\n"})
+    return lab, ws, Path(ws.volume_path)
+
+
+def test_a_chapter_with_files_of_before_begins_again_and_nothing_is_lost(tmp_path):
+    lab, ws, folder = _half_done(tmp_path)
+    assert containers.refresh_untouched(lab, ws) == []
+    assert containers.kept_back(folder) == {"03-trips": ["03-trips/Store.java"]}
+    assert containers.fresh_chapter(lab, ws, "03-trips") == "before/03-trips"
+    assert (folder / "before/03-trips/App.java").read_text() == "// my own work\n" and (folder / "before/03-trips/Store.java").is_file()
+    assert (folder / "03-trips/App.java").read_text() == "// TODO (task hello): with the new store\n"
+    assert (folder / "03-trips/Store.java").read_text() == "class Store { Store(Folder shared) {} }\n"
+    assert (folder / "notes.txt").read_text() == "mine\n" and containers.kept_back(folder) == {}
+    (folder / "03-trips/App.java").write_text("// second try\n")
+    assert containers.fresh_chapter(lab, ws, "03-trips") == "before/03-trips-2"
+    assert (folder / "before/03-trips-2/App.java").read_text() == "// second try\n" and (folder / "before/03-trips/App.java").read_text() == "// my own work\n"
+
+
+def test_a_chapter_that_the_release_brought_up_to_date_has_no_older_files(tmp_path):
+    lab, ws, folder = _half_done(tmp_path)
+    (folder / "03-trips/App.java").write_text("// TODO: hello\n")  # not touched either
+    assert containers.refresh_untouched(lab, ws) == ["03-trips/App.java", "03-trips/Store.java"]
+    assert containers.kept_back(folder) == {}
+
+
+def test_a_folder_never_moves_out_of_the_lab(tmp_path):
+    from fastapi import HTTPException
+
+    lab, ws, folder = _half_done(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (folder / "before").symlink_to(outside)
+    with pytest.raises(HTTPException) as e:
+        containers.fresh_chapter(lab, ws, "03-trips")
+    assert e.value.status_code == 409 and list(outside.iterdir()) == []
+    assert (folder / "03-trips/App.java").read_text() == "// my own work\n"
+    with pytest.raises(HTTPException):  # no folder of any chapter
+        containers.fresh_chapter(lab, ws, "notes.txt")
+
+
+def test_the_page_hears_of_older_files_and_asks_for_todays():
+    import random
+
+    from fastapi.testclient import TestClient
+
+    from app.labs import get_lab
+    from app.main import app
+
+    with TestClient(app) as api:
+        r = api.post("/api/auth/signup", json={"username": f"older{random.randint(0, 10**8)}", "password": "secret123"}).json()
+        h, uid, lab = {"Authorization": f"Bearer {r['token']}"}, r["user"]["id"], get_lab("python-basics")
+        chapter = lab.chapters[0]
+        url, folder = f"/api/labs/{lab.id}/chapters/{chapter.id}", Path(get_settings().VOLUMES_DIR) / f"u{uid}" / lab.id
+        assert api.post(f"{url}/focus", headers=h, json={}).json()["older_files"] is False
+        name = chapter.folder or chapter.id
+        containers._kept_path(folder).write_text(json.dumps({name: [f"{name}/hello.py"]}))
+        (folder / name / "mine.txt").write_text("mine\n")
+        assert api.post(f"{url}/focus", headers=h, json={}).json()["older_files"] is True
+        assert api.post(f"{url}/focus", headers=h, json={"step": 1}).json()["older_files"] is True
+        assert api.post(f"{url}/fresh", headers=h).json() == {"moved_to": f"before/{name}"}
+        assert (folder / "before" / name / "mine.txt").read_text() == "mine\n" and not (folder / name / "mine.txt").exists()
+        assert api.post(f"{url}/focus", headers=h, json={}).json()["older_files"] is False
+
+
 # ---------- a chapter's folder gets another name ----------
 
 
