@@ -241,9 +241,40 @@ def wish(message, later=False):
 
 
 def is_vague(message):
-    """True for a commit message that says nothing: wip, update, some changes..."""
+    """True for a commit message that says nothing: wip, update, some changes, done Sinhagad..."""
     words = [w for w in re.findall(r"\w+", message.lower()) if not w.isdigit()]
-    return set(words) <= VAGUE or words[0] in ("wip", "done")
+    return set(words) <= VAGUE or words[0] in ("wip", "done") and len(set(words) - VAGUE) < 2
+
+
+# A commit message is the learner's own sentence, and people have many words for one thing. So a check looks for the thing: a pattern with the
+# words that people use, and names that also count with a typing mistake. It never asks for one word.
+SAFETY = (r"rule|niyam|suraksh|\bsaf[et]|\bguid|instruct|advi[cs]e|caution|regulat|\bnorms?\b|\bpolic(y|ies)\b|principle|conduct|etiquette"
+          r"|\bhabit|check ?list|\blaws?\b|manners|disciplin|commandment|\bmust\b|\bdo'?s?\b\W*(and|n|or)?\W*\bdon'?ts?\b|\b(what|how)\b[^.!?\n]*\bto\b"
+          r"|danger|\brisk|\bwarn|\bremind|\bremember|\btips?\b|\bwater\b|\blit(re|er)s?\b|\b(3|three) ?(pm|p\.m|o'?clock)|\b(start|come|get|turn|be)\w* back\b",
+          ["rules", "safety", "guidelines", "instructions", "precautions"])
+SINHAGAD = (r"s[iy][nm]g?h\w{0,2}ga[dr]|\btrails?\b(?!\.md)|\btrekk?s?\b|\bforts?\b|\bhik(e|ing)|\bwalk|\bpath\b|\broute|\bclimb|distance|difficult"
+            r"|season|\bkm\b", ["sinhagad"])
+UNDONE = (r"\b(revert|un-?do|undid|withdr[ae]w|revers|cancel|retract|restor|return|again)|\bback\b|\brollback|\bout\b|\b(mistake|wrong|error)"
+          r"|(\bnot|n't)( an?)? easy|\b(correct|fix|repair|remov|amend)\w*\b.*\beasy", ["revert"])
+FITS_ALL = VAGUE | set(  # a message made only of these words fits every commit
+    "a an and or but so as is are was be been am it its s t i we you he she they me him her us them our your his their on at by for from with "
+    "into that these those what which here there now then today please kindly ok okay just only also too very no not yes first second third "
+    "fourth last latest final next previous another other every each everything something thing things bit version copy text line lines page doc "
+    "docs document content data code name md txt untracked task tasks step chapter lesson exercise homework lab practice git repo repository "
+    "branch folder history staging staged pushed asha ravi meera learner student project website site works working worked ready review complete "
+    "completed finish finished make makes made do does did have has had put write writes written create created creates creating adding adds "
+    "insert include included instead better good clear own rework reworked".split())
+
+
+def tells_of(message, thing, others="", least=1):
+    """Does a commit message tell of this thing? "yes"; "no", when it could stand on any commit ("one more file", "Meera's work") or names
+    another change; "perhaps", when it says something in words that nobody thought of here."""
+    text, (pattern, names) = message.lower().replace("\u2019", "'"), thing
+    words = re.findall(r"\w+", text)
+    if re.search(pattern, text) or any(difflib.get_close_matches(w, names, 1, 0.75) for w in words if len(w) > 3):
+        return "yes"
+    own = {w for w in words if w not in FITS_ALL and not w.isdigit()}
+    return "no" if len(own) < least or others and re.search(others, text) else "perhaps"
 
 
 # ---------- words that many checks use ----------
@@ -361,12 +392,15 @@ def commit_hours():
     if others:
         return report("commit_hours", False, f"The commit with rules.md also has {' and '.join(others)} in it. The rules should be "
                       f"a commit of their own: stage only rules.md, by its name. {again(2)}", "rules.md", ", ".join(names))
-    messages = git(r, "log", MAIN, "--format=%B", "--", "rules.md")[1]
-    if "rule" not in messages.lower():
-        return report("commit_hours", False, "Say what the commit does: its message should mention the rules. If it is your last "
-                      "commit, git commit --amend -m 'A better message' gives it a new one.",
-                      "a message about the safety rules", messages.strip())
-    report("commit_hours", True, "Committed on its own, with a message that says what the commit does.")
+    messages = git(r, "log", MAIN, "--format=%B", "--", "rules.md")[1].strip()
+    tells = tells_of(messages, SAFETY, others=r"harishchandragad|\bnotes?\b|readme", least=2)
+    if tells == "no":
+        return report("commit_hours", False, "Say what the commit does: its message should mention the rules, in any words of your own. If it is "
+                      "your last commit, git commit --amend -m 'A better message' gives it a new one.",
+                      "a message about the safety rules", messages)
+    report("commit_hours", True, "Committed on its own, with a message that says what the commit does." if tells == "yes" else
+           f'Committed on its own. One thing to look at: Check did not find the rules in your message, "{messages.splitlines()[0]}". A good message '
+           "names what the commit adds, so that a reader of the history finds it. If yours does that in other words, all is well.")
 
 
 def stage_part():
@@ -779,16 +813,16 @@ def kalsubai_hard(repo):
 
 
 def reverted(repo, pushed):
-    """True if a new commit on main says that it undoes "Make Kalsubai easy", or was made by git revert (the reflog
-    knows that, also if the message was written anew)."""
+    """How a new commit on main undoes "Make Kalsubai easy", or None: "git", if git revert made it (its message has the hash, and the reflog
+    knows it, also if the message was written anew); "own", if only the learner's own words say it."""
     by_revert = {line.split()[0] for line in git(repo, "log", "-g", "--format=%H %gs", "HEAD")[1].splitlines() if " revert:" in line}
     for commit in git(repo, "log", "--format=%H", f"{pushed}..{MAIN}")[1].split():
         message = git(repo, "log", "-1", "--format=%B", commit)[1].lower()
-        if EASY in message or ("kalsubai" in message and re.search(r"\b(revert|undo|undid)", message)):
-            return True
-        if commit in by_revert and "trails.md" in git(repo, "show", "--format=", "--name-only", commit)[1].split():
-            return True
-    return False
+        if EASY in message or commit in by_revert and "trails.md" in git(repo, "show", "--format=", "--name-only", commit)[1].split():
+            return "git"
+        if "kalsubai" in message and tells_of(message, UNDONE) == "yes":
+            return "own"
+    return None
 
 
 def revert_bad():
@@ -839,8 +873,8 @@ def revert_bad():
     if not reverted(r, pushed):
         way = " Your own commit is already pushed, so revert that one first, then the bad commit, and push both." if kalsubai_hard(server) \
             else " Your own commit is not pushed yet, so git reset --hard origin/main takes it back."
-        return report("revert_bad", False, "Kalsubai is hard again, but not through a revert. Undo the bad commit with git revert, so that "
-                      f"the history says which commit was wrong.{way}", "a Revert commit",
+        return report("revert_bad", False, "Kalsubai is hard again, but the history does not say which commit was wrong. git revert writes that into "
+                      f"its message by itself: undo the bad commit with it, and keep the message.{way}", "a Revert commit",
                       git(r, "log", "--format=%s", f"{pushed}..{MAIN}")[1].strip() or "no new commits")
     if no_tips:
         return report("revert_bad", False, "Kalsubai is hard again, and through a revert. But another revert took back \"Add trekking tips\", which was no "
@@ -851,7 +885,9 @@ def revert_bad():
         return report("revert_bad", False, f"The server has your correction only on its branch {other}. Everyone reads main: git push origin main."
                       if other else
                       "The fix is only on your machine. Push it, so everyone gets it.")
-    report("revert_bad", True, "Pushed history kept, mistake undone in the open, and the fix pushed.")
+    report("revert_bad", True, "Pushed history kept, mistake undone in the open, and the fix pushed." + (
+        "" if reverted(r, pushed) == "git" else
+        " One thing to know: git revert makes such a commit in one step, and its own message names the wrong commit with its hash."))
 
 
 def rescue_commit():
@@ -1287,7 +1323,8 @@ def squash_commits():
             way = (" You made the one commit on main, and the branch still has the three. Take main back first: git switch main, git reset --hard "
                    "181b8a1, git switch feature/sinhagad. Then squash on the branch.")
         return report("squash_commits", False, f"feature/sinhagad has {len(subjects)} commits ahead of main. Make them one.{way}", "1", str(len(subjects)))
-    if is_vague(subjects[0]):
+    tells = tells_of(subjects[0], SINHAGAD)
+    if tells == "no" or is_vague(subjects[0]):
         return report("squash_commits", False, "One commit, good. Now give it a message that says what it adds, like \"Add Sinhagad\": git commit "
                       "--amend opens the message again.", "a clear message", subjects[0])
     fault = sinhagad_fault(r, tip)
@@ -1297,7 +1334,12 @@ def squash_commits():
     if git(r, "log", "-1", "--format=%an", tip)[1].strip() != "Meera":
         note += (" (Its author is not Meera any more, although it is her work. While nobody else has the commit, git commit --amend --no-edit "
                  "--author='Meera <meera@trails.example>' gives her name back.)")
-    report("squash_commits", True, f"One clear commit, \"{subjects[0]}\", instead of three wip ones.{note}")
+    if tells == "perhaps":
+        note += (" One thing to look at: Check did not find in its message what the commit adds, the Sinhagad trail. If yours says that in other "
+                 "words, all is well.")
+    elif re.search(r"\bwip\b(?!.*\b(over|finish|complet|done|ready|no more|end))", subjects[0].lower()):
+        note += " (\"wip\" tells a reader that the work goes on. git commit --amend opens the message, and you can take the word out.)"
+    report("squash_commits", True, f"One {'clear ' if tells == 'yes' else ''}commit, \"{subjects[0]}\", instead of three wip ones.{note}")
 
 
 # ---------- chapter 12: inside git ----------

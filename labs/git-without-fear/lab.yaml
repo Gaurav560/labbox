@@ -85,7 +85,7 @@ chapters:
     hints:
     - "git status shows rules.md under \"Untracked files\": it is in the folder, but in no commit."
     - Stage that one file by its name, and nothing else. Then commit what is staged.
-    - git add with the name rules.md, then git commit -m with a message that has the word rules in it.
+    - git add with the name rules.md, then git commit -m with a message that mentions the rules.
     examples:
     - call: git log --oneline -1
       gives: your commit about the rules
