@@ -765,6 +765,153 @@
    "was": "DENSE_RANK passed, because the tie is on the last places; RANK with the id inside OVER was told to use RANK; no LIMIT was asked about its joins",
    "now": "a tie in first place is tried; the other two have their own reasons, and so have most trips first, the smallest first and COUNT(DISTINCT trip_id)",
    "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, longest_routes",
+   "was": "typed ids and typed rows passed; so did a second rule on a city column, right by luck",
+   "now": "a longer route, and two equally long ones, are there for a moment, and the list has to follow",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, longest_routes",
+   "was": "LIMIT 3 in an inner query, or without any ORDER BY: 'without DESC, ORDER BY starts with the smallest', although DESC stood there or nothing was sorted",
+   "now": "each has its own sentence; so do the four rows with both 710 km routes, the highest ids, and each distance only once",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, distinct_operators",
+   "was": "typed names, five typed buses and LIMIT 5 passed",
+   "now": "one bus belongs to a sixth operator for a moment",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, distinct_operators",
+   "was": "SELECT operator DISTINCT runs (Postgres takes the word for a name) and was told 'that is what DISTINCT does'",
+   "now": "the message says that DISTINCT stands behind the column, where it is only a name",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, route_names",
+   "was": "typed names, LIMIT 16 and id <= 16 passed",
+   "now": "a new route is there for a moment, and Pune has another name",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, route_names",
+   "was": "USING (id), NATURAL JOIN, an ON with the route's own id, one missing condition: only a number of rows",
+   "now": "named, with the two columns that hold a route's cities",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, never_booked",
+   "was": "no rows was always explained with JOIN and LEFT JOIN, also for NOT IN (SELECT id ...), COUNT(*) = 0, NOT EXISTS without a link and p.id IS NULL",
+   "now": "the message follows the query: the field empty may hold several messages, each with a pattern",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, above_average",
+   "was": ">= passed, because no route is exactly as long as the average",
+   "now": "a route of exactly the average length is there for a moment",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, above_average",
+   "was": "AVG(DISTINCT), the average of the trips and (MIN + MAX) / 2 were asked: 'Did you type the number?'",
+   "now": "the first two are named; the sentence for the rest is true for a typed number and for another calculation",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, almost_full",
+   "was": "typed numbers of seats, and ROUND(100.0 * confirmed / seats) >= 90, passed",
+   "now": "the buses with 30 seats have 29 for a moment: 26 of 29 is 89.7%",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, almost_full",
+   "was": "0 was explained with 'Cancelled' and 'canceled', although the text was right",
+   "now": "that sentence comes only when a text in the query is not one of the two in the table; 0 has a message of its own here",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, almost_full",
+   "was": "seats * 90 / 100, FLOOR, the full trips left out, SUM(confirmed), DISTINCT passengers, a wrong ON: 'that is not the right number'",
+   "now": "each is named with its reason",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, query_error",
+   "was": "a count in WHERE was explained with an average, also in the task without one; the name of a WITH step in place of its value: 'put it in single quotes'; a misspelt step: '\\\\dt lists them all'",
+   "now": "the count has its own advice; a step is a table and not a value; the message lists the names of the steps",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ADVICE and slip (all query tasks)",
+   "was": "no advice for TOP 3, UNIQUE, AND between two rules of ORDER BY, 0,9, 90%, 'non-integer constant', DISTINCT with ORDER BY id, a JOIN behind WHERE, one alias for two tables, a subquery with several rows, a missing FROM entry, RANK without brackets, RANK(SUM(...)), b.user_id",
+   "now": "one sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, explain (all query tasks)",
+   "was": "a query without GROUP BY was asked for its ON; a column's name in single quotes gave '1 row(s)'; one number was asked for, and the message did not say so",
+   "now": "each is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, rank_operators",
+   "was": "NTILE(5) and LIMIT 5 passed",
+   "now": "there is a sixth operator for a moment; NTILE has a sentence of its own",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, rank_operators, running_total",
+   "was": "one row for each bus, ranks by the name or by the number of bookings, a total that runs backwards or by the money, 30 November lost at midnight: only the first different row",
+   "now": "named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, operators_table",
+   "was": "CHECK (name IS NOT NULL) was refused with 'an operator without a name would be accepted', which was not true",
+   "now": "Check tries a row without a name",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, operators_table",
+   "was": "ids that the INSERT brings along passed: the table's counter does not know them, and the next new operator would get an id that is taken",
+   "now": "refused with the reason; the task says that the database fills in the id",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, operators_table",
+   "was": "DEFAULT 1, a view, a table called operator or \"Operators\": 'run your file', 'it needs DISTINCT', DROP TABLE for a view",
+   "now": "named, each with the command that puts it right; the kinds, missing operators and a trial row are named, too",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, buses_operator_id",
+   "was": "a foreign key at the text column operator: 'your file is right as it is'; the column in the table operators: 'run your file'; a foreign key at both columns passed, and then no operator can be renamed, which is the next step of the lesson",
+   "now": "named, with the commands that take them away",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -815,6 +962,11 @@
    "where": "Check of reviews_table",
    "what": "An extra UNIQUE on booking_id (one review for each booking) passes.",
    "why": "The task does not forbid it, and it is a sensible rule."
+  },
+  {
+   "where": "rank_operators",
+   "what": "ROW_NUMBER and DENSE_RANK pass",
+   "why": "the task asks for a rank and says nothing about equal revenue; with five different sums all three give the same"
   }
  ],
  "report_was_wrong": [
@@ -958,5 +1110,11 @@
   "test_lab": "all 14 chapters, because Check's general functions changed: starter fails every task, solution passes every task (28 of 28)",
   "cmds": "15 commands of the five chapters whose lesson changed: none fails. One line differs, route 4 in the capstone's report (585 bookings, not 623): in that run the commands of chapter 11 had cancelled trip 100 before, and the lesson says so",
   "answers_tried_by_hand": "214 right answers and 344 wrong ones for 18 tasks, each against the old check and against the repaired one. After the repairs every right answer passes and every wrong one is refused. I read every message as a learner: those that led to another cause are repaired; a few rare slips still get only the number of rows or the first different line. 9 ways out that the new messages give were followed with exactly their commands and end in a PASS. For the other chapters (3, 5, 7, 8) the answers of the round before gave the same verdicts as with the old check, and the same columns in another order now pass there as well."
+ },
+ "tests_round_4-2": {
+  "validate": "✓ sql-from-zero / 1 of 1 labs valid",
+  "test_lab": "all 14 chapters: starter 0/2 passed, solution 2/2 passed in each; ✓ sql-from-zero: starter fails every task, solution passes every task",
+  "cmds": "not run: no lesson and no starter of these chapters was changed",
+  "answers_tried_by_hand": "83 right answers and 197 wrong ones for 10 tasks, none of them from the round before, each against the old check and against the repaired one. After the repairs every right answer passes and every wrong one is refused. 7 ways out that the messages give were followed with exactly their commands and end in a PASS. My own answers of all 10 tasks went through the Check button itself. The answers of the round before for chapters 3, 5, 7 and 8 and all answers of the first list for chapters 1, 2, 4, 6 and 14 ran once more, because general functions changed: the same verdicts."
  }
 }

@@ -1,0 +1,115 @@
+{
+ "lab": "git-without-fear",
+ "tasks": [
+  {
+   "chapter": "branches",
+   "task": "combo_branch",
+   "right_tried": 20,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "A commit made on main with the branch only as a second name for it passed, although the task says that main must stay as it is: the reflog of main tells the difference to a merge. An orphan branch, a branch from an older commit and an emptied trails.md passed, too. The page in a folder, in trails.md, in the stash, deleted again, or on no branch are named now. Text: the page may have more than the one line."
+  },
+  {
+   "chapter": "branches",
+   "task": "merge_combo",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The page committed on main and never merged passed. A merge that waits for its commit was told to switch to main; a branch deleted before its merge was told to make a new one: now Check says how to bring it back."
+  },
+  {
+   "chapter": "02-undo-without-fear",
+   "task": "undo_secret",
+   "right_tried": 14,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Passed: the key copied into another file of the commit or into the README, the key emptied on the disk, a .gitignore with a single star, the first commit rewritten as well, notes.md amended in. A new repository was advised to restore from a commit that it does not have."
+  },
+  {
+   "chapter": "02-undo-without-fear",
+   "task": "discard_changes",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "The accident still staged under the good file passed: the next commit would have taken it. Check asks for a clean staging area now."
+  },
+  {
+   "chapter": "undo-shared",
+   "task": "revert_bad",
+   "right_tried": 12,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "A revert that was amended after the push passed when its message still said revert, although main and the server's main were two different histories. A revert that waits for its commit, a revert of another commit stopped at a conflict, a correction that is only on another branch (here or on the server) and a revert of the revert are named now, each with its way out."
+  },
+  {
+   "chapter": "undo-shared",
+   "task": "rescue_commit",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "No wrong answer passed. The message says the order of the two words of git branch now: the name first, then the hash."
+  },
+  {
+   "chapter": "pull-request",
+   "task": "push_branch",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Passed, although the task says otherwise: the section twice, no empty line before it, one # in the heading, the section at the top, another trail changed on the way, and no upstream (a remark only). Each is refused with one sentence now."
+  },
+  {
+   "chapter": "pull-request",
+   "task": "merge_reviewed",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "A merge that left the text out passed, and the season there twice. A line that is in the folder but in no commit, and a merge that waits for its commit, are named. A fix amended into the pushed commit still passes, with the remark of round 3."
+  },
+  {
+   "chapter": "good-habits",
+   "task": "gitignore_files",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": ".* passed, which ignores .gitattributes as well; so did *.js, or only the folder of the one library, in place of node_modules. Rules committed on another branch are named."
+  },
+  {
+   "chapter": "good-habits",
+   "task": "tag_release",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "A tag with an empty message passed. If there is no tag at all, the message says the order: the name first, the hash at the end."
+  }
+ ]
+}

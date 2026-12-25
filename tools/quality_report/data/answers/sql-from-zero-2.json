@@ -1,0 +1,115 @@
+{
+ "lab": "sql-from-zero",
+ "tasks": [
+  {
+   "chapter": "order-and-limit",
+   "task": "longest_routes",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Typed ids and typed rows passed: now a longer route is there for a moment. A second rule on a city column was right by luck. Named now: the four rows with both 710 km routes, LIMIT in an inner query or without any ORDER BY, the highest ids, each distance once, TOP 3, AND between two rules, a column in single quotes."
+  },
+  {
+   "chapter": "order-and-limit",
+   "task": "distinct_operators",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Typed names, five typed buses and LIMIT 5 passed: now one bus belongs to a sixth operator for a moment. Named now: DISTINCT behind the column (Postgres takes it for a name), DISTINCT in ORDER BY, UNIQUE, ORDER BY id, 'operator' in quotes, the number of operators in place of their names."
+  },
+  {
+   "chapter": "joins",
+   "task": "route_names",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Typed names, LIMIT 16 and id <= 16 passed: now a new route is there for a moment, and Pune has another name. USING (id), NATURAL JOIN, an ON with the route's own id, one missing condition and one alias for two joins are named."
+  },
+  {
+   "chapter": "joins",
+   "task": "never_booked",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "No wrong answer passed. The message for no rows spoke of a join to learners who had written none: NOT IN with the booking ids, COUNT(*) = 0, NOT EXISTS without a link and p.id IS NULL each have their own now. WHERE in front of a JOIN and a column that the table behind an alias does not have are explained."
+  },
+  {
+   "chapter": "subqueries-and-ctes",
+   "task": "above_average",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": ">= passed, because no route is exactly 485 km long: now there is one for a moment. AVG(DISTINCT), the average of the trips and the middle between shortest and longest were asked whether they had typed the number: named now. The name of a WITH step in place of its value was told to put it in quotes: now it is told what a step is."
+  },
+  {
+   "chapter": "subqueries-and-ctes",
+   "task": "almost_full",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Typed numbers of seats and ROUND passed: now the buses with 30 seats have 29 for a moment (26 of 29 is 89.7%). 0 was explained with 'Cancelled' and 'canceled' although the text was right. Named now: seats * 90 / 100, FLOOR, the completely full trips left out, SUM in place of COUNT, DISTINCT passengers, 0,9 and 90%, a WITH without its main query, a misspelt step."
+  },
+  {
+   "chapter": "window-functions",
+   "task": "rank_operators",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "NTILE(5) and LIMIT 5 passed: now there is a sixth operator for a moment. One row for each bus, ranks by name or by the number of bookings, RANK without brackets and RANK(SUM(...)) are named; a missing GROUP BY is no longer explained with an ON."
+  },
+  {
+   "chapter": "window-functions",
+   "task": "running_total",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "No wrong answer passed. Named now: the total that runs backwards or by the size of the revenue, the last day lost at midnight, a missing GROUP BY."
+  },
+  {
+   "chapter": "designing-tables",
+   "task": "operators_table",
+   "right_tried": 12,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "CHECK (name IS NOT NULL) was refused with a sentence that was not true. Ids that the INSERT brings along passed, although the next new operator would get an id that is taken. DEFAULT 1, a view, a table called operator or \"Operators\" were sent back to run a file that had already run: named now, with the way out. The kinds in place of the operators, missing operators and a trial row are named, too."
+  },
+  {
+   "chapter": "designing-tables",
+   "task": "buses_operator_id",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "A second foreign key at the old text column passed, and with it no operator can be renamed, which is the next step of the lesson. A foreign key only at the text column was told that the file is right as it is; the column in the table operators was told to run the file. Both are named now, with the commands that take them away. A text column is named by its type."
+  }
+ ]
+}
