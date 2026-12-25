@@ -85,6 +85,8 @@ def test_the_machine_reaches_pypi_and_nothing_else(client, learner):
     out = docker_cli("exec", "-u", "1000", "-e", "HTTPS_PROXY=", "-e", "https_proxy=", name, "python3", "-c", FETCH,
                      "https://example.com/")
     assert out.startswith("BLOCKED")
+    # An address inside the machine (a container's, a pod's) is asked directly: the proxy's "403 Filtered" helped nobody.
+    assert docker_cli("exec", "-u", "1000", name, "sh", "-c", "curl -s -m 2 -o /dev/null -w '%{http_code}' http://10.250.0.2/; true") == "000"
     # pip works as the chapter 16 lesson says.
     out = subprocess.run(["docker", "exec", "-u", "1000", name, "sh", "-c",
                           "cd /tmp && pip download -q --no-deps requests -d /tmp/dl && ls /tmp/dl"],

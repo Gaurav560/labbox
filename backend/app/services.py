@@ -261,13 +261,18 @@ def egress_name(ws: Workspace) -> str:
     return f"{ws.container_name}-packages"
 
 
+# A private address is never a package registry. It is a container or a pod inside the learner's machine, and without this
+# `curl http://<the pod's address>` answered "403 Filtered", the package proxy's words.
+PRIVATE_ADDRESSES = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+
+
 def proxy_env(lab: LabConfig) -> dict[str, str]:
-    """The workspace's environment for the package proxy: pip, npm and go use it; the lab's own services, the gateway
-    and the machine itself are reached directly."""
+    """The workspace's environment for the package proxy: pip, npm and go use it; the lab's own services, the gateway,
+    the machine itself and what runs inside it are reached directly."""
     if not lab.workspace.packages:
         return {}
     url = f"http://{EGRESS_ALIAS}:{EGRESS_PORT}"
-    direct = ",".join(["localhost", "127.0.0.1", WORKSPACE_ALIAS, GATEWAY_ALIAS, MIRROR_ALIAS, *[s.name for s in lab.services]])
+    direct = ",".join(["localhost", "127.0.0.1", WORKSPACE_ALIAS, GATEWAY_ALIAS, MIRROR_ALIAS, *[s.name for s in lab.services], *PRIVATE_ADDRESSES])
     return {"HTTP_PROXY": url, "HTTPS_PROXY": url, "http_proxy": url, "https_proxy": url,
             "NO_PROXY": direct, "no_proxy": direct}
 
