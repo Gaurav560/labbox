@@ -185,24 +185,19 @@ header is the work of your feed.
 :::
 :::
 
-:::step{type=example title="Worked example: get on the train again" file="20-live/try_stream.py" line="21-27"}
-The train has a second route, with a name and an id for every event. A passenger who lost the connection in the tunnel can
-carry on:
+:::step{type=example title="Worked example: stops with a name and a number" file="20-live/try_stream.py" line="20-24"}
+The train has a second route, with a name and an id for every event:
 
 ```python
 @app.get("/train/numbered", response_class=EventSourceResponse)
-async def numbered_train(last_event_id: Annotated[str | None, Header()] = None) -> AsyncIterable[ServerSentEvent]:
-    seen = int(last_event_id) if last_event_id else 0
+async def numbered_train() -> AsyncIterable[ServerSentEvent]:
     for number, stop in enumerate(STOPS, start=1):
-        if number > seen:
-            yield ServerSentEvent(data={"next_stop": stop}, event="stop", id=str(number))
-            await asyncio.sleep(1)
+        yield ServerSentEvent(data={"next_stop": stop}, event="stop", id=str(number))
+        await asyncio.sleep(1)
 ```
 
-- `ServerSentEvent` takes the name as `event`, and the id as `id`. The id has to be a **text**, so the number goes through
-  `str(...)`.
-- `Header()` reads the header `Last-Event-ID` into `last_event_id`, as with `X-Desk-Key` in chapter 10. What arrives is a text
-  or `None`, so it becomes a number first, and 0 when there is no header.
+`ServerSentEvent` takes the name as `event`, and the id as `id`. The id has to be a **text**, so the number goes through
+`str(...)`.
 
 Stop Lostdesk, and start the train again in the first terminal:
 
@@ -210,7 +205,8 @@ Stop Lostdesk, and start the train again in the first terminal:
 cd /workspace/20-live && fastapi dev try_stream.py --host 0.0.0.0 --port 8000
 ```
 
-First the whole ride, and then as somebody who has seen stop 2 already:
+First the whole ride. And then somebody comes back, who lost the connection in the tunnel after stop 2. The browser sends the header by
+itself, as you have just seen:
 
 ```bash run
 curl -s -N localhost:8000/train/numbered
@@ -237,6 +233,14 @@ id: 4
 
 again, after stop 2:
 event: stop
+data: {"next_stop": "Riverside"}
+id: 1
+
+event: stop
+data: {"next_stop": "Central"}
+id: 2
+
+event: stop
 data: {"next_stop": "Old Market"}
 id: 3
 
@@ -245,18 +249,24 @@ data: {"next_stop": "Airport"}
 id: 4
 
 ```
+
+The passenger hears everything a second time. They said where they had been, and this train does not listen: nothing in the route reads the
+header. Your feed will do better.
 :::
 
 :::step{type=task task=sse_resume title="Your turn: names, ids, and Last-Event-ID" file="20-live/main.py" line="31-36"}
-Now teach your feed to carry on:
+Now teach your feed to carry on, so that no screen sees anything twice, and none misses anything. Every event is called `found`, and
+carries the id of its item. And this is where the feed starts:
 
-- Every event is called `found`, and carries the id of its item.
-- When `since` is not given, the feed starts behind the id in the header `Last-Event-ID`. When there is no such header
-  either, it starts from the beginning, as before.
-- With `since`, everything stays as it is.
+| What the screen sends | What it gets |
+|---|---|
+| nothing | every item, as before |
+| the header `Last-Event-ID: 2` | the items after item 2 |
+| `?since=1` | the items after item 1, as before |
+| `?since=1` and the header `Last-Event-ID: 2` | the items after item 1. What somebody has asked for counts more than what the browser remembers |
+| `?since=0` and the header `Last-Event-ID: 2` | every item. This one asks for everything on purpose |
 
-Think about one thing first: how can your route know that `since` was **not** given? With 0 as its default you cannot see
-the difference between "0" and "nothing". Chapter 3 had a default for "nothing".
+This time you choose the way. Look twice at the last row.
 
 Stop the train, and start Lostdesk again in the first terminal:
 
@@ -289,9 +299,6 @@ id: 3
 ```
 
 (The red scarf is gone: `FOUND` lives in memory, and the server was started again.) Then press **Check**.
-
-Two usual slips. Without `Header()`, FastAPI looks for `last_event_id` in the address, so the header has no effect. And a header
-that stays a text cannot be compared with an id: `TypeError: '>' not supported between instances of 'int' and 'str'`.
 :::
 
 :::step{type=try title="The screen itself: a page that listens to your feed" file="20-live/templates/screen.html" line="9-26"}

@@ -1010,6 +1010,30 @@
    "was": "A parameter that the route does not declare, two routes for one path, a route that reads no body, an id read as a text, and a 405 had no reason. Some hints were wrong: about BaseModel for Annotated[Query(...), int] and for a Session without Depends, about 404 for a paginate without a return.",
    "now": "which(), not_asked(), two_routes(), no_body() and text_id() say it, and _what_it_means() and stopped() know 20 more errors.",
    "kind": "other"
+  },
+  {
+   "where": "chapter 17, new task own_desk",
+   "was": "The learner never wrote a rule that depends on whose record it is: only your own desk was a finished example, and the two tasks asked only for identity and role.",
+   "now": "A third task states the promises as a table (who asks, the answer, the item afterwards); Check brings new people, a new role and new desks. The example before it is another rule now: nobody confirms their own count of a wallet.",
+   "round": 4
+  },
+  {
+   "where": "chapter 19, timing_header",
+   "was": "The text named the clock, the place and the slips.",
+   "now": "A table of requests and what their header must say; the way stands in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 20, sse_resume and the example before it",
+   "was": "The example was the answer with other names.",
+   "now": "The example only gives names and ids, and shows a passenger who hears everything twice; the task is a table of what the screen sends and what it gets.",
+   "round": 4
+  },
+  {
+   "where": "chapter 17, Go deeper",
+   "was": "The debugger's output came from the old example.",
+   "now": "Captured again with the new one; accounts in a table moved there, so the chapter still takes an hour.",
+   "round": 4
   }
  ],
  "lines": "Entries without a round are of round 1: their line numbers are those of commit 20538726. Entries of round 2 name the step or the function, because its texts moved the lines.",
@@ -1142,5 +1166,8 @@
   "test_lab": "all 21 chapters, because tests/check.py is shared, after my last change: exit 0, '✓ fastapi-first-api: starter fails every task, solution passes every task'",
   "cmds": "crud: 9 commands, 31 of 31 shown lines match. testing: 6 commands, all work; what differs are times, dates, the width of pytest's line, and that the finished code has four tests where the lesson has one",
   "answers_tried_by_hand": "The numbers for each task stand in answers_4/fastapi-first-api-2.json; 'before the repair' was counted with the check as it stood in the last commit (7846ef03). The last run of each of these twelve answer files, and of the nine of the first list, ended with 'ALL AS IT SHOULD BE'. My own answer of every task passed in a real learner's machine with the Check button (24 of 24). The answers of the round before: '133 cases, 0 not as they should be'. The finished chapters of the live release, all 21: 40 of 42 tasks pass; the capstone's two are refused for the race between two clerks, as before."
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task (chapters 17, 19, 20); lesson commands; validate strict; 60 answers for own_desk; by hand on a learner's machine"
  }
 }

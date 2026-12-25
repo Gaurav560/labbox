@@ -1,9 +1,8 @@
 """A small app of its own: a train says its next stops, one after the other, as Server-Sent Events."""
 import asyncio
 from collections.abc import AsyncIterable
-from typing import Annotated
 
-from fastapi import FastAPI, Header
+from fastapi import FastAPI
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 app = FastAPI()
@@ -19,9 +18,7 @@ async def train() -> AsyncIterable[ServerSentEvent]:
 
 
 @app.get("/train/numbered", response_class=EventSourceResponse)
-async def numbered_train(last_event_id: Annotated[str | None, Header()] = None) -> AsyncIterable[ServerSentEvent]:
-    seen = int(last_event_id) if last_event_id else 0
+async def numbered_train() -> AsyncIterable[ServerSentEvent]:
     for number, stop in enumerate(STOPS, start=1):
-        if number > seen:
-            yield ServerSentEvent(data={"next_stop": stop}, event="stop", id=str(number))
-            await asyncio.sleep(1)
+        yield ServerSentEvent(data={"next_stop": stop}, event="stop", id=str(number))
+        await asyncio.sleep(1)

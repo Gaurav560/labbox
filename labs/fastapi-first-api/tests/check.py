@@ -138,8 +138,18 @@ def stopped(error, folder, root):
         if later:
             return (f"line {own[-1].lineno} of your {folder}/{name} uses {missing[1]}, and {missing[1]} comes only in line {later[0]}. Python reads the file "
                     f"from top to bottom, so it stops here: {says}. Move {missing[1]} above this line.")
+        if name != "main.py" and hasattr(sys.modules.get("main"), missing[1]):
+            return f"line {own[-1].lineno} of your {folder}/{name} stops the file: {code(own[-1].line)} . Python says: {says}.{_not_imported(missing[1])}"
     return (f"line {own[-1].lineno} of your {folder}/{name} stops the file: {code(own[-1].line)} . Python says: {says}.{hint} Fix this line; "
             "or, if it only tries something out, remove it.")
+
+
+def _not_imported(name):
+    """For a name that main.py has, and that a file beside it uses without an import."""
+    return f" Every file has its own imports, and this one does not know {name} yet. " + (
+        'It stands in main.py: add it to the line "from main import ..." at the top.'
+        if name in ("CurrentUser", "STAFF", "FOUND", "app", "get_current_user", "require_supervisor", "oauth2_scheme", "authenticate") else
+        f"The first lines of main.py show where {name} comes from.")
 
 
 def undo_tries(mod):
@@ -205,6 +215,10 @@ def load(folder, module="main"):
 def _what_it_means(error, method=""):
     """One more sentence for errors whose own words say little to a beginner."""
     text = str(error)
+    if type(error) is NameError and "your main.py" not in own_line(error) and hasattr(sys.modules.get("main"), str(error.name)):
+        return _not_imported(error.name)
+    if "get_current_user() missing" in text:
+        return " You do not call this function yourself. FastAPI does it, when the route asks for the user among its parameters, as GET /me does."
     if "'coroutine' object" in text and "is not callable" not in text:
         return " A coroutine is a call of an async def function that nobody waited for. Put await in front of the call."
     if type(error) is KeyError and error.args and isinstance(error.args[0], int):
@@ -2525,6 +2539,166 @@ def ch17_supervisor_only():
     return "401 for who are you, 403 for you may not: authentication and authorisation, kept apart."
 
 
+def ch17_own_desk():
+    folder = "17-current-user"
+    if os.path.isdir(os.path.join(W, folder)) and not os.path.isfile(os.path.join(W, folder, "own_desk.py")):
+        raise Fail(f"there is no own_desk.py in {folder}/. Make it again: it takes FOUND and app from main.py, gives items 1 and 2 their desks (Riverside and "
+                   "Airport), and holds the new route.")
+    mod = _in_time(lambda: load(folder, "own_desk"), 45, "own_desk.py was still loading after 45 seconds. Does a line of it start a server, or a loop without an end? "
+                   "fastapi dev starts the server, so the file needs no such line.")
+    main = sys.modules["main"]
+    c, shelf = client_for(mod if hasattr(mod, "app") else main), getattr(mod, "FOUND", main.FOUND)
+    try:
+        me = body(c.get("/me", headers=_bearer(_token(main, "arjun"))))
+    except Crash:
+        me = "500 Internal Server Error"
+    if me != ARJUN:
+        raise Fail("this task needs get_current_user, which does not know Arjun by his token yet. Finish the task current_user first.", show(ARJUN),
+                   show(me))
+    if any("desk" not in shelf.get(n, {"desk": ""}) for n in (1, 2)):
+        raise Fail("an item no longer says at which desk it lies. Keep the two lines at the top of own_desk.py: they give items 1 and 2 their desks.", "Riverside and Airport",
+                   show(list(shelf.values())))
+
+    def item(number, title, desk):
+        return {"id": number, "title": title, "desk": desk}
+
+    def fresh():
+        """The shelf of the check: the two items of the lesson, and two that the learner has not seen."""
+        shelf.clear()
+        shelf.update({n: item(n, title, desk) for n, title, desk in ((1, "black umbrella", "Riverside"), (2, "blue school bag", "Airport"),
+                                                                     (3, "silver phone", "Central"), (5, "bunch of keys", "Riverside"))})
+
+    # New people: a trainee, a clerk at a desk that is new, one whose desk has almost the same name, and one whose role has the word supervisor in it.
+    for name, full_name, desk, role in (("tara", "Tara Nair", "Airport", "trainee"), ("kabir", "Kabir Shah", "Central", "clerk"),
+                                        ("rohan", "Rohan Das", "Airport Terminal 2", "clerk"), ("divya", "Divya Iyer", "Old Market", "assistant supervisor")):
+        main.STAFF[name] = {**main.STAFF["meera"], "username": name, "full_name": full_name, "desk": desk, "role": role}
+
+    def ask(who, number, sent, what):
+        headers = {} if who is None else _bearer("nonsense" if who == "nonsense" else _token(main, who))
+        return _in_time(lambda: c.patch(f"/items/{number}", json=sent, headers=headers), 20,
+                        f"{what} got no answer within 20 seconds. Is there a loop without an end in your route?")
+
+    def said(r):
+        return f"{r.status_code} {show(body(r))}"
+
+    fresh()
+    new = "black umbrella, wooden handle"
+    what = f'PATCH /items/1 with {{"title": "{new}"}}'
+    r = ask(None, 1, {"title": new}, f"{what} and no token")
+    if r.status_code == 405 or r.status_code == 404 and not has_route(r):
+        raise Fail(f"there is no PATCH /items/{{item_id}} route yet. It belongs in own_desk.py.{_its_paths(r)}", "a route for PATCH /items/{item_id}", "no route")
+    if r.status_code == 200 and not given_back(r):
+        raise Fail(f"{what} got 200 without any token: a stranger may change your shelf. Your route does not ask who sends the request. GET /me does, and it only runs for "
+                   "somebody who is signed in.", "401", said(r))
+    if r.status_code == 422 and re.search(r'"(user|current_user|username|token|desk|role)"', r.text):
+        raise Fail(f"{what} and no token gave 422, and it should be 401: FastAPI looks for the person among the data that the client sends. Who somebody is has to come "
+                   "from the token, as in GET /me, and never from what they write about themselves.", "401", said(r))
+    expect(r, 401, f"{what} and no token")
+    expect(ask("nonsense", 1, {"title": new}, what), 401, f"{what} and a bad token")
+
+    def only_who():
+        """Meera may not correct an item of her own desk. Who may? That shows what the learner's rule asks."""
+        fresh()
+        arjun = [ask("arjun", n, {"title": "a try"}, f"PATCH /items/{n} by Arjun").status_code == 200 for n in (1, 2)]
+        return (" At the moment only a supervisor gets through." if all(arjun) else " At the moment only a supervisor gets through, and only at his own desk: your rule wants two "
+                "things to be true together. One of them is enough." if arjun == [False, True] else "")
+
+    def allowed(who, number, title, about, why):
+        """This change has to work, and to change only the title of this one item."""
+        fresh()
+        want, about = {**shelf[number], "title": title}, f"PATCH /items/{number} by {about}"
+        others = {n: dict(i) for n, i in shelf.items() if n != number}
+        r = ask(who, number, {"title": title}, about)
+        if r.status_code in (401, 403):
+            raise Fail(f"{about} got {r.status_code}. {why}{only_who() if (who, number) == ('meera', 1) else ''}", f"200 {show(want)}", said(r))
+        expect(r, 200, about)
+        if given_back(r):
+            raise Fail(f"{about} got 200, and the answer is an HTTPException, as data. {why} And where a request is refused, the error has to be raised, with raise: given back "
+                       "with return, it refuses nothing.", f"200 {show(want)}", said(r))
+        got = enough(want, body(r))
+        if got != want:
+            old = isinstance(got, dict) and got.get("title") != title and shelf.get(number, {}).get("title") == title
+            raise Fail(f"{about} should give back the item as it is now: its id, its new title and its desk. " +
+                       ("Yours is the item from before the change." if old else differs(want, got)), show(want), show(body(r)))
+        if shelf.get(number, {}).get("title") != title:
+            raise Fail(f"{about} was answered with the new title, and in FOUND the item still has the old one, so nobody will ever see the new one. Change the item in FOUND, and not a "
+                       "copy of it.", show(want), show(shelf.get(number)))
+        if enough(want, shelf[number]) != want or {n: shelf.get(n) for n in others} != others:
+            raise Fail(f"{about} changed more than this one title. {differs({**others, number: want}, dict(shelf))}", show([*others.values(), want]), show(list(shelf.values())))
+
+    def refused(who, number, about, why):
+        """This change has to get 403, and to leave the item alone."""
+        fresh()
+        before, about = dict(shelf[number]), f"PATCH /items/{number} by {about}"
+        r = ask(who, number, {"title": "my new bag"}, about)
+        if r.status_code == 200:
+            raise Fail(f"{about} got 200" + ("." + given_back(r) if given_back(r) else f", and the item is called {show(shelf[number].get('title'))} now. {why}"),
+                       "403", said(r))
+        if r.status_code == 401:
+            raise Fail(f"{about} got 401. That says: we do not know who you are. But we do, and the answer is still no: that is 403.", "403", said(r))
+        if r.status_code == 404:
+            raise Fail(f"{about} got 404. The item is there, and this person may not change it: that is 403.", "403", said(r))
+        expect(r, 403, about)
+        if shelf.get(number) != before:
+            raise Fail(f"{about} got 403, and the title was changed all the same. Ask first, and change the item only when the answer is yes.", show(before), show(shelf.get(number)))
+
+    own = "Everybody from the staff may correct the items of their own desk, whatever their role is."
+    boss = "A supervisor may correct every item, at every desk."
+    allowed("meera", 1, new, "Meera, a clerk at Riverside, where the item lies,", own)
+    refused("meera", 2, "Meera, a clerk at Riverside, although the item lies at the Airport,", "It is none of her business: the desk of the item has to be her own desk, or "
+            "her role supervisor.")
+    allowed("arjun", 1, "black umbrella, long", "Arjun, a supervisor from the Airport (the item lies at Riverside),", boss)
+    allowed("arjun", 2, "blue school bag, Class 4", "Arjun, a supervisor from the Airport, where the item lies,", boss)
+    for who, whose in (("meera", "Meera"), ("arjun", "Arjun")):
+        what = f"PATCH /items/999 by {whose} (there is no such item)"
+        fresh()
+        try:
+            r = ask(who, 999, {"title": "a ghost"}, what)
+        except Crash as crash:
+            raise Crash(what, crash.error, " Look first whether FOUND has this number, and answer 404 when it has not." if isinstance(crash.error, KeyError) else
+                        _what_it_means(crash.error, "PATCH"))
+        if r.status_code == 200:
+            raise Fail(f"{what} got 200. An item that does not exist cannot be corrected: that is 404.", "404", said(r))
+        expect(r, 404, what)
+        if 999 in shelf:
+            raise Fail(f"{what} got 404, and now FOUND has an item 999.", "no item 999", show(shelf[999]))
+
+    # Nobody of this was in the lesson: other desks, other people, other roles.
+    seen = " (We added some people and items that the lesson does not know.)"
+    refused("tara", 1, "Tara, a trainee from the Airport, although the item lies at Riverside,", f"Trainee is a new role. Ask for the role that may, not for the ones that may not.{seen}")
+    allowed("tara", 2, "blue school bag, small", "Tara, a trainee from the Airport, where the item lies,", own + seen)
+    allowed("kabir", 3, "silver phone, cracked", "Kabir, a clerk at Central, where the item lies,", own + seen)
+    allowed("meera", 5, "five keys, red ribbon", "Meera, a clerk at Riverside, where the item lies,", own + seen)
+    refused("meera", 3, "Meera, a clerk at Riverside, although the item lies at Central,", f"Compare the desk of the item with the desk of the person, whatever the two are called.{seen}")
+    refused("rohan", 2, "Rohan, a clerk at Airport Terminal 2, although the item lies at the desk called Airport,", f"These are two desks: compare the whole names.{seen}")
+    refused("divya", 1, "Divya, an assistant supervisor from Old Market, although the item lies at Riverside,", "Compare the whole role: it has to be supervisor, and not only have "
+            f"this word in it.{seen}")
+    main.STAFF["meera"]["role"] = "supervisor"
+    allowed("meera", 2, "blue school bag, torn", "Meera, whom we made a supervisor (the item lies at the Airport),", f"{boss} Ask for the role, and not for a name: people get new roles.")
+    main.STAFF["meera"]["role"] = "clerk"
+
+    # Only the title: a body with more in it moves no item to another desk.
+    fresh()
+    sent = {"title": "black umbrella, bent", "desk": "Airport", "id": 77}
+    what = f"PATCH /items/1 by Meera, with {show(sent)},"
+    r = ask("meera", 1, sent, what)
+    if r.status_code >= 500:
+        expect(r, 200, what)
+    want = item(1, sent["title"] if r.status_code == 200 else "black umbrella", "Riverside")
+    if enough(want, shelf.get(1)) != want or 77 in shelf or r.status_code == 200 and enough(want, body(r)) != want:
+        raise Fail(f"{what} changed more than the title. {differs(want, enough(want, shelf.get(1))) or differs(want, enough(want, body(r)))} Take only the title "
+                   "out of the body: with the desk in it, a clerk could move any item to another desk.", show(want), show(shelf.get(1)) if enough(want, shelf.get(1)) != want else said(r))
+    try:
+        ask("meera", 1, {}, "PATCH /items/1 with an empty body, {}")
+    except Crash:
+        return OWN_DESK + (" (One thing would make it even better: a body without a title crashes your route, and a client gets 500. With a model as the type of the body, FastAPI "
+                           "answers 422 by itself.)")
+    return OWN_DESK
+
+
+OWN_DESK = "A role says what kind of thing somebody may do. Your rule also asks whose thing it is, and nobody corrects the items of another desk."
+
+
 class _Watched:
     """Stands in for the app, and notes in `order` when an answer has left completely."""
 
@@ -3321,7 +3495,7 @@ CHAPTERS = {
     "bigger-apps": [("reports_router", ch14_reports_router), ("app_metadata", ch14_app_metadata)],
     "testing": [("override_db", ch15_override_db), ("write_tests", ch15_write_tests)],
     "security": [("hash_passwords", ch16_hash_passwords), ("login_token", ch16_login_token)],
-    "current-user": [("current_user", ch17_current_user), ("supervisor_only", ch17_supervisor_only)],
+    "current-user": [("current_user", ch17_current_user), ("supervisor_only", ch17_supervisor_only), ("own_desk", ch17_own_desk)],
     "async-and-background": [("notify_background", ch18_notify_background), ("parallel_search", ch18_parallel_search)],
     "middleware-and-settings": [("timing_header", ch19_timing_header), ("settings_env", ch19_settings_env)],
     "live-updates": [("sse_feed", ch20_sse_feed), ("sse_resume", ch20_sse_resume)],

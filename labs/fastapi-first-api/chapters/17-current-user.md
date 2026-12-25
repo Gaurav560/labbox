@@ -13,7 +13,8 @@ Two separate questions, then, with two separate answers:
 (HTTP's names are muddled for historical reasons: "401 Unauthorized" really means "not authenticated".)
 
 :::mission
-Make `get_current_user` check the token and find the staff member it names, then let only supervisors delete items.
+Make `get_current_user` check the token and find the staff member it names, and let only supervisors delete items. Then write a rule that
+asks for more than a role: whose item is it?
 :::
 :::
 
@@ -169,20 +170,23 @@ Two usual slips, both tried:
   user, and the client gets 500.
 :::
 
-:::step{type=example title="Worked example: only your own desk, and a log that says who" file="17-current-user/try_desk.py" line="10-31"}
-Lostdesk knows now who is asking, and that makes two things possible. A clerk may change only the items of their own desk.
-And chapter 16's complaint, that nobody can say **who** did something, comes to an end.
+:::step{type=example title="Worked example: two pairs of eyes, and a log that says who" file="17-current-user/try_wallet.py" line="14-25"}
+Lostdesk knows now who is asking, and that makes two things possible. A route can look at **what this person has to do with this one
+thing**. And chapter 16's complaint, that nobody can say **who** did something, comes to an end.
 
-`try_desk.py` takes your Lostdesk from `main.py`, and adds one route that does both. This is the middle of it:
+Here is a rule that every lost property office has. When a wallet comes in, somebody counts the money, and a second person has to confirm
+the sum. Nobody may confirm their own count. `try_wallet.py` takes your Lostdesk from `main.py`, and adds one route that keeps this rule.
+This is the middle of it:
 
 ```python
-    if user["role"] != "supervisor" and item["desk"] != user["desk"]:
-        log.warning("%s was refused item %s of %s", user["username"], item_id, item["desk"])
-        raise HTTPException(status_code=403, detail="That item belongs to another desk")
-    log.info("%s changed item %s from %r to %r", user["username"], item_id, item["title"], change.title)
+    if wallet["counted_by"] == user["username"]:
+        log.warning("%s was refused: nobody confirms their own count of wallet %s", user["username"], wallet_id)
+        raise HTTPException(status_code=403, detail="Somebody else has to count this wallet again")
+    wallet["confirmed_by"] = user["username"]
+    log.info("%s confirmed wallet %s, %r", user["username"], wallet_id, wallet["title"])
 ```
 
-- **The rule stands in the route**, because it needs the item as well as the user. A rule that needs only the user can be a
+- **The rule stands in the route**, because it needs the wallet as well as the user. A rule that needs only the user can be a
   dependency of its own, and guard many routes.
 - **403, not 401.** We know who they are, and the answer is still no. Signing in again would not help.
 - **The two `log` lines** write down what happened. The values after the text take the places of `%s` and `%r`, one by one.
@@ -191,28 +195,29 @@ And chapter 16's complaint, that nobody can say **who** did something, comes to 
 Stop Lostdesk in the first terminal, and start this app there:
 
 ```bash run
-cd /workspace/17-current-user && fastapi dev try_desk.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+cd /workspace/17-current-user && fastapi dev try_wallet.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
 ```
 
-In the second terminal, sign in as Meera, who works at the Riverside desk. She changes an item of her own desk, and then
-one of the Airport's:
+In the second terminal, both of them sign in. Meera has counted the money in wallet 1. She tries to confirm it herself, and then Arjun
+does it:
 
 ```bash run
 curl -s localhost:8000/token -d "username=meera&password=riverside-umbrella-42" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/meera
-curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "black umbrella, wooden handle"}' localhost:8000/items/1 -H "Authorization: Bearer $(cat /tmp/meera)"
-curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "my new bag"}' localhost:8000/items/2 -H "Authorization: Bearer $(cat /tmp/meera)"
+curl -s localhost:8000/token -d "username=arjun&password=airport-keys-77" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/arjun
+curl -s -w "  %{http_code}\n" -X POST localhost:8000/wallets/1/confirm -H "Authorization: Bearer $(cat /tmp/meera)"
+curl -s -w "  %{http_code}\n" -X POST localhost:8000/wallets/1/confirm -H "Authorization: Bearer $(cat /tmp/arjun)"
 ```
 
 ```text
-{"id":1,"title":"black umbrella, wooden handle","desk":"Riverside"}  200
-{"detail":"That item belongs to another desk"}  403
+{"detail":"Somebody else has to count this wallet again"}  403
+{"id":1,"title":"brown wallet","rupees":1840,"counted_by":"meera","confirmed_by":"arjun"}  200
 ```
 
 Now look into the first terminal. Between the server's own lines there are two of yours:
 
 ```text
-2026-12-24 01:59:29,127 INFO lostdesk: meera changed item 1 from 'black umbrella' to 'black umbrella, wooden handle'
-2026-12-24 01:59:29,136 WARNING lostdesk: meera was refused item 2 of Airport
+2026-12-25 08:51:17,238 WARNING lostdesk: meera was refused: nobody confirms their own count of wallet 1
+2026-12-25 08:51:17,245 INFO lostdesk: arjun confirmed wallet 1, 'brown wallet'
 ```
 
 Why not simply `print`? Because every line of a log has a time and a **level**, which says how serious it is. So you can keep
@@ -282,6 +287,56 @@ The usual slip: `if user["role"] == "clerk"` and then 403. It works today, with 
 one, everyone who has it may delete. Ask for the role that **may**, not for the ones that may not.
 :::
 
+:::step{type=task task=own_desk title="Your turn: whose umbrella is it?" file="17-current-user/own_desk.py" line="10"}
+Two hundred black umbrellas a month, and half of them have a careless title. The staff want to correct the titles. But last week somebody
+at the Airport "corrected" an umbrella of Riverside, and its owner never got it back.
+
+So the correction gets a rule. `PATCH /items/{item_id}` takes a new title, `{"title": "black umbrella, wooden handle"}`, and answers with
+the whole item:
+
+| Who asks | The answer | The item afterwards |
+|---|---|---|
+| nobody, or somebody with a bad token | 401 | as it was |
+| somebody from the desk where the item lies | 200, and the item | with the new title |
+| a supervisor, whatever their desk is | 200, and the item | with the new title |
+| everybody else from the staff | 403 | as it was |
+| anybody who may, for an item that does not exist | 404 | |
+
+Only the title can change here, whatever else stands in the body. And the rule must still be right tomorrow, when there are new people,
+new roles and new desks.
+
+This time you choose the way. The file `own_desk.py` waits for your route. It takes your Lostdesk from `main.py`, and it has given every
+item a desk: item 1 lies at Riverside, where Meera works, and item 2 at the Airport.
+
+Stop the app in the first terminal, and start this one:
+
+```bash run
+cd /workspace/17-current-user && fastapi dev own_desk.py --host 0.0.0.0 --port 8000 --root-path /preview/fastapi-first-api/8000
+```
+
+And in the second terminal, one line for each row of the table (Meera twice, first at her own desk):
+
+```bash run
+curl -s localhost:8000/token -d "username=meera&password=riverside-umbrella-42" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/meera
+curl -s localhost:8000/token -d "username=arjun&password=airport-keys-77" | python3 -c "import json, sys; print(json.load(sys.stdin)['access_token'])" > /tmp/arjun
+curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "mine"}' localhost:8000/items/1
+curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "black umbrella, wooden handle"}' localhost:8000/items/1 -H "Authorization: Bearer $(cat /tmp/meera)"
+curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "my new bag"}' localhost:8000/items/2 -H "Authorization: Bearer $(cat /tmp/meera)"
+curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "blue school bag, torn strap"}' localhost:8000/items/2 -H "Authorization: Bearer $(cat /tmp/arjun)"
+curl -s -w "  %{http_code}\n" -X PATCH --json '{"title": "a ghost"}' localhost:8000/items/999 -H "Authorization: Bearer $(cat /tmp/arjun)"
+```
+
+```text
+{"detail":"Not authenticated"}  401
+{"id":1,"title":"black umbrella, wooden handle","desk":"Riverside"}  200
+{"detail":"This item lies at another desk"}  403
+{"id":2,"title":"blue school bag, torn strap","desk":"Airport"}  200
+{"detail":"No item with that id"}  404
+```
+
+(The words after `detail` are yours.) Press **Check**. It brings new people, one of them with a role that nobody has heard of yet.
+:::
+
 :::step{type=example title="Worked example: passengers sign up" file="17-current-user/try_signup.py" line="14-67"}
 Meera and Arjun stand in the code, in `STAFF`. That is fine for two people in a lesson. But a third clerk would need a new
 version of the program, and thousands of passengers can never be written into a dictionary. So a real service keeps its
@@ -345,24 +400,6 @@ curl -s -o /dev/null -w "%{http_code}\n" localhost:8000/token -d "username=kavya
 - **Long passwords, and no riddles.** NIST, the American standards body, asks for at least 15 characters where a password is
   the only protection, and forbids rules like "one capital letter and one digit" (SP 800-63B-4, from 2025).
 - **A 422 repeats what was sent.** Here that is Rohan's password. It goes only to him, but keep such answers out of your log.
-
-The rest of chapter 16 stays as it is. `authenticate` only asks the table, where it used to ask the dictionary:
-
-```python
-    account = session.exec(select(Account).where(Account.username == username)).first()  # before: STAFF.get(username)
-```
-
-Look into the table. The password is not there, only its hash (yours differs, because of the salt):
-
-```bash run
-python3 -c "import sqlite3; print(*sqlite3.connect('/workspace/17-current-user/accounts.db').execute('SELECT * FROM account'), sep='\n')"
-```
-
-```text
-(1, 'kavya', '$argon2id$v=19$m=65536,t=3,p=4$IZcTIgnoKhbWpmBj7+bmIQ$+aSZGkPfshlHcAF7VyM9TuEHjdmMsJ98yBOLqKMJQbs', 'passenger')
-```
-
-(Run the four requests again, and the first one gets 409 as well. The account is in the file now, and it stays there.)
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -404,16 +441,34 @@ That is why `get_current_user` looks the user up after it has decoded the token.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: a debugger, forgotten passwords, and signing out"}
-**Stop in the middle of a request.** When a log is not enough, write `breakpoint()` on a line of its own in a route, save, and
-send a request. The server stops there, and its terminal becomes a **debugger**. We put one into `change_title`, right below
-`item = FOUND[item_id]`. What we typed stands after `(Pdb)`: `p` prints a value, `n` runs the next line, `c` carries on:
+:::step{type=deep-dive title="Go deeper: accounts in a table, a debugger, forgotten passwords, and signing out"}
+**When the accounts stand in a table.** The rest of chapter 16 stays as it is. `authenticate` only asks the table, where it used to ask the dictionary:
+
+```python
+    account = session.exec(select(Account).where(Account.username == username)).first()  # before: STAFF.get(username)
+```
+
+Look into the table. The password is not there, only its hash (yours differs, because of the salt):
+
+```bash run
+python3 -c "import sqlite3; print(*sqlite3.connect('/workspace/17-current-user/accounts.db').execute('SELECT * FROM account'), sep='\n')"
+```
 
 ```text
-> /workspace/17-current-user/try_desk.py(27)change_title()
--> if user["role"] != "supervisor" and item["desk"] != user["desk"]:
-(Pdb) p item
-{'id': 1, 'title': 'black umbrella', 'desk': 'Riverside'}
+(1, 'kavya', '$argon2id$v=19$m=65536,t=3,p=4$IZcTIgnoKhbWpmBj7+bmIQ$+aSZGkPfshlHcAF7VyM9TuEHjdmMsJ98yBOLqKMJQbs', 'passenger')
+```
+
+(Run the four requests again, and the first one gets 409 as well. The account is in the file now, and it stays there.)
+
+**Stop in the middle of a request.** When a log is not enough, write `breakpoint()` on a line of its own in a route, save, and
+send a request. The server stops there, and its terminal becomes a **debugger**. We put one into `confirm_count`, right below
+`wallet = WALLETS[wallet_id]`, and Meera sent her request. What we typed stands after `(Pdb)`: `p` prints a value, `n` runs the next line, `c` carries on:
+
+```text
+> /workspace/17-current-user/try_wallet.py(21)confirm_count()
+-> if wallet["counted_by"] == user["username"]:
+(Pdb) p wallet
+{'id': 1, 'title': 'brown wallet', 'rupees': 1840, 'counted_by': 'meera', 'confirmed_by': None}
 (Pdb) p user['username']
 'meera'
 (Pdb) c
@@ -444,6 +499,7 @@ You can now:
 - Read a bearer token with `OAuth2PasswordBearer`, and use the **Authorize** button in `/docs`.
 - Write `get_current_user`: decode with `jwt.decode`, catch `InvalidTokenError`, look the user up, or answer 401.
 - Tell authentication (401) from authorisation (403), and write a role check as a dependency.
+- Write a rule that also asks whose thing it is, and leaves the thing alone when the answer is no.
 - Chain dependencies: the scheme, the current user, the role, then the route.
 - Write who did what into a log, with a level, and without any secrets.
 - Let people sign up: accounts in a table, a hash for the password, a role that nobody can choose, and 409 for a taken name.

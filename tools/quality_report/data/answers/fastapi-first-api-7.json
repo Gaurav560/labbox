@@ -1,0 +1,38 @@
+{
+ "lab": "fastapi-first-api",
+ "tasks": [
+  {
+   "chapter": "current-user",
+   "task": "own_desk",
+   "right_tried": 17,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 43,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "middleware-and-settings",
+   "task": "timing_header",
+   "right_tried": 0,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 0,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded, the check is the same"
+  },
+  {
+   "chapter": "live-updates",
+   "task": "sse_resume",
+   "right_tried": 0,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 0,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded, the check is the same"
+  }
+ ]
+}

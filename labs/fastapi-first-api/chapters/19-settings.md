@@ -11,8 +11,8 @@ One of the clocks above the platforms of Wellington railway station, New Zealand
 :::
 
 :::mission
-Add a middleware that times every request in an `X-Process-Time` header, and move the app's settings into a
-`Settings` class that reads environment variables.
+Let every answer say how long it took, in an `X-Process-Time` header, and move the app's settings into a `Settings`
+class that reads environment variables.
 :::
 :::
 
@@ -132,14 +132,18 @@ but the habit is alive, and you will meet it in many APIs.
 :::
 
 :::step{type=task task=timing_header title="Your turn: time every request" file="19-settings/main.py" line="15-20"}
-Every response of Lostdesk should say how long it took, in a header `X-Process-Time`, as a number of milliseconds and the
-word `ms`, like `0.42 ms`. That includes a 404.
+The team wants to see at once which page of Lostdesk is slow. So every answer should say by itself how long it took, in a header called
+`X-Process-Time`:
 
-You need a clock. `time.perf_counter()` is made for measuring short times: it gives a number of **seconds**. One reading alone
-means nothing, but the difference between two readings is the time in between, as in `try_gather.py` of chapter 18.
+| A request | Its header |
+|---|---|
+| any request to any route, also to one that somebody writes tomorrow | a number of milliseconds and the word `ms`, like `0.42 ms` |
+| a page that does not exist | the same, on the 404 |
+| a route that waits 80 milliseconds for a database | `80` or a little more: waiting counts, too |
+| the same page once again | measured anew |
 
-Write it above the CORS part, where the TODO stands. Then ask for a page that exists, and for one that does not. `grep -i`
-shows only the lines with "process", in capitals or not:
+This time you choose the way. The TODO in `main.py` shows a good place for it. Then ask for a page that exists, and for one that
+does not. `grep -i` shows only the lines with "process", in capitals or not:
 
 ```bash run
 curl -s -i localhost:8000/items | grep -i process
@@ -151,14 +155,8 @@ x-process-time: 1.22 ms
 x-process-time: 0.17 ms
 ```
 
-Your numbers will differ. (Capitals do not matter in the names of headers.) When you see two lines, press **Check**. It also
-measures a route that waits for 80 milliseconds.
-
-Three usual slips, all tried:
-
-- No `return response`: every request gets 500, and the server's terminal says `TypeError: 'NoneType' object is not callable`.
-- No `await` in front of `call_next`: `AttributeError: 'coroutine' object has no attribute 'headers'`.
-- Seconds with `ms` behind them: `0.00 ms` everywhere. A second has 1000 milliseconds.
+Your numbers will differ. (Capitals do not matter in the names of headers.) When you see two lines, press **Check**. It adds a few
+routes of its own to your app, and measures them, too.
 :::
 
 :::step{type=concept title="CORS: which websites may call Lostdesk" file="19-settings/main.py" line="22-27"}

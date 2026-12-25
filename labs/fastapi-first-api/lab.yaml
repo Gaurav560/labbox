@@ -502,6 +502,18 @@ chapters:
             gives: "403"
           - call: "DELETE /items/1 as Arjun (supervisor)"
             gives: "204"
+      - id: own_desk
+        title: "PATCH /items/{item_id}: only your own desk"
+        hints:
+          - "Two things decide here: who is asking, and where the item lies. Where do you find each of them? Then say the rule in one sentence, beginning with: yes, when ..."
+          - "The route needs three things: the number from the path, a body with a title (chapter 5), and the person who is signed in, as GET /me gets them. Does the item exist? May this person change it? Ask both before you change anything."
+          - "There are two reasons for a yes: the item lies at the desk of this person, or this person is a supervisor. When neither is true, raise the 403. After that, write the new title into the item and give it back. CurrentUser stands in main.py, so it belongs in the import."
+        examples:
+          - call: "PATCH /items/1 as Arjun (supervisor, Airport)"
+            gives: '{"id": 1, "title": "...", "desk": "Riverside"}'
+          - call: "PATCH /items/2 as Meera (clerk, Riverside)"
+            gives: "403"
+            note: "item 2 lies at the Airport"
   - id: async-and-background
     title: Async and background tasks
     file: chapters/18-background.md
@@ -535,9 +547,9 @@ chapters:
       - id: timing_header
         title: "X-Process-Time on every response"
         hints:
-          - "No answer says how long it took. One function around every request can measure them all: a middleware."
-          - "It has the shape of doorman in try_middleware.py: something happens before call_next, and something after it. Read the clock in both places."
-          - "The difference between the two readings is in seconds, so multiply it by 1000. Put it into an f-string with two decimals and the word ms, set that as the header X-Process-Time, and return the response."
+          - "Think of a shop with many counters. Where do you stand with a stopwatch, if you want to time every visitor, and not only the ones of one counter? In this chapter you have met somebody who stands at the door."
+          - "doorman in try_middleware.py has the right shape: something happens before call_next, and something after it. The clock is time.perf_counter(). One reading alone means nothing, but the difference between two readings is the time in between, as in try_gather.py of chapter 18."
+          - "Read the clock before call_next and after it. The difference is in seconds, and a second has 1000 milliseconds. Put the number into an f-string with two decimals and the word ms, set that as the header X-Process-Time, and give the response back: without return, every request gets 500."
         examples:
           - call: "GET /items"
             gives: "X-Process-Time: 0.42 ms"
@@ -568,9 +580,9 @@ chapters:
       - id: sse_resume
         title: "named events, with ids, and Last-Event-ID"
         hints:
-          - "Your events have no name and no id, and nobody reads the header Last-Event-ID. In try_stream.py, numbered_train does all three."
-          - "ServerSentEvent also takes event and id, and the id has to be a text. For the header, the function needs one more parameter, last_event_id, with Header() in its type."
-          - "Let since be a number or None, with None as its default. When it is None, start behind last_event_id, or at 0 when that is None too. Compare numbers with numbers, not with texts."
+          - "Go through the table row by row. The start of the feed can come from two places, and one of them is stronger than the other. Which one, and what happens when neither is there?"
+          - "The name and the id of an event stand in numbered_train. A header reaches a route as X-Desk-Key did in chapter 10: one more parameter, here last_event_id, with Header() in its type. Without Header(), FastAPI looks for it in the address. What arrives is a text, or None."
+          - "Let since be a number or None, with None as its default, because with 0 as the default nobody can tell 0 from nothing. When it is None, start behind last_event_id, or at 0 when that is None too. Compare numbers with numbers, not with texts."
         examples:
           - call: "GET /items/feed with Last-Event-ID: 2"
             gives: "event: found, id: 3"

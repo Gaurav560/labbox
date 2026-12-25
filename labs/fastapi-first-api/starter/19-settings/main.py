@@ -15,8 +15,7 @@ ALLOWED_ORIGIN = "https://screens.metro.example"
 app = FastAPI(title=APP_NAME)
 
 
-# TODO (task timing_header): an HTTP middleware that measures how long each request takes and adds the header
-# X-Process-Time to every response, like "0.42 ms".
+# TODO (task timing_header): every answer of this app says how long it took, in the header X-Process-Time, like "0.42 ms".
 
 
 app.add_middleware(
