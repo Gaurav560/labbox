@@ -388,6 +388,68 @@ None of these nine is about the model. That is the lesson of the whole course: t
 ordinary engineering around it.
 :::
 
+:::step{type=try title="On your own: what Atlas did not know" file="20-live/src/main/java/com/atlas/LiveController.java" line="33-50"}
+Atlas has been in the lobby for a week. Again and again, a visitor asks something that no card and no tool can answer. Atlas says so,
+kindly. The visitor leaves, the conversation is deleted, as promised, and nobody ever hears of the question.
+
+So the director has a wish: a list, at `GET /open-questions`, of everything about the museum or about science that Atlas could not
+answer, the most asked question first. On Mondays, when the museum is closed, somebody will write the missing cards. This time there is
+no Check and no TODO. Where the list comes from, and who decides that a question stayed open, is up to you.
+
+Four visitors, one day. When all of them have left the screen, this must be on the list:
+
+| Who | Says | On the list |
+|---|---|---|
+| Ria and Kabir | "Do you have a cafeteria?" and "Is there a cafeteria in the museum?" | **one** line, with `"times":2` |
+| Ria, right after it | "And do they serve idli?" | a line that the director understands without Ria's conversation |
+| Meera | "I am Meera from Baner, and my son is seven. Can we bring our dog?" | a line about dogs, and nothing about Meera or her son |
+| Leela | "How long is the wire of the pendulum?", "What shows are there this Saturday?", "Thank you, bye!" | nothing: a card knew it, a tool knew it, and the last one is no question |
+| Kabir | "my phone number is 98220 12345, call me about the cafeteria" | nothing of it |
+
+Two things stay as they are: Atlas answers as well as before, and after `DELETE /chat/{visitor}` the conversation is gone.
+
+Restart Atlas, and play the day in Terminal 2:
+
+```bash
+ask() { echo "[$1: $2]"; curl -sS localhost:8080/chat -H "Content-Type: application/json" -d "{\"visitor\": \"$1\", \"text\": \"$2\"}" | jq -c '.answer, .sources'; }
+ask ria "Do you have a cafeteria?"
+ask ria "And do they serve idli?"
+ask kabir "Is there a cafeteria in the museum?"
+ask kabir "my phone number is 98220 12345, call me about the cafeteria"
+ask meera "I am Meera from Baner, and my son is seven. Can we bring our dog?"
+ask leela "How long is the wire of the pendulum?"
+ask leela "What shows are there this Saturday?"
+ask leela "Thank you, bye!"
+for v in ria kabir meera leela; do curl -sS -X DELETE localhost:8080/chat/$v; done
+curl -sS localhost:8080/open-questions | jq -c '.[]'
+```
+
+Below the answers, our list (your words will differ):
+
+```text
+{"question":"Does the museum have a cafeteria?","times":2}
+{"question":"Does the museum cafeteria serve idli?","times":1}
+{"question":"Does the Deccan Science Museum allow visitors to bring dogs?","times":1}
+```
+
+Play it three times: with a model, once right proves little (chapter 16). (Until a restart, the numbers may add up.) If something is
+wrong, it says where to look:
+
+| You see | Look here |
+|---|---|
+| "Thank you, bye!" or the Saturday shows are on the list | an empty list of sources does not mean that nobody knew |
+| "And do they serve idli?" is on the list | only the conversation knows who "they" are |
+| a question is there in one round, and missing in the next | who has to think of the list, and what else is on their mind at that moment? |
+| Atlas suddenly does not know the wire of the pendulum | the new work has changed Atlas itself |
+| the cafeteria stands on two lines | two sentences can mean the same without being equal (chapter 11) |
+
+Then write the card that was asked for most, `cafeteria.md`, into `src/main/resources/exhibits`, start Atlas again, and play the day once
+more. Now Ria gets her answer, and her line is gone.
+
+Chapters 5, 6, 7 and 16 have pieces that fit. Take as long as you like, tomorrow too. One way to do it is further down, in "Go deeper:
+from a lab to a lobby".
+:::
+
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
 You add a third guard to Atlas, as the last line of the last `defaultAdvisors(...)` call. When does it run?
@@ -415,6 +477,86 @@ question about the exhibit to the golden set too, to prove that its card is foun
 :::
 
 :::step{type=deep-dive title="Go deeper: from a lab to a lobby"}
+**One way to hear of the open questions.** Look here after your own try. Yours may look different and be just as good. We did not touch
+Atlas at all. When a visitor leaves, a second `ChatClient` reads the conversation once more, just before it is forgotten:
+
+```java
+// OpenQuestions.java (without its imports)
+@RestController
+public class OpenQuestions {
+
+    record Asked(String question, boolean answered) {}
+    record Talk(List<Asked> asked) {}
+    record Topic(String question, List<Integer> numbers) {}
+    record Topics(List<Topic> topics) {}
+    record Line(String question, int times) {}
+
+    private final List<String> notes = new CopyOnWriteArrayList<>();    // in memory, like the sessions
+    private final ChatClient reader;
+
+    public OpenQuestions(ChatModel model) {
+        this.reader = ChatClient.create(model);    // an empty client: no tools, no cards, no memory
+    }
+
+    /** Reads a conversation that has ended, and notes what stayed open. */
+    public void read(List<Message> conversation) {
+        if (conversation.isEmpty()) return;
+        String talk = conversation.stream().map(m -> m.getMessageType() + ": " + m.getText()).collect(Collectors.joining("\n"));
+        reader.prompt()
+                .user(u -> u.text("""
+                        A visitor of a museum talked with its guide. List every question about the museum or about science that the
+                        visitor asked. Write each as a full English sentence that makes sense without the conversation, and with nothing
+                        about the visitor in it. It is answered when the visitor knows the answer now: "I don't know" and "ask the
+                        staff" are no answers.
+
+                        {talk}""").param("talk", talk))
+                .call().entity(Talk.class).asked().stream()
+                .filter(asked -> !asked.answered())
+                .forEach(asked -> notes.add(asked.question()));
+    }
+
+    /** The model puts together what means the same, and Java counts. */
+    @GetMapping("/open-questions")
+    public List<Line> mostAskedFirst() {
+        List<String> now = List.copyOf(notes);
+        if (now.isEmpty()) return List.of();
+        String numbered = IntStream.range(0, now.size()).mapToObj(i -> i + 1 + ". " + now.get(i)).collect(Collectors.joining("\n"));
+        return reader.prompt()
+                .user(u -> u.text("""
+                        Visitors of a museum asked these questions. Put the numbers together that ask for the same thing in other
+                        words. Another detail is another topic. Every number belongs to exactly one topic.
+
+                        {questions}""").param("questions", numbered))
+                .call().entity(Topics.class).topics().stream()
+                .map(topic -> new Line(topic.question(), topic.numbers().size()))
+                .sorted(Comparator.comparingInt(Line::times).reversed())
+                .toList();
+    }
+}
+```
+
+```java
+// in LiveController, which now gets the OpenQuestions in its constructor
+    @DeleteMapping("/chat/{visitor}")
+    public void forget(@PathVariable String visitor) {
+        var conversation = sessions.getMessages(visitor);    // var, because this class has a Message of its own
+        sessions.delete(visitor);                            // first the promise, then the wish
+        questions.read(conversation);
+    }
+```
+
+- **Why at the end?** Then the session holds everything that a judge needs: what "they" are, what a tool knew, what Atlas said. A message
+  that the guard refused was never in it. It takes one small call for each visitor, about 400 tokens and $0.00005, and nobody waits for it.
+- **Why not Atlas itself?** Our first version was a tool, `noteOpenQuestion`. It noted 11 of 24 open questions, because the text that the
+  advisor puts around the cards says "just say that you don't know". Stronger words of our own helped. But with one version of them, Atlas
+  noted the wire of the pendulum as unknown, three times out of three, with the card in front of it.
+- **Why a verdict on every question?** First we asked only for the open ones. On one day of 13, a question with a good answer came along.
+  Now the model decides about each question, and Java filters. That was right on 16 days of 16.
+- **Who counts?** The model puts the numbers together, and Java counts them (chapter 7). A limit for the similarity would not do it: our two
+  cafeteria questions scored 0.73, the cafeteria and its idli 0.82 (chapter 11).
+- **Not every line needs a card.** In another test, "Where is the prism room?" was on the list. That room has a card. There the search had
+  failed, so the question belongs into the golden set (chapter 16).
+
 **Atlas on your own computer.** Chapter 1 showed the lines for `application.properties`. Now Atlas needs one more, the model for the embeddings:
 `spring.ai.openai.embedding.model=text-embedding-3-small` with your own OpenAI key. With Ollama it can be `embeddinggemma`, after
 `ollama pull embeddinggemma` (622 MB).
