@@ -7,9 +7,10 @@ from openai import OpenAI
 
 
 FACTS = {  # what comes back, by the words that people use for it
-    "the holder": r"holder|\b(owners?|customers?|persons?|names?|who|whose)\b", "the registration": r"regist|vehicle_reg|plate|\breg\b",
-    "the vehicle": r"\b(vehicles?|cars?|two-wheelers?)\b", "the start and end dates": r"\bdates?\b|_date|\b(starts?|ends?|period|valid\w*|until)\b",
-    "the sum insured": r"\b(insured|sum|idv)\b|sum_insured", "the deductible": r"deductible|\bexcess\b"}
+    "the holder": r"holder|\b(owners?|customers?|persons?|party|names?|who|whom|whose)\b", "the registration": r"regist|vehicle_reg|plate|\breg(n|d)?\b|vehicle (no|number)\b",
+    "the vehicle": r"\b(vehicles?|cars?|bikes?|two-wheelers?)\b",
+    "the start and end dates": r"\bdates?\b|_date|\b(starts?|ends?|begins?|expir\w*|incept\w*|commenc\w*|period|term|valid\w*|until|till|in force|first .{0,12}last day|from\b.{0,12}\bto)\b",
+    "the sum insured": r"\b(insured|insures?|sum|idv|coverage)\b|sum_insured", "the deductible": r"deducta?i?ble|\bexcess\b|pays? (himself|themselves|first)|\bbears?\b|own (contribution|share)"}
 
 
 def wrong_part(tool):

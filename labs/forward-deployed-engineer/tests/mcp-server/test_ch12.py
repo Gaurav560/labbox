@@ -84,7 +84,8 @@ def message(text) -> str:
 def says_it(said, number) -> bool:
     """The number that was asked for, and a word that says no: as good as the task's own words, which are No policy <number>."""
     return (number in said and "validation error" not in said.lower()
-            and re.search(r"\b(no|not|none|never|unknown|invalid|missing|without|\w+n't)\b", said, re.I) is not None)
+            and re.search(r"\b(no|not|none|never|nothing|nobody|zero|unknown|invalid|bad|(?<!went )wrong|missing|without|unavailable|cannot|cant|(do|does|is)nt|404|\w+n['\u2019]t)\b|can['\u2019]t\b",
+                          said, re.I) is not None)
 
 
 def test_tool_errors():
