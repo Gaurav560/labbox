@@ -120,6 +120,8 @@ function LabWorkspace() {
   const [setupState, setSetupState] = useState<"idle" | "running" | "error">("idle");
   const [setupNote, setSetupNote] = useState(""); // why the chapter could not prepare itself; shown with Try again
   const [setupTry, setSetupTry] = useState(0);
+  const [olderIn, setOlderIn] = useState(""); // the chapter in which a release left files of before beside their own work
+  const [freshRun, setFreshRun] = useState(0); // they asked for today's: the chapter's file opens again
   // The lab's details (no chapter yet) or the chapter's lesson did not arrive, although the page asked three times: said in
   // the lesson's place, with Try again, and asked again every few seconds (a phone finds its network, a server starts again).
   const [lost, setLost] = useState<{ chapter: string; note: string } | null>(null);
@@ -846,6 +848,7 @@ function LabWorkspace() {
     if (hasOwnFile(steps[step])) return;
     const wish = ++focusWish.current;
     api.chapterFocus(labId, chapterId, useIde).then((f) => {
+      setOlderIn(f.older_files ? chapterId : "");
       refreshTree(true); // opening a chapter may have brought its starter folder in (plan A)
       if (!f.path || useIde || wish !== focusWish.current) return;
       const path = f.path;
@@ -853,7 +856,7 @@ function LabWorkspace() {
       openFile(path, wish).then(() => revealLine(path, f.line));
     }).catch(() => { if (focusedRef.current === key) focusedRef.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, chapterId, useIde, labId, steps, stepsFor]);
+  }, [status, chapterId, useIde, labId, steps, stepsFor, freshRun]);
 
   // Each lesson step opens the file it talks about (file= and line= in the lesson), and a task step
   // opens its own task's TODO, so the lesson and the code on the right always match.
@@ -865,6 +868,7 @@ function LabWorkspace() {
     stepFocusRef.current = key;
     const wish = ++focusWish.current;
     api.chapterFocus(labId, chapterId, useIde, step).then((f) => {
+      setOlderIn(f.older_files ? chapterId : "");
       if (step === 0 || !chapterFileOpened.current) refreshTree(true); // a newly reached chapter's folder (plan A)
       if (!f.path || useIde || wish !== focusWish.current) return;
       const path = f.path;
@@ -872,7 +876,7 @@ function LabWorkspace() {
       openFile(path, wish).then(() => revealLine(path, f.line, f.end_line ?? undefined));
     }).catch(() => { if (stepFocusRef.current === key) stepFocusRef.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, chapterId, step, steps, stepsFor, useIde, labId]);
+  }, [status, chapterId, step, steps, stepsFor, useIde, labId, freshRun]);
 
   // The file asked for last is the one shown, whatever order the answers arrive in (the first-file
   // open and the chapter's file can both be loading; with several backend workers either may finish first).
@@ -1055,6 +1059,22 @@ function LabWorkspace() {
       toast("Lab reset to the starter files", "info");
     } catch (e) {
       setStatus("error");
+      toast(errMsg(e));
+    }
+  }
+
+  /** Today's files for a chapter that they began before a release changed them. Their own folder moves aside, whole. */
+  async function takeNewFiles() {
+    const folder = chapter?.folder ?? chapterId;
+    await saveAll();
+    try {
+      const { moved_to } = await api.freshChapter(labId, chapterId);
+      dropTabs((p) => p.startsWith(`${folder}/`));
+      setOlderIn("");
+      focusedRef.current = stepFocusRef.current = null; // the chapter's file opens again, the new one
+      setFreshRun((n) => n + 1);
+      toast(moved_to ? `The new files are in ${folder}. Yours are all in ${moved_to}.` : `The files are in ${folder}.`, "info");
+    } catch (e) {
       toast(errMsg(e));
     }
   }
@@ -1333,6 +1353,13 @@ function LabWorkspace() {
             <div className="limit-banner busy-banner" role="alert">
               <p>{setupNote}</p>
               <button className="btn btn-small" onClick={() => setSetupTry((n) => n + 1)}>Try again</button>
+            </div>
+          )}
+          {olderIn === chapterId && !!chapterId && status === "running" && !reading && chapter?.tasks.some((t) => !t.passed) && (
+            <div className="setup-banner older-files" role="note">
+              <p>This chapter has newer files than yours. Your folder is as you left it; the lesson shows the new ones.</p>
+              <button className="btn btn-small" onClick={takeNewFiles}>Use the new files</button>
+              <button className="btn btn-small btn-ghost" onClick={() => setOlderIn("")}>Keep mine</button>
             </div>
           )}
           {setupState === "running" && (
