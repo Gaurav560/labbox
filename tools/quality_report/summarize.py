@@ -17,7 +17,7 @@ HERE = Path(__file__).parent
 DATA = HERE / "data"
 LABS = HERE.parents[1] / "labs"
 sys.path.insert(0, str(HERE))
-from build import GROUPS, after_repair, answers, core, load, marks, third  # noqa: E402
+from build import GROUPS, after_repair, answers, blind, core, load, marks, third  # noqa: E402
 
 SAID = {"stuck": ("place where a learner got stuck", "places where a learner got stuck"),
         "check too strict": ("check that refused a right answer", "checks that refused right answers"),
@@ -102,11 +102,21 @@ def numbers(tests: dict, size: dict, s: Path, state: dict) -> dict:
             "TAKEN": taken,
             "R_ANSWERS": f"{tried['right']} right answers written in other ways ({tried['right_bad']} were refused before the repairs) and {tried['wrong']} wrong ones "
                          f"({tried['wrong_bad']} were accepted before the repairs).",
+            "R_BLIND": blind_words(blind()),
             "R_RESET": f"{len(reset)} of {n} labs",
             "R_COVERAGE": f"{sum(first) / len(first):.0f}% of the core topics before, {sum(after) / len(after):.0f}% after ({len(after)} of {n} labs checked again)" if after
             else f"{sum(first) / len(first):.0f}% of the core topics",
             "READY": sum(x["tone"] == "ok" for x in state.values()), "GAPS": sum(x["tone"] == "gaps" for x in state.values()),
             "NOT_READY": sum(x["tone"] == "no" for x in state.values())}
+
+
+def blind_words(b: dict) -> str:
+    if not b["tasks"]:
+        return "not run yet"
+    said = Counter(x["world_class"] for x in b["labs"])
+    return (f"{b['tasks']} tasks in {len(b['labs'])} labs. {b['right'] - b['own_slip']} right answers: {b['passed']} accepted at once, {b['unfair']} refused although they were right (repaired since). "
+            f"{b['slips']} typical slips: {b['slips_seen']} refused, and {b['slips_led']} times the message led straight to the cause. "
+            f"\"Is this lab world class?\" {', '.join(f'{k}: {said[k]}' for k in ('yes', 'almost', 'no') if said[k])}.")
 
 
 def main(folder: str, first: str = "", last_page: str = "") -> None:
@@ -136,7 +146,7 @@ def main(folder: str, first: str = "", last_page: str = "") -> None:
                 "text": v.get("text") or ((load("learner2", lab) or load("learner", lab) or {}).get("why", "")), "fixed": [*v.get("fixed", []), *fixed], "left": v.get("left", [])}
     old = json.loads((DATA / "summary.json").read_text()) if (DATA / "summary.json").is_file() else {}
     old |= {"titles": titles, "state": state, "tests": tests, "numbers": {**numbers(tests, size, s, state), **verdicts.get("_words", {})}}
-    old.setdefault("date", "24 December 2026")
+    old["date"] = "25 December 2026"
     old["first_page"] = Path(first).read_text() if first else old.get("first_page", "{{LAB_TABLE}}")
     old["last_page"] = Path(last_page).read_text() if last_page else old.get("last_page", "")
     (DATA / "summary.json").write_text(json.dumps(old, indent=1, ensure_ascii=False))

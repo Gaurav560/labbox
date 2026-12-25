@@ -99,6 +99,18 @@ def answers(lab: str) -> dict:
     return n
 
 
+def blind(lab: str = "") -> dict:
+    """The last exam: people who had never seen the checks wrote two right answers and one slip for tasks drawn by lot, and gave their opinion."""
+    files = [json.loads(f.read_text()) for f in sorted((DATA / "blind").glob("*.json"))]
+    tasks = [t for d in files for t in d["tasks"] if lab in ("", t["lab"])]
+    right = [a for t in tasks for a in t["right"]]
+    slips = [t["slip"] for t in tasks if t.get("slip")]
+    return {"tasks": len(tasks), "right": len(right), "passed": sum(bool(a["passed"]) for a in right), "own_slip": sum(a.get("verdict") == "my slip" for a in right),
+            "unfair": sum(a.get("verdict") in ("unfair", "unclear text") for a in right), "slips": len(slips), "slips_seen": sum(bool(x["refused"]) for x in slips),
+            "slips_led": sum(x.get("leads_to_cause") == "yes" for x in slips if x["refused"]),
+            "labs": [x for d in files for x in d.get("labs", []) if lab in ("", x["lab"])]}
+
+
 def pct_class(v: float) -> str:
     return "green" if v >= 85 else ("" if v >= 75 else "red")
 
@@ -146,9 +158,11 @@ def main(out: str) -> None:
             best = ", ".join(f"{e(c['name'])} ({e(c['platform'])})" for c in syl["courses"])
             fixed = "".join(f"<li>{e(x)}</li>" for x in state.get("fixed", []))
             left = "".join(f"<li>{e(x)}</li>" for x in state.get("left", []))
+            last = "".join(f"<p><b>A last tester, who knew neither the lab nor its checks:</b> lessons {x['lesson_mark']:.1f}, tasks {x['task_mark']:.1f} out of 5. World class: "
+                           f"<b>{e(x['world_class'])}</b>. {e(x['praise'])} {e(x.get('answer') or x['complaint'])}</p>" for x in blind(lab)["labs"])
             details.append(
                 f"<div class='lab {tone}'><h3 style='margin-top:2px'>{e(titles[lab])}: <span class='{colour}'>{e(status)}</span></h3>"
-                f"<p>{e(state.get('text', ''))}</p>"
+                f"<p>{e(state.get('text', ''))}</p>{last}"
                 + (f"<p><b>Repaired tonight</b></p><ul>{fixed}</ul>" if fixed else "")
                 + (f"<p><b>Still open</b></p><ul>{left}</ul>" if left else "")
                 + f"{f'<p><b>What the best courses teach and this one does not yet (your decision)</b></p><ul>{gaps}</ul>' if gaps else ''}"
