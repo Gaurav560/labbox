@@ -19,7 +19,7 @@ finding-bugs|06-finding-bugs|CheckFines|fix_total_fines fix_can_borrow
 06-arrays|08-arrays|CheckArrays|array_max reversed
 07-classes-and-objects|09-classes-and-objects|CheckObjects|bank_account point_distance
 08-interfaces|10-interfaces|CheckShapes|areas total_area
-09-collections|11-collections|CheckCollections|top_n word_counts
+09-collections|11-collections|CheckCollections|top_n word_counts visitors
 generics-records-enums|12-generics-records-enums|CheckModern|loan_record genre_enum
 10-exceptions|13-exceptions|CheckErrors|parse_age safe_sum
 11-lambdas-and-streams|14-lambdas-and-streams|CheckStreams|passing sort_by_length

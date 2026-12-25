@@ -1034,7 +1034,7 @@ public class L {
 
     static Map<String, String> imports() {
         Map<String, String> all = new LinkedHashMap<>();
-        for (String c : "List ArrayList Map HashMap TreeMap LinkedHashMap Set HashSet TreeSet Comparator Collections Arrays Objects Scanner Optional Random".split(" ")) all.put(c, "java.util");
+        for (String c : "List ArrayList LinkedList Map HashMap TreeMap LinkedHashMap Set HashSet TreeSet LinkedHashSet Collection Iterator Queue Deque ArrayDeque Comparator Collections Arrays Objects Scanner Optional Random".split(" ")) all.put(c, "java.util");
         for (String c : "Files Path Paths NoSuchFileException".split(" ")) all.put(c, "java.nio.file");
         for (String c : "Collectors Stream IntStream".split(" ")) all.put(c, "java.util.stream");
         for (String c : "Function Predicate Supplier".split(" ")) all.put(c, "java.util.function");

@@ -223,27 +223,27 @@ An entry is one key and its value, a `Map.Entry<String, Integer>`, with `getKey(
 [comics=1, drama=2, fiction=1, poetry=2]
 ```
 
-A set of entries can become a stream (chapter 14), and a stream can be sorted. Here are the top two genres, most
-picks first, ties A to Z. (Only to read; it is not in your project.)
+A set of entries can become a stream (chapter 14), and a stream can be sorted. The teacher who counted the genres wants to know
+which ones hardly anybody picks. Here are the two with the fewest picks, the fewest first, ties A to Z. (Only to read; it is not
+in your project.)
 
 ```java
-List<String> top = counts.entrySet().stream()
-        .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()
+List<String> rare = counts.entrySet().stream()
+        .sorted(Map.Entry.<String, Integer>comparingByValue()
                 .thenComparing(Map.Entry.comparingByKey()))
         .limit(2)
         .map(Map.Entry::getKey)
         .toList();
 ```
 
-It printed `[drama, poetry]`. One line at a time:
+It printed `[comics, fiction]`. One line at a time:
 
 1. `Map.Entry.comparingByValue()` is a ready-made comparator that compares two entries by their values, smallest
    first.
-2. `.reversed()` flips it: biggest first. It flips **only** what comes before it.
-3. `.thenComparing(Map.Entry.comparingByKey())` is the tie rule, as in chapter 14: entries with the same value are
-   compared by their keys, A to Z. Drama and poetry both have 2, so drama comes first.
-4. `.limit(2)` lets only the first two entries through. The rest never reach `toList`.
-5. `.map(Map.Entry::getKey)` turns each entry into its key, the genre name.
+2. `.thenComparing(Map.Entry.comparingByKey())` is the tie rule, as in chapter 14: entries with the same value are
+   compared by their keys, A to Z. Comics and fiction both have 1, so comics comes first.
+3. `.limit(2)` lets only the first two entries through. The rest never reach `toList`.
+4. `.map(Map.Entry::getKey)` turns each entry into its key, the genre name.
 
 **The odd part: `<String, Integer>` after the dot.** Leave it out and Java refuses to compile. In your next task the
 error would start like this (the number is the line of `.thenComparing` in your file):
@@ -259,38 +259,32 @@ later passed to `sorted`, so at that moment Java cannot tell what the keys and v
 Writing `Map.Entry.<String, Integer>comparingByValue()` tells it the types up front. This is called a **type
 witness**: rarely needed, and this is the place you meet it most.
 
-**Careful with `reversed()` at the end.** `comparingByValue().thenComparing(comparingByKey()).reversed()` flips
-both rules, so the ties come out Z to A.
+**And if you want the other end?** `reversed()` turns an order round (chapter 14). It turns round **everything that stands before
+it**, and nothing that comes after it. At the very end of the comparator above, it flips both rules: we tried it on all four genres, and
+it gave `[poetry, drama, fiction, comics]`, the ties from Z to A.
 
-Check yourself: with counts `{a=1, b=3, c=3}`, the ranking above gives `[b, c]`.
+Check yourself: with counts `{a=1, b=3, c=3}`, the ranking above gives `[a, b]`.
 :::
 
 :::step{type=task task=most_borrowed title="Your turn: the most borrowed titles"}
-In `LoanStats.java`, make `mostBorrowed(loans, n)` give back the `n` most borrowed titles: most loans first, and
-titles with the same number of loans A to Z.
+In `LoanStats.java`, make `mostBorrowed(loans, n)` answer the question that every library loves: which books are borrowed most? It
+gives back the names of the `n` titles with the most loans, the most borrowed one first.
 
-In `LOANS`, Dune has 3 loans, It and Matilda 2 each, Emma and Ulysses 1 each. So `mostBorrowed(LOANS, 3)` is
-`[Dune, It, Matilda]`.
+| The loans | The answer |
+|---|---|
+| `LOANS`, and `n` is 3. Dune has 3 loans, It and Matilda 2 each, Emma and Ulysses 1 each | `[Dune, It, Matilda]` |
+| two titles have the same number of loans | the one that comes first in the alphabet stands first |
+| `n` is 10, and there are only five titles | all five |
+| nobody has borrowed anything | `[]` |
 
-Step by step:
-
-1. Start from `loansPerTitle(loans)`: your first task already counts.
-2. Stream its entries, sorted with the two-rule comparator from the step above.
-3. Keep the first `n`, and turn each entry into its title.
+This time you choose the way. The last step ranks a map, too, but it answers another question than yours.
 
 ```bash run
 cd /workspace/15-sorted-maps && java LoanStats.java
 ```
 
-The second line prints `[Dune, It, Matilda]` when it works. Then press **Check**. It also asks for 10 titles (there
-are only five, so you get all five), tries two titles that tie, and an empty list.
-
-The usual slips:
-
-- no `reversed()`: `[Emma, Ulysses, It]`, the fewest loans first;
-- `reversed()` at the very end: `[Dune, Matilda, It]`, ties Z to A;
-- no `limit(n)`: all five titles;
-- no `<String, Integer>`: the compile error above, for the whole file, so the first task turns red too.
+The second line prints `[Dune, It, Matilda]` when it works. Look closely at It and Matilda: they have the same number of loans. Then
+press **Check**. It brings lists of loans of its own.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

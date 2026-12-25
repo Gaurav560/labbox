@@ -8,7 +8,7 @@ shrink, maps that find a value by its name in an instant, and sets that never ho
 
 :::mission
 Write `topN`, which picks the n biggest numbers without disturbing the list it was given, and `count`, which
-counts how often each word appears.
+counts how often each word appears. Then build a class of your own that knows who is in the library.
 :::
 :::
 
@@ -140,7 +140,8 @@ A map holds **key-value pairs**: the key is the title, the value the shelf. Each
 that is not there gives `null`, not an error; and `containsKey` asks politely first.
 
 A **set** is a bag that keeps one of each. `new HashSet<>(List.of("Asha", "Riya", "Asha", "Asha"))` holds just two
-names, which is line three: `2 true`.
+names, which is line three: `2 true`. An empty `new HashSet<>()` grows with `add`, like a list, and a name that is in it
+already changes nothing.
 
 Why "Hash"? A `HashMap` does not search through every key. It turns the key into a number (its **hash code**) that
 says where to look. We timed it in the lab machine, after letting Java warm up, with the keys in a random order. A million
@@ -267,6 +268,54 @@ Now add a method of your own: `count()`, which gives back how many books there a
 in `main`, and it must say 2.
 :::
 
+:::step{type=task task=visitors title="Your turn: who is in the library?" file="11-collections/Visitors.java" line="5"}
+At closing time, the librarian asks two questions. Is anybody still inside? And how many different people came today? Everybody
+holds a card to the reader at the door, on the way in and on the way out, so a program can know.
+
+Write this program: a class `Visitors`, whose object is one day at the door. Its four methods are in `Visitors.java` already,
+still empty:
+
+| Method | What it does | What it gives back |
+|---|---|---|
+| `enter(name)` | somebody comes in | `true`; or `false` when that person is inside already |
+| `leave(name)` | somebody goes out | `true`; or `false` when that person is not inside |
+| `inside()` | nothing changes | the names of everybody who is inside now, in the order in which they came in |
+| `people()` | nothing changes | how many different people came today |
+
+This is a short day. The two columns on the right say what `inside()` and `people()` give after each call:
+
+| Call | gives | `inside()` | `people()` |
+|---|---|---|---|
+| `enter("Asha")` | `true` | `[Asha]` | 1 |
+| `enter("Kabir")` | `true` | `[Asha, Kabir]` | 2 |
+| `enter("Asha")` | `false` | `[Asha, Kabir]` | 2 |
+| `leave("Asha")` | `true` | `[Kabir]` | 2 |
+| `leave("Riya")` | `false` | `[Kabir]` | 2 |
+| `enter("Asha")` | `true` | `[Kabir, Asha]` | 2 |
+
+Three more things must be right:
+
+- When the answer is `false`, nothing has changed.
+- Every `new Visitors()` is a new day. Nobody is inside, nobody has come yet, and yesterday's object still knows its own day.
+- Somebody may sort the list from `inside()`, or empty it. The object must not notice.
+
+This time you choose the way. What does the object have to remember, and in what? Nobody has written the fields for you.
+
+```bash run
+cd /workspace/11-collections && java Visitors.java
+```
+
+`main` plays the short day of the table. When you are done, it prints this:
+
+```text
+true true false
+true false true
+[Kabir, Asha] 2
+```
+
+Then press **Check**. It plays longer days, and several of them at once.
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Which collection fits "every member's id, each one only once, and I only need to ask whether an id is there"?
@@ -335,6 +384,7 @@ You can now:
 - Sort a copy, never the caller's list, and take a safe `subList`.
 - Look things up with `HashMap` (`put`, `get`, `getOrDefault`) and keep one of each with `HashSet`.
 - Build a class that holds other objects, and answer questions about all of them in one place.
+- Decide for yourself what an object has to remember, and in which collection.
 
 :::photo{src="/lesson-images/java/java-11-sketch.webp" alt="Sketchnote: Collections. ArrayList grows as you add; HashMap finds a value by its key; HashSet keeps one of each. Flow: a Map of String to Integer called counts, lower the word, getOrDefault(word, 0), plus 1 and put it back, cookie=1 and jelly=3. Remember: collections hold objects, List of Integer not List of int; remove(1) on a list of numbers removes position 1; sort a copy, never the list you were given; a missing key gives null from get." ai="true"}
 One page of notes for this chapter.

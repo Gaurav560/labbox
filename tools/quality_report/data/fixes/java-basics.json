@@ -1337,6 +1337,24 @@
    "was": "Odd English in about 125 sentences: A text stands in double quotes; Behind the name comes a brace; A text is no number; How many items it has, says length",
    "now": "Plain English: goes in, after, is not a number, length says how many items it has. Only words changed, no check",
    "kind": "other"
+  },
+  {
+   "where": "chapter 11, new task visitors",
+   "was": "A class that owns its collections was only tried, unchecked, and no task asked for a Set.",
+   "now": "A third task: who is in the library? The learner writes a class of their own, decides what it remembers and in which collections, and gets only its four methods, a short day as a table, and three promises. Check plays longer days, two of them at once, and changes the list that it was given.",
+   "round": 4
+  },
+  {
+   "where": "chapter 15, most_borrowed",
+   "was": "The example before it was the answer with other names, and the task listed the steps.",
+   "now": "The example looks for the least picked genres; the task is a table of results, and the way stands in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 16, summary_cli",
+   "was": "The text named every class, import and call.",
+   "now": "A table of what people type, what they see and the exit code; the way stands in the hints.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1418,5 +1436,8 @@
   "test_lab": "✓ java-basics: starter fails every task, solution passes every task (whole lab, 19 chapters)",
   "cmds": "03-decisions,10-exceptions: 9 commands; to look at 0; lost folder 0; shown output lines matched 16/16 = 100%",
   "answers_tried_by_hand": 602
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task (chapters 11, 15, 16); lesson commands 43 of 43 lines; validate strict; by hand on a learner's machine"
  }
 }

@@ -25,6 +25,7 @@ public class T {
         Map.entry("total_area", "One method for every Shape, including shapes nobody has written yet. That is the power of an interface."),
         Map.entry("top_n", "Biggest first, and the caller's list left exactly as it was."),
         Map.entry("word_counts", "Correct counts, whatever the capitals. Counting with a map is a pattern you will meet everywhere."),
+        Map.entry("visitors", "A class of your own that knows the whole day: who is inside, in the order in which they came, and everybody who was here, once each. You decided what it remembers, and in what."),
         Map.entry("loan_record", "Your Loan refuses nonsense the moment it is made, for its whole life. And lastOr is one method for a list of anything, with every use checked by Java."),
         Map.entry("genre_enum", "Typed text becomes a real Genre, or a loud refusal. A typo can no longer hide in Shelf's data."),
         Map.entry("parse_age", "Clear, checked exceptions with the original cause kept inside. Callers know exactly what went wrong."),

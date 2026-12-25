@@ -12,7 +12,7 @@ tags:
 - java
 - beginner
 level: beginner
-estimated_minutes: 970
+estimated_minutes: 980
 cover_scene: A calm desk with a laptop showing a few lines of Java and a small potted plant, soft morning light.
 cover: cover.svg
 cover_credit:
@@ -339,7 +339,7 @@ chapters:
 - id: 09-collections
   title: Lists, maps and sets
   file: chapters/11-collections.md
-  minutes: 50
+  minutes: 60
   folder: 11-collections
   tasks:
   - id: top_n
@@ -368,6 +368,19 @@ chapters:
       gives: '{cookie=1, jelly=3}'
     - call: count([])
       gives: '{}'
+  - id: visitors
+    title: 'Visitors.java: who is in the library?'
+    hints:
+    - 'Play the day of the table with a pencil. Asha goes home: one of your two answers has to forget her now, and the other one must not.'
+    - 'So an object has to remember two things. One of them grows and shrinks, and its order counts. The other one only grows, and knows every name once. This chapter has a collection for each of them. Both belong in fields.'
+    - 'enter looks whether the name is inside. If not, it writes the name down in both places. leave crosses it out in the first place only. people says how big the second one is. And inside gives away a copy, as in the example with the waiting times.'
+    examples:
+    - call: enter("Asha"), enter("Kabir"), enter("Asha")
+      gives: 'true, true, false'
+      note: Asha is inside already
+    - call: leave("Asha"), then inside() and people()
+      gives: '[Kabir] and 2'
+      note: she was here today, so she still counts
 - id: generics-records-enums
   title: Generics, records and enums
   file: chapters/12-generics-records-enums.md
@@ -477,9 +490,12 @@ chapters:
   - id: most_borrowed
     title: 'LoanStats.java: mostBorrowed(loans, n)'
     hints:
-    - Start from loansPerTitle and rank its entries, the title and count pairs, as a stream.
-    - Map.Entry.comparingByValue() sorts by the count, smallest first; reversed() on it alone puts the biggest first.
-    - Add a tie rule with thenComparing on the key, keep n with limit, and map each entry to its key.
+    - Your first task already counts the loans of every title. What is still missing? Compare the teacher's question in the last step with
+      this one. There were two rules, one for the number and one for a tie. Which of the two is another one now?
+    - The entries of that map, as a stream, can be put in order, cut off after n, and turned into titles. reversed() turns round what
+      stands before it. The tie must still go from A to Z, so think about the place where it belongs.
+    - Sort by the value, turn that round, and only then add the tie rule by the key. The types String and Integer stand in angle brackets
+      right after Map.Entry and its dot, or Java guesses Object. (A loop that looks for the biggest number, n times, works as well.)
     examples:
     - call: "mostBorrowed(LOANS, 3)"
       gives: "[Dune, It, Matilda]"
@@ -508,9 +524,13 @@ chapters:
   - id: summary_cli
     title: 'Summary.java: the top categories'
     hints:
-    - 'args holds the words after the class name: the path, and maybe --top and a number.'
-    - Catch NoSuchFileException, print the message to System.err and end with exit code 1.
-    - 'Sort the categories by total, biggest first, and print category: amount with %.2f.'
+    - Look at the table once more. Which words are there for sure, and which may be missing? args.length says how many somebody typed. And which
+      row shows itself only when the file is read?
+    - readTotals lives in the class Expenses, so that name goes in front, and it wants a Path. It gives you a map with the total of each
+      category. Rank it as in chapter 15, with Double in the place of Integer. The map still knows the total that belongs to each name.
+    - 'Put the reading and the printing into one try, because the map is gone after its closing brace (chapter 5). Catch
+      NoSuchFileException, print to System.err, and end with System.exit and a 1. Path and NoSuchFileException live in java.nio.file, and
+      IOException in java.io. printf with %.2f writes the two decimals.'
     examples:
     - call: "java -cp out Summary expenses.csv --top 2"
       gives: "rent: 18000.00 / shopping: 4095.00"

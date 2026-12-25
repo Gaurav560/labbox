@@ -265,24 +265,21 @@ The result went into the file. The problem stayed on the screen, where the perso
 :::
 
 :::step{type=task task=summary_cli title="Your turn: the Summary program"}
-Open `Summary.java` and make it a real tool:
+Now the tool that this chapter has been working towards. Anybody can ask it where the money goes, without reading a line of your code.
+When `Summary.java` is finished, it behaves like this:
 
-- `args[0]` is the CSV file; `--top N` after it chooses how many categories to print, and the default is 3. When there
-  are fewer categories than that, print them all;
-- your `readTotals` already does the reading. It lives in another class, so call it with that class's name in front:
-  `Expenses.readTotals(...)`;
-- print the categories with the biggest totals first. Chapter 15's ranking gives you their names (write `Double` where it
-  had `Integer`), and the map still knows the total of each name. One category per line, as `category: amount` with two
-  decimals (`%.2f`), and nothing else;
-- for a missing file, print `File not found: <the path>` to `System.err` (no stack trace) and end with exit code 1.
+| What people type after `java -cp out Summary` | What they see | Exit code |
+|---|---|---|
+| `expenses.csv --top 2` | the 2 categories with the biggest totals | 0 |
+| `expenses.csv` | the biggest 3, because nobody has said another number | 0 |
+| `expenses.csv --top 50` | every category, because there are fewer than 50 | 0 |
+| `missing.csv`, and there is no such file | `File not found: missing.csv`, and no stack trace | 1 |
+| nothing | that is up to you, and Check does not look at it. `Args.java` shows a polite answer | |
 
-And when someone types no words at all? That is up to you, and Check does not look at it. A `Usage:` line and exit code
-2, as in `Args.java`, is the polite answer.
+Each category gets a line of its own, the biggest total first, with two decimals. Nothing else goes to `System.out`. What the program
+says about a problem goes to `System.err`, and only there.
 
-Two things before you start. This file has no imports yet. `Path` and `NoSuchFileException` live in `java.nio.file`, and
-`IOException` lives in `java.io`. And put the reading **and** the printing inside `try { }`: the map you make there is gone
-after its closing brace (chapter 5). For every other trouble with a file, `main` can say `throws IOException`, as in
-`Members.java`.
+This is the first row of the table, to the letter:
 
 ```bash run
 cd /workspace/16-files-and-cli && javac -d out *.java && java -cp out Summary expenses.csv --top 2
@@ -293,7 +290,7 @@ rent: 18000.00
 shopping: 4095.00
 ```
 
-Then try a file that is not there:
+And this is the fourth:
 
 ```bash run
 cd /workspace/16-files-and-cli && java -cp out Summary missing.csv; echo "exit $?"
@@ -304,11 +301,8 @@ File not found: missing.csv
 exit 1
 ```
 
-Then press **Check**.
-
-The usual slips: printing the error with `System.out` (it works on screen, but it is the wrong channel, and the
-check looks at `System.err`); printing the message but forgetting `System.exit(1)`, so the exit code stays 0; or
-reading `args[2]` without checking that `--top` was given at all (no `--top` must mean 3, not a crash).
+Your `readTotals` stands in `Expenses.java`, in the same folder. Everything else is for you to decide. One row of the table after the
+other is a good way to go. When they are right, press **Check**. It brings a file of its own.
 :::
 
 :::step{type=try title="Shelf remembers: write a file, read it back" file="16-files-and-cli/Loans.java" line="10-18"}
