@@ -6,7 +6,7 @@ each "it".
 
 Your bigram model from chapter 3 looks back one word. It cannot do this, and neither could any model for decades. The
 idea that fixed it is called **attention**, and the architecture built on it, the **transformer**, is the "T" in GPT
-and the engine inside every large language model you will call from this chapter on.
+and the engine inside every large language model you will call from the next chapter on.
 
 :::mission
 Write the two calculations at the heart of a transformer: softmax, which turns scores into probabilities (with the
@@ -67,7 +67,7 @@ above zero.
 - `softmax([2, 1, 0], 1.0)` gives about [0.665, 0.245, 0.090], and `softmax([2, 1, 0], 0.5)` gives about
   [0.867, 0.117, 0.016].
 - Scores of 1000 and 999 must work too. `Math.exp(1000)` is `Infinity`, so subtract the largest value first, as in the
-  table.
+  table. Scores can also all be negative, such as -1000 and -1001: then the largest value is a negative number.
 - Do not change the `scores` array you were given: fill a new one.
 
 The usual slip: multiplying by the temperature instead of dividing. Then a low temperature flattens the
@@ -200,10 +200,10 @@ a question:
 The six steps, with this course's real numbers where it has them.
 :::
 
-1. **Tokens** (chapter 4): the question is split into tokens, about 15 for a short question.
+1. **Tokens** (chapter 4): the question is split into tokens, 9 for "When does the Ghat Express leave Pune?".
 2. **Embeddings** (chapter 5): each token becomes a vector.
-3. **Layers** (chapters 2 and 6): dozens of layers of attention and neurons refine every vector, using every other
-   token in the context window.
+3. **Layers** (chapters 2 and 6): dozens of layers of attention and neurons refine the vector of every token, with the help
+   of all the tokens before it. (Never the ones after it: a model that writes a text cannot look ahead.)
 4. **Scores**: the last layer gives a score for each of the ~200,000 possible next tokens.
 5. **Softmax and temperature** (this chapter): scores become probabilities; one token is sampled.
 6. **Repeat**: the new token is added to the text, and the whole model runs again for the next one, until it produces

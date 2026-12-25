@@ -29,6 +29,9 @@ public final class FakeOpenAi {
     public final List<String> contentTypes = new CopyOnWriteArrayList<>();
     /** Requests to a path that this server does not have, for example /v1/chat/completions/chat/completions. */
     public final List<String> wrongPaths = new CopyOnWriteArrayList<>();
+    /** The method of every request (GET, POST), and what it offered in an Upgrade header (h2c for HTTP/2), or null, in order. */
+    public final List<String> methods = new CopyOnWriteArrayList<>();
+    public final List<String> upgrades = new CopyOnWriteArrayList<>();
     public volatile Function<String, Reply> script = body -> Reply.text("Hello from the fake model.");
     private final HttpServer server;
 
@@ -53,6 +56,8 @@ public final class FakeOpenAi {
         authorizations.clear();
         contentTypes.clear();
         wrongPaths.clear();
+        methods.clear();
+        upgrades.clear();
         script = body -> Reply.text("Hello from the fake model.");
     }
 
@@ -95,6 +100,8 @@ public final class FakeOpenAi {
     private void handle(HttpExchange ex) throws IOException {
         String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String path = ex.getRequestURI().getPath();
+        methods.add(ex.getRequestMethod());
+        upgrades.add(ex.getRequestHeaders().getFirst("Upgrade"));
         authorizations.add(String.valueOf(ex.getRequestHeaders().getFirst("Authorization")));
         contentTypes.add(String.valueOf(ex.getRequestHeaders().getFirst("Content-Type")));
         if (path.equals("/v1/embeddings")) {

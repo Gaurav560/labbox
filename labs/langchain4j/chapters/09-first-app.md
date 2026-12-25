@@ -130,7 +130,7 @@ Two usual slips, and what each one prints when the program runs:
 
 | The slip | What you see |
 |---|---|
-| the model's own name, `gpt-6-luna` | `InvalidRequestException`, "Unknown model 'gpt-6-luna'. Labs use model aliases: ai-chat, ..." |
+| the model's own name, `gpt-6-luna` | The gateway's error: "Unknown model 'gpt-6-luna'. Labs use model aliases: ai-chat, ..." |
 | no address | `UnresolvedModelServerException`: the request goes to OpenAI's own address, and your lab machine has no internet |
 
 Press **Check**.

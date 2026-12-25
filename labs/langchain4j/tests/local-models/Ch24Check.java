@@ -51,7 +51,9 @@ class Ch24Check {
     void ollamaModel() {
         R.task("ollama_model", () -> {
             try (FakeOllama ollama = new FakeOllama()) {
-                ChatModel model = Local.ollama(ollama.url(), "qwen2.5:0.5b");
+                // Not the model of the lesson's example, so a fixed name shows.
+                String name = "gemma3:1b";
+                ChatModel model = Local.ollama(ollama.url(), name);
                 if (model == null) {
                     R.fail("ollama_model", "Local.ollama returned null. Build an OllamaChatModel with its builder: the address, the model name and the temperature.");
                     return;
@@ -64,8 +66,10 @@ class Ch24Check {
                             "a call to " + ollama.url() + "/api/chat", R.shortError(e));
                     return;
                 }
-                if (ollama.bodies.isEmpty() || !ollama.bodies.get(0).contains("qwen2.5:0.5b")) {
-                    R.fail("ollama_model", "The request did not reach the server at baseUrl with the given model name. Use both parameters on the builder.");
+                String asked = ollama.bodies.isEmpty() ? "no request at the server at baseUrl"
+                        : tools.jackson.databind.json.JsonMapper.builder().build().readTree(ollama.bodies.get(0)).path("model").asString("no model name");
+                if (!name.equals(asked)) {
+                    R.fail("ollama_model", "The request did not ask for the model that ollama was given. Use the parameter modelName on the builder, not a fixed name: Setu may move to another model one day.", name, asked);
                     return;
                 }
                 if (!ollama.bodies.get(0).replace(" ", "").contains("\"temperature\":0.0")) {

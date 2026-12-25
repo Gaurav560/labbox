@@ -23,7 +23,14 @@ class Ch08Check {
     void sdkClient() {
         R.task("sdk_client", () -> {
             FAKE.reset();
-            OpenAIClient client = Sdk.client(FAKE.baseUrl(), "lab-key-8");
+            OpenAIClient client;
+            try {
+                client = Sdk.client(FAKE.baseUrl(), "lab-key-8");
+            } catch (RuntimeException e) {
+                R.fail("sdk_client", "The client could not be built: " + R.firstLine(e) + ". Give the builder the two parameters of the method, baseUrl and apiKey. (fromEnv() does not use them: it reads the environment, and Check's machine has no key there.)",
+                        "a client with the address and the key from the parameters", R.shortError(e));
+                return;
+            }
             if (client == null) {
                 R.fail("sdk_client", "Sdk.client returned null. Build a client with OpenAIOkHttpClient.builder(), give the builder the address and the key, and return it.");
                 return;

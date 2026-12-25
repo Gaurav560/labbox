@@ -47,8 +47,8 @@ million, every question would take seconds, and recommendation systems at compan
 
 In **2016** Yury Malkov and Dmitry Yashunin published **HNSW** (Hierarchical Navigable Small World graphs): vectors
 linked in layered graphs, so a search hops quickly towards the right neighbourhood instead of visiting everything. In
-**2017** Facebook released **FAISS**, a library for searching billions of vectors. Then came databases built around
-it (Milvus in 2019, Pinecone, Qdrant and Weaviate soon after), and in **2021** **pgvector** added vector search to
+**2017** Facebook released **FAISS**, a library for searching billions of vectors. Then came whole databases for
+vectors (Milvus in 2019, Pinecone, Qdrant and Weaviate soon after), and in **2021** **pgvector** added vector search to
 PostgreSQL, so many teams could keep vectors next to their ordinary tables.
 
 :::solved
@@ -139,9 +139,10 @@ What is the capital of France?  0.543 Accessibility  0.538 Lost property  0.526 
 ```
 
 The right card scores 0.71. Two cards that do not answer the question still score above 0.6. And a question about France,
-which no card answers, still gets 0.54 for its best card. With a minimum of 0.5 the France question would return two cards.
-For this model and these cards, **0.7** separates the right answers from the noise. That number is not universal: test
-your threshold on your own real questions, and test it again whenever you change the embedding model.
+which no card answers, still gets 0.54 for its best card. A minimum of 0.5 would keep nothing out: all six cards score above
+that for the France question, the worst of them 0.515. For this model and these cards, **0.7** separates the right answers
+from the noise. That number is not universal: test your threshold on your own real questions, and test it again whenever you
+change the embedding model.
 :::
 
 :::step{type=task task=search_store title="Your turn: search with a threshold" file="22-embedding-stores/src/main/java/com/setu/Store.java" line="39-44"}

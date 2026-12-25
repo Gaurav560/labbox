@@ -20,8 +20,8 @@ class Ch04Check {
                 int want = E.estimateTokenCountInText(t);
                 int got = Tokens.count(t);
                 if (got != want) {
-                    String hint = got == t.length() ? "That is the number of Java characters; the model counts tokens." : got == 0 ? "It returns 0." : "";
-                    R.fail("count_tokens", "Tokens.count(\"" + t + "\") is not what the model's tokenizer says. " + hint + " Ask ESTIMATOR to count the tokens in one text, as the example does.",
+                    String hint = got == t.length() ? "That is the number of Java characters; the model counts tokens. " : got == 0 ? "It returns 0. " : "";
+                    R.fail("count_tokens", "Tokens.count(\"" + t + "\") is not what the model's tokenizer says. " + hint + "Ask ESTIMATOR to count the tokens in one text, as the example does.",
                             String.valueOf(want), String.valueOf(got));
                     return;
                 }
@@ -33,8 +33,8 @@ class Ch04Check {
     @Test
     void fitWindow() {
         R.task("fit_window", () -> {
-            if (Tokens.count("Lonavala") == 0) {
-                R.fail("fit_window", "Context.fit counts tokens with Tokens.count, which still returns 0: finish the task before this one (count_tokens) first.");
+            if (Tokens.count("Lonavala") != E.estimateTokenCountInText("Lonavala")) {
+                R.fail("fit_window", "Context.fit counts tokens with Tokens.count, which is not right yet: finish the task before this one (count_tokens) first.");
                 return;
             }
             List<String> chat = List.of(
@@ -51,11 +51,14 @@ class Ch04Check {
             for (Object[] c : cases) {
                 List<String> got = Context.fit(chat, (int) c[0]);
                 if (!c[1].equals(got)) {
+                    boolean same = got != null && got.size() == ((List<?>) c[1]).size() && got.containsAll((List<?>) c[1]);
+                    // The oldest messages instead of the newest: the walk began at the wrong end.
+                    boolean oldest = got != null && !got.isEmpty() && got.size() < chat.size() && got.equals(chat.subList(0, got.size()));
                     String hint = ((List<?>) c[1]).isEmpty()
                             ? "Even the newest message does not fit in " + c[0] + " tokens, so nothing is kept."
-                            : got != null && got.size() == ((List<?>) c[1]).size() && !got.equals(c[1])
-                                    ? "The right messages, in the wrong order: return them oldest first."
-                                    : "Start from the newest message, add messages while the total stays within the budget, and stop at the first that does not fit.";
+                            : same ? "The right messages, in the wrong order: return them oldest first."
+                            : oldest ? "These are the oldest messages. Walk from the other end: start with the last message of the list, the newest, and go back."
+                            : "Start from the newest message, add messages while the total stays within the budget, and stop at the first that does not fit.";
                     R.fail("fit_window", "Context.fit(chat, " + c[0] + ") kept the wrong messages. " + hint, String.valueOf(c[1]), String.valueOf(got));
                     return;
                 }

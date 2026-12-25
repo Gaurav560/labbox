@@ -95,8 +95,11 @@ the answer is there. Then your handler does the rest:
 
 The handler's outline is in the example above; the future's two methods are in the concept before it.
 
-The usual slip: completing the future in `onPartialResponse`. A future is filled only once, so the caller gets the
-first piece instead of the whole answer.
+The usual slip: leaving `onError` empty, because everything works without it. The first time the server answers with an error,
+nobody fills the future, and the program waits forever.
+
+(The program `Setu.java` needs the next task too. Run now, it streams the first answer and then waits for a second one that
+never comes. `Ctrl+C` stops it.)
 
 Press **Check**.
 :::
@@ -131,7 +134,11 @@ Finish `Streams.ask(setu, question, onToken)`. It keeps the same promise with th
 future that you return gets the **text** of the whole answer at the end (a `String` this time), or the error if the call
 fails. `onCompleteResponse` gives you a `ChatResponse`; the text is in its `aiMessage()`.
 
-The usual slip is the one the concept warned about: no `start()`. Everything compiles, and the future is never filled.
+Two usual slips:
+
+- No `start()`, the one the concept warned about. Everything compiles, and the future is never filled.
+- Filling the future in `onPartialResponse`. A future takes only one value, so the caller gets the first piece instead of the
+  whole answer.
 
 Now run it. The program streams one answer with your handler, each piece in brackets, and a second one through the AI Service:
 

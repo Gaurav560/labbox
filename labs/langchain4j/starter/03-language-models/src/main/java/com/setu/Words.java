@@ -12,10 +12,10 @@ public final class Words {
     private Words() {
     }
 
-    /** The words of a text, in lower case: anything that is not a letter or a digit separates words. */
+    /** The words of a text, in lower case. Letters, the marks on them (as in Marathi) and digits stay together. */
     public static List<String> split(String text) {
         List<String> out = new ArrayList<>();
-        for (String w : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+        for (String w : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{M}\\p{N}]+")) {
             if (!w.isEmpty()) {
                 out.add(w);
             }

@@ -8,6 +8,7 @@ import com.setu.NoPhoneNumbers;
 import com.setu.QuestionLimit;
 
 import dev.langchain4j.guardrail.InputGuardrailException;
+import dev.langchain4j.guardrail.OutputGuardrailException;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.service.AiServices;
 
@@ -70,11 +71,22 @@ class Ch25Check {
         R.task("phone_redactor", () -> {
             Assistant setu = AiServices.builder(Assistant.class).chatModel(model()).outputGuardrails(new NoPhoneNumbers()).build();
             FAKE.reset();
-            FAKE.script = b -> FakeOpenAi.Reply.text("Call Ravi on 98220 12345 or +91 98220-12345 today.");
-            String got = setu.chat("Ravi's number?");
+            String answer = "Call Ravi on 98220 12345 or +91 98220-12345 today.";
+            FAKE.script = b -> FakeOpenAi.Reply.text(answer);
             String want = "Call Ravi on [number removed] or [number removed] today.";
+            String got;
+            try {
+                got = setu.chat("Ravi's number?");
+            } catch (OutputGuardrailException e) {
+                R.fail("phone_redactor", FAKE.chatRequests.size() > 1
+                        ? "Your guardrail asked the model to write the answer again, and the model wrote the same numbers again. Each time costs one more call. Repair the text in Java: let the answer pass with a new text (successWith)."
+                        : "Your guardrail refused the whole answer, so the passenger gets nothing. Let the answer pass with a new text (successWith).",
+                        want, (FAKE.chatRequests.size() == 1 ? "1 model call" : FAKE.chatRequests.size() + " model calls") + ", then " + R.shortError(e));
+                return;
+            }
             if (!want.equals(got)) {
-                R.fail("phone_redactor", "Every mobile number in the answer should become [number removed]. When MOBILE finds a number, let the answer pass with a new text (successWith).", want, got);
+                R.fail("phone_redactor", "Every mobile number in the answer should become [number removed]. When MOBILE finds a number, let the answer pass with a new text (successWith)."
+                        + (answer.equals(got) ? " The answer came out as the model wrote it. If your code asks the matcher with matches(): that is true only when the whole answer is a number. find() looks inside the text." : ""), want, got);
                 return;
             }
             FAKE.script = b -> FakeOpenAi.Reply.text("The Ratnagiri fare is Rs 420 and the train number is 12345.");

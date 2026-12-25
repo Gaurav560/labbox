@@ -54,6 +54,16 @@ class Ch23Check {
                 R.fail("ingest_rules", "Each piece should remember its file (metadata file_name): load the documents with FileSystemDocumentLoader.", "luggage.txt", String.valueOf(file));
                 return;
             }
+            // Another folder: the store must hold the files of the folder that the method was given.
+            Path other = java.nio.file.Files.createTempDirectory("rules");
+            java.nio.file.Files.writeString(other.resolve("cloakroom.txt"), "The cloakroom at Pune station is open from 6 to 22.");
+            java.nio.file.Files.writeString(other.resolve("porters.txt"), "Porters wear a blue shirt.");
+            var files = Rag.ingest(model, other).search(EmbeddingSearchRequest.builder().queryEmbedding(model.embed("instrument").content()).maxResults(50).minScore(0.0).build()).matches()
+                    .stream().map(m -> String.valueOf(m.embedded().metadata().getString("file_name"))).distinct().sorted().toList();
+            if (!List.of("cloakroom.txt", "porters.txt").equals(files)) {
+                R.fail("ingest_rules", "The five rule files are stored well. But for another folder with two files, the store holds other files. Load the documents of the parameter folder, not of a fixed one.", "[cloakroom.txt, porters.txt]", files.toString());
+                return;
+            }
             R.pass("ingest_rules", "Five documents loaded, split into pieces, embedded and stored, each piece knowing its file: the indexing half of RAG.");
         });
     }

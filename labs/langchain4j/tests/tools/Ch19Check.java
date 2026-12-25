@@ -37,7 +37,10 @@ class Ch19Check {
                 return;
             }
             if (!"2026-11-28".equals(got)) {
-                R.fail("date_tool", "On Monday 2026-11-23, nextDate(\"saturday\") should be the coming Saturday. Turn the text into a DayOfWeek, then move from today's date (take it from the clock field) to the next such day.",
+                String real = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.SATURDAY)).toString();
+                R.fail("date_tool", "On Monday 2026-11-23, nextDate(\"saturday\") should be the coming Saturday. " + (real.equals(got)
+                        ? "Your answer is the Saturday after the computer's own date. Take today from the clock of the class: LocalDate.now(clock)."
+                        : "Turn the text into a DayOfWeek, then move from today's date (take it from the clock field) to the next such day."),
                         "2026-11-28", String.valueOf(got));
                 return;
             }
@@ -61,7 +64,8 @@ class Ch19Check {
                 R.fail("date_tool", "nextDate is a tool now, but it has no description, so the model does not know when to use it. Say in @Tool(\"...\") what the method gives back.");
                 return;
             }
-            if (m.getParameters()[0].getAnnotation(dev.langchain4j.agent.tool.P.class) == null) {
+            var p = m.getParameters()[0].getAnnotation(dev.langchain4j.agent.tool.P.class);
+            if (p == null || (p.value() + p.description()).isBlank()) {
                 R.fail("date_tool", "The model does not know what to put in the parameter. Describe it with @P: a day of the week in English, for example SATURDAY.");
                 return;
             }
@@ -69,14 +73,32 @@ class Ch19Check {
         });
     }
 
+    /** The name under which the model knows the method nextDate: its own, or the one that the learner gave it in @Tool. */
+    static String dateToolName() throws NoSuchMethodException {
+        Tool tool = RailTools.class.getMethod("nextDate", String.class).getAnnotation(Tool.class);
+        return tool == null || tool.name().isBlank() ? "nextDate" : tool.name();
+    }
+
+    /** A call of the date tool, with the parameter as the request describes it (the learner may have renamed that too). */
+    static FakeOpenAi.Reply askForDate(String name, JsonNode request) {
+        String parameter = "dayOfWeek";
+        for (JsonNode tool : request.path("tools")) {
+            if (name.equals(tool.path("function").path("name").asString())) {
+                parameter = tool.path("function").path("parameters").path("properties").propertyNames().stream().findFirst().orElse(parameter);
+            }
+        }
+        return FakeOpenAi.Reply.tool(name, "{\"" + parameter + "\": \"SATURDAY\"}");
+    }
+
     @Test
     void toolsInService() {
         R.task("tools_in_service", () -> {
             FAKE.reset();
+            String dateTool = dateToolName();
             // The model asks for the fare, then for the date, and answers when it has both results.
             FAKE.script = body -> switch (FAKE.chatRequests.size()) {
                 case 1 -> FakeOpenAi.Reply.tool("fare", "{\"destination\": \"Karjat\"}");
-                case 2 -> FakeOpenAi.Reply.tool("nextDate", "{\"dayOfWeek\": \"SATURDAY\"}");
+                case 2 -> askForDate(dateTool, FAKE.chat(0));
                 default -> FakeOpenAi.Reply.text("Three tickets to Karjat cost Rs 420.");
             };
             // These tools live on Monday 23 November 2026: a new RailTools() made in Desk would answer with the real date.
@@ -93,7 +115,7 @@ class Ch19Check {
             }
             JsonNode first = FAKE.chat(0);
             List<String> tools = FakeOpenAi.tools(first);
-            if (!tools.contains("fare") || !tools.contains("nextDate")) {
+            if (!tools.contains("fare") || !tools.contains(dateTool)) {
                 R.fail("tools_in_service", tools.contains("fare")
                         ? "Setu has the fare tool, but not nextDate: the model sees only methods with @Tool. Finish the date_tool task first."
                         : "The model was not offered RailTools' methods. Give the builder the model and the tools.",
@@ -105,8 +127,14 @@ class Ch19Check {
                 return;
             }
             if (FAKE.chatRequests.size() < 3 || !FAKE.chatRequests.get(2).contains("2026-11-28")) {
-                R.fail("tools_in_service", given.nextDate("SATURDAY").isEmpty()
-                        ? "Setu has its tools, but nextDate returns an empty text. Finish the date_tool task first."
+                String date;   // what the tools that were handed in answer themselves
+                try {
+                    date = given.nextDate("SATURDAY");
+                } catch (RuntimeException e) {
+                    date = R.shortError(e);
+                }
+                R.fail("tools_in_service", !"2026-11-28".equals(date)
+                        ? "Setu has its tools, but nextDate does not give the right date yet (" + (date.isEmpty() ? "an empty text" : date) + "). Finish the date_tool task first."
                         : "Setu used other tools than the ones it was given: the check's RailTools lives on 23 November 2026, and the date came from another clock. Use the parameter tools, not a new RailTools().",
                         "2026-11-28 in the answer to nextDate(SATURDAY)", FAKE.chatRequests.size() < 3 ? "no third request" : "another date");
                 return;

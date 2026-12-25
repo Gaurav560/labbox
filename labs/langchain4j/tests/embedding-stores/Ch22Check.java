@@ -109,6 +109,8 @@ class Ch22Check {
             if (!List.of("Bicycles", "Day trips").equals(near)) {
                 R.fail("search_store", String.valueOf(near).contains("All rules")
                         ? "A card that scores only 0.69 came back too. A card counts from a score of 0.7."
+                        : near != null && near.size() == 2 && near.contains("Bicycles") && near.contains("Day trips")
+                        ? "These are the right two cards, but in the wrong order. The best one goes first: the matches already come in that order, so add each title at the end of the list."
                         : "A card that scores 0.71 is missing. A card counts from a score of 0.7.", "[Bicycles, Day trips]", String.valueOf(near));
                 return;
             }

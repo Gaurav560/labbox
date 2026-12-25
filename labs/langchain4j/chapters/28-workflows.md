@@ -53,7 +53,7 @@ An IBM flowcharting template and its holder.
 | `sequenceBuilder()` | Sub-agents one after another (chapter 27) | classify, then answer, then review |
 | `conditionalBuilder()` | Each sub-agent whose condition is true | send a message to one desk |
 | `loopBuilder()` | Sub-agents again and again, until an exit condition or a maximum | improve a reply until it is good |
-| `parallelBuilder()` | Sub-agents at the same time, on an executor | (example below) |
+| `parallelBuilder()` | Sub-agents at the same time, each on its own thread | (example below) |
 
 For LangChain4j every one of them is an agent itself, so they nest: this chapter's help desk is a sequence whose second step is a
 condition and whose third step is a loop.

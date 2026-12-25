@@ -176,7 +176,14 @@ Press **Check**.
 :::
 
 :::step{type=try title="What the model sees"}
+Run the program once more. Its last lines were wrong before, because `fit` still kept every message. Now they say what is left:
+
+```bash run
+cd /workspace/04-tokens && mvn -q compile exec:java
+```
+
 ```text
+...
 With a budget of 40 tokens, the model sees:
   Setu: The Ghat Express leaves Pune at 7:15 and reaches Lonavala at 8:40.
   Passenger: Can she get a lower berth?

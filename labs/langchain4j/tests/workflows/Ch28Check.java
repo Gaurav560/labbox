@@ -8,8 +8,10 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import com.setu.DeskWorkflow;
+import com.setu.Experts;
 import com.setu.Flows;
 import com.setu.Models;
+import com.setu.Review;
 import com.setu.TopicClassifier;
 
 import dev.langchain4j.agentic.AgenticServices;
@@ -27,6 +29,24 @@ class Ch28Check {
         return Models.chatModel(FAKE.baseUrl(), "k");
     }
 
+    /** What really went wrong: LangChain4j wraps an error of the learner's code in an AgentInvocationException. */
+    static Throwable cause(Throwable t) {
+        while (t.getCause() != null && t.getCause() != t) t = t.getCause();
+        return t;
+    }
+
+    /** The kind of an error and its message, without Java's remark in brackets about modules and class loaders. */
+    static String told(Throwable t) {
+        return R.shortError(t).replaceAll(" \\([^()]* module .*", "");
+    }
+
+    /** A condition that treats the topic as a text, as in the lesson's example with the language. */
+    static boolean readAsText(Throwable t) {
+        return t instanceof ClassCastException && String.valueOf(t.getMessage()).startsWith("class com.setu.Topic cannot be cast");
+    }
+
+    static final String ENUM = "The topic in the scope is a Topic, an enum, and one of your conditions reads it as a text. Compare it with Topic.REFUND or Topic.TIMETABLE, and give Topic.OTHER as the default value.";
+
     /** Classify as the given topic; each desk answers with its own name, so the check sees which desk ran. */
     static String route(String topic) {
         desksAnswer(topic);
@@ -40,12 +60,20 @@ class Ch28Check {
     static void desksAnswer(String topic) {
         FAKE.reset();
         FAKE.script = b -> {
-            if (b.contains("Which team should handle")) return FakeOpenAi.Reply.text(topic);
-            if (b.contains("You handle refunds")) return FakeOpenAi.Reply.text("refund desk");
-            if (b.contains("You handle timetable")) return FakeOpenAi.Reply.text("timetable desk");
-            if (b.contains("Apologise once")) return FakeOpenAi.Reply.text("general desk");
+            if (from(TopicClassifier.class, b)) return FakeOpenAi.Reply.text(topic);
+            if (from(Experts.RefundDesk.class, b)) return FakeOpenAi.Reply.text("refund desk");
+            if (from(Experts.TimetableDesk.class, b)) return FakeOpenAi.Reply.text("timetable desk");
+            if (from(Experts.GeneralDesk.class, b)) return FakeOpenAi.Reply.text("general desk");
             return FakeOpenAi.Reply.text("?");
         };
+    }
+
+    /** True when a request came from this agent: it holds the longest fixed part of the agent's own prompt, whatever the learner wrote there. */
+    static boolean from(Class<?> agent, String request) {
+        String prompt = String.join("\n", agent.getMethods()[0].getAnnotation(dev.langchain4j.service.UserMessage.class).value());
+        String longest = java.util.Arrays.stream(prompt.split("\\{\\{[^}]*\\}\\}")).max(java.util.Comparator.comparingInt(String::length)).orElse(prompt).strip();
+        var json = tools.jackson.databind.json.JsonMapper.builder().build().readTree(request);
+        return !longest.isEmpty() && String.join(" ", FakeOpenAi.texts(json, "user")).contains(longest);
     }
 
     @Test
@@ -57,16 +85,27 @@ class Ch28Check {
             }
             String[][] cases = {{"REFUND", "refund desk"}, {"TIMETABLE", "timetable desk"}, {"FARES", "general desk"}, {"COMPLAINT", "general desk"}, {"OTHER", "general desk"}};
             for (String[] c : cases) {
-                String got = route(c[0]);
+                String got;
+                try {
+                    got = route(c[0]);
+                } catch (RuntimeException e) {
+                    Throwable why = cause(e);
+                    R.fail("conditional_route", readAsText(why) ? ENUM : "With a " + c[0] + " message your workflow stopped with an error.", c[1], told(why));
+                    return;
+                }
                 int deskCalls = FAKE.chatRequests.size() - 1;
                 if (deskCalls != 1) {
-                    R.fail("conditional_route", "For a " + c[0] + " message exactly one desk should answer, but " + deskCalls + " did. " + (deskCalls == 0 ? "No condition was true for this topic, so nobody would answer the passenger. The third desk takes every topic that the other two do not."
+                    R.fail("conditional_route", "For a " + c[0] + " message exactly one desk should answer, but " + deskCalls + " did. " + (deskCalls == 0 ? (c[0].equals("REFUND") || c[0].equals("TIMETABLE")
+                            ? "The condition of its own desk was not true. The topic is a Topic, an enum: it is never equal to the text \"" + c[0] + "\". Compare it with Topic." + c[0] + "."
+                            : "No condition was true for this topic, so nobody would answer the passenger. The third desk takes every topic that the other two do not.")
                             : "Two conditions were true at the same time. Make sure that only one can be."),
                             "1 desk", deskCalls + " desks");
                     return;
                 }
                 if (!c[1].equals(got)) {
-                    R.fail("conditional_route", "A " + c[0] + " message went to the wrong desk, or its answer was not stored as \"reply\". Look at the condition in front of each desk.", c[1], String.valueOf(got));
+                    R.fail("conditional_route", got == null || got.equals("null")
+                            ? "For a " + c[0] + " message one desk answered, but its answer is not in the scope as \"reply\". Give every desk that output key."
+                            : "A " + c[0] + " message went to the wrong desk. Look at the condition in front of each desk. (The topic is a Topic, an enum: it is never equal to the text \"" + c[0] + "\".)", c[1], String.valueOf(got));
                     return;
                 }
             }
@@ -76,9 +115,9 @@ class Ch28Check {
             try {
                 Flows.desks(model()).invoke(Map.of("message", "a message"));
             } catch (RuntimeException e) {
-                broke = R.shortError(e);
+                broke = told(cause(e));
             }
-            if (!broke.isEmpty() || FAKE.chatRequests.size() != 1 || !FAKE.lastChat().contains("Apologise once")) {
+            if (!broke.isEmpty() || FAKE.chatRequests.size() != 1 || !from(Experts.GeneralDesk.class, FAKE.lastChat())) {
                 R.fail("conditional_route", "Every topic reaches the right desk. But when there is no topic in the scope at all, the general desk should answer. Read the topic with a default: scope.readState(name, default).",
                         "general desk", broke.isEmpty() ? FAKE.chatRequests.size() + " desks" : broke);
                 return;
@@ -96,7 +135,7 @@ class Ch28Check {
         FAKE.reset();
         FAKE.script = b -> {
             if (calls.size() >= TOO_MANY) return FakeOpenAi.Reply.error(400, "the check stopped an endless loop");
-            String agent = b.contains("Score this reply") ? "score" : "edit";
+            String agent = from(Review.ReplyScorer.class, b) ? "score" : "edit";
             calls.add(agent);
             return FakeOpenAi.Reply.text(model.apply(agent));
         };
@@ -117,10 +156,20 @@ class Ch28Check {
                 return;
             }
             List<String> calls = new CopyOnWriteArrayList<>();
-            String reply = review(loop, "Hello!!! So sorry!!! We will refund you everything immediately, I promise, today, now.", calls,
-                    agent -> agent.equals("edit") ? "We are sorry. Your refund will reach you in 5 working days." : calls.size() == 1 ? "0.3" : "0.9");
+            String reply;
+            try {
+                reply = review(loop, "Hello!!! So sorry!!! We will refund you everything immediately, I promise, today, now.", calls,
+                        agent -> agent.equals("edit") ? "We are sorry. Your refund will reach you in 5 working days." : calls.size() == 1 ? "0.3" : "0.9");
+            } catch (RuntimeException e) {
+                Throwable why = cause(e);
+                R.fail("review_loop", "Your loop stopped with an error after " + calls + "." + (why instanceof ClassCastException
+                        ? " The score in the scope is a double. Read it with a double as the default value, 0.0 and not 0." : ""), "[score, edit, score]", told(why));
+                return;
+            }
             if (!List.of("score", "edit", "score").equals(calls)) {
-                R.fail("review_loop", "Score 0.3, then an edit, then 0.9 should stop the loop. The scorer goes first and the editor second, and the loop ends when the \"score\" in the scope is 0.8 or more.",
+                R.fail("review_loop", "Score 0.3, then an edit, then 0.9 should stop the loop. " + (List.of("score", "edit", "score", "edit").equals(calls)
+                        ? "Here the editor ran once more after the 0.9. The condition must be tested after each agent, not only at the end of a round."
+                        : "The scorer goes first and the editor second, and the loop ends when the \"score\" in the scope is 0.8 or more."),
                         "[score, edit, score]", calls.toString());
                 return;
             }
@@ -136,7 +185,7 @@ class Ch28Check {
             }
             review(loop, "Bad reply", calls, agent -> agent.equals("score") ? "0.2" : "Still not good.");
             if (calls.size() >= TOO_MANY) {
-                R.fail("review_loop", "With a reply that never scores 0.8 your loop had no end: the check stopped it after " + TOO_MANY + " model calls. Give the loop a maximum of three rounds. In real life every round costs money.",
+                R.fail("review_loop", "With a reply that never scores 0.8 your loop went on and on: the check stopped it after " + TOO_MANY + " model calls. Give the loop a maximum of three rounds (the maximum counts rounds, not calls). In real life every round costs money.",
                         "6 calls, then it stops", TOO_MANY + " calls and still going");
                 return;
             }

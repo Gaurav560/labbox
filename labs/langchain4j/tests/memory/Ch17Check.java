@@ -35,7 +35,7 @@ class Ch17Check {
             JsonNode req = FAKE.chat(-1);
             List<String> users = FakeOpenAi.texts(req, "user");
             if (!users.contains("My name is Meera.")) {
-                R.fail("window_memory", "The second request did not include the first message, so Setu forgot it. AiServices.create makes a service without a memory: use the builder, and give it the model and a chatMemory.",
+                R.fail("window_memory", "The second request did not include the first message, so Setu forgot it. AiServices.create makes a service without a memory: use the builder, and give it the model and a chatMemory. One memory must serve every question, so do not make a new one inside each call.",
                         "[My name is Meera., What is my name?]", users.toString());
                 return;
             }

@@ -52,6 +52,12 @@ class Ch06Check {
                         Arrays.toString(ref(new double[] {1000, 999}, 1.0)), Arrays.toString(big));
                 return;
             }
+            double[] low = Attention.softmax(new double[] {-1000, -1001}, 1.0);
+            if (!close(low, ref(new double[] {-1000, -1001}, 1.0))) {
+                R.fail("softmax_temperature", "With scores -1000 and -1001 the result breaks. The largest of them is -1000, and your search did not find it. Start the search with the first score, not with 0 or Double.MIN_VALUE (that one is the smallest number above zero).",
+                        Arrays.toString(ref(new double[] {-1000, -1001}, 1.0)), Arrays.toString(low));
+                return;
+            }
             R.pass("softmax_temperature", "This is the temperature knob of every chat model: low makes the likeliest word near certain, high spreads the chances.");
         });
     }

@@ -1,8 +1,8 @@
 package com.setu.check;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterAll;
@@ -12,7 +12,9 @@ import com.setu.StreamingAssistant;
 import com.setu.Streams;
 
 import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.service.AiServices;
 
@@ -41,6 +43,30 @@ class Ch16Check {
         }
     }
 
+    /** A model that has not said anything yet: it takes the handler and never calls it. */
+    static final class Silent implements StreamingChatModel {
+        @Override
+        public void doChat(ChatRequest request, StreamingChatResponseHandler handler) { }
+    }
+
+    /** Whether the method gives its future back while the model is still silent. */
+    static boolean returnsAtOnce(java.util.function.Supplier<CompletableFuture<?>> call) throws InterruptedException {
+        try {
+            CompletableFuture.supplyAsync(call).get(5, TimeUnit.SECONDS);
+            return true;
+        } catch (java.util.concurrent.TimeoutException e) {
+            return false;
+        } catch (java.util.concurrent.ExecutionException e) {
+            return true;
+        }
+    }
+
+    /** Gives the pieces up to three seconds to arrive: a future that is filled too early comes back before the last of them. */
+    static boolean allArrive(List<String> pieces) throws InterruptedException {
+        for (int i = 0; i < 30 && !ANSWER.equals(String.join("", pieces)); i++) Thread.sleep(100);
+        return ANSWER.equals(String.join("", pieces));
+    }
+
     /** The question that reached the model. */
     static String asked() { return String.join(" / ", FakeOpenAi.texts(FAKE.chat(-1), "user")); }
 
@@ -49,7 +75,7 @@ class Ch16Check {
         R.task("stream_tokens", () -> {
             FAKE.reset();
             FAKE.script = b -> FakeOpenAi.Reply.text(ANSWER);
-            List<String> pieces = new ArrayList<>();
+            List<String> pieces = new CopyOnWriteArrayList<>();
             CompletableFuture<ChatResponse> f = Streams.stream(model(), "Why slow?", pieces::add);
             ChatResponse r;
             try {
@@ -60,12 +86,19 @@ class Ch16Check {
                         : "The model answered, but the future never completed. When the complete response arrives (onCompleteResponse), put it into the future.");
                 return;
             }
-            if (pieces.size() < 2) {
-                R.fail("stream_tokens", "onToken got " + pieces.size() + " pieces. In onPartialResponse, pass each piece to onToken.accept(...).", "one call per piece", String.valueOf(pieces));
+            boolean all = allArrive(pieces);
+            if (pieces.isEmpty()) {
+                R.fail("stream_tokens", "onToken got nothing. In onPartialResponse, pass each piece to onToken.accept(...).", "one call for each piece", "no call");
                 return;
             }
-            if (!ANSWER.equals(String.join("", pieces)) || r == null || !ANSWER.equals(r.aiMessage().text())) {
-                R.fail("stream_tokens", "The pieces, joined, should be the whole answer, and the future should hold the complete ChatResponse.", ANSWER, String.join("", pieces));
+            String held = r == null || r.aiMessage() == null ? "nothing" : r.aiMessage().text();
+            if (!ANSWER.equals(held)) {
+                R.fail("stream_tokens", (all ? "Every piece reached onToken, but the" : "The") + " future does not hold the whole answer. It can be filled only once, and the first value stays. So fill it in onCompleteResponse, with the response that arrives there, and never in onPartialResponse.",
+                        ANSWER, held);
+                return;
+            }
+            if (!all || pieces.size() < 2) {
+                R.fail("stream_tokens", "onToken must get every piece once, at the moment when it arrives: in onPartialResponse, pass it to onToken.accept(...).", "[Trains , slow , down , ...]", String.valueOf(pieces));
                 return;
             }
             if (!"Why slow?".equals(asked())) {
@@ -75,6 +108,11 @@ class Ch16Check {
             if (!failsWhenTheServerFails(() -> Streams.stream(model(), "Why slow?", p -> { }))) {
                 R.fail("stream_tokens", "The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. In onError, give the error to the future.",
                         "a future that completes with the error", "still waiting after 5 seconds");
+                return;
+            }
+            if (!returnsAtOnce(() -> Streams.stream(new Silent(), "Why slow?", p -> { }))) {
+                R.fail("stream_tokens", "The answer streams well, but your method waits for its end before it returns, so its caller has to wait too. Return the future at once and let the handler fill it later: no get() and no join() in here.",
+                        "a future, before the model has said a word", "still waiting after 5 seconds");
                 return;
             }
             R.pass("stream_tokens", "Each piece arrived as the model wrote it, then the complete response with its usage: streaming, the low-level way.");
@@ -87,7 +125,7 @@ class Ch16Check {
             FAKE.reset();
             FAKE.script = b -> FakeOpenAi.Reply.text(ANSWER);
             StreamingAssistant setu = AiServices.create(StreamingAssistant.class, model());
-            List<String> pieces = new ArrayList<>();
+            List<String> pieces = new CopyOnWriteArrayList<>();
             String got;
             try {
                 got = Streams.ask(setu, "Why slow?", pieces::add).get(10, TimeUnit.SECONDS);
@@ -97,12 +135,12 @@ class Ch16Check {
                         : "The model answered, but the future never completed. In onCompleteResponse, put the whole answer's text into the future.");
                 return;
             }
-            if (pieces.size() < 2 || !ANSWER.equals(String.join("", pieces))) {
-                R.fail("token_stream", "Pass each partial response to onToken with onPartialResponse(onToken).", ANSWER, String.join("", pieces));
+            if (!allArrive(pieces) || pieces.size() < 2) {
+                R.fail("token_stream", "onToken must get every piece once, at the moment when it arrives: hand it on in onPartialResponse.", "[Trains , slow , down , ...]", String.valueOf(pieces));
                 return;
             }
             if (!ANSWER.equals(got)) {
-                R.fail("token_stream", "Complete the future with the whole answer's text: response.aiMessage().text() in onCompleteResponse.", ANSWER, String.valueOf(got));
+                R.fail("token_stream", "Complete the future with the whole answer's text: response.aiMessage().text(), in onCompleteResponse. (Filled in onPartialResponse, it holds only the first piece: a future takes one value and keeps it.)", ANSWER, String.valueOf(got));
                 return;
             }
             if (!"Why slow?".equals(asked())) {
@@ -112,6 +150,11 @@ class Ch16Check {
             if (!failsWhenTheServerFails(() -> Streams.ask(setu, "Why slow?", p -> { }))) {
                 R.fail("token_stream", "The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. Give the error to the future in onError.",
                         "a future that completes with the error", "still waiting after 5 seconds");
+                return;
+            }
+            if (!returnsAtOnce(() -> Streams.ask(AiServices.create(StreamingAssistant.class, new Silent()), "Why slow?", p -> { }))) {
+                R.fail("token_stream", "The answer streams well, but your method waits for its end before it returns, so its caller has to wait too. Return the future at once and let the callbacks fill it later: no get() and no join() in here.",
+                        "a future, before the model has said a word", "still waiting after 5 seconds");
                 return;
             }
             R.pass("token_stream", "An AI Service that streams: the method returns a TokenStream, and start() sets the words flowing.");

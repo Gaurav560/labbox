@@ -1,0 +1,924 @@
+{
+ "lab": "langchain4j",
+ "job": "langchain4j-b",
+ "chapters": [
+  {
+   "id": "tools",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Tools page of the LangChain4j documentation and OpenAI's function calling guide. This chapter shows one real exchange call by call with its tokens, and a tool that waits for a person's yes, which neither explains to a beginner with a program to run.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "tests/tools (message of tools_in_service)",
+     "quote": "Setu has the fare tool, but not nextDate, so LangChain4j stopped when the model asked for a date. The model sees only methods with @Tool: finish the date_tool task first.",
+     "what_happens": "A learner who gives the tool a name of its own, @Tool(name = \"next_weekday_date\", value = \"...\"), passes date_tool, and tools_in_service is then refused and sends the learner back to the task that has just passed.",
+     "fix": "Ask for the tool under the name it was offered with, or say in the message that the tool must keep the name nextDate."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests/tools (message of tools_in_service)",
+     "quote": "Setu used other tools than the ones it was given ... Use the parameter tools, not a new RailTools().",
+     "what_happens": "The same message comes when nextDate itself uses LocalDate.now() without the clock, although Desk.java is right. The learner looks for the fault in the wrong file.",
+     "fix": "Say that second cause too: or nextDate does not read the clock of its class."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 9,
+    "note": "exec:java once, Cancel twice (y and n). The number of model calls is taken from the lesson (3 + 2 + 2 + 2), I did not measure it."
+   },
+   "tasks": [
+    {
+     "id": "date_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tools_in_service",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "date_tool",
+     "what": "a loop over the next seven days that compares the names with equalsIgnoreCase, description given with @Tool(description = ...); and a second one, arithmetic with the numbers of the days (% 7) and a formatter",
+     "accepted": true,
+     "message": "Java does the calendar arithmetic; the model only has to ask."
+    },
+    {
+     "task": "tools_in_service",
+     "what": "the builder in steps, .tools(List.of(tools)), with a chat memory besides",
+     "accepted": true,
+     "message": "The model asked, LangChain4j ran fare(\"Karjat\") in Java, and the real price went back to the model."
+    },
+    {
+     "task": "tools_in_service",
+     "what": "the date tool with a name of its own, @Tool(name = \"next_weekday_date\", value = ...), and the parameter named day; Desk.java is right",
+     "accepted": false,
+     "message": "Not yet: Setu has the fare tool, but not nextDate, so LangChain4j stopped when the model asked for a date. The model sees only methods with @Tool: finish the date_tool task first."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "date_tool",
+     "what": "TemporalAdjusters.nextOrSame",
+     "refused": true,
+     "message": "Not yet: On a Monday, nextDate(\"Monday\") is the Monday after, a week later: TemporalAdjusters.next, not nextOrSame.",
+     "helps": true
+    },
+    {
+     "task": "date_tool",
+     "what": "the method works, but @Tool and @P were forgotten",
+     "refused": true,
+     "message": "Not yet: The method works, but the model cannot see it: annotate nextDate with @Tool and a description, the way fare is annotated.",
+     "helps": true
+    },
+    {
+     "task": "date_tool",
+     "what": "LocalDate.now() without the clock; also: capitals forgotten, spaces forgotten, no @P, a bare @Tool",
+     "refused": true,
+     "message": "each has its own message, for example: nextDate(\" Monday \") failed because of the spaces around the day: trim the text first.",
+     "helps": true
+    },
+    {
+     "task": "tools_in_service",
+     "what": ".tools(new RailTools())",
+     "refused": true,
+     "message": "Not yet: Setu used other tools than the ones it was given: the check's RailTools lives on 23 November 2026, and the date came from another clock. Use the parameter tools, not a new RailTools().",
+     "helps": true
+    },
+    {
+     "task": "tools_in_service",
+     "what": "the builder without .tools(...)",
+     "refused": true,
+     "message": "Not yet: The model asked for the fare tool, but Setu has no tools, so LangChain4j stopped. AiServices.create makes a service without tools: use the builder, and give it the model and the tools.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "mcp-client",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The MCP page of the LangChain4j documentation and the client quickstart on modelcontextprotocol.io. This chapter goes further than both: it measures what sixteen needless tools cost and shows a passenger rewriting a notice.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests/mcp-client (message of mcp_tool_provider)",
+     "quote": "The model asked for list_directory, but Setu has none of the server's tools, so LangChain4j stopped.",
+     "what_happens": "With .filterToolNames(\"read_text_file\") Setu does have one of the server's tools, so the message is not true for this mistake and does not say which name is missing.",
+     "fix": "Say what Setu was offered and that list_directory was not among it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests/mcp-client (message of mcp_tool_provider)",
+     "quote": "These are not the two tools Setu needs to read notices.",
+     "what_happens": "A misspelled name (read_file_text) is dropped without an error. The message shows Expected and Got, but does not say that a name the server does not know simply vanishes.",
+     "fix": "Add: a name that the server does not know is dropped without an error, so compare the spelling."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 10,
+    "note": "exec:java before and after task 2. The number of model calls is taken from the lesson's table, I did not measure it."
+   },
+   "tasks": [
+    {
+     "id": "mcp_client",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "mcp_tool_provider",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "mcp_client",
+     "what": "the command as a list filled by hand, with the absolute path of the folder, everything in one expression, and a clientName",
+     "accepted": true,
+     "message": "Your Java program started a Node.js server and read a file through it, over MCP: 18 tools, none written by you."
+    },
+    {
+     "task": "mcp_tool_provider",
+     "what": "a filter written as a lambda over the tool's name; and a second one with the provider in a variable, a list of clients and the names in the other order",
+     "accepted": true,
+     "message": "Two of the server's tools: enough to read notices, and nothing that can write, move or delete a file."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "mcp_client",
+     "what": "the folder left out of the command",
+     "refused": true,
+     "message": "Not yet: The server started and offers 18 tools, but it may not read the folder that filesystem was given. Its command needs that folder, the parameter folder as text, as a second element.",
+     "helps": true
+    },
+    {
+     "task": "mcp_client",
+     "what": "the command as one text; also: no key, a client closed by try-with-resources, only the folder's name, uvx in front",
+     "refused": true,
+     "message": "Not yet: The server did not start, or never answered. Check the command: a list with the program mcp-server-filesystem and the folder (as text), each as its own element.",
+     "helps": true
+    },
+    {
+     "task": "mcp_tool_provider",
+     "what": "no filter: all 18 tools",
+     "refused": true,
+     "message": "Not yet: Setu was offered 18 tools, including ones that write, move and delete files. Keep only the two it needs, by name, on the McpToolProvider builder.",
+     "helps": true
+    },
+    {
+     "task": "mcp_tool_provider",
+     "what": "a misspelled name, read_file_text",
+     "refused": true,
+     "message": "Not yet: These are not the two tools Setu needs to read notices. Expected [list_directory, read_text_file] | Got [list_directory]",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "embedding-stores",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The Embedding Stores and RAG pages of the LangChain4j documentation and Pinecone's learning pages about vector search. This chapter explains the rescaled score with real numbers and shows what happens to an index after a restart and after a changed text, which the documentation leaves out.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/22-embedding-stores.md:142",
+     "quote": "With a minimum of 0.5 the France question would return two cards.",
+     "what_happens": "The lines just above show three cards for the France question, and all three score above 0.5. Why two? Only later, in Setu.java, does the learner see that the program asks for at most two.",
+     "fix": "Say why: Setu.java asks for at most two cards, and with a minimum of 0.5 the France question would get two of them."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/22-embedding-stores.md:50",
+     "quote": "Then came databases built around it (Milvus in 2019, Pinecone, Qdrant and Weaviate soon after)",
+     "what_happens": "'It' reads as FAISS. Milvus is built on FAISS and other libraries, but Pinecone, Qdrant and Weaviate are not.",
+     "fix": "Then came whole databases for vectors (Milvus in 2019, ...)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "tests/embedding-stores (message of search_store)",
+     "quote": "A card that scores 0.71 is missing. A card counts from a score of 0.7. Expected [Bicycles, Day trips] | Got [Day trips, Bicycles]",
+     "what_happens": "The learner returned the right titles in the wrong order (worst first). Nothing is missing, but the message sends them to the threshold, which is right.",
+     "fix": "When the same titles come in another order, say so: best first, and the matches already come in that order."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0,
+    "note": "exec:java, SavedIndex twice, jq. Only the embedding model was called."
+   },
+   "tasks": [
+    {
+     "id": "store_cards",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "search_store",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "store_cards",
+     "what": "a stream of segments, embedAll and addAll; and a second one that embeds the plain text, takes the metadata from Map.of and gives each entry its own id",
+     "accepted": true,
+     "message": "Six cards, each stored as a vector with its text and metadata: an embedding store, in memory."
+    },
+    {
+     "task": "search_store",
+     "what": "a stream over the matches; and a second one without minScore that compares match.score() >= 0.7 by hand",
+     "accepted": true,
+     "message": "Search by meaning with a sensible threshold: the right card, and nothing that merely scored above zero."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "store_cards",
+     "what": "a segment with only the text; also: the type forgotten, keys Title and Type",
+     "refused": true,
+     "message": "Not yet: The segment must also carry the card's title and type, as metadata with the keys \"title\" and \"type\". Expected metadata title=Refunds, type=rule | Got {}",
+     "helps": true
+    },
+    {
+     "task": "store_cards",
+     "what": "the title embedded instead of the text; also: a vector without its segment, a new store for every card",
+     "refused": true,
+     "message": "Not yet: The entry \"Accessibility\" has the embedding of another text. Embed the card's text: the search compares questions with what the card says.",
+     "helps": true
+    },
+    {
+     "task": "search_store",
+     "what": "minScore 0.5, or none",
+     "refused": true,
+     "message": "Not yet: search(\"Can I take my bicycle?\") should find only the Luggage card. Luggage is first, but weaker matches came too. The request also needs a minimum score, 0.7.",
+     "helps": true
+    },
+    {
+     "task": "search_store",
+     "what": "maxResults(2) instead of max",
+     "refused": true,
+     "message": "Not yet: Two cards match \"refund for my luggage\", and max is 1, so only the better one should come back. Give max to the search request.",
+     "helps": true
+    },
+    {
+     "task": "search_store",
+     "what": "the worst one first",
+     "refused": true,
+     "message": "Not yet: A card that scores 0.71 is missing. A card counts from a score of 0.7.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "rag",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The RAG page of the LangChain4j documentation, and Pinecone's and Anthropic's guides to retrieval. This chapter shows the real scores behind three behaviours (a hit, a sentence that names no guitar, a bare heading that slips in) and an experiment the learner can repeat. The guides go further on re-ranking and on measuring retrieval, which this chapter only names.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests/rag (ingest_rules)",
+     "quote": "`Rag.ingest(model, folder)` returns an empty store. Fill it with the documents of the folder",
+     "what_happens": "FileSystemDocumentLoader.loadDocuments(Path.of(\"docs\"), ...) passes: a learner who copies the worked example and only changes \"articles\" to \"docs\" ignores the parameter folder, and Check says that everything is right.",
+     "fix": "Call ingest with a second folder of the check's own, and say: the method read other files than those of the folder it was given; use the parameter folder."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/23-rag.md:37",
+     "quote": "one starts with the end of a line and goes on in the next (\"Delays are / announced on platforms...\"), because the piece before it was full.",
+     "what_happens": "I had to read it twice, with monsoon.txt open beside it: the piece takes the last two words of one line and the whole next lines.",
+     "fix": "Say it in two sentences: one piece begins in the middle of a line, with \"Delays are\". The piece before it was full there."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 5,
+    "note": "exec:java, and the experiment with the student discount without and with the sentence. One model call for each question."
+   },
+   "tasks": [
+    {
+     "id": "ingest_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "rag_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "ingest_rules",
+     "what": "every step by hand (splitter.split, embedAll, addAll) without an ingestor; no overlap, recursive(300, 0); smaller pieces, recursive(200, 20), with loadDocumentsRecursively",
+     "accepted": true,
+     "message": "Five documents loaded, split into pieces, embedded and stored, each piece knowing its file: the indexing half of RAG."
+    },
+    {
+     "task": "rag_answer",
+     "what": "a DefaultRetrievalAugmentor around the retriever; and a second one with a retriever built in place and a chat memory",
+     "accepted": true,
+     "message": "Retrieval, then generation: the question went to the model with the railway's own rules attached."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "ingest_rules",
+     "what": "no document splitter",
+     "refused": true,
+     "message": "Not yet: The store has 5 pieces, one for each file: the documents were not split. Give the ingestor a document splitter.",
+     "helps": true
+    },
+    {
+     "task": "ingest_rules",
+     "what": "the numbers of the worked example, 500 and 50; also: .ingest forgotten, a new store returned, the two numbers swapped",
+     "refused": true,
+     "message": "Not yet: The documents were split, but the pieces are too long. A piece may have at most 300 characters.",
+     "helps": true
+    },
+    {
+     "task": "ingest_rules",
+     "what": "Path.of(\"docs\") instead of the parameter folder",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "rag_answer",
+     "what": "the builder without the retriever; also: a retriever of an empty store",
+     "refused": true,
+     "message": "Not yet: The model got the question without the rules. Build the Assistant with a content retriever (the method retriever makes one), so the closest pieces travel with the question.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "local-models",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The Ollama and the model routing pages of the LangChain4j documentation. The chapter adds the measured limits and tokens of both routes and an honest look at a wrong answer. The learner cannot run a local model in the lab machine, so the first half stays theory with a check against a stand-in; the chapter says so openly.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests/local-models (ollama_model)",
+     "quote": "Use the two parameters, not fixed texts: Setu may move to another server or another model without a change in this class.",
+     "what_happens": ".modelName(\"qwen2.5:0.5b\"), copied from the example just above, passes although it ignores the parameter modelName. The lesson says in so many words that this is wrong, and Check says that it is right.",
+     "fix": "Ask Local.ollama for a model with another name too, and say: the request asked for qwen2.5:0.5b; use the parameter modelName."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 2,
+    "note": "exec:java. The command with OLLAMA_URL was not run: no local model may be started here."
+   },
+   "tasks": [
+    {
+     "id": "ollama_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "routing_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "ollama_model",
+     "what": "name and temperature given as OllamaChatRequestParameters; and a second one with the builder in a variable, a timeout and temperature 0d",
+     "accepted": true,
+     "message": "Same ChatModel interface, different engine: an open model on your own machine, no key and no bill per token."
+    },
+    {
+     "task": "routing_model",
+     "what": "a router with an if that returns defaultRoute() for long messages, the routes added in the other order; and a second one with the router in a method of its own that counts the characters itself",
+     "accepted": true,
+     "message": "One ChatModel that picks the right model per request: cheap for greetings, capable for the hard ones."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "ollama_model",
+     "what": "baseUrl with /v1 at the end; also: a fixed address, OpenAiChatModel instead of OllamaChatModel",
+     "refused": true,
+     "message": "Not yet: The question did not reach Ollama. Give the builder baseUrl exactly as it is, the root of the server: OllamaChatModel adds Ollama's own path, /api/chat, by itself.",
+     "helps": true
+    },
+    {
+     "task": "ollama_model",
+     "what": "the temperature forgotten",
+     "refused": true,
+     "message": "Not yet: The model answers, but its temperature is not zero. Set it, so the local model answers steadily.",
+     "helps": true
+    },
+    {
+     "task": "ollama_model",
+     "what": "the fixed name qwen2.5:0.5b instead of the parameter",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "routing_model",
+     "what": "< 120 instead of <= 120",
+     "refused": true,
+     "message": "Not yet: A message of 120 characters went to the large model. Messages of up to 120 characters should go to the small model.",
+     "helps": true
+    },
+    {
+     "task": "routing_model",
+     "what": "the router returns Complex, a route that does not exist; also: no default route, simple as the default, models swapped, condition the wrong way round",
+     "refused": true,
+     "message": "Not yet: A message of 200 characters reached no model. The router must return the name of one of your two routes, simple or complex, spelled exactly as in the routes.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "guardrails",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Guardrails page of the LangChain4j documentation and OWASP's page on prompt injection (LLM01). This chapter shows a guardrail that rewrites and one that asks again with their real token costs, and it is honest about what a length limit cannot do; the documentation only lists the methods.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests/guardrails (message of phone_redactor)",
+     "quote": "Not yet: your code stopped with OutputGuardrailException: Output validation failed. The guardrails have reached the maximum number of retries.",
+     "what_happens": "With reprompt(...), retry(...) or fatal(...) the learner reads a bare exception. The task says that the model must not be called again, but the message does not say that this is what went wrong.",
+     "fix": "Say it: the guardrail sent the answer back, or refused it, instead of repairing it. Let it pass with the new text, successWith(...)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests/guardrails (message of phone_redactor)",
+     "quote": "Every mobile number in the answer should become [number removed]. When MOBILE finds a number, let the answer pass with a new text (successWith).",
+     "what_happens": "The slip that the lesson calls the usual one, matches() instead of find(), gets this general message. It does not name the slip.",
+     "fix": "When the answer comes out unchanged, add: matches() asks whether the whole answer is a number; find() looks inside it."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 4,
+    "note": "exec:java, and once more without the output guardrail."
+   },
+   "tasks": [
+    {
+     "id": "question_limit",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "phone_redactor",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "question_limit",
+     "what": "the short way, fits ? success() : fatal(TOO_LONG); and a second one with failure(TOO_LONG), which refuses just as well when there is one guardrail",
+     "accepted": true,
+     "message": "Over 300 characters never reaches the model: refused for free, before a single token is paid for."
+    },
+    {
+     "task": "phone_redactor",
+     "what": "replaceAll first and then compared with the old text; and a second one that always answers successWith(...)",
+     "accepted": true,
+     "message": "The model may write a number; the passenger never sees it. The guardrail rewrote the answer, without calling the model again."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "question_limit",
+     "what": ">= instead of >",
+     "refused": true,
+     "message": "Not yet: A question of exactly 300 characters, or a short one, was refused. Refuse only when the length is more than MAX (>, not >=).",
+     "helps": true
+    },
+    {
+     "task": "question_limit",
+     "what": "a text of its own instead of TOO_LONG; also: words counted instead of characters, the condition the wrong way round, the question cut to 300 characters",
+     "refused": true,
+     "message": "Not yet: The question was stopped, but with another message. Return fatal(TOO_LONG).",
+     "helps": true
+    },
+    {
+     "task": "phone_redactor",
+     "what": "matches() instead of find()",
+     "refused": true,
+     "message": "Not yet: Every mobile number in the answer should become [number removed]. When MOBILE finds a number, let the answer pass with a new text (successWith).",
+     "helps": true
+    },
+    {
+     "task": "phone_redactor",
+     "what": "replaceFirst: only the first number",
+     "refused": true,
+     "message": "the same message, with Got: Call Ravi on [number removed] or +91 98220-12345 today.",
+     "helps": true
+    },
+    {
+     "task": "phone_redactor",
+     "what": "reprompt(...): the model is asked again; also: fatal(...)",
+     "refused": true,
+     "message": "Not yet: your code stopped with OutputGuardrailException: Output validation failed. The guardrails have reached the maximum number of retries.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "observability",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Observability and Testing pages of the LangChain4j documentation and OpenAI's guide to evals. This chapter lets the learner see one regression that only an eval finds and one that a free unit test finds, with the real output of both; neither source does that. Traces (OpenTelemetry) are only named, which is fair for this course.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "tests/observability (message of golden_eval)",
+     "quote": "Three of these four answers are right. The share came back as 0. If you count the answers and then divide two whole numbers, Java drops everything after the point: make one of them a double first.",
+     "what_happens": "With equals(...) instead of contains(...) no answer counts as right, so the share is 0 as well. The learner is sent to a division that is correct. All four MISSED lines were printed, so the check can tell the two apart.",
+     "fix": "When every question was reported as MISSED (or none was asked), say that instead: an answer is right when it contains mustContain, somewhere inside a longer sentence."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 12,
+    "note": "exec:java with the full and with the shortened system message (6 calls each, printed by the program), mvn test four times. The last run, back to 100%, was not repeated."
+   },
+   "tasks": [
+    {
+     "id": "usage_listener",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "golden_eval",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "usage_listener",
+     "what": "Optional.ofNullable around chatResponse().tokenUsage(), getAndAdd, and the call counted at the end",
+     "accepted": true,
+     "message": "Every call counted, without touching Setu's code: a listener sees the model's traffic from the side."
+    },
+    {
+     "task": "golden_eval",
+     "what": "a stream with average() and a method of its own that searches with a Pattern without case; and a second one that counts the wrong answers and returns 1 - missed / size. (My first version printed the answer on a second line and was refused, rightly: the task asks for one line.)",
+     "accepted": true,
+     "message": "A number for quality: change the prompt or the model, run the golden set, and see if it went up or down."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "usage_listener",
+     "what": "no null check for tokenUsage()",
+     "refused": true,
+     "message": "Not yet: Your counting is right while the server sends token counts. Some servers send none, and then tokenUsage() is null: count that call too, and leave the two totals as they are.",
+     "helps": true
+    },
+    {
+     "task": "usage_listener",
+     "what": "set instead of add; also: in and out swapped, the calls forgotten, totalTokenCount for the input",
+     "refused": true,
+     "message": "Not yet: The calls are counted, but the tokens are not right. Each answer's metadata has its token usage: add the input count to one total and the output count to the other, for every answer.",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "right / golden.size() with two whole numbers",
+     "refused": true,
+     "message": "Not yet: Three of these four answers are right. The share came back as 0. If you count the answers and then divide two whole numbers, Java drops everything after the point: make one of them a double first.",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "capitals matter, or only one side is lower-cased; also: no MISSED line, MISSED without the answer, a percent value",
+     "refused": true,
+     "message": "Not yet: Three of these four answers are right. \"Children under 5 travel FREE.\" should pass for \"Free\": lower-case both texts before contains(...).",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "the model asked a second time to print the missed answer",
+     "refused": true,
+     "message": "Not yet: The share is right, but the four questions were asked 5 times. Ask each question once and keep the answer in a variable: every call costs money, and a second answer can be another one.",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "equalsIgnoreCase instead of contains",
+     "refused": true,
+     "message": "Not yet: Three of these four answers are right. The share came back as 0. If you count the answers and then divide two whole numbers, ...",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "workflows",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Agents and Agentic AI page of the LangChain4j documentation and Anthropic's article Building effective agents (routing, evaluator-optimizer, parallelization). This chapter shows the same patterns running, counts their calls, and shows a loop that polishes the answer until it is empty; the article only describes them.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "tests/workflows (message of conditional_route)",
+     "quote": "Not yet: your code stopped with AgentInvocationException: Failed to invoke agent method: public abstract java.lang.Object dev.langchain4j.agentic.UntypedAgent.invoke(java.util.Map)",
+     "what_happens": "scope.readState(\"topic\", \"OTHER\").equals(\"REFUND\"), written after the lesson's own example with the language (a text and equals), ends in this message. The real cause, a Topic that cannot be cast to a String, is hidden inside, and nothing says that the topic is an enum.",
+     "fix": "Show the innermost cause, and for this one say: the topic in the scope is a Topic, not a text: compare with Topic.REFUND and give Topic.OTHER as the default."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests/workflows (message of review_loop)",
+     "quote": "With a reply that never scores 0.8 your loop had no end: the check stopped it after 12 model calls. Give the loop a maximum of three rounds.",
+     "what_happens": "With maxIterations(6) (a learner who counts calls, not rounds) the loop does have an end, after six rounds. The message says that it has none.",
+     "fix": "Say that the loop went on too long, and that maxIterations counts rounds, not model calls."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/28-workflows.md:56",
+     "quote": "Sub-agents at the same time, on an executor",
+     "what_happens": "Executor is not explained in this course. A learner who has not used Java's thread pools stops here.",
+     "fix": "Sub-agents at the same time, each on its own thread."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 11,
+    "note": "exec:java; the calls were counted in the trace."
+   },
+   "tasks": [
+    {
+     "id": "conditional_route",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "review_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "conditional_route",
+     "what": "a helper method with a switch that names the desk, the desks in variables and in another order, with an output key; and a second one without a default value, with Set.contains and hasState",
+     "accepted": true,
+     "message": "Code chose the desk, not the model: REFUND, TIMETABLE and everything else each went to their own agent."
+    },
+    {
+     "task": "review_loop",
+     "what": "the exit condition with two arguments (scope and round), agents in variables, an output key on the loop",
+     "accepted": true,
+     "message": "Score, edit, score: out as soon as it is good, and never more than three rounds, so the bill has a ceiling."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "conditional_route",
+     "what": "no third desk; also: the third desk only for OTHER",
+     "refused": true,
+     "message": "Not yet: For a FARES message exactly one desk should answer, but 0 did. No condition was true for this topic, so nobody would answer the passenger. The third desk takes every topic that the other two do not.",
+     "helps": true
+    },
+    {
+     "task": "conditional_route",
+     "what": "|| in the third condition; also: the general desk always",
+     "refused": true,
+     "message": "Not yet: For a REFUND message exactly one desk should answer, but 2 did. Two conditions were true at the same time. Make sure that only one can be.",
+     "helps": true
+    },
+    {
+     "task": "conditional_route",
+     "what": "the topic compared with a text, as in the example with the language",
+     "refused": true,
+     "message": "Not yet: your code stopped with AgentInvocationException: Failed to invoke agent method: public abstract java.lang.Object dev.langchain4j.agentic.UntypedAgent.invoke(java.util.Map)",
+     "helps": false
+    },
+    {
+     "task": "review_loop",
+     "what": "no maximum",
+     "refused": true,
+     "message": "Not yet: With a reply that never scores 0.8 your loop had no end: the check stopped it after 12 model calls. Give the loop a maximum of three rounds. In real life every round costs money.",
+     "helps": true
+    },
+    {
+     "task": "review_loop",
+     "what": "> 0.8 instead of >= 0.8; also: the editor first, no exit condition, the editor's answer under another name, the exit tested only at the end of a round",
+     "refused": true,
+     "message": "Not yet: A reply that scores exactly 0.8 is good enough, so the loop should end after one call. Leave the loop at 0.8 or more, not only above 0.8.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "supervisor",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The supervisor part of the LangChain4j documentation (Agents and Agentic AI) and LangGraph's supervisor tutorial. The seven calls with their tokens, a free trip to a town without a station, and its repair in one sentence are better teaching than either; both show only runs that go well.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "tests/supervisor (supervisor_agent)",
+     "quote": "Not yet: The supervisor's planner should be told about both agents, the fare agent and the date agent.",
+     "what_happens": "A learner who words the @Agent descriptions in Specialists.java better (the lesson says that they matter more here than anywhere else, and to write them as carefully as code), or gives the builder a .description(...) or a .name(...), is refused, although both agents are there and the program works. The check looks for the starter's exact words.",
+     "fix": "Look at which agents the planner is told about (their names), not at the wording of their descriptions."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "tests/supervisor (message of supervisor_agent)",
+     "quote": "The supervisor chose an agent, and that agent stopped with an error. If the first task has not passed yet, finish the fare agent first.",
+     "what_happens": "This message comes for every error: a forgotten .chatModel(model), the fare agent missing from .subAgents(...), the strategy SCORED. In all three the fare agent is fine and tool_agent has just passed, so the learner looks in the wrong place. The real cause stands only in the small line under it.",
+     "fix": "One message for each: no model given to the supervisor; an agent missing among the sub-agents; and for SCORED, that the task wants the planner's recap, SUMMARY."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 28,
+    "note": "exec:java before and after the extra house rule; first run 14 calls in the trace, the second one not counted, about the same."
+   },
+   "tasks": [
+    {
+     "id": "tool_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "supervisor_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "tool_agent",
+     "what": "the builder in a variable, its settings in another order, a RailTools object made before; and a second one with a chat memory and a RailTools with a clock of its own",
+     "accepted": true,
+     "message": "An agent with a tool: it asks RailTools for the fare instead of guessing it."
+    },
+    {
+     "task": "supervisor_agent",
+     "what": "the agents in variables, the date agent first, the settings in another order, a ceiling with maxAgentsInvocations(6), and the lesson's extra rule added to CONTEXT",
+     "accepted": true,
+     "message": "The model planned the steps itself: call the fare agent, then answer with a summary. Pure agentic AI."
+    },
+    {
+     "task": "supervisor_agent",
+     "what": "the same supervisor with better words in the @Agent descriptions of Specialists.java",
+     "accepted": false,
+     "message": "Not yet: The supervisor's planner should be told about both agents, the fare agent and the date agent."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "tool_agent",
+     "what": "no tools",
+     "refused": true,
+     "message": "Not yet: The model asked for the fare tool, but the agent has no tools. Give RailTools to its builder.",
+     "helps": true
+    },
+    {
+     "task": "tool_agent",
+     "what": "no output key; also: another output key, no model, a lambda that returns 420",
+     "refused": true,
+     "message": "Not yet: The agent finds the fare. In the shared scope its answer must also be called fare: give the builder that output key.",
+     "helps": true
+    },
+    {
+     "task": "supervisor_agent",
+     "what": "no response strategy",
+     "refused": true,
+     "message": "Not yet: With the default strategy the answer is the last agent's raw result. Choose the response strategy that returns the planner's summary.",
+     "helps": true
+    },
+    {
+     "task": "supervisor_agent",
+     "what": "no house rules; also: rules of its own instead of CONTEXT, the date agent forgotten",
+     "refused": true,
+     "message": "Not yet: The planner does not know that fares are for one adult, so it may give 2 adults the price of one. Give the house rules in CONTEXT to the supervisor as its context.",
+     "helps": true
+    },
+    {
+     "task": "supervisor_agent",
+     "what": "the model forgotten; also: the fare agent forgotten, SCORED instead of SUMMARY",
+     "refused": true,
+     "message": "Not yet: The supervisor chose an agent, and that agent stopped with an error. If the first task has not passed yet, finish the fare agent first.",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every number, answer and failure in the lessons is real and comes back when the learner runs the same command: the scores of the pieces, the tokens of each call, the free trip to Goa and its repair. The chapters teach with things that go wrong (a rewritten notice, an empty but kind reply, a test that stays green), which is rare even in very good courses.",
+ "weakest_thing": "A few checks look at a fixed value or a fixed wording instead of what the learner's code does: two fixed parameters pass that the text forbids, one honest rewording is refused, and some refusals hide the real cause behind a general sentence.",
+ "world_class": "almost",
+ "why": "All 18 tasks could be written from the lesson alone and passed at the first try, and all 24 lesson commands I ran did what the text shows. What keeps it from a plain yes are the checks above: a learner who thinks for themselves can meet a wrong verdict or a message that points to the wrong place. Not tried: the local model and the PostgreSQL store, which the lesson itself sends to the learner's own computer."
+}

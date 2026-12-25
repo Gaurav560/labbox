@@ -227,7 +227,7 @@ Delete the folder `conversations`, and Setu meets Meera for the first time again
 
 :::step{type=predict title="Guess first"}
 :::question
-Setu runs as one shared memory (not per passenger) on a website. Two passengers chat at the same time. What happens?
+On the website, all passengers share one chat memory of Setu. Two of them chat at the same time. What happens?
 :::
 - [x] Their messages mix, and one may see the other's details
 - [ ] Nothing bad: the model knows which of the two is writing

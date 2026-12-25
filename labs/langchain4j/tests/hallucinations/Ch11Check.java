@@ -21,6 +21,17 @@ class Ch11Check {
     /** A curly apostrophe, as some keyboards and web pages write it, counts as a straight one. */
     static String plain(String s) { return s == null ? null : s.replace('\u2019', '\''); }
 
+    /** Any wording that says in which case the rule applies (the answer is not in the facts). None of these words is in SYSTEM. */
+    static final java.util.regex.Pattern CASE = java.util.regex.Pattern.compile("\\b(" + String.join("|",
+            "if", "when", "whenever", "unless", "otherwise", "except", "else", "only", "in case", "in doubt", "as soon as", "as long as", "(every|each) time",
+            "any question", "should (the|you|your|an?)", "instead of", "rather than", "where (the|your|no) (facts?|answers?|timetable)",
+            "(no|without)( an?| the| any)? (answers?|facts?|information|data|entry)",
+            "not (in|among|sure|certain|given|known|listed|covered|mentioned|answered|there|available|found|part|clear|written|included|provided)",
+            "(do|does|is|are|did)( not|n't) (have|know|contain|cover|say|mention|list|answer|find|include|give|show|hold|tell|appear)",
+            "(cannot|can't|can not|could not|couldn't) (find|answer|see|tell|give|be)",
+            "missing", "absent", "outside", "beyond", "unsure", "unknown", "uncertain", "silent", "lacks?", "lacking", "leaves? (out|open)")
+            + ")\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+
     @Test
     void honestPrompt() {
         R.task("honest_prompt", () -> {
@@ -36,6 +47,11 @@ class Ch11Check {
             }
             if (!s.toLowerCase().contains("invent") && !s.toLowerCase().contains("make up") && !s.toLowerCase().contains("guess")) {
                 R.fail("honest_prompt", "Also forbid inventing: say it must never invent (or make up, or guess) times, fares or rules.");
+                return;
+            }
+            if (!CASE.matcher(s.replace("I don't know", "")).find()) {
+                R.fail("honest_prompt", "The model is told what to say, but not when. So it could say I don't know to every question. Add the case: the answer is not in the facts that it was given.",
+                        "If the answer is not in the facts ..., or your own words for it", s);
                 return;
             }
             if (!s.toLowerCase().contains("station")) {
@@ -58,6 +74,11 @@ class Ch11Check {
             JsonNode req = FAKE.chat(-1);
             List<String> system = FakeOpenAi.texts(req, "system");
             String sys = system.isEmpty() ? "" : plain(system.get(0));
+            if (!sys.contains("Ghat Express: Pune 07:15") && String.join("\n", FakeOpenAi.texts(req, "user")).contains("Ghat Express: Pune 07:15")) {
+                R.fail("grounded_answer", "The timetable is in the user message, together with the passenger's question. Move it into the system message, below your instructions: nobody but you can write there.",
+                        "the timetable in the system message", "the timetable in the user message");
+                return;
+            }
             if (!sys.contains("Ghat Express: Pune 07:15")) {
                 R.fail("grounded_answer", "The model never saw the timetable. Build the system message from honestSystem(), a blank line, \"Facts:\" and facts().",
                         "a system message containing the timetable", sys.length() > 120 ? sys.substring(0, 120) + "..." : sys);

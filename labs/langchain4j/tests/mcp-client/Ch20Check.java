@@ -95,17 +95,23 @@ class Ch20Check {
                 try {
                     got = Mcp.assistant(model, client).chat("Any notices?");
                 } catch (RuntimeException e) {
-                    R.fail("mcp_tool_provider", "The model asked for list_directory, but Setu has none of the server's tools, so LangChain4j stopped. Give the builder a tool provider made from the client, as assistantWithAllTools does.");
+                    List<String> offered = FAKE.chatRequests.isEmpty() ? List.of() : FakeOpenAi.tools(FAKE.chat(0));
+                    if (offered.isEmpty()) {
+                        R.fail("mcp_tool_provider", "The model asked for list_directory, but Setu has none of the server's tools, so LangChain4j stopped. Give the builder a tool provider made from the client, as assistantWithAllTools does. (If yours has one: the filter dropped both names, because the server does not know them. Compare the spelling.)");
+                    } else {
+                        R.fail("mcp_tool_provider", "The model asked for list_directory, to see which notices there are, but Setu does not have that tool, so LangChain4j stopped. The filter keeps only names that the server knows, and drops every other name without an error: compare both names.",
+                                "[list_directory, read_text_file]", offered.toString());
+                    }
                     return;
                 }
                 List<String> tools = FakeOpenAi.tools(FAKE.chat(0));
                 if (tools.isEmpty()) {
-                    R.fail("mcp_tool_provider", "The model was offered no tools. Give the builder a tool provider made from the client, as assistantWithAllTools does.");
+                    R.fail("mcp_tool_provider", "The model was offered no tools. Give the builder a tool provider made from the client, as assistantWithAllTools does. (If yours has one: the filter dropped both names, because the server does not know them. Compare the spelling.)");
                     return;
                 }
                 if (!new java.util.TreeSet<>(tools).equals(new java.util.TreeSet<>(List.of("list_directory", "read_text_file")))) {
                     R.fail("mcp_tool_provider", (tools.size() > 2 ? "Setu was offered " + tools.size() + " tools, including ones that write, move and delete files. Keep only the two it needs, by name, on the McpToolProvider builder."
-                            : "These are not the two tools Setu needs to read notices."),
+                            : "These are not the two tools Setu needs to read notices. The filter keeps only names that the server knows, and drops every other name without an error: compare both names."),
                             "[list_directory, read_text_file]", tools.toString());
                     return;
                 }

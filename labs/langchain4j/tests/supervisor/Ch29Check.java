@@ -1,6 +1,8 @@
 package com.setu.check;
 
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,33 @@ class Ch29Check {
         });
     }
 
+    /** One agent in the planner's instructions: {'fare$0', 'Finds the fare ...', [destination: String]}. */
+    static final Pattern AGENT = Pattern.compile("\\{'([^']+)', '.*?', \\[([^\\]]*)\\]\\}", Pattern.DOTALL);
+
+    /** The agents that the first planner call was told about: their arguments and their names. Names and descriptions are the learner's own choice. */
+    static Map<String, String> plannedWith() {
+        Map<String, String> agents = new java.util.LinkedHashMap<>();
+        if (FAKE.chatRequests.isEmpty()) return agents;
+        var found = AGENT.matcher(String.join(" ", FakeOpenAi.texts(FAKE.chat(0), "system")));
+        while (found.find()) {
+            String argument = found.group(2).split(":")[0].strip();
+            if (!argument.equals("argument1")) agents.put(argument, found.group(1));   // argument1: LangChain4j's own example of the format
+        }
+        return agents;
+    }
+
+    /** The house rules as they stand in the learner's file: the lesson asks for one more sentence in them. */
+    static String houseRules() {
+        try {
+            var field = Supervisor.class.getDeclaredField("CONTEXT");
+            field.setAccessible(true);
+            String text = String.valueOf(field.get(null));
+            return text.isBlank() ? "fare for ONE adult" : text;
+        } catch (ReflectiveOperationException e) {
+            return "fare for ONE adult";
+        }
+    }
+
     @Test
     void supervisorAgent() {
         R.task("supervisor_agent", () -> {
@@ -81,29 +110,46 @@ class Ch29Check {
             }
             FAKE.reset();
             int[] plans = {0};
+            boolean[] scored = {false};
             FAKE.script = b -> {
                 if (b.contains("You are a planner expert")) {
                     plans[0]++;
                     return FakeOpenAi.Reply.text(plans[0] == 1
-                            ? "{\"agentName\": \"fare\", \"arguments\": {\"destination\": \"Ratnagiri\"}}"
+                            ? "{\"agentName\": \"" + plannedWith().getOrDefault("destination", "fare") + "\", \"arguments\": {\"destination\": \"Ratnagiri\"}}"
                             : "{\"agentName\": \"done\", \"arguments\": {\"response\": \"Two adults to Ratnagiri pay Rs 840 in total.\"}}");
+                }
+                if (b.contains("You are a response evaluator")) {   // the strategy SCORED: a model compares the last result with the recap
+                    scored[0] = true;
+                    return FakeOpenAi.Reply.text("{\"score1\": 0.9, \"score2\": 0.4}");
                 }
                 return fareAgentModel(b);
             };
-            String got;
+            String got = null;
+            Throwable broke = null;
             try {
                 got = String.valueOf(supervisor.invoke("How much do 2 adults pay to Ratnagiri?"));
             } catch (RuntimeException e) {
-                R.fail("supervisor_agent", "The supervisor chose an agent, and that agent stopped with an error. If the first task has not passed yet, finish the fare agent first.",
-                        "Two adults to Ratnagiri pay Rs 840 in total.", R.shortError(e));
+                broke = e;
+                while (broke.getCause() != null && broke.getCause() != broke) broke = broke.getCause();   // LangChain4j wraps the real error
+            }
+            if (FAKE.chatRequests.isEmpty()) {
+                R.fail("supervisor_agent", "The supervisor asked no model for a plan. The agents have their own model, and the planner needs one too: give it to the supervisor's builder.",
+                        "a first call: the planner", broke == null ? "no call" : R.shortError(broke));
                 return;
             }
-            String plan = FAKE.chatRequests.get(0);
-            if (!plan.contains("Finds the fare in rupees") || !plan.contains("Finds the date of the next")) {
-                R.fail("supervisor_agent", "The supervisor's planner should be told about both agents, the fare agent and the date agent.");
+            Map<String, String> agents = plannedWith();
+            if (!agents.containsKey("destination") || !agents.containsKey("day")) {
+                R.fail("supervisor_agent", "The planner should be told about both agents, your fare agent and the date agent. Give both to the supervisor as its sub-agents.",
+                        "the fare agent and the date agent", agents.isEmpty() ? "no agent" : "only " + String.join(", ", agents.values()));
                 return;
             }
-            if (!plan.contains("fare for ONE adult")) {
+            if (broke != null) {
+                R.fail("supervisor_agent", "The planner chose the fare agent, and that agent stopped with an error. If the first task has not passed yet, finish the fare agent first.",
+                        "Two adults to Ratnagiri pay Rs 840 in total.", R.shortError(broke));
+                return;
+            }
+            String plan = String.join(" ", FakeOpenAi.texts(FAKE.chat(0), "system"));
+            if (!plan.contains(houseRules())) {
                 R.fail("supervisor_agent", "The planner does not know that fares are for one adult, so it may give 2 adults the price of one. Give the house rules in CONTEXT to the supervisor as its context.");
                 return;
             }
@@ -113,7 +159,9 @@ class Ch29Check {
                 return;
             }
             if (!"Two adults to Ratnagiri pay Rs 840 in total.".equals(got)) {
-                R.fail("supervisor_agent", "With the default strategy the answer is the last agent's raw result. Choose the response strategy that returns the planner's summary.",
+                R.fail("supervisor_agent", scored[0]
+                        ? "With the strategy SCORED a model picks the better of two answers, the last agent's result or the planner's recap. Here it picked the result, and the family got a bare number. Choose the strategy that returns the recap every time."
+                        : "With the default strategy the answer is the last agent's raw result. Choose the response strategy that returns the planner's summary.",
                         "Two adults to Ratnagiri pay Rs 840 in total.", String.valueOf(got));
                 return;
             }

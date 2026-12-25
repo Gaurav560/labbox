@@ -1612,6 +1612,272 @@
    "was": "BERT was said to have understood search queries in 2018.",
    "now": "BERT is from 2018; Google Search uses it since October 2019.",
    "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/17-memory.md, a question",
+   "was": "The sentence was not correct English.",
+   "now": "On the website, all passengers share one chat memory of Setu. Two of them chat at the same time. What happens?"
+  },
+  {
+   "round": 3,
+   "where": "starter/03-language-models Words.java:18, solution, chapters/03-language-models.md:85-99",
+   "was": "split(\"[^\\\\p{L}\\\\p{N}]+\") and the sentence 'a letter (\\p{L}, in any alphabet, so Marathi works too)'. False: Marathi vowel signs are marks, so पुणे was cut into प and ण",
+   "now": "split(\"[^\\\\p{L}\\\\p{M}\\\\p{N}]+\"), and a short paragraph on what a mark is, with the two real outputs. An old workspace with the old pattern still passes Check",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/tokens/Ch04Check.java fit_window",
+   "was": "walking from the oldest message was answered with 'The right messages, in the wrong order: return them oldest first.'",
+   "now": "that sentence comes only when the messages really are the same; else: 'These are the oldest messages. Walk from the other end: start with the last message of the list, the newest, and go back.'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/tokens/Ch04Check.java fit_window",
+   "was": "a wrong Tokens.count (length, length / 4) also blamed a right Context.fit",
+   "now": "'Tokens.count is not right yet: finish the task before this one (count_tokens) first.'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/tokens/Ch04Check.java count_tokens",
+   "was": "two spaces between two sentences",
+   "now": "one",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-tokens.md, step What the model sees",
+   "was": "an output without a command",
+   "now": "'Run the program once more', with the command",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-embeddings.md:210",
+   "was": "'not one keyword in common', although the first question and its FAQ question share the word cancelled",
+   "now": "says that the first one was easy because of 'cancelled', and that the other two share no important word",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-embeddings.md:139",
+   "was": "'quantised' without an explanation",
+   "now": "each weight is stored in one byte instead of four (the model file in the jar is 34 MB for about 33 million weights)",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-transformers.md:9, 203, 205",
+   "was": "'every model you will call from this chapter on'; 'about 15 tokens for a short question' beside a picture that says 9; 'using every other token', against the picture and the deep dive",
+   "now": "from the next chapter on; 9 for 'When does the Ghat Express leave Pune?'; with the help of all the tokens before it, never the ones after it",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/transformers/Ch06Check.java softmax_temperature, chapters/06-transformers.md task text",
+   "was": "a softmax whose search for the largest score starts at Double.MIN_VALUE passed (NaN for -1000 and -1001)",
+   "now": "tried with -1000 and -1001, the message names the start value; the task text says that all scores can be negative",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/raw-http/Ch07Check.java send_request (tests/fake/FakeOpenAi.java now also records the method and the Upgrade header)",
+   "was": "HttpClient.newHttpClient() instead of CLIENT passed Check, and then failed at the real gateway with 'Invalid HTTP request received.'",
+   "now": "refused, with the reason and the way out (CLIENT asks for HTTP/1.1). An own client with HTTP/1.1 passes",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/raw-http/Ch07Check.java send_request",
+   "was": "a forgotten .POST(...) got only 'Send body(question) as the request body.'",
+   "now": "'The request arrived as a GET. A builder that is not told a method makes a GET ...'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/openai-sdk/Ch08Check.java sdk_client",
+   "was": "fromEnv() got a bare IllegalStateException about credential sources, although the program works in the terminal",
+   "now": "the message says to give the builder baseUrl and apiKey, and that fromEnv() does not use them",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-first-app.md:133",
+   "was": "the table 'What you see' named InvalidRequestException, which Maven does not print",
+   "now": "the gateway's error text, as it is printed",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/hallucinations/Ch11Check.java honest_prompt",
+   "was": "an instruction that never says when it applies passed, one of the three things that the task asks for",
+   "now": "a wide list of wordings for the case is accepted (15 different right wordings tried); without one: 'The model is told what to say, but not when ...'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/hallucinations/Ch11Check.java grounded_answer",
+   "was": "facts in the user message (the lesson's usual slip) got 'The model never saw the timetable.'",
+   "now": "'The timetable is in the user message, together with the passenger's question. Move it into the system message ...'",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/streaming/Ch16Check.java stream_tokens and token_stream",
+   "was": "a future filled in onPartialResponse got 'onToken got 1 pieces. In onPartialResponse, pass each piece to onToken.accept(...)', which the code did",
+   "now": "the check waits for the last piece first, then says that the future was filled too early and where to fill it",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/streaming/Ch16Check.java stream_tokens and token_stream",
+   "was": "a method that waits with join() before it returns passed, although the task says 'at once, before the answer is there'",
+   "now": "tried with a model that stays silent; refused with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/16-streaming.md, both tasks",
+   "was": "the usual slip of the first task (filling a ChatResponse future with a piece of text) does not even compile there",
+   "now": "the first task names the empty onError, the second one the early filling; a sentence says what the program does when only the first task is done (tried)",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/memory/Ch17Check.java window_memory",
+   "was": "a new memory inside each call (the lesson's usual slip) was told to use the builder and a chatMemory, which it did",
+   "now": "adds: one memory must serve every question, so do not make a new one inside each call",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/tools/Ch19Check.java, tools_in_service",
+   "was": "A learner who gives the date tool another name, @Tool(name = ...), or its parameter another name (String day) was refused, and sent back to date_tool, which had just passed: the check asked for nextDate with dayOfWeek, whatever Setu had offered.",
+   "now": "The check asks for the date tool under the name and with the parameter that the learner's own class offers. A third tool of the learner's own does not disturb it either.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/tools/Ch19Check.java, date_tool and tools_in_service",
+   "was": "LocalDate.now() without the clock got the message about a new RailTools() in Desk.java, which was right: the learner looked in the wrong file.",
+   "now": "date_tool says that the answer is the Saturday after the computer's own date and names the clock; tools_in_service names the wrong date and sends to date_tool. new RailTools() keeps its own message.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/tools/Ch19Check.java, date_tool",
+   "was": "An empty @P(\"\") counted as a description.",
+   "now": "An empty description is refused with the same message as a missing one.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/mcp-client/Ch20Check.java, mcp_tool_provider",
+   "was": "With only read_text_file the message said that Setu has none of the server's tools, which was not true; a misspelled name was shown, but not explained.",
+   "now": "The message says which tool is missing and that the filter drops a name that the server does not know, without an error. Two misspelled names are covered too.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-embedding-stores.md, Searching, and what a score means",
+   "was": "With a minimum of 0.5 the France question would return two cards. (The lines above it show three.)",
+   "now": "A minimum of 0.5 would keep nothing out: all six cards score above that for the France question, the worst of them 0.515. (Printed again with the real embedding model.)",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-embedding-stores.md, Searching a billion vectors",
+   "was": "Then came databases built around it (Milvus, Pinecone, Qdrant and Weaviate): reads as built around FAISS, which is true only of Milvus.",
+   "now": "Then came whole databases for vectors.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/embedding-stores/Ch22Check.java, search_store",
+   "was": "The right titles in the wrong order got the message that a card is missing.",
+   "now": "The message says that the order is wrong and that the matches already come best first.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/rag/Ch23Check.java, ingest_rules",
+   "was": "Path.of(\"docs\") instead of the parameter folder passed.",
+   "now": "The check also ingests a second folder with two files of its own and refuses a fixed path, with a message that names the parameter.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/23-rag.md, Two halves",
+   "was": "A sentence about pieces that start with the end of a line, which needed a second reading and gave only half of the reason.",
+   "now": "The two pieces that share the words Delays are, as the example of the overlap.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/local-models/Ch24Check.java, ollama_model",
+   "was": "The fixed name qwen2.5:0.5b, copied from the example, passed, although the task forbids it in words.",
+   "now": "The check asks for another model (gemma3:1b, at the stand-in; no model runs) and refuses a fixed name with a message that names modelName.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/guardrails/Ch25Check.java, phone_redactor",
+   "was": "reprompt, retry and fatal ended in a bare OutputGuardrailException; the usual slip, matches(), got only the general message.",
+   "now": "Each has its own message: the model was asked again and every time costs a call; the whole answer was refused; matches() is true only when the whole answer is a number.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/observability/Ch26Check.java, golden_eval",
+   "was": "equals instead of contains, and a starter that asks nothing, got the message about dividing whole numbers; Eval.GOLDEN instead of the parameter and a return inside the loop got a general one.",
+   "now": "Four causes, four messages: no question asked, another number of questions than the list holds, all four reported as missed, whole numbers divided.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/workflows/Ch28Check.java, conditional_route",
+   "was": "readState(\"topic\", \"OTHER\").equals(\"REFUND\"), written after the lesson's own example with the language, ended in Failed to invoke agent method, without the cause; Topic.OTHER with equals(\"REFUND\") got the advice about the third desk.",
+   "now": "Both messages say that the topic is a Topic, an enum, and is compared with Topic.REFUND. Any other error shows its innermost cause. A desk with the wrong output key has its own message.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/workflows/Ch28Check.java",
+   "was": "The desks and the scorer were recognised by the starter's exact prompt words, so a learner who words a prompt better would be refused.",
+   "now": "They are recognised by the prompt that stands in the learner's own class.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/workflows/Ch28Check.java, review_loop",
+   "was": "maxIterations(6) was told that the loop has no end; readState(\"score\", 0) ended in a wrapped error.",
+   "now": "The maximum counts rounds, not calls; the score is a double and wants 0.0 as the default. A condition tested only at the end of a round has its own sentence.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/28-workflows.md, Four workflow shapes",
+   "was": "Sub-agents at the same time, on an executor (a word that the course never explains)",
+   "now": "each on its own thread",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/supervisor/Ch29Check.java, supervisor_agent",
+   "was": "Better words in the @Agent descriptions, a .description(...) or a .name(...) on the builder were refused, although the lesson asks for good descriptions: the check looked for the starter's exact words.",
+   "now": "The check reads from the planner's instructions which agents it was told about (by their arguments) and calls them by their real names. The house rules are read from the learner's own CONTEXT.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/supervisor/Ch29Check.java, supervisor_agent",
+   "was": "One message for every error, which blamed the fare agent: no model for the supervisor, an agent missing among the sub-agents, the strategy SCORED.",
+   "now": "One message for each, with the real cause under it.",
+   "kind": "stuck"
   }
  ],
  "not_fixed": [
@@ -1641,6 +1907,21 @@
    "where": "chapters/23-rag.md, 26-observability.md, 29-supervisor.md",
    "what": "Three topics of the compared courses stay 'partly' (routers and re-ranking, a metrics dashboard, agents that carry on after a crash), and one stays missing (pictures and speech as input)",
    "why": "Each needs a module, a second program or a paid model that is not in the lab, so a chapter of its own. Reasons one by one: gaps_left in coverage_after/langchain4j.json."
+  },
+  {
+   "where": "15-structured, task extract_trip",
+   "what": "the whole task is one word, String to TripRequest",
+   "why": "that one word is enough is the point of the step; the second task is the larger one, and no new tasks are allowed"
+  },
+  {
+   "where": "11-hallucinations, task grounded_answer",
+   "what": "instructions and facts in two system messages are refused with 'The model never saw the timetable'",
+   "why": "the task asks for one system message with three parts; nobody does this from the lesson, and the message says what to build"
+  },
+  {
+   "where": "chapter local-models, the program with OLLAMA_URL, and chapter embedding-stores, PostgreSQL with pgvector",
+   "what": "Not run. The lesson sends both to the learner's own computer.",
+   "why": "No local model may be started here and lab machines have no internet. Read against the documentation: the image tag pg19-trixie exists (updated 8 December 2026), and the builder makes only the index IVFFlat, as the lesson says."
   }
  ],
  "report_was_wrong": [
@@ -1790,5 +2071,19 @@
    30
   ]
  },
- "model_spend_note": "Both rounds together, from the gateway's own log for this lab's test account: 3,339 calls of gpt-6-luna with 909,479 tokens in and 92,657 out, and 535 embedding calls with 23,909 tokens: 13.8 US cents (round 1: 11.4, round 2: 2.4). Checks never call a real model."
+ "model_spend_note": "Both rounds together, from the gateway's own log for this lab's test account: 3,339 calls of gpt-6-luna with 909,479 tokens in and 92,657 out, and 535 embedding calls with 23,909 tokens: 13.8 US cents (round 1: 11.4, round 2: 2.4). Checks never call a real model.",
+ "tests_round_3": {
+  "langchain4j-a": {
+   "validate": "langchain4j: 1 of 1 labs valid (strict)",
+   "test_lab": "all twelve chapters of this job: starter 0/2 and solution 2/2 in each; 'langchain4j: starter fails every task, solution passes every task'",
+   "cmds": "ten changed chapters: 36 commands; to look at 0; lost folder 0; shown output lines matched 71/83 (the other lines are the model's own words, times and ids)",
+   "answers_tried_by_hand": "for each changed check (tokens, transformers, raw-http, openai-sdk, hallucinations, streaming, memory) and for the changed starter (language-models): my answer from part 1 and a second right answer pass, the typical wrong ones are refused with the new messages. language-models was also tried with an old workspace (old pattern): passes. After the last run of cmds only one message in tests/streaming changed; test-lab ran after it."
+  },
+  "langchain4j-b": {
+   "validate": "validate langchain4j --strict: 1 of 1 labs valid",
+   "test_lab": "all nine chapters: starter 0/2, solution 2/2; langchain4j: starter fails every task, solution passes every task (observability once more after its last change: the same)",
+   "cmds": "25 commands; to look at 0; lost folder 0; shown output lines matched 43/47 = 91% (the rest: the model's wording, seconds, and the question y/n that waits for a person)",
+   "answers_tried_by_hand": "Against the repaired checks, for all nine chapters: 36 right answers accepted of 36 (my own ones from part 1, a second and mostly a third one for each changed task, and the 4 that part 1 saw refused), 59 wrong answers refused of 59, each with a message that fits the mistake. Before the repairs, in part 1: 4 of 33 right answers were refused and 2 of 101 wrong ones accepted."
+  }
+ }
 }

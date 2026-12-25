@@ -82,7 +82,7 @@ updated with the words you type most.
 units:
 
 ```java
-for (String w : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+for (String w : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{M}\\p{N}]+")) {
     if (!w.isEmpty()) {
         out.add(w);
     }
@@ -90,9 +90,13 @@ for (String w : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
 ```
 
 1. `toLowerCase`: "The" and "the" are the same word for counting.
-2. `split("[^\\p{L}\\p{N}]+")`: cut wherever there is something that is not a letter (`\p{L}`, in any alphabet,
-   so Marathi works too) or a digit (`\p{N}`). Commas, spaces and "!" all become cuts.
+2. `split("[^\\p{L}\\p{M}\\p{N}]+")`: cut wherever there is something that is not a letter (`\p{L}`), not a mark (`\p{M}`)
+   and not a digit (`\p{N}`), in any alphabet. Commas, spaces and "!" all become cuts.
 3. Skip empty pieces (a text that starts with punctuation gives one).
+
+A **mark** is a sign that is written on a letter. Marathi needs them: `पुणे` (Pune) is two letters, `प` and `ण`, and each of them
+carries a vowel sign. For Java these signs are marks, not letters. With `\p{M}` in the pattern, "पुणे ते लोणावळा" gives
+`[पुणे, ते, लोणावळा]`. Without it, the first word falls apart into `प` and `ण`.
 
 To count things in Java, `Map.merge` does it in one line (only to read; it is not in your project):
 

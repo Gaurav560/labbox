@@ -40,6 +40,12 @@ class Ch07Check {
                 R.fail("send_request", "Add the header Content-Type: application/json, so the server knows the body is JSON.", "application/json", String.valueOf(type));
                 return;
             }
+            String method = FAKE.methods.get(FAKE.methods.size() - 1);
+            if (!"POST".equals(method)) {
+                R.fail("send_request", "The request arrived as a " + method + ". A builder that is not told a method makes a GET, and a GET brings no body along. Add .POST(...), with the text of body(question) in it.",
+                        "POST", method);
+                return;
+            }
             JsonNode req = FAKE.chat(-1);
             List<String> users = FakeOpenAi.texts(req, "user");
             if (!List.of("Which trains do you run?").equals(users)) {
@@ -49,6 +55,12 @@ class Ch07Check {
             if (got == null || !got.contains("Hello from the fake model.")) {
                 R.fail("send_request", "Http.send must return the response body (the JSON the server sent back) as a String: .body() of the HttpResponse.",
                         "the response JSON", String.valueOf(got));
+                return;
+            }
+            // Java's plain client offers a change to HTTP/2 on http:// addresses. This server ignores the offer, the real gateway refuses it.
+            if (FAKE.upgrades.get(FAKE.upgrades.size() - 1) != null) {
+                R.fail("send_request", "The request is right, but the client that sent it also offers the server a change to HTTP/2, and the gateway answers this with \"Invalid HTTP request received.\" Send your request with CLIENT, as the starter file has it: it asks for HTTP/1.1.",
+                        "HTTP/1.1, from CLIENT", "an offer to change to HTTP/2 (Upgrade: " + FAKE.upgrades.get(FAKE.upgrades.size() - 1) + ")");
                 return;
             }
             R.pass("send_request", "One POST, two headers, a JSON body: that is all a call to a language model is.");

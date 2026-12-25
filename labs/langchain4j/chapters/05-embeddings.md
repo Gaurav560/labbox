@@ -136,8 +136,9 @@ Press **Check**.
 :::step{type=concept title="Search by meaning" file="05-embeddings/src/main/java/com/setu/Faq.java" line="12-32"}
 Open `Faq.java`. It already has the two ingredients:
 
-1. `MODEL`, a real embedding model, **BGE small**, quantised to about 24 MB. It runs inside your program on the CPU: no
-   network, no API key, no cost. (LangChain4j ships it as a Maven dependency, `langchain4j-embeddings-bge-small-en-v15-q`.)
+1. `MODEL`, a real embedding model, **BGE small**. It is **quantised**: each of its weights is stored in one byte instead of
+   four, so the whole model is a jar file of about 24 MB. It runs inside your program on the CPU: no network, no API key, no
+   cost. (LangChain4j ships it as a Maven dependency, `langchain4j-embeddings-bge-small-en-v15-q`.)
 2. `ENTRIES`, five FAQ questions with their answers, and `embed(text)`, which returns a text's 384 numbers.
 
 Searching by meaning is then three steps, and you will write them:
@@ -207,12 +208,14 @@ Can my puppy come along?
   -> Small pets travel in the guard's van, with a pet ticket of Rs 120.
 ```
 
-Three questions, three right answers, and not one keyword in common: "suitcase" found "baggage", "puppy" found "cat or
-dog", "refund" found "money back". Look at the scores too. "refund" and "money back" score 0.763, "dog" and "puppy"
-0.862, while unrelated pairs still score about 0.6, not 0. With this model, every English text points roughly the same
-general way, so the **absolute** number means little; what matters is **which candidate scores highest**. That is
-why semantic search always ranks, and why a fixed "similar if above 0.5" rule rarely works without testing on your
-own data.
+Three questions, three right answers. The first one was easy: it shares the word "cancelled" with its FAQ question, so a
+keyword search could have found it too. The other two share no important word with theirs: "suitcase" found "baggage", and
+"puppy" found "cat or dog". Only the meaning is the same.
+
+Look at the scores too. "refund" and "money back" score 0.763, "dog" and "puppy" 0.862, while unrelated pairs still score
+about 0.6, not 0. With this model, every English text points roughly the same general way, so the **absolute** number means
+little; what matters is **which candidate scores highest**. That is why semantic search always ranks, and why a fixed
+"similar if above 0.5" rule rarely works without testing on your own data.
 :::
 
 :::step{type=predict title="Guess first"}

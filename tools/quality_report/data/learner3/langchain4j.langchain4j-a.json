@@ -1,0 +1,1288 @@
+{
+ "lab": "langchain4j",
+ "job": "langchain4j-a",
+ "chapters": [
+  {
+   "id": "language-models",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Jurafsky and Martin, Speech and Language Processing, chapter 3 (n-gram models), and Karpathy's makemore videos; both go on to probabilities and perplexity, this chapter stops at counts",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "high",
+     "where": "chapters/03-language-models.md:94",
+     "quote": "cut wherever there is something that is not a letter (`\\p{L}`, in any alphabet, so Marathi works too)",
+     "what_happens": "False. The vowel signs of Marathi are marks (\\p{M}), not letters, so split cuts every word to pieces. I ran it: 'पुणे ते लोणावळा गाडी किती वाजता आहे?' gives [प, ण, त, ल, ण, वळ, ग, ड, क, त, व, जत, आह]. A learner from Maharashtra who tries a Marathi sentence sees broken words, and the next chapter uses exactly this sentence.",
+     "fix": "Allow marks too, [^\\p{L}\\p{M}\\p{N}]+ (gives [पुणे, ते, लोणावळा, गाडी, किती, वाजता, आहे]), in Words.java and in the lesson, and say in one sentence what a mark is."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_words",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "next_word",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_words",
+     "what": "a stream with Collectors.groupingBy into a TreeMap; and a sorted list counted into a LinkedHashMap with getOrDefault",
+     "accepted": true,
+     "message": "A bag of words: how search engines and spam filters saw text for decades."
+    },
+    {
+     "task": "next_word",
+     "what": "a sorted stream (count downwards, then name) with the word lower-cased first; and Collections.max of the counts, then the first word that has it",
+     "accepted": true,
+     "message": "Count, then predict the likeliest next word: an LLM does the same job, with far better counts."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_words",
+     "what": "a HashMap",
+     "refused": true,
+     "message": "Not yet: The counts are right but not A to Z: keep them in a TreeMap.",
+     "helps": true
+    },
+    {
+     "task": "count_words",
+     "what": "text.split(\" \") instead of split(text)",
+     "refused": true,
+     "message": "Not yet: Words.count is not right. Split the text with Words.split (it lower-cases and drops punctuation), then add 1 for each word.",
+     "helps": true
+    },
+    {
+     "task": "next_word",
+     "what": ">= instead of >",
+     "refused": true,
+     "message": "Not yet: 'to' was followed by pune, karjat and lonavala once each: on a tie, return the first A to Z.",
+     "helps": true
+    },
+    {
+     "task": "next_word",
+     "what": "no null check for an unknown word",
+     "refused": true,
+     "message": "Not yet: your code stopped with NullPointerException: Cannot invoke \"java.util.Map.entrySet()\" because \"followers\" is null",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "tokens",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Hugging Face's LLM course, chapter 6 (tokenizers), and Karpathy's 'Let's build the GPT tokenizer'; those build the merges by hand, this chapter measures a real tokenizer and goes further on cost and the window",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check message of fit_window",
+     "quote": "The right messages, in the wrong order: return them oldest first.",
+     "what_happens": "I walked from the OLDEST message (the most natural first mistake). Two messages come back, but the wrong two ('Hello! I am travelling...' and 'Hello! How can I help...'), and Check says that they are the right messages in the wrong order. A learner then reverses a list that is wrong from the start.",
+     "fix": "Say 'the right messages, in the wrong order' only when the kept messages really are the same ones; else say that the walk starts at the last message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-tokens.md:178",
+     "quote": "What the model sees",
+     "what_happens": "The step shows only the output. After the second task I had to work out myself that I should run the program again to see it.",
+     "fix": "Put the command in the step: run it once more."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "check message of count_tokens",
+     "quote": "is not what the model's tokenizer says.  Ask ESTIMATOR",
+     "what_happens": "Two spaces between the sentences when the answer is neither the characters nor the words.",
+     "fix": "One space."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "count_tokens",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fit_window",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "count_tokens",
+     "what": "ESTIMATOR.encode(text).size()",
+     "accepted": true,
+     "message": "Now you can count what a model reads, and what it bills: tokens, not words."
+    },
+    {
+     "task": "fit_window",
+     "what": "a while loop that moves a start index back, then messages.subList(from, size)",
+     "accepted": true,
+     "message": "That is how a chat app fits a long conversation into a model's context window: the newest part, in order."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "count_tokens",
+     "what": "text.length()",
+     "refused": true,
+     "message": "Not yet: Tokens.count(\"Lonavala\") is not what the model's tokenizer says. That is the number of Java characters; the model counts tokens. Ask ESTIMATOR to count the tokens in one text, as the example does.",
+     "helps": true
+    },
+    {
+     "task": "count_tokens",
+     "what": "estimateTokenCountInMessages on one message",
+     "refused": true,
+     "message": "Not yet: Tokens.count(\"Lonavala\") is not what the model's tokenizer says.  Ask ESTIMATOR to count the tokens in one text, as the example does.",
+     "helps": true
+    },
+    {
+     "task": "fit_window",
+     "what": "continue instead of break: an older short message is kept",
+     "refused": true,
+     "message": "Not yet: Stop at the first message that does not fit: an older message must not be kept when a newer one was dropped.",
+     "helps": true
+    },
+    {
+     "task": "fit_window",
+     "what": "newest first",
+     "refused": true,
+     "message": "Not yet: Context.fit(chat, 34) kept the wrong messages. The right messages, in the wrong order: return them oldest first.",
+     "helps": true
+    },
+    {
+     "task": "fit_window",
+     "what": "walks from the oldest message",
+     "refused": true,
+     "message": "Not yet: Context.fit(chat, 34) kept the wrong messages. The right messages, in the wrong order: return them oldest first.",
+     "helps": false
+    },
+    {
+     "task": "fit_window",
+     "what": ">= budget (one token too strict)",
+     "refused": true,
+     "message": "Not yet: Context.fit(chat, 34) kept the wrong messages. Start from the newest message, add messages while the total stays within the budget, and stop at the first that does not fit.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "embeddings",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Hugging Face's LLM course (semantic search with FAISS) and the embeddings part of Hands-On Large Language Models (Alammar and Grootendorst); this chapter works the cosine out by hand and shows the trap of absolute scores, which most introductions leave out",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/05-embeddings.md:210",
+     "quote": "Three questions, three right answers, and not one keyword in common",
+     "what_happens": "Not true for the first question. 'My trip is cancelled, can I get a refund?' and the FAQ question 'How do I get my money back for a cancelled ticket?' share the keyword 'cancelled' (and 'get my'), so a keyword search would have found it too. A learner who compares the two lines sees that the proof does not hold.",
+     "fix": "Say it as it is: the first question still shares the word 'cancelled'; the other two share no important word at all."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "chapters/05-embeddings.md:139",
+     "quote": "BGE small, quantised to about 24 MB",
+     "what_happens": "'Quantised' is not explained here.",
+     "fix": "Add a few words: its weights stored as small whole numbers instead of 4-byte decimals."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cosine",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "closest_question",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cosine",
+     "what": "a private dot() helper used three times and one square root of the product; LangChain4j's own CosineSimilarity.between; float sums",
+     "accepted": true,
+     "message": "Cosine similarity compares direction, not length: the measure behind every semantic search."
+    },
+    {
+     "task": "closest_question",
+     "what": "a stream with max(Comparator.comparingDouble(...))",
+     "accepted": true,
+     "message": "No keyword matched \"suitcases\" or \"kitten\", yet Setu found the right answer: that is meaning, as numbers."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cosine",
+     "what": "the dot product alone",
+     "refused": true,
+     "message": "Not yet: cosine([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]) is wrong. Dot product of a and b, divided by (length of a times length of b).",
+     "helps": true
+    },
+    {
+     "task": "cosine",
+     "what": "the square roots forgotten",
+     "refused": true,
+     "message": "Not yet: cosine([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]) is wrong. Dot product of a and b, divided by (length of a times length of b).",
+     "helps": true
+    },
+    {
+     "task": "closest_question",
+     "what": "compares with the entries' answers instead of their questions",
+     "refused": true,
+     "message": "Not yet: Faq.answer(\"Can I buy lunch on board?\") picked the wrong entry. Embed the question once, compare it with the embedding of every ENTRIES question using Vectors.cosine, and return the answer of the highest score.",
+     "helps": true
+    },
+    {
+     "task": "closest_question",
+     "what": "returns the FAQ question instead of its answer",
+     "refused": true,
+     "message": "Not yet: Faq.answer(\"My trip is cancelled, can I get my money back?\") picked the wrong entry. [...] Expected the answer containing \"Refunds\" | Got How do I get my money back for a cancelled ticket?",
+     "helps": true
+    },
+    {
+     "task": "closest_question",
+     "what": "the best score starts at 1, so nothing is ever better",
+     "refused": true,
+     "message": "the same text, with Got null",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "transformers",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Jay Alammar's The Illustrated Transformer and 3Blue1Brown's chapters on attention; those also draw the value vectors and several heads step by step, this chapter lets the learner compute the weights and names the rest",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-transformers.md:205",
+     "quote": "refine every vector, using every other token in the context window",
+     "what_happens": "The picture right above says that each token looks at all the tokens before it, and the deep dive says that it attends only to itself and to earlier tokens. Two different statements about the same thing on one page.",
+     "fix": "using the tokens before it (a model that writes text never looks ahead)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-transformers.md:203",
+     "quote": "the question is split into tokens, about 15 for a short question",
+     "what_happens": "The picture and chapter 4 say 9 tokens for this very question; I looked for the other 6.",
+     "fix": "Use the measured example: 9 for 'When does the Ghat Express leave Pune?'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-transformers.md:9",
+     "quote": "every large language model you will call from this chapter on",
+     "what_happens": "No model is called in this chapter; the first call comes in chapter 7.",
+     "fix": "from the next chapter on"
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of softmax_temperature",
+     "quote": "for any number of scores and any temperature above zero",
+     "what_happens": "A softmax whose search for the largest score starts at Double.MIN_VALUE passes. In Java that is the smallest POSITIVE number, a classic slip: for the scores -1000 and -1001 this softmax gives NaN.",
+     "fix": "Try two very low scores as well, and say so in the task text."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "softmax_temperature",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "attention_weights",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "softmax_temperature",
+     "what": "streams, and the largest score subtracted before the division: exp((s - top) / temperature)",
+     "accepted": true,
+     "message": "This is the temperature knob of every chat model: low makes the likeliest word near certain, high spreads the chances."
+    },
+    {
+     "task": "attention_weights",
+     "what": "the plain dot products, with the square root of d passed to softmax as its temperature",
+     "accepted": true,
+     "message": "Scaled dot-product attention: how each word decides which other words matter, inside every transformer."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "softmax_temperature",
+     "what": "multiplies by the temperature",
+     "refused": true,
+     "message": "Not yet: softmax([4.0, 2.5, 2.0, -1.0], 0.2) is wrong. Right at temperature 1, wrong at 0.2: divide every score by the temperature first.",
+     "helps": true
+    },
+    {
+     "task": "softmax_temperature",
+     "what": "the largest score is not subtracted",
+     "refused": true,
+     "message": "Not yet: With scores 1000 and 999, Math.exp(1000) is Infinity, so the result breaks. Subtract the largest score before Math.exp.",
+     "helps": true
+    },
+    {
+     "task": "softmax_temperature",
+     "what": "writes into the given array",
+     "refused": true,
+     "message": "Not yet: softmax changed the scores array that it was given. Fill a new array and return that one: the caller may still need the scores.",
+     "helps": true
+    },
+    {
+     "task": "softmax_temperature",
+     "what": "the search for the largest score starts at Double.MIN_VALUE",
+     "refused": false,
+     "message": "This is the temperature knob of every chat model: low makes the likeliest word near certain, high spreads the chances.",
+     "helps": false
+    },
+    {
+     "task": "attention_weights",
+     "what": "divides by the square root of the number of keys",
+     "refused": true,
+     "message": "Not yet: Attention.weights([2.0, 0.0], [[1.0, 5.0], [0.0, 3.0], [2.0, 2.0]]) is not right. Here there are 3 keys of 2 numbers. Divide by the square root of the vector length (2), not of the number of keys (3).",
+     "helps": true
+    },
+    {
+     "task": "attention_weights",
+     "what": "no division at all",
+     "refused": true,
+     "message": "Not yet: [...] Almost: the scaling is missing. Divide each dot product by the square root of the vector length before the softmax.",
+     "helps": true
+    },
+    {
+     "task": "attention_weights",
+     "what": "returns the scores without softmax",
+     "refused": true,
+     "message": "Not yet: [...] For each key: its dot product with the query, divided by the square root of the vector length; then softmax of those scores at temperature 1.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "raw-http",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "OpenAI's own quickstart and API reference, and the first chapter of LangChain4j's documentation; neither shows a raw call from plain Java, the 401, the wrong model name and the HTTP/2 upgrade that really happens",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of send_request; chapters/07-raw-http.md:119",
+     "quote": "Use the client `CLIENT` from the top of the class.",
+     "what_happens": "I sent the request with HttpClient.newHttpClient() instead. Check says PASS, but the program then fails at the real gateway with 'Invalid HTTP request received.', because the check's own server does not mind the offer to change to HTTP/2.",
+     "fix": "Let the check's server look for that offer (the Upgrade header) and say: use CLIENT, it asks for HTTP/1.1."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of send_request",
+     "quote": "Not yet: Send body(question) as the request body.",
+     "what_happens": "This is also what a forgotten .POST(...) gives. The request arrived as a GET, and nothing says so.",
+     "fix": "When a GET arrives, say that the request is a GET and that .POST(...) is missing."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "send_request",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "read_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "send_request",
+     "what": "headers(...) in one call, method(\"POST\", bytes), a timeout, and an exception for a status other than 200",
+     "accepted": true,
+     "message": "One POST, two headers, a JSON body: that is all a call to a language model is."
+    },
+    {
+     "task": "read_answer",
+     "what": "a JSON pointer, at(\"/choices/0/message/content\"); get(...) with stringValue(); the old asText()",
+     "accepted": true,
+     "message": "You read the answer straight out of the JSON, quotes and line breaks intact. Next chapter, a library does it for you."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "send_request",
+     "what": "the key without the word Bearer",
+     "refused": true,
+     "message": "Not yet: The key arrived, but the server also needs the word Bearer and a space in front of it.",
+     "helps": true
+    },
+    {
+     "task": "send_request",
+     "what": "baseUrl without /chat/completions",
+     "refused": true,
+     "message": "Not yet: A request arrived, but at an address that the server does not have. The address is baseUrl followed by /chat/completions.",
+     "helps": true
+    },
+    {
+     "task": "send_request",
+     "what": "no Content-Type header",
+     "refused": true,
+     "message": "Not yet: Add the header Content-Type: application/json, so the server knows the body is JSON.",
+     "helps": true
+    },
+    {
+     "task": "send_request",
+     "what": "no .POST(...), so a GET",
+     "refused": true,
+     "message": "Not yet: Send body(question) as the request body.",
+     "helps": true
+    },
+    {
+     "task": "send_request",
+     "what": "a new plain HttpClient instead of CLIENT",
+     "refused": false,
+     "message": "One POST, two headers, a JSON body: that is all a call to a language model is.",
+     "helps": false
+    },
+    {
+     "task": "read_answer",
+     "what": "choices is a list: path(0) forgotten",
+     "refused": true,
+     "message": "Not yet: Http.answer returned an empty text. choices is a list, so you must first take its first element; a wrong name anywhere on the way also gives an empty text, without an error.",
+     "helps": true
+    },
+    {
+     "task": "read_answer",
+     "what": "toString() instead of asString()",
+     "refused": true,
+     "message": "Not yet: That is the JSON form of the text, with its quotes and \\n. Take the value as a String instead (asString).",
+     "helps": true
+    },
+    {
+     "task": "read_answer",
+     "what": "the message without its content",
+     "refused": true,
+     "message": "Not yet: your code stopped with JsonNodeException: 'ObjectNode' method `asString()` cannot coerce value {...(2 properties}] to `java.lang.String`: value type not coercible",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "openai-sdk",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "the README of OpenAI's Java SDK; that lists more features, this chapter explains the Optional and OrThrow forms of version 5, which stop most people who copy code from the web",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of sdk_client; chapters/08-openai-sdk.md:36",
+     "quote": "`OpenAIOkHttpClient.fromEnv()` reads `OPENAI_API_KEY` and `OPENAI_BASE_URL` by itself.",
+     "what_happens": "return OpenAIOkHttpClient.fromEnv(); works in the terminal, because the lab machine has both variables. Check then answers 'your code stopped with IllegalStateException: At least one credential source must be specified: credential (apiKey), workloadIdentity, or adminApiKey'. The message never says that the two parameters baseUrl and apiKey were ignored.",
+     "fix": "For this case, say: the client must use the baseUrl and apiKey that the method receives, not the environment."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "sdk_client",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sdk_ask",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "sdk_client",
+     "what": "the builder in a variable, with a timeout and no retries added",
+     "accepted": true,
+     "message": "A typed client for any OpenAI-compatible server: here the gateway, in production OpenAI itself."
+    },
+    {
+     "task": "sdk_ask",
+     "what": "typed message objects in one messages(List.of(...)), ChatModel.of(\"ai-chat\"), and a flatMap chain over the Optionals instead of the OrThrow forms",
+     "accepted": true,
+     "message": "The same call as chapter 7, with typed builders and no JSON by hand."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "sdk_client",
+     "what": "/chat/completions added to the base URL",
+     "refused": true,
+     "message": "Not yet: A request through your client did not reach the server at baseUrl. Give baseUrl to the builder as it is: the SDK adds /chat/completions by itself.",
+     "helps": true
+    },
+    {
+     "task": "sdk_client",
+     "what": "baseUrl left out",
+     "refused": true,
+     "message": "Not yet: A request through your client did not reach the server at baseUrl. Give baseUrl to the builder as it is: the SDK adds /chat/completions by itself.",
+     "helps": true
+    },
+    {
+     "task": "sdk_client",
+     "what": "OpenAIOkHttpClient.fromEnv()",
+     "refused": true,
+     "message": "Not yet: your code stopped with IllegalStateException: At least one credential source must be specified: credential (apiKey), workloadIdentity, or adminApiKey",
+     "helps": false
+    },
+    {
+     "task": "sdk_ask",
+     "what": "content().get()",
+     "refused": true,
+     "message": "Not yet: The answer is right when the model sends text. When a message has no text, ask must return an empty text, not fail: content() is an Optional, so use .orElse(\"\").",
+     "helps": true
+    },
+    {
+     "task": "sdk_ask",
+     "what": "the version 4 line choices().get(0)",
+     "refused": true,
+     "message": "does not compile: method get in class java.util.Optional<T> cannot be applied to given types (exactly what the lesson says)",
+     "helps": true
+    },
+    {
+     "task": "sdk_ask",
+     "what": "no system message; or the instructions glued into the user message",
+     "refused": true,
+     "message": "Not yet: Send Setu's instructions first, with .addSystemMessage(SYSTEM).",
+     "helps": true
+    },
+    {
+     "task": "sdk_ask",
+     "what": "the model's own name, gpt-6-luna",
+     "refused": true,
+     "message": "Not yet: Use the model \"ai-chat\": .model(\"ai-chat\") on the params builder.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "first-app",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangChain4j's own getting-started and chat model pages; this chapter adds what each slip prints and why the interface type matters, the documentation lists more model options",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/09-first-app.md:133",
+     "quote": "`InvalidRequestException`, \"Unknown model 'gpt-6-luna'. Labs use model aliases: ai-chat, ...\"",
+     "what_happens": "The table is headed 'What you see', but the class name InvalidRequestException is nowhere in the output. Maven prints: An exception occurred while executing the Java class. {\"error\":{\"message\":\"Unknown model 'gpt-6-luna'. Labs use model aliases: ...",
+     "fix": "Quote what the terminal shows; the class name can stand behind it as an explanation."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "chat_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "system_message",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "chat_model",
+     "what": "the builder with a timeout, one retry and reasoningEffort(\"none\") as in the documentation, the alias in a variable",
+     "accepted": true,
+     "message": "Your first LangChain4j model. Notice the type you return: ChatModel, an interface any provider can implement."
+    },
+    {
+     "task": "system_message",
+     "what": "a ChatRequest with a List of new SystemMessage(...) and new UserMessage(...)",
+     "accepted": true,
+     "message": "Instructions in a system message, the question in a user message: the shape of almost every AI feature."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "chat_model",
+     "what": "the model's own name, or no model name",
+     "refused": true,
+     "message": "Not yet: The model name must be \"ai-chat\", the alias of this course's model.",
+     "helps": true
+    },
+    {
+     "task": "chat_model",
+     "what": "baseUrl left out",
+     "refused": true,
+     "message": "Not yet: The request did not reach the server at baseUrl. Give baseUrl to the builder; without it, the model calls OpenAI's own address, and your lab machine has no internet.",
+     "helps": true
+    },
+    {
+     "task": "chat_model",
+     "what": "apiKey left out",
+     "refused": true,
+     "message": "Not yet: The request reached the server without your key. Give the builder the apiKey too.",
+     "helps": true
+    },
+    {
+     "task": "system_message",
+     "what": "aiMessage().toString()",
+     "refused": true,
+     "message": "Not yet: Return only the answer's text. With messages, model.chat(...) gives a ChatResponse; the answer is the text of its AiMessage.",
+     "helps": true
+    },
+    {
+     "task": "system_message",
+     "what": "instructions and question glued into one text",
+     "refused": true,
+     "message": "Not yet: The model got no system message, so it does not know it is Setu. Send SYSTEM as a system message, before the question.",
+     "helps": true
+    },
+    {
+     "task": "system_message",
+     "what": "the question first, then the instructions",
+     "refused": true,
+     "message": "Not yet: Both messages arrived, but in the wrong order. Setu's instructions come first, then the question.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "hallucinations",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Anthropic's guide on reducing hallucinations and OpenAI's prompt engineering guide; both give the same two advices, this chapter shows real answers, counts them over ten runs and names the court cases",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of honest_prompt; chapters/11-hallucinations.md:107-114",
+     "quote": "It must say three things: when it applies / what to say then / what never to do",
+     "what_happens": "I left out the first of the three: 'Say \"I don't know\" and send the passenger to the station office. Never invent times, fares or rules.' Check accepts it, although this Setu is told to say 'I don't know' to every question.",
+     "fix": "Look for a condition too (if, when, unless, only ...), with a wide list of words, and name the missing part."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of grounded_answer",
+     "quote": "The model never saw the timetable.",
+     "what_happens": "This is the answer to the slip that the lesson itself calls usual: the facts in the user message. There the model did see the timetable, only in the wrong message, so the sentence is not true.",
+     "fix": "Say: the timetable is in the user message; move it into the system message, where only you write."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 7
+   },
+   "tasks": [
+    {
+     "id": "honest_prompt",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "grounded_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "honest_prompt",
+     "what": "four other wordings: 'When the facts below do not contain the answer, reply: ...', 'Only use the facts ... You must not invent', 'Under no circumstances guess' with a curly apostrophe, 'If you are not sure ... Never guess a time, a fare or a rule' on new lines",
+     "accepted": true,
+     "message": "Permission to say I don't know is the cheapest defence against hallucinations."
+    },
+    {
+     "task": "grounded_answer",
+     "what": "a text block with formatted(), and the two messages in a List",
+     "accepted": true,
+     "message": "Facts in the prompt turn a confident guess into a checkable answer. Chapter 23 finds the right facts automatically."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "honest_prompt",
+     "what": "only 'Do not guess.'",
+     "refused": true,
+     "message": "Not yet: Tell the model what to say when it does not know: your instruction must contain the words I don't know (with the apostrophe).",
+     "helps": true
+    },
+    {
+     "task": "honest_prompt",
+     "what": "nothing about inventing",
+     "refused": true,
+     "message": "Not yet: Also forbid inventing: say it must never invent (or make up, or guess) times, fares or rules.",
+     "helps": true
+    },
+    {
+     "task": "honest_prompt",
+     "what": "never says when it applies",
+     "refused": false,
+     "message": "Permission to say I don't know is the cheapest defence against hallucinations.",
+     "helps": false
+    },
+    {
+     "task": "grounded_answer",
+     "what": "the facts in the user message",
+     "refused": true,
+     "message": "Not yet: The model never saw the timetable. Build the system message from honestSystem(), a blank line, \"Facts:\" and facts().",
+     "helps": true
+    },
+    {
+     "task": "grounded_answer",
+     "what": "SYSTEM instead of honestSystem()",
+     "refused": true,
+     "message": "Not yet: The timetable is there, but not your honest instructions. Begin the system message with honestSystem(), not with SYSTEM.",
+     "helps": true
+    },
+    {
+     "task": "grounded_answer",
+     "what": "the heading Facts: forgotten",
+     "refused": true,
+     "message": "Not yet: The timetable is there, but the model is not told what it is. Put the heading Facts: before it, on its own line.",
+     "helps": true
+    },
+    {
+     "task": "grounded_answer",
+     "what": "facts before the instructions; or everything on one line",
+     "refused": true,
+     "message": "refused, and the page shows what was expected around the heading and what arrived",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "templates",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangChain4j's documentation on AI Services and prompt templates; this chapter adds few-shot examples measured side by side, the exact errors, and what a typed {{blank}} does",
+   "problems": [],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 8
+   },
+   "tasks": [
+    {
+     "id": "prompt_template",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "template_service",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "prompt_template",
+     "what": "a HashMap filled line by line, the minutes as a String, and toUserMessage().singleText()",
+     "accepted": true,
+     "message": "One template, any train: the wording stays tested and the same, only the blanks change."
+    },
+    {
+     "task": "template_service",
+     "what": "a text block with blanks of my own names, {{where}} and {{what}}",
+     "accepted": true,
+     "message": "The template lives in the annotation, the values come from the method's parameters: a prompt with a type signature."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "prompt_template",
+     "what": "Prompt.toString()",
+     "refused": true,
+     "message": "Not yet: delayPrompt(\"Monsoon Mail\", \"Karjat\", 10) is not the filled-in template. That is the description of a Prompt object. Return the prompt's text.",
+     "helps": true
+    },
+    {
+     "task": "prompt_template",
+     "what": "a key that does not match (to instead of destination)",
+     "refused": true,
+     "message": "Not yet: your code stopped with IllegalArgumentException: Value for the variable 'destination' is missing",
+     "helps": true
+    },
+    {
+     "task": "template_service",
+     "what": "@V(\"stationName\") for {{station}}",
+     "refused": true,
+     "message": "Not yet: LangChain4j could not use StationDesk.ask: Value for the variable 'station' is missing. The method needs the sentence with its two blanks in a @UserMessage, and each parameter needs a @V with the name of the blank it fills.",
+     "helps": true
+    },
+    {
+     "task": "template_service",
+     "what": "the two names swapped",
+     "refused": true,
+     "message": "Not yet: The user message should be the filled-in template. Check the @UserMessage text and the names in @V(...). Expected A passenger at Lonavala station asks: Where is the cloakroom? | Got [A passenger at Where is the cloakroom? station asks: Lonavala]",
+     "helps": true
+    },
+    {
+     "task": "template_service",
+     "what": "@UserMessage on the question parameter, no sentence",
+     "refused": true,
+     "message": "the same text, with Got [Where is the cloakroom?]",
+     "helps": true
+    },
+    {
+     "task": "template_service",
+     "what": "the class dev.langchain4j.data.message.UserMessage imported instead of the annotation",
+     "refused": true,
+     "message": "Not yet: the project does not compile: com/setu/StationDesk.java:[14,6] incompatible types: dev.langchain4j.data.message.UserMessage cannot be converted to java.lang.annotation.Annotation.",
+     "helps": true
+    },
+    {
+     "task": "template_service",
+     "what": "the sentence inside @SystemMessage",
+     "refused": true,
+     "message": "Not yet: LangChain4j could not use StationDesk.ask: Error: The method 'ask' does not have a user message defined. [...]",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "structured",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "LangChain4j's structured outputs page and OpenAI's structured outputs guide; both list more types, this chapter shows the real schema from the log and a wrong date that the schema cannot catch, counted over ten runs",
+   "problems": [
+    {
+     "kind": "dull",
+     "severity": "low",
+     "where": "chapters/15-structured.md:117 (task extract_trip)",
+     "quote": "Only the return type changes; the method's name, its parameter and its prompt stay.",
+     "what_happens": "The whole task is one word, String to TripRequest. Fine as a first step, but I did not practise anything; the second task is the real one.",
+     "fix": "Nothing needed: the point of the chapter is that one word is enough."
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 8
+   },
+   "tasks": [
+    {
+     "id": "extract_trip",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "classify_topic",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "extract_trip",
+     "what": "the prompt as a text block, with a named blank {{message}} and @V(\"message\")",
+     "accepted": true,
+     "message": "A record in, a record out: the schema went to the model, the JSON came back as a typed Java object."
+    },
+    {
+     "task": "classify_topic",
+     "what": "{{text}} with @V(\"text\") on a parameter of another name; and {{message}} without any @V",
+     "accepted": true,
+     "message": "An enum as the return type: the model can only answer with one of your six values, and your code can switch on it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "extract_trip",
+     "what": "String kept",
+     "refused": true,
+     "message": "Not yet: Reader.trip still returns String. Change its return type to TripRequest; LangChain4j does the rest.",
+     "helps": true
+    },
+    {
+     "task": "extract_trip",
+     "what": "List<TripRequest>",
+     "refused": true,
+     "message": "Not yet: Reader.trip still returns List. Change its return type to TripRequest; LangChain4j does the rest.",
+     "helps": true
+    },
+    {
+     "task": "classify_topic",
+     "what": "returns String",
+     "refused": true,
+     "message": "Not yet: topic(...) should return the Topic enum, so the answer can only be one of its values.",
+     "helps": true
+    },
+    {
+     "task": "classify_topic",
+     "what": "no @UserMessage",
+     "refused": true,
+     "message": "Not yet: The model must read the question from the TODO, followed by the passenger's message. Check the text of the @UserMessage and the blank in it.",
+     "helps": true
+    },
+    {
+     "task": "classify_topic",
+     "what": "no space before the message",
+     "refused": true,
+     "message": "the same text; the page shows ...message?I cancelled yesterday...",
+     "helps": true
+    },
+    {
+     "task": "classify_topic",
+     "what": "the method called classify",
+     "refused": true,
+     "message": "Not yet: Reader has no method named topic that takes one String. Add it, with Topic as its return type and the question to the model in a @UserMessage.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "streaming",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain4j's response streaming page and Spring AI's streaming chapter; both show the callbacks, this one also measures the first piece against the whole answer and makes the learner handle the error path",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check message of stream_tokens; chapters/16-streaming.md:98",
+     "quote": "The usual slip: completing the future in `onPartialResponse`. A future is filled only once, so the caller gets the first piece instead of the whole answer.",
+     "what_happens": "I made exactly this slip. Check answers 'onToken got 1 pieces. In onPartialResponse, pass each piece to onToken.accept(...)'. My code does pass each piece on; what is wrong is that the future is filled too early. The message sends me to the line that is right.",
+     "fix": "When the future completes before the last piece, say that: the future was filled with the first piece; fill it only in onCompleteResponse."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of stream_tokens; chapters/16-streaming.md:87",
+     "quote": "returns a `CompletableFuture<ChatResponse>` at once, before the answer is there",
+     "what_happens": "A method that calls future.join() before it returns passes. Then the caller waits for the whole answer, which is what the chapter wants to end.",
+     "fix": "Use a model that has not answered yet, and look whether the method comes back."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "check message of stream_tokens",
+     "quote": "onToken got 1 pieces",
+     "what_happens": "1 pieces",
+     "fix": "1 piece"
+    }
+   ],
+   "commands": {
+    "ran": 1,
+    "worked": 1,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "stream_tokens",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "token_stream",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "stream_tokens",
+     "what": "a private record that implements StreamingChatResponseHandler, and a ChatRequest instead of the plain text",
+     "accepted": true,
+     "message": "Each piece arrived as the model wrote it, then the complete response with its usage: streaming, the low-level way."
+    },
+    {
+     "task": "token_stream",
+     "what": "callbacks set one by one in another order; the text collected in a StringBuilder",
+     "accepted": true,
+     "message": "An AI Service that streams: the method returns a TokenStream, and start() sets the words flowing."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "stream_tokens",
+     "what": "the future filled in onPartialResponse (the lesson's usual slip)",
+     "refused": true,
+     "message": "Not yet: onToken got 1 pieces. In onPartialResponse, pass each piece to onToken.accept(...).",
+     "helps": false
+    },
+    {
+     "task": "stream_tokens",
+     "what": "onError left empty",
+     "refused": true,
+     "message": "Not yet: The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. In onError, give the error to the future.",
+     "helps": true
+    },
+    {
+     "task": "stream_tokens",
+     "what": "pieces printed, not handed to onToken",
+     "refused": true,
+     "message": "Not yet: onToken got 0 pieces. In onPartialResponse, pass each piece to onToken.accept(...).",
+     "helps": true
+    },
+    {
+     "task": "stream_tokens",
+     "what": "waits with join() before it returns",
+     "refused": false,
+     "message": "Each piece arrived as the model wrote it, then the complete response with its usage: streaming, the low-level way.",
+     "helps": false
+    },
+    {
+     "task": "token_stream",
+     "what": "no start()",
+     "refused": true,
+     "message": "Not yet: The model was never asked. A TokenStream does nothing until you start it: set its callbacks first, then call start().",
+     "helps": true
+    },
+    {
+     "task": "token_stream",
+     "what": "no onError",
+     "refused": true,
+     "message": "Not yet: your code stopped with IllegalConfigurationException: One of [onError, ignoreErrors] must be invoked on TokenStream exactly 1 time",
+     "helps": true
+    },
+    {
+     "task": "token_stream",
+     "what": "aiMessage().toString()",
+     "refused": true,
+     "message": "Not yet: Complete the future with the whole answer's text: response.aiMessage().text() in onCompleteResponse.",
+     "helps": true
+    },
+    {
+     "task": "token_stream",
+     "what": "ignoreErrors()",
+     "refused": true,
+     "message": "Not yet: The answer streams well. But when the server replies with an error, your future never completes, and the program would wait forever. Give the error to the future in onError.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "memory",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain4j's chat memory page and Spring AI's chat memory chapter; both name the classes, this one counts what is in each request, shows the shared-memory mistake with a real answer, and lets a conversation survive a restart",
+   "problems": [],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 11
+   },
+   "tasks": [
+    {
+     "id": "window_memory",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "memory_per_passenger",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "window_memory",
+     "what": "the memory made with its own builder and kept in a variable, the service builder called line by line",
+     "accepted": true,
+     "message": "Setu remembers the conversation, and the window keeps it from growing forever."
+    },
+    {
+     "task": "memory_per_passenger",
+     "what": "a ConcurrentHashMap of memories with computeIfAbsent and a private helper method; also a memory without an id (the lesson says that Check cannot see the id)",
+     "accepted": true,
+     "message": "One AI Service, a separate conversation per passenger, chosen by @MemoryId."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "window_memory",
+     "what": "20 messages, copied from the example",
+     "refused": true,
+     "message": "Not yet: The memory keeps too much: after 14 questions the request had 21 messages. With a window of 10 messages it has 11: the 10 in the memory (the system message is one of them), and the new question.",
+     "helps": true
+    },
+    {
+     "task": "window_memory",
+     "what": "a new service with a new memory for every question",
+     "refused": true,
+     "message": "Not yet: The second request did not include the first message, so Setu forgot it. AiServices.create makes a service without a memory: use the builder, and give it the model and a chatMemory.",
+     "helps": true
+    },
+    {
+     "task": "window_memory",
+     "what": "a token window, or 5 messages",
+     "refused": true,
+     "message": "too much (28 messages) and too little (6 messages), with the number that is right",
+     "helps": true
+    },
+    {
+     "task": "memory_per_passenger",
+     "what": "one memory with .chatMemory(...), or a provider that always returns the same object",
+     "refused": true,
+     "message": "Not yet: Ravi's request contains Asha's message: the memories are shared. The provider must make a separate memory for each id.",
+     "helps": true
+    },
+    {
+     "task": "memory_per_passenger",
+     "what": "30 messages, copied from the example",
+     "refused": true,
+     "message": "Not yet: Each passenger has a memory, but its size is not 10 messages: after 14 questions Ravi's request had 28. [...]",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Everything the pages quote is really what the machine prints: token ids, cosine scores, the 401, the HTTP/2 error, the JSON schema, the number of messages in each request. I compared about forty numbers and messages, and all of them were right.",
+ "weakest_thing": "A few check messages answer the most natural slip with the wrong reason (tokens: walking from the oldest message; streaming: the future filled too early), and one sentence about Marathi in chapter 3 is false.",
+ "world_class": "yes",
+ "why": "The first six chapters explain language models with small Java programs that the learner finishes, and the numbers are measured, not invented. All 24 tasks passed at my first try from the lesson alone, every different right answer was accepted, and almost every wrong one got a message that names the real mistake. What is left are single sentences and a few messages, not the course."
+}

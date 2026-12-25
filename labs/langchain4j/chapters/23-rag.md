@@ -34,9 +34,10 @@ wastes tokens. A small piece means one thing, so the right one can be found and 
 paragraph is too long, it cuts between lines, then between sentences, then between words, only as far as needed. Neighbouring
 pieces may share up to 30 characters, so that a cut does not lose the connection.
 
-Here the five rule files (1,772 characters) became **12 pieces**. Some are only a heading, such as "Luggage" or
-"Monsoon travel", and one starts with the end of a line and goes on in the next ("Delays are / announced on platforms..."),
-because the piece before it was full. That is normal, and it matters later in this chapter.
+Here the five rule files (1,772 characters) became **12 pieces**. In `monsoon.txt` one cut fell inside a sentence. The piece
+before the cut ends with "Delays are", and the next piece begins with the same two words: those are the shared characters.
+Some other pieces are only a heading, such as "Luggage" or "Monsoon travel". That is normal, and it matters later in this
+chapter.
 
 **Check yourself:** which half runs when a passenger asks a question? (Retrieval. Indexing already happened when Setu
 started.)

@@ -82,8 +82,12 @@ class Ch26Check {
             } finally {
                 System.setOut(screen);
             }
+            List<String> missed = printed.toString(java.nio.charset.StandardCharsets.UTF_8).lines().map(String::strip).filter(l -> l.startsWith("MISSED")).toList();
             if (Math.abs(got - 0.75) > 1e-9) {
-                String hint = got == 0 ? "The share came back as 0. If you count the answers and then divide two whole numbers, Java drops everything after the point: make one of them a double first."
+                String hint = asked[0] == 0 ? "No question has reached the assistant yet. Send every question of golden to it, with assistant.chat(...)."
+                        : asked[0] != golden.size() ? "Your code asked " + asked[0] + (asked[0] == 1 ? " question" : " questions") + ", but the list that it was given holds four here. Go through the whole parameter golden, ask each question once, and return only after the last one."
+                        : got == 0 && missed.size() == golden.size() ? "Your code reported all four as MISSED, also \"It leaves at 07:15.\" for 07:15. An answer is a whole sentence, so it never equals the short text. Look whether it contains that text."
+                        : got == 0 ? "The share came back as 0. If you count the answers and then divide two whole numbers, Java drops everything after the point: make one of them a double first."
                         : Math.abs(got - 0.5) < 1e-9
                         ? "\"Children under 5 travel FREE.\" should pass for \"Free\": lower-case both texts before contains(...)."
                         : "Ask every question, count the answers that contain mustContain (ignoring capitals), and return passed / size as a double.";
@@ -95,7 +99,6 @@ class Ch26Check {
                         "4 calls", asked[0] + " calls");
                 return;
             }
-            List<String> missed = printed.toString(java.nio.charset.StandardCharsets.UTF_8).lines().map(String::strip).filter(l -> l.startsWith("MISSED")).toList();
             if (missed.size() != 1 || !missed.get(0).contains("What is the fare to Karjat?") || !missed.get(0).toLowerCase().contains("the fare is rs 400.")) {
                 R.fail("golden_eval", "The share is right. One of the four answers is wrong, so also print one line for it that starts with MISSED: and shows the question and the answer. A score alone does not say what to repair.",
                         "MISSED: What is the fare to Karjat? -> The fare is Rs 400.", missed.isEmpty() ? "no line that starts with MISSED" : String.join(" / ", missed));
