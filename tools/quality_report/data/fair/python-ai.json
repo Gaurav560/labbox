@@ -1,0 +1,340 @@
+{
+ "labs": [
+  {
+   "lab": "agent-from-scratch",
+   "messages_read": 132,
+   "looked_at": 132,
+   "changed": [
+    {
+     "where": "tests/one-call/test_ch01.py",
+     "task": "first_call",
+     "what_was_refused": "a body that also says what the API does anyway (stream: False, n: 1), and a counter of one's own in USAGE",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the body also says stream: False\" passes, \"max_tokens cuts the answer\" is still refused; fix.sh test agent-from-scratch one-call: starter fails, solution passes"
+    },
+    {
+     "where": "chapters/01-one-call.md",
+     "task": "history",
+     "what_was_refused": "two calls of the model for one question (kept): the text did not say one call for each question",
+     "now": "the text asks for it",
+     "proof": "fix.sh test agent-from-scratch one-call: starter fails, solution passes; fix.sh validate agent-from-scratch: valid"
+    },
+    {
+     "where": "tests/first-tool/test_ch02.py",
+     "task": "tool_schema",
+     "what_was_refused": "a description of fewer than 20 letters, such as \"Free gear by date.\" (empty, the bare name, one or two words are still refused)",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"a short description: Free gear by date.\" passes, \"the description is only the name\" is still refused; fix.sh test agent-from-scratch first-tool: starter fails, solution passes"
+    },
+    {
+     "where": "tests/many-tools/test_ch04.py",
+     "task": "registry",
+     "what_was_refused": "the pair kept as a list [fn, schema]; a default, title or description in the schema, or strict: False",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"a list [fn, schema], and the defaults in the schema\" passes, \"the pair turned round\" is still refused; fix.sh test agent-from-scratch many-tools: starter fails, solution passes"
+    },
+    {
+     "where": "tests/context-and-memory/test_ch05.py",
+     "task": "notes_memory",
+     "what_was_refused": "another key beside \"saved\" in the result of remember() (an \"error\" is still refused)",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the result also counts the notes\" passes, \"the result does not name the note\" is still refused; fix.sh test agent-from-scratch context-and-memory: starter fails, solution passes"
+    },
+    {
+     "where": "tests/asking-before-acting/test_ch06.py",
+     "task": "dry_run",
+     "what_was_refused": "a fifth field beside the four of the table (an \"error\" is still refused)",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"a fifth field, status\" passes, \"the note is missing\" is still refused; fix.sh test agent-from-scratch asking-before-acting: starter fails, solution passes"
+    },
+    {
+     "where": "tests/seeing-and-testing/test_ch07.py",
+     "task": "step_trace",
+     "what_was_refused": "another number beside the five of summary()",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the summary also counts all events\" passes, \"errors counted by the bare word\" is still refused; fix.sh test agent-from-scratch seeing-and-testing: starter fails, solution passes"
+    }
+   ]
+  },
+  {
+   "lab": "agent-security",
+   "messages_read": 621,
+   "looked_at": 279,
+   "changed": [
+    {
+     "where": "tests/localhost/test_ch12.py",
+     "task": "local_auth",
+     "what_was_refused": "an answer of handle() as a list of two, not a tuple",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"lists of two in place of pairs\" passes, \"nobody asks for the token\" is still refused; fix.sh test agent-security localhost: starter fails, solution passes"
+    },
+    {
+     "where": "tests/mcp-authorization/test_ch16.py",
+     "task": "audience_check",
+     "what_was_refused": "an answer of authorize() as a list of two, not a tuple",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"lists of two in place of pairs\" passes, \"every audience is good\" is still refused; fix.sh test agent-security mcp-authorization: starter fails, solution passes"
+    },
+    {
+     "where": "tests/watch-and-respond/test_ch24.py",
+     "task": "incident_response",
+     "what_was_refused": "another key beside the four of a leak (the secret's value in any of them is still refused)",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the kind of the event beside the four keys\" passes, \"the whole event, with the secret in it\" is still refused; fix.sh test agent-security watch-and-respond: starter fails, solution passes"
+    }
+   ]
+  },
+  {
+   "lab": "evals-and-observability",
+   "messages_read": 396,
+   "looked_at": 285,
+   "changed": [
+    {
+     "where": "chapters/03-collector.md",
+     "task": "collector_pipeline",
+     "what_was_refused": "the old batch processor (kept: deprecated, the lesson says so); the task text now names sending_queue",
+     "now": "the text asks for it",
+     "proof": "fix.sh test evals-and-observability collector: starter fails, solution passes; fix.sh validate evals-and-observability: valid"
+    },
+    {
+     "where": "tests/tokens-and-money/test_ch04.py",
+     "task": "cost_per_conversation, slowest_turns",
+     "what_was_refused": "another key inside \"tokens\" or \"chat_calls\", such as a total",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the tokens with their total\" passes, \"only the total\" is still refused; fix.sh test evals-and-observability tokens-and-money: starter fails, solution passes"
+    },
+    {
+     "where": "tests/week-of-traffic/test_ch06.py",
+     "task": "review_sample",
+     "what_was_refused": "another key beside conversation_id and why; the message about the order now names the first entry that stands elsewhere",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"each entry with its tokens too\" passes, \"the random ones first\" is still refused; fix.sh test evals-and-observability week-of-traffic: starter fails, solution passes"
+    },
+    {
+     "where": "tests/axial-coding/test_ch08.py",
+     "task": "failure_taxonomy",
+     "what_was_refused": "a description of fewer than 20 letters, such as \"answers in English\" (one or two words are still refused)",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"a short sentence as a description\" passes, \"one word as a description\" is still refused; fix.sh test evals-and-observability axial-coding: starter fails, solution passes"
+    },
+    {
+     "where": "tests/faithfulness/test_ch16.py",
+     "task": "faithful_but_wrong",
+     "what_was_refused": "another key beside the two lists",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"how many were scored, beside the two lists\" passes, \"one of the two lists is missing\" is still refused; fix.sh test evals-and-observability faithfulness: starter fails, solution passes"
+    }
+   ]
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "messages_read": 328,
+   "looked_at": 261,
+   "changed": [
+    {
+     "where": "tests/tools/test_ch11.py",
+     "task": "tool_loop",
+     "what_was_refused": "the arguments of the calls kept as a dict, not as the model's text",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the arguments of a call as a dict\" passes, \"the names of the calls only\" is still refused; fix.sh test forward-deployed-engineer tools: starter fails, solution passes"
+    },
+    {
+     "where": "tests/mcp-server/test_ch12.py",
+     "task": "tool_errors",
+     "what_was_refused": "\"no policy ...\" in small letters, or other words that name the number and say that it does not exist; the messages for a missing number or word are clearer",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"no policy ..., in small letters\" passes, \"the number alone\" is still refused; fix.sh test forward-deployed-engineer mcp-server: starter fails, solution passes"
+    },
+    {
+     "where": "tests/mcp-server/test_ch12.py",
+     "task": "mcp_tools",
+     "what_was_refused": "a docstring of fewer than 20 letters, such as \"Looks up a policy.\"",
+     "now": "passes with a remark",
+     "proof": "the lab's check in its own image: \"Looks up a policy.\" passes, \"get policy\" is still refused; fix.sh test forward-deployed-engineer mcp-server: starter fails, solution passes"
+    },
+    {
+     "where": "tests/day-five-demo/test_ch13.py",
+     "task": "triage_endpoint",
+     "what_was_refused": "another key beside the six fields (a field overwritten with the policy's value is still refused, now with the real reason)",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the holder beside the six fields\" passes, \"the policy written over the fields\" is still refused; fix.sh test forward-deployed-engineer day-five-demo: starter fails, solution passes"
+    },
+    {
+     "where": "tests/privacy/test_ch17.py",
+     "task": "instruction_guard",
+     "what_was_refused": "another key beside draft, reasons and flags",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the old draft in a key of its own\" passes, \"the draft stays pay\" is still refused; fix.sh test forward-deployed-engineer privacy: starter fails, solution passes"
+    },
+    {
+     "where": "tests/human-review/test_ch19.py",
+     "task": "shadow_report",
+     "what_was_refused": "another value beside the five of the report",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"a sixth value, disagree\" passes, \"the two lists exchanged\" is still refused; fix.sh test forward-deployed-engineer human-review: starter fails, solution passes"
+    },
+    {
+     "where": "chapters/21-handover.md",
+     "task": "smoke_test",
+     "what_was_refused": "run() called twice for one case (kept): the text did not say once",
+     "now": "the text asks for it",
+     "proof": "fix.sh test forward-deployed-engineer handover: starter fails, solution passes; fix.sh validate forward-deployed-engineer: valid"
+    }
+   ]
+  },
+  {
+   "lab": "langchain",
+   "messages_read": 398,
+   "looked_at": 398,
+   "changed": [
+    {
+     "where": "chapters/03-embeddings.md",
+     "task": "cosine",
+     "what_was_refused": "a result rounded to two places (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain embeddings: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/06-openai-sdk.md",
+     "task": "sdk_ask",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain openai-sdk: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/07-first-app.md",
+     "task": "system_message",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain first-app: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/08-parameters.md",
+     "task": "stream_tokens",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain parameters: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/13-structured.md",
+     "task": "extract_booking",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain structured: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/15-memory.md",
+     "task": "thread_per_member",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain memory: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/16-streaming.md",
+     "task": "stream_steps",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain streaming: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/16-streaming.md",
+     "task": "stream_answer_text",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain streaming: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/21-mcp.md",
+     "task": "mcp_agent",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain mcp: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/25-human-in-the-loop.md",
+     "task": "resume_decision",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain human-in-the-loop: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/26-evals.md",
+     "task": "judge_answer",
+     "what_was_refused": "a second paid call of the model for one question (kept)",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain evals: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "chapters/17-documents.md",
+     "task": "split_rules",
+     "what_was_refused": "another splitter or other places to cut (kept): the text now names the splitter of bus_times.py and its four places",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langchain documents: starter fails, solution passes; fix.sh validate langchain: valid"
+    },
+    {
+     "where": "tests/rag/test_ch19.py",
+     "task": "rules_tool",
+     "what_was_refused": "the line breaks inside a piece made into spaces",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the line breaks inside a piece made into spaces\" passes, \"the pieces cut after 80 characters\" is still refused; fix.sh test langchain rag: starter fails, solution passes"
+    },
+    {
+     "where": "tests/rag/test_ch19.py",
+     "task": "rules_tool",
+     "what_was_refused": "pieces that were cut off were called \"the pieces for another question\" (still refused)",
+     "now": "message reworded",
+     "proof": "on a learner's machine: \"the line breaks inside a piece made into spaces\" passes, \"the pieces cut after 80 characters\" is still refused; fix.sh test langchain rag: starter fails, solution passes"
+    },
+    {
+     "where": "tests/capstone/test_ch27.py",
+     "task": "remember_fact",
+     "what_was_refused": "another key beside the fact in the stored value, such as the day",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the day beside the fact\" passes, \"every fact with M-104\" is still refused; fix.sh test langchain capstone: starter fails, solution passes"
+    }
+   ]
+  },
+  {
+   "lab": "langgraph",
+   "messages_read": 336,
+   "looked_at": 175,
+   "changed": [
+    {
+     "where": "tests/send-command/test_ch06.py",
+     "task": "fan_out",
+     "what_was_refused": "another key beside text in what a Send carries",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"a number beside the text in every Send\" passes, \"the text itself, no dictionary\" is still refused; fix.sh test langgraph send-command: starter fails, solution passes"
+    },
+    {
+     "where": "tests/interrupts/test_ch10.py",
+     "task": "resume_with_decision",
+     "what_was_refused": "another key beside approve and note in the answer",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"the answer also says who decided\" passes, \"the answer carries no note\" is still refused; fix.sh test langgraph interrupts: starter fails, solution passes"
+    },
+    {
+     "where": "chapters/13-agent-graph.md",
+     "task": "agent_node",
+     "what_was_refused": "a second call of the model in one visit (kept): the text did not say one call",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langgraph agent-graph: starter fails, solution passes; fix.sh validate langgraph: valid"
+    },
+    {
+     "where": "chapters/18-streaming.md",
+     "task": "stream_tokens",
+     "what_was_refused": "two runs of the graph, one for each mode (kept): the text did not say one run",
+     "now": "the text asks for it",
+     "proof": "fix.sh test langgraph streaming: starter fails, solution passes; fix.sh validate langgraph: valid"
+    },
+    {
+     "where": "tests/streaming/test_ch18.py",
+     "task": "stream_tokens",
+     "what_was_refused": "lists of two in place of pairs",
+     "now": "passes with a remark",
+     "proof": "on a learner's machine: \"lists of two in place of pairs\" passes, \"no look at empty pieces\" is still refused; fix.sh test langgraph streaming: starter fails, solution passes"
+    }
+   ]
+  }
+ ]
+}

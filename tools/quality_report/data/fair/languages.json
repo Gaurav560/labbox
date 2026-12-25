@@ -1,0 +1,157 @@
+{
+ "labs": [
+  {
+   "lab": "python-basics",
+   "messages_read": 831,
+   "looked_at": 50,
+   "changed": [
+    {
+     "where": "tests/checks.py run_cases, same_number",
+     "task": "average, add, fix_daily_total, count_above, first_negative, median_spend",
+     "what_was_refused": "The right number in the other form: 100 for 100.0 (statistics.mean), 5.0 for 5, 300.0 for 300 (\"The value is right but the type is not\")",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: round(statistics.mean(amounts), 2), a total that starts at 0.0 and float(a) + float(b) pass; round without the 2, a total without the first expense and a minus are refused. In the check container: 1 or 0 in place of True or False stays refused; 655 earlier answers of the nine changed chapters again: only these three are judged another way"
+    },
+    {
+     "where": "tests/checks.py specific",
+     "task": "average",
+     "what_was_refused": "int(...) around the average got no reason, and statistics.mean was told \"The task wants a float, always\", which the text never said",
+     "now": "message reworded",
+     "proof": "In the check container: average([70, 71]) = 70 with int(...) now says that int cuts off everything behind the point"
+    },
+    {
+     "where": "tests/check.py functions_in_depth",
+     "task": "add_item",
+     "what_was_refused": "A function that adds the jelly to the caller's basket and gives back an equal copy was told that the jelly went into another list, which was not true",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: return basket[:] passes, and the remark says that the copy is not needed; return basket + [item] (the caller's basket gets no jelly) is refused. In the check container: a function that gives back only the item is refused; 67 earlier answers again, all as before"
+    },
+    {
+     "where": "chapters/08-lists.md, the task",
+     "task": "remove_duplicates",
+     "what_was_refused": "The right new list, while the caller's list was emptied on the way (items.pop). The lesson says \"never change the caller's list\" only one step later",
+     "now": "the text asks for it",
+     "proof": "New sentence: \"The list it was given stays as it was.\" On a learner's machine: the loop with pop is still refused, and its message begins with what is right; a loop with append passes"
+    }
+   ]
+  },
+  {
+   "lab": "javascript-basics",
+   "messages_read": 609,
+   "looked_at": 27,
+   "changed": [
+    {
+     "where": "tests/check.js prints, seen, unseen",
+     "task": "hello_mixtape, fix_first_errors",
+     "what_was_refused": "A space at the end of a line, or an empty line at the very end: nobody sees them on the screen",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: mixtape.js with both passes with the remark; a third line is refused. In the check container: fixme.js with a space at the end passes; an empty line in between and a space in front are refused"
+    },
+    {
+     "where": "tests/check.js playlist_cli",
+     "task": "playlist_cli",
+     "what_was_refused": "The same: the right two lines, and a console.log() too many at the end",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: passes with the remark; 5:5 for 5:05 is refused. In the check container: exit code 3 after the right lines is refused"
+    },
+    {
+     "where": "tests/check.js cases, asked",
+     "task": "with_discount, safe_sum, read_playlist",
+     "what_was_refused": "Everything that the task asks for, and one property more (oldPrice, good, minutes)",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: each passes and the remark names the property; a wrong price beside oldPrice, bad under the name wrong and seconds as text are refused. In the check container: 1173 earlier answers of 18 chapters again: only the intended ones are judged another way"
+    }
+   ]
+  },
+  {
+   "lab": "java-basics",
+   "messages_read": 644,
+   "looked_at": 17,
+   "changed": [
+    {
+     "where": "tests/java/CheckTesting.java compile",
+     "task": "test_late_fee",
+     "what_was_refused": "A test file without the line package shelf; but with import shelf.Fines; (or import static, or shelf.Fines in every call): mvn test is green",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: mvn -o -q test is green and Check passes with a tip about the package; without package and without import Maven stops, and Check refuses it as before. In the check container: import static and shelf.Fines in every call pass; weak tests and a wrong number are refused; 55 earlier answers of the chapter again: all as before"
+    }
+   ]
+  },
+  {
+   "lab": "go-basics",
+   "messages_read": 458,
+   "looked_at": 16,
+   "changed": []
+  },
+  {
+   "lab": "rust-basics",
+   "messages_read": 397,
+   "looked_at": 23,
+   "changed": [
+    {
+     "where": "tests/run_checks.py run_mode, left_over",
+     "task": "hello_windwatch, fix_first_errors",
+     "what_was_refused": "A space at the end of a line, an empty line at the very end, or print! for the last line (\"the text is right, but ...\")",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: a space at the end and print! for the last line pass with a remark; an empty line in between and two sentences glued together by print! are refused. In the check container: an empty line at the end passes; the old greeting and 100 typed as text are refused; 61 earlier answers again: only the three with such an ending are judged another way"
+    },
+    {
+     "where": "chapters/12-modules.md, the task",
+     "task": "re_export",
+     "what_was_refused": "Both paths work, but the function was copied into lib.rs. The text did not say that a copy is not meant, and pub use is what the chapter teaches",
+     "now": "the text asks for it",
+     "proof": "New words: \"The function stays in its file, with no copy of it in another one\". Check itself is unchanged: solution 2/2, starter 0/2"
+    }
+   ]
+  },
+  {
+   "lab": "sql-from-zero",
+   "messages_read": 434,
+   "looked_at": 17,
+   "changed": [
+    {
+     "where": "tests/check.py check_query, judged",
+     "task": "every task whose answer is a query (18)",
+     "what_was_refused": "A second query in the file, such as SELECT * FROM cities; above the right answer (\"should hold one query, and it has 2\")",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: passes and says which query is the answer; SELECT * FROM cities; and then SELECT 8; is refused"
+    },
+    {
+     "where": "tests/check.py check_query",
+     "task": "every task whose answer is a query (18)",
+     "what_was_refused": "Two queries and none of them right: the message only said \"Keep the one that answers the task\"",
+     "now": "message reworded",
+     "proof": "In the check container: two wrong queries: it now says what is wrong with the last one, and that none of the two is the answer yet"
+    },
+    {
+     "where": "tests/check.py check_query",
+     "task": "every task whose answer is a query (18)",
+     "what_was_refused": "A command of psql beside the right query (\\d trips), which psql -f runs without complaint",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: passes with the remark; the same file without ORDER BY is refused. In the check container: a file with only \\d is refused"
+    },
+    {
+     "where": "tests/check.py refused",
+     "task": "one_seat_one_booking",
+     "what_was_refused": "UNIQUE (trip_id, seat_no) DEFERRABLE INITIALLY DEFERRED was told \"the rule is not there yet\", although it stops the second booking at the COMMIT",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: passes, and the remark says what INITIALLY DEFERRED does; the same rule with passenger_id as a third column is refused. In the check container: 681 earlier answers of the lab again: of the answers that were filed as wrong, only the two files with a second query beside the right one newly pass"
+    }
+   ]
+  },
+  {
+   "lab": "git-without-fear",
+   "messages_read": 227,
+   "looked_at": 25,
+   "changed": [
+    {
+     "where": "tests/check.py undo_secret, rules_alone",
+     "task": "undo_secret",
+     "what_was_refused": "The committed .gitignore is right, and the folder's copy has a further change that is not committed yet (one more rule, an empty line)",
+     "now": "passes with a remark",
+     "proof": "On a learner's machine: passes with the remark; a commit whose .gitignore is empty while the rule stands only in the folder is refused. 55 earlier answers of the chapter again: all as before"
+    }
+   ]
+  }
+ ]
+}
