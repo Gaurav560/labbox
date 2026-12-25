@@ -112,7 +112,7 @@ you k. A found row can be longer.
 | `recall_at_k([[1, 2, 3]], [[1, 2, 4]])` | 0.667 | two of the three true ids were found |
 | `recall_at_k([[3, 2, 1]], [[1, 2, 3]])` | 1.0 | the order does not matter |
 | `recall_at_k([[5, 6, 1, 2]], [[1, 2]])` | 0.0 | here k is 2, and 1 and 2 came too late |
-| `recall_at_k([[1, 2, 3], [7, 8, 9]], [[1, 2, 3], [0, 0, 9]])` | 0.667 | the average of 1.0 and 0.333 |
+| `recall_at_k([[1, 2, 3], [7, 8, 9]], [[1, 2, 3], [4, 5, 9]])` | 0.667 | the average of 1.0 and 0.333 |
 
 Look at the third line twice: it is easy to get wrong.
 

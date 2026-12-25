@@ -831,6 +831,90 @@
    "was": "passed: one or three chunks asked from find(). A chunk without its rerank score ended as KeyError: 'rerank'",
    "now": "five chunks, as in the lesson; the message names the missing key",
    "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/vector-search/test_ch03.py, normalize",
+   "was": "passed: a matrix of one row for a single vector, two decimals, lost signs",
+   "now": "the shape is compared, and a matrix with thirds and numbers below zero is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/vector-search/test_ch03.py, top_k",
+   "was": "passed: few rows in the wrong order, a stop when k is the number of rows, np.float64",
+   "now": "3 rows with k=10 and k=3, in order; the kind of number is looked at exactly",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/hnsw/test_ch06.py, recall_at_k",
+   "was": "refused: division by the size of the set of true ids, and a recall with three decimals as in the lesson's table",
+   "now": "both pass",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "chapters/06-hnsw.md, table of recall_at_k",
+   "was": "a truth row with one id twice, [0, 0, 9]",
+   "now": "[4, 5, 9]: a truth row has k different ids",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/hnsw/test_ch06.py, recall_at_k",
+   "was": "passed: ids of different questions in one bag. One general sentence for 13 slips",
+   "now": "a call in which each question finds the ids of the other; each slip has its own sentence",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/hnsw/test_ch06.py, tune_ef",
+   "was": "passed: a recall rounded to whole percent. Setting efSearch after the search was told to go from small to large",
+   "now": "a target that is missed by a hair; the check notes the effort of every search",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/qdrant/test_ch08.py, make_store",
+   "was": "passed: a store in a folder; something written into the chunks",
+   "now": "the client has to be in memory, and the payload is compared with the chunk as it came in",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/qdrant/test_ch08.py, filtered_search",
+   "was": "passed: everything read with scroll and compared in Python",
+   "now": "reading without a search is watched, too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/qdrant/test_ch08.py, messages",
+   "was": "five different slips were told to put both conditions under must",
+   "now": "each has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/evaluation/test_ch12.py, hit_rate and mrr",
+   "was": "refused: a share with three decimals, with Expected 0.667 and Got 0.667",
+   "now": "passes",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/evaluation/test_ch12.py, hit_rate and mrr",
+   "was": "passed: right ids of another question, questions without results left out, and only five results looked at in mrr",
+   "now": "new cases for all three",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/12-evaluation.md, task hit_rate",
+   "was": "it did not say that a question can have no results",
+   "now": "one half-sentence: an empty list when the search found nothing",
+   "kind": "task"
   }
  ],
  "not_fixed": [
@@ -952,5 +1036,11 @@
   "test_lab": "9 chapters: starter 0/2 passed, solution 2/2 passed; ✓ rag-vector-databases: starter fails every task, solution passes every task",
   "cmds": "chunking, ivf, quantization, why-rag: nothing failed; 2 of 72 commands of why-rag show other words of the model",
   "answers_tried_by_hand": "147 right and 483 wrong; after the repair every right one passes, every wrong one is refused; my own answers for all 18 tasks also went through learner check (starter refused, answer accepted)"
+ },
+ "tests_round_4-2": {
+  "validate": "✓ rag-vector-databases / 1 of 1 labs valid",
+  "test_lab": "vector-search, hnsw, qdrant, evaluation: starter 0/2 passed, solution 2/2 passed; ✓ rag-vector-databases: starter fails every task, solution passes every task",
+  "cmds": "hnsw: 4 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 6/6 = 100%. Not run for evaluation: only half a sentence of its text changed, and its commands call the real model",
+  "answers_tried_by_hand": "49 right and 152 wrong; after the repair every right one passes, every wrong one is refused; my own answers for all 8 tasks also went through learner check"
  }
 }

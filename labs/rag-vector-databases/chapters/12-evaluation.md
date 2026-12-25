@@ -67,7 +67,8 @@ empty set counts as false, so the result can stand in an `if`:
 
 :::step{type=task task=hit_rate title="Your turn: hit rate at k" file="12-evaluation/fieldbook.py" line="384-389"}
 **The goal:** `hit_rate(results, expected, k=5)` returns the share of the questions that are a hit, a number between 0 and 1.
-`results` has one list of ids per question, best first. `expected` has one list of right ids per question, in the same order.
+`results` has one list of ids per question, best first (an empty list when the search found nothing). `expected` has one list of right
+ids per question, in the same order.
 
 | Call | Gives | Why |
 |---|---|---|
