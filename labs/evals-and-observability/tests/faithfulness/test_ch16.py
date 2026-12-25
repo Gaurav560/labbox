@@ -61,12 +61,17 @@ def test_faithfulness_score():
     r.task("faithfulness_score", check)
 
 
+def two_lists(got, want):
+    """The two lists of the task, without anything of the learner's own that stands beside them."""
+    return {k: got[k] for k in want if k in got} if isinstance(got, dict) else got
+
+
 def test_faithful_but_wrong():
     def check():
         import compare as mine
         for scores, high, low, why in MADE_UP:
             want = {"faithful_but_wrong": high, "correct_but_unfaithful": low}
-            got = mine.disagreements(dict(scores))
+            got = two_lists(mine.disagreements(dict(scores)), want)
             if got != want:
                 if isinstance(got, dict) and {k: sorted(v) for k, v in got.items() if isinstance(v, (list, tuple, set))} == want:
                     return r.failed("faithful_but_wrong", "disagreements() finds the right ids. But the task asks for two lists, each one sorted.", want, got)
@@ -81,11 +86,14 @@ def test_faithful_but_wrong():
         p = subprocess.run([sys.executable, "compare.py"], capture_output=True, text=True, timeout=60)
         if not os.path.exists("compare.json"):
             return r.failed("faithful_but_wrong", "compare.py wrote no compare.json: " + r.said(p))
-        got = json.load(open("compare.json"))
+        written = json.load(open("compare.json"))
         want = {"faithful_but_wrong": ["x012"], "correct_but_unfaithful": ["c007", "c167", "c216"]}
+        got = two_lists(written, want)
         if got != want:
             return r.failed("faithful_but_wrong", "disagreements() is right, but compare.json is not: run python faith.py again, so that faithfulness.json holds "
                             "the ten scores.", want, got)
+        more = [k for k in written if k not in want]
         r.passed("faithful_but_wrong", "x012 is perfectly faithful and wrong: it repeats an old handbook page. c007, c167 and c216 are right and "
-                 "score low: they give a date, a total and a number of days that no context states word for word.")
+                 "score low: they give a date, a total and a number of days that no context states word for word."
+                 + (f" (Your dict also has {', '.join(more)}. The task did not ask for that, and it does no harm.)" if more else ""))
     r.task("faithful_but_wrong", check)

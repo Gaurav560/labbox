@@ -19,8 +19,14 @@ def test_remember_fact(fake):
             result = agent.invoke({"messages": [{"role": "user", "content": fact}]}, {"configurable": {"thread_id": thread}}, context=member)
             return [m.content for m in result["messages"] if m.type == "tool"][-1]
 
+        more = set()
+
         def facts(member_id):
-            return [i.value for i in store.search((member_id, "facts"), limit=1000)]
+            """What the store holds for a member. A value may have more in it than the fact, like the day: member_prompt does not look at that."""
+            values = [i.value for i in store.search((member_id, "facts"), limit=1000)]
+            full = [isinstance(v, dict) and "fact" in v for v in values]
+            more.update(k for v, ok in zip(values, full) if ok for k in v if k != "fact")
+            return [{"fact": v["fact"]} if ok else v for v, ok in zip(values, full)]
 
         try:
             answer = save(ravi, "a", "grows onions on 3 acres")
@@ -74,7 +80,8 @@ def test_remember_fact(fake):
         system = " ".join(fake.texts(fake.chat_requests[-1], "system"))
         if "grows grapes on 1.5 acres" not in system:
             return r.failed("remember_fact", "the fact should reach the member's next conversation through member_prompt.")
-        r.passed("remember_fact", "A fact saved in one conversation, known in the next: long-term memory, kept apart for every member.")
+        r.passed("remember_fact", "A fact saved in one conversation, known in the next: long-term memory, kept apart for every member."
+                 + (f" Beside the fact, your values also hold {', '.join(sorted(map(str, more)))}. Navin does not read that yet, and it does no harm." if more else ""))
     r.task("remember_fact", check)
 
 

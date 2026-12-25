@@ -166,7 +166,8 @@ pieces = splitter.split_documents([timetable])     # a list of Documents goes in
 :::
 
 :::step{type=task task=split_rules title="Your turn: split the rules" file="17-documents/loader.py" line="14-17"}
-`split(docs, size, overlap)` gives the documents back as they came. Make it cut them into chunks:
+`split(docs, size, overlap)` gives the documents back as they came. Make it cut them into chunks. Use the splitter of
+`bus_times.py` with its four usual places to cut, so that this is true:
 
 - no chunk is longer than `size` characters, and neighbours share at most `overlap`;
 - every chunk still knows its `source`, and where in the file it starts;

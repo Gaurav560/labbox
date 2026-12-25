@@ -128,10 +128,8 @@ def test_tool_loop(fake):
         if any(q.get("model") != "ai-chat" or q.get("temperature") != 0 for q in fake.chat_requests):
             return r.failed("tool_loop", "Ask for MODEL with temperature=0 on every call, as in chapter 8.", {"model": "ai-chat", "temperature": 0},
                             {"model": first.get("model"), "temperature": first.get("temperature")})
-        if r.same(calls, [("get_policy", {"policy_no": "DS-POL-40185"})]):
-            return r.failed("tool_loop", "The right call, but keep its arguments as the text that the model sent, not as the dict that json.loads makes of it: "
-                            "call.function.arguments.", [("get_policy", '{"policy_no": "DS-POL-40185"}')], calls)
-        if answer != "Yes, it is in force; the deductible is Rs 2,000." or not r.same(calls, [("get_policy", json.dumps({"policy_no": "DS-POL-40185"}))]):
+        as_dict = r.same(calls, [("get_policy", {"policy_no": "DS-POL-40185"})])  # the same call, its arguments already read with json.loads
+        if answer != "Yes, it is in force; the deductible is Rs 2,000." or not (as_dict or r.same(calls, [("get_policy", json.dumps({"policy_no": "DS-POL-40185"}))])):
             return r.failed("tool_loop", "Return the final message's content, and the list of (name, arguments) of the calls made.",
                             ("the answer", [("get_policy", '{"policy_no": "DS-POL-40185"}')]), (answer, calls))
         fake.reset()
@@ -174,5 +172,7 @@ def test_tool_loop(fake):
         agent.run_agent("Hello?", OpenAI(base_url=fake.base_url, api_key="the-client-that-was-passed"))
         if not fake.headers[-1].get("authorization", "").endswith("the-client-that-was-passed"):
             return r.failed("tool_loop", "When somebody passes a client as `openai`, run_agent must use that one. Only when nobody passes one, make it with client().")
-        r.passed("tool_loop", "The model decides what to look up; your loop decides how far it may go. Both matter.")
+        r.passed("tool_loop", "The model decides what to look up; your loop decides how far it may go. Both matter."
+                 + (" One thing to tidy up: your list holds the arguments of a call as a dict. The example in the task keeps the text that the model sent, "
+                    "call.function.arguments, so that the list shows exactly what was asked for." if as_dict else ""))
     r.task("tool_loop", check, after=("policy_tool", "TOOLS and run_tool"))

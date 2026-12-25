@@ -25,7 +25,14 @@ def test_rules_tool(fake):
             return r.failed("rules_tool", "this is how Python prints the list of results, with ids and brackets. Build a text from the pieces: the name of the file and the rule.", f"[{pieces[0][0]}] {pieces[0][1][:40]}...", got[:80])
         if r.without_f(got):
             return r.failed("rules_tool", r.NO_F, f"[{pieces[0][0]}] {pieces[0][1][:40]}...", got[:80])
-        missing = [text for _, text in pieces if text not in got]
+        def flat(text):  # the line breaks inside a piece may stay or go: the model reads the same words
+            return " ".join(text.split())
+
+        whole = flat(got)
+        missing = [text for _, text in pieces if flat(text) not in whole]
+        if missing and all(flat(text)[:20] in whole for text in missing):
+            return r.failed("rules_tool", f"the right pieces for {query!r} are in your text, but not whole. The model needs the complete rule, so put all of page_content in.",
+                            f"... {missing[0][-60:]}", got[:200])
         if missing and got.count("\n\n[") + 1 >= len(pieces):
             return r.failed("rules_tool", f"the question was {query!r}, and your text holds the pieces for another one. Hand query on to search, as it comes.", repr(missing[0][:80]), got[:200])
         if missing:
@@ -33,8 +40,8 @@ def test_rules_tool(fake):
                     "your text does not hold all of them as they are.")
             return r.failed("rules_tool", f"search finds {len(pieces)} pieces for {query!r}, and {what}", repr(missing[0][:80]), got[:200])
         for source, text in pieces:
-            if f"[{source}] {text}" not in got:
-                before = got[:got.index(text)][-30:]
+            if f"[{source}] {flat(text)}" not in whole:
+                before = whole[:whole.index(flat(text))][-30:]
                 return r.failed("rules_tool", "in front of every piece stands the name of its file, in square brackets, then a space.", f"[{source}] {text[:40]}...", f"{before}{text[:40]}...")
         if "\n\n[" not in got:
             return r.failed("rules_tool", "put an empty line between two pieces, so that the model sees where one ends.", "...\\n\\n[storage.txt] ...", repr(got[:200]))
@@ -54,7 +61,8 @@ def test_rules_tool(fake):
             else:
                 why = "when search finds nothing, the model gets an empty text, and cannot know what that means. Look first whether the list is empty, and say so."
             return r.failed("rules_tool", why, NOTHING, repr(nothing)[:120])
-        r.passed("rules_tool", "The model asks for rules, and gets a text with the pieces that match, each behind the name of its file.")
+        r.passed("rules_tool", "The model asks for rules, and gets a text with the pieces that match, each behind the name of its file."
+                 + (" (Your pieces have lost their own line breaks. The model reads the same words, so that does no harm.)" if any(text not in got for _, text in pieces) else ""))
     r.task("rules_tool", check)
 
 

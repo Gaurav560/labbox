@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import re
 
 import r
 
@@ -21,7 +22,7 @@ def test_mcp_tools():
             text = (tools[name].description or "").strip()
             if not text:
                 return r.failed("mcp_tools", f"Give {name} a docstring: it is the description every MCP client shows and every model reads.")
-            if len(text) < 20:
+            if len(text) < 20 and len(re.findall(r"[^\W_]+", text)) < 3:
                 return r.failed("mcp_tools", f"The docstring of {name} is only {text!r}. A model chooses its tools by this text: say what comes back and what the input looks like.")
             found = list(tools[name].input_schema.get("properties", {}))
             if set(inputs) - set(found):
@@ -68,12 +69,27 @@ def test_mcp_tools():
         for on, want, res in edges:
             if said(res) != want:
                 return r.failed("mcp_tools", f"DS-POL-40925 runs from 2025-10-21 to 2026-10-20, both days included. in_force on {on} should be {want}.", want, said(res))
-        r.passed("mcp_tools", "Two of Claimdesk's abilities, offered through one standard protocol: any MCP client can use them.")
+        short = [name for name in ("get_policy", "in_force") if len((tools[name].description or "").strip()) < 20]
+        r.passed("mcp_tools", "Two of Claimdesk's abilities, offered through one standard protocol: any MCP client can use them."
+                 + (f" One thing to improve: the docstring of {' and '.join(short)} is very short. A model chooses its tools by this text, so say what comes back "
+                    "and what the input looks like." if short else ""))
     r.task("mcp_tools", check)
+
+
+def message(text) -> str:
+    """The learner's own message, without the words that the library puts in front of it."""
+    return text.partition(": ")[2] if text.startswith("Error executing tool") else text
+
+
+def says_it(said, number) -> bool:
+    """The number that was asked for, and a word that says no: as good as the task's own words, which are No policy <number>."""
+    return (number in said and "validation error" not in said.lower()
+            and re.search(r"\b(no|not|none|never|unknown|invalid|missing|without|\w+n't)\b", said, re.I) is not None)
 
 
 def test_tool_errors():
     def check():
+        own = ""  # the learner's own words, when they are others than the task's
         async def calls(c):
             return [(name, number, await c.call_tool(name, {"policy_no": number, **more})) for number in ("DS-POL-99999", "DS-POL-12345")
                     for name, more in (("get_policy", {}), ("in_force", {"on": "2026-10-01"}))]
@@ -84,13 +100,18 @@ def test_tool_errors():
             if not res.is_error:
                 return r.failed("tool_errors", f"{name} for an unknown policy answered as if it worked ({text!r}). Raise a ToolError with the message No policy {number}.",
                                 "an error result", text)
-            if f"No policy {number}" not in text:
+            if f"No policy {number}" in text:
+                continue
+            if says_it(message(text), number):
+                own = own or message(text)
+            else:
                 if text.strip() == f"Error executing tool {name}":
                     why = "a plain exception is hidden. Raise ToolError, whose message the client sees."
-                elif "No policy" in text:
-                    why = f"the client asked for {number}. Put the number that was asked for into the message."
+                elif number not in text:
+                    why = f"the client asked for {number}. Put the number that was asked for into the message: No policy {number}."
                 else:
-                    why = f"the client can read it, but these are not the words of the task: No policy {number}."
+                    why = f"the client can read it, but it does not say that there is no such policy. The words of the task are: No policy {number}."
                 return r.failed("tool_errors", f"{name}'s error reached the client as {text!r}: {why}", f"...No policy {number}", text)
-        r.passed("tool_errors", "The client learns exactly what was wrong; anything unexpected stays hidden instead of leaking your internals.")
+        r.passed("tool_errors", "The client learns exactly what was wrong; anything unexpected stays hidden instead of leaking your internals."
+                 + (f" One thing to tidy up: your message is {own!r}, and the task has the words No policy DS-POL-99999. Both say the same." if own else ""))
     r.task("tool_errors", check)

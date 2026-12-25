@@ -102,7 +102,8 @@ Write `collector.yaml`: one pipeline for traces, from Ledgerline to three places
 
 1. **In**: OTLP over HTTP, at the address where `ledgerline/telemetry.py` sends.
 2. **Out to the console**: one line for each delivery.
-3. **Out to Phoenix**: an `otlp_http` exporter with the name `phoenix`, at `http://phoenix:6006`, that sends in groups.
+3. **Out to Phoenix**: an `otlp_http` exporter with the name `phoenix`, at `http://phoenix:6006`, that sends in groups. Its
+   own `sending_queue` does the grouping, not the old `batch` processor.
 4. **Out to a file**: `./traces.jsonl`.
 
 There is nothing to change on the way, so this pipeline needs no processor. Check the configuration and start the Collector:

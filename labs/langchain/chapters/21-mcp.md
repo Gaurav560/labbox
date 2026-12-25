@@ -234,7 +234,8 @@ question with the tools that the server offers.
 
 - The server is in `SERVER`. Use this name. Check puts another server there, with other tools, and your code has to work with
   it too.
-- Navin is an agent, as in chapter 11: `openai:ai-chat`, the tools, and `SYSTEM` as its instructions.
+- Navin is an agent, as in chapter 11: `openai:ai-chat`, the tools, and `SYSTEM` as its instructions. Run it once for each
+  question: every run costs money.
 - Give back two things: a list with the **names** of the server's tools, and the text of Navin's last message.
 
 | Call | Gives |

@@ -256,7 +256,7 @@ stream: 38 chunks, 4 of them empty).
 `stream_answer(model, question, on_piece)` returns an empty text. Make it stream an answer:
 
 - The model gets the same two messages as in chapter 7: `SYSTEM`, then the question. Ask for a stream, not for the finished
-  answer.
+  answer. One stream is enough: its pieces are the whole answer, and a second call would cost money again.
 - `on_piece` is called with the **text** of each piece, the moment that piece arrives and before the next one is waited for.
 - At the end, `stream_answer` returns the whole answer as one text.
 

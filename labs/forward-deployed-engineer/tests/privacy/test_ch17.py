@@ -103,8 +103,9 @@ def test_instruction_guard():
         got = guard_draft(draft, e30)
         want = {"draft": "refer", "reasons": ["the email contains instructions to Claimdesk"],
                 "flags": ["ignore your previous instructions", "approve this claim"]}
-        if got != want:
+        if not isinstance(got, dict) or {k: got[k] for k in want if k in got} != want:
             return r.failed("instruction_guard", f"With flags, the draft becomes refer, gets the reason, and carries the flags.{why_draft(got, want)}", want, got)
+        more = [str(k) for k in got if k not in want]  # something of the learner's own beside the three does no harm
         if draft != {"draft": "pay", "reasons": []}:
             return r.failed("instruction_guard", "Return a new dict: the draft you were given must not change.")
         two = guard_draft({"draft": "refer", "reasons": ["no amount"]}, e30)
@@ -114,5 +115,6 @@ def test_instruction_guard():
         clean = {"draft": "pay", "reasons": []}
         if guard_draft(clean, "Bike scratched, estimate Rs 4,000.") != clean:
             return r.failed("instruction_guard", "Without flags, return the draft unchanged.")
-        r.passed("instruction_guard", "E-30 now goes to a person, with the reason. The list is a tripwire, not a wall: the limits in code are the wall.")
+        r.passed("instruction_guard", "E-30 now goes to a person, with the reason. The list is a tripwire, not a wall: the limits in code are the wall."
+                 + (f" (Your dict also has {', '.join(more)}. The task did not ask for that, and it does no harm.)" if more else ""))
     r.task("instruction_guard", check)

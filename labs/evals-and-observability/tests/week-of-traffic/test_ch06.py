@@ -146,11 +146,15 @@ def test_review_sample():
                 short = lambda c: ", ".join(map(str, c[:7])) + (", ..." if len(c) > 7 else "")
                 order = " These are the right ones, in another order." if sorted(g) == sorted(w) else ""
                 return r.failed("review_sample", f"\"{why}\": {what}.{order}", short(w), short(g) or "none")
-        if got != want:
-            return r.failed("review_sample", "the groups follow each other in the order of the table: expensive, slow, tool_error, random, and every "
-                            "entry has only \"conversation_id\" and \"why\".", want[0], got[0])
+        two = [{k: g.get(k) for k in ("conversation_id", "why")} for g in got]
+        if two != want:
+            n = next(i for i, pair in enumerate(zip(want, two)) if pair[0] != pair[1])
+            return r.failed("review_sample", "these are the right hundred. The groups follow each other in the order of the table: expensive, slow, tool_error, random. "
+                            f"Number {n + 1} is the first that stands somewhere else.", want[n], two[n])
         if not drawn_from_sorted_ids():
             return r.failed("review_sample", "this hundred is right. But the check gave sample() the same rows once more, from the last to the first, and it drew other random ones. The seed fixes the places "
                             "that are drawn, so sort the ids before you draw. Then everybody gets the same hundred.", "the same draw, whatever the order of the rows", "another draw")
-        r.passed("review_sample", "100 conversations to read: the 7 most expensive, the 7 slowest, 6 with a tool error, and 80 at random.")
+        more = sorted({str(k) for g in got for k in g} - {"conversation_id", "why"})
+        r.passed("review_sample", "100 conversations to read: the 7 most expensive, the 7 slowest, 6 with a tool error, and 80 at random."
+                 + (f" (Your entries also have {', '.join(more)}. The task did not ask for that, and it does no harm.)" if more else ""))
     r.task("review_sample", check)

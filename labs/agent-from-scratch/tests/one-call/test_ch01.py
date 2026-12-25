@@ -9,6 +9,7 @@ from conftest import Reply, scripted
 FILES = ("llm", "converse")  # the learner's files, loaded before the check begins
 ACCIDENTS = (KeyError, IndexError, TypeError, AttributeError)  # errors of code that read an error reply like an answer
 ERRORS = {429: "too many requests", 401: "the key is not accepted", 500: "an error inside the server"}
+ANYWAY = {"stream": False, "n": 1, "top_p": 1, "presence_penalty": 0, "frequency_penalty": 0}  # what the API takes when nothing is said
 
 
 def advice(function) -> str:
@@ -41,7 +42,8 @@ def test_first_call(fake, monkeypatch):
             return r.failed("first_call", trouble or "llm.chat() sent nothing to the model. POST the body to OPENAI_BASE_URL + "
                             "\"/chat/completions\".")
         body = fake.chat_requests[0]
-        if {k: v for k, v in body.items() if k != "messages"} != {"model": "ai-chat", "temperature": 0}:
+        spare = [k for k in body if k in ANYWAY and body[k] == ANYWAY[k]]  # they change nothing: the pass message names them
+        if {k: v for k, v in body.items() if k not in ("messages", *spare)} != {"model": "ai-chat", "temperature": 0}:
             return r.failed("first_call", "The body should be exactly the model, the messages and temperature 0 (no tools "
                             "key when no tools are given).", {"model": "ai-chat", "messages": talk, "temperature": 0}, body)
         if body.get("messages") != talk:
@@ -63,7 +65,7 @@ def test_first_call(fake, monkeypatch):
         llm.chat([{"role": "user", "content": "again"}], [tool])
         if fake.chat_requests[1].get("tools") != [tool]:
             return r.failed("first_call", "When tools are given, the body carries them under \"tools\".")
-        if llm.USAGE != {"prompt_tokens": 35, "completion_tokens": 9}:
+        if (llm.USAGE.get("prompt_tokens"), llm.USAGE.get("completion_tokens")) != (35, 9):  # a counter of the learner's own may stand beside the two
             return r.failed("first_call", "Add each reply's usage counts to USAGE.", {"prompt_tokens": 35, "completion_tokens": 9}, llm.USAGE)
         for status, meaning in ERRORS.items():
             fake.script = lambda body, status=status: status
@@ -76,7 +78,9 @@ def test_first_call(fake, monkeypatch):
                                 f"stopped with {type(e).__name__}: {e}, which hides the real problem. {advice(llm.chat)}")
             except (Exception, SystemExit):  # noqa: BLE001  (an HTTPStatusError, an error of the learner's own, or sys.exit)
                 pass
-        r.passed("first_call", "One POST, one JSON body, one header. Usage counted: 35 in, 9 out. And an HTTP error stops the program right there.")
+        r.passed("first_call", "One POST, one JSON body, one header. Usage counted: 35 in, 9 out. And an HTTP error stops the program right there."
+                 + (f" One thing to tidy up: your body also has {' and '.join(spare)}, with the value that the API takes anyway. You can leave that out."
+                    if spare else ""))
     r.task("first_call", check)
 
 

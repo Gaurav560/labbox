@@ -176,8 +176,9 @@ One run on a time line: what the citizen sees, and when.
 **The goal:** one stream for the chat screen, with the progress first and then the reply while it is written.
 
 Finish `events(app, phone)`. Now it waits for the whole reply and hands it over in one piece. It is a **generator**: a function
-with `yield`. Each `yield` hands one pair to the program that called it, and then the function goes on. Run the graph with the
-two modes `custom` and `messages`, and hand over these pairs as they come:
+with `yield`. Each `yield` hands one pair to the program that called it, and then the function goes on. Run the graph once, with
+the two modes `custom` and `messages` together. (A second run would wait again, and the reply would be paid for twice.) Hand
+over these pairs as they come:
 
 | What arrives | What to `yield` |
 |---|---|

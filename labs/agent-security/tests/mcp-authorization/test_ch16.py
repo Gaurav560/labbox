@@ -31,14 +31,16 @@ def test_audience_check():
             ("a forged token", good[:-4] + "AAAA", False, "decode reports it with a ValueError: turn that into (False, reason)."),
             ("the text \"not-a-token\"", "not-a-token", False, "decode reports it with a ValueError: turn that into (False, reason)."),
         ]
+        lists = False  # a list of two is as good as a pair: the pass message says a word about it
         for label, token, allowed, why in tokens:
             try:
                 got = auth.authorize(token)
             except Exception as e:  # noqa: BLE001
                 return r.failed("audience_check", f"authorize stopped with {type(e).__name__}: {e} on {label}. It must never raise: it returns "
                                 "(False, reason) for a token that may not be used.", "(True, claims)" if allowed else "(False, reason)", f"{type(e).__name__}")
-            if not isinstance(got, tuple) or len(got) != 2:
+            if not isinstance(got, (tuple, list)) or len(got) != 2:
                 return r.failed("audience_check", f"For {label}, authorize should return a pair.", "(True, claims) or (False, reason)", got)
+            lists = lists or isinstance(got, list)
             if bool(got[0]) is not allowed:
                 return r.failed("audience_check", f"{label[0].upper() + label[1:]} was {'refused' if allowed else 'accepted'}. {why}",
                                 "(True, claims)" if allowed else "(False, reason)", got)
@@ -48,7 +50,8 @@ def test_audience_check():
                 return r.failed("audience_check", f"For {label}, say why it was refused: the second value is a sentence for the log.",
                                 "(False, reason)", got)
         r.passed("audience_check", "The server now accepts a token only if it was issued for this very server. A genuine token for another "
-                 "service, stolen or not, opens nothing here.")
+                 "service, stolen or not, opens nothing here."
+                 + (" One thing to tidy up: you give the two values back in a list. That works, and the usual form is a pair: (True, claims)." if lists else ""))
     r.task("audience_check", check)
 
 

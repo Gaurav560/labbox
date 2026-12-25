@@ -195,8 +195,8 @@ it).
 :::
 
 :::step{type=task task=history title="Your turn: a conversation is a list" file="01-one-call/converse.py" line="18-22"}
-In `converse.py`, write `converse(questions)`. It asks the questions one after the other and returns the answers, as
-texts, in the same order.
+In `converse.py`, write `converse(questions)`. It asks the questions one after the other, with one call for each question,
+and returns the answers, as texts, in the same order.
 
 - Every call carries everything said so far, in order: the system message (its text is in `SYSTEM`), each earlier
   question, each earlier answer, then the new question.

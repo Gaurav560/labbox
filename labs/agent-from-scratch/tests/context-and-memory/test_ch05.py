@@ -131,6 +131,11 @@ def test_trim_context(fake):
     r.task("trim_context", check)
 
 
+def says_saved(back, note) -> bool:
+    """remember()'s result names the note. Something of the learner's own beside it does no harm, but an error would tell the model that it failed."""
+    return isinstance(back, dict) and back.get("saved") == note and "error" not in back
+
+
 def test_notes_memory(fake):
     def check():
         import agent
@@ -167,13 +172,14 @@ def test_notes_memory(fake):
                             "notes with load(), add the new one to that list, and write the whole list.", [note, second], now)
         if sorted(now) != sorted([note, second]):
             return r.failed("notes_memory", "After two different notes, load() should find both of them.", [note, second], now)
-        if back != {"saved": second}:
+        if not says_saved(back, second):
             return r.failed("notes_memory", "remember() returns {\"saved\": note}: that is what the model reads as the tool's result.",
                             {"saved": second}, back)
+        more = set(back) - {"saved"}
         back = notes.remember(note)
         if sorted(saved() or []) != sorted([note, second]):
             return r.failed("notes_memory", "A note that is there already is not saved a second time.", [note, second], saved())
-        if back != {"saved": note}:
+        if not says_saved(back, note):
             return r.failed("notes_memory", "remember() returns {\"saved\": note}, also when the note was there already: that is what the "
                             "model reads as the tool's result.", {"saved": note}, back)
         fake.reset()
@@ -202,5 +208,5 @@ def test_notes_memory(fake):
                             "file. A list that you keep in a variable is empty again at every start: load() knows what is in the file.",
                             [note, second, third], "load() cannot read the file" if saved() is None else saved())
         r.passed("notes_memory", "Two notes were saved, a new session started knowing both, and a third one was added to them. Memory is a file and "
-                 "a prompt.")
+                 "a prompt." + (f" (Your result also has {', '.join(sorted(map(str, more)))}. The task did not ask for that, and it does no harm.)" if more else ""))
     r.task("notes_memory", check)

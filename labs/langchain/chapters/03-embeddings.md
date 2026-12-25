@@ -107,7 +107,8 @@ that means "related": a non-match (tomatoes against grapes, 0.34) can score high
 | `cosine([3, 4], [6, 8])` | 1: only the direction counts |
 | `cosine([3, 4], [4, 3])` | 0.96 |
 
-A tiny difference, such as 0.9999999999999998 for 1, is fine. Computers round most fractions a little.
+A tiny difference, such as 0.9999999999999998 for 1, is fine. Computers round most fractions a little. Do not round the result
+yourself: with only two places after the point, two close scores would become equal.
 
 The usual slips:
 

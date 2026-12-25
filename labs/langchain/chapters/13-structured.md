@@ -89,7 +89,8 @@ back a `Booking`.
 | `60 crates of kanda for two weeks` | `Booking(crop='onion', crates=60, days=14)` |
 | `25 crates of tomatoes for five days` | `Booking(crop='tomato', crates=25, days=5)` |
 
-The co-op's code goes on with the object, so return the `Booking` itself, not its text.
+The co-op's code goes on with the object, so return the `Booking` itself, not its text. Ask the model once for each message:
+every call costs money.
 
 The usual slips:
 

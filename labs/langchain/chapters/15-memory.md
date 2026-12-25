@@ -160,6 +160,8 @@ agent it was given, in that member's own conversation, and return the text of Na
 | `ask(agent, "M-221", "Who am I?")` | a new thread for Asha: the model gets only her message |
 | `ask(agent, "M-104", "And my name?")` | Ravi's thread goes on: the model gets his first message too |
 
+Run the agent once for each message. A second run would cost money again, and the message would stand in the thread twice.
+
 The usual slip: a fixed word as the thread id, as in the bus example. Then Asha sees Ravi's crates.
 
 See it work before you press Check. `main.py` calls your function four times:

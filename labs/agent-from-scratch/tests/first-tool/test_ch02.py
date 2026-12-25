@@ -28,7 +28,8 @@ def test_tool_schema(fake):
         if s.get("type") != "function" or f.get("name") != "check_stock":
             return r.failed("tool_schema", "The schema is {\"type\": \"function\", \"function\": {\"name\": \"check_stock\", ...}}.")
         texts = [str(x.get("description") or "") for x in (f, kind, date)]
-        if len(texts[0]) < 20:
+        short = len(texts[0]) < 20
+        if short and len(re.findall(r"[^\W_]+", texts[0])) < 3:
             return r.failed("tool_schema", "CHECK_STOCK has no description yet, or a very short one. The model chooses a tool by this text: say in a "
                             "sentence what check_stock tells you.", "a sentence", texts[0] or "an empty text")
         if re.search(r"\b(road|vehicle)s?\b", " ".join(texts), re.I) or re.match(r"\W*a description of what", texts[0], re.I):
@@ -68,7 +69,9 @@ def test_tool_schema(fake):
         if not any(x == s for x in tools.SCHEMAS):
             return r.failed("tool_schema", "CHECK_STOCK is complete, and the model does not get it: the list tools.SCHEMAS was made before it and "
                             "holds the old one. The line SCHEMAS = [CHECK_STOCK] belongs below your CHECK_STOCK.")
-        r.passed("tool_schema", "The model will see a tool called check_stock, with five kinds to choose from and a date to give.")
+        r.passed("tool_schema", "The model will see a tool called check_stock, with five kinds to choose from and a date to give."
+                 + (f" One thing to improve: the description of check_stock, \"{texts[0]}\", is very short. The model chooses a tool by this text, so "
+                    "a whole sentence about what check_stock tells you helps it." if short else ""))
     r.task("tool_schema", check)
 
 

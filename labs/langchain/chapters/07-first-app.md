@@ -138,6 +138,7 @@ return the answer:
 
 - The model gets two messages, as objects: Navin's instructions (`SYSTEM`) as the system message, then the question as the
   member's message.
+- Ask the model once for each question: every call costs money.
 - `ask` returns only the text of the answer, a string.
 
 The usual slips:

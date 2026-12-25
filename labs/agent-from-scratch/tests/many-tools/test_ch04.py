@@ -15,6 +15,22 @@ WHY = {  # what to say about the first field of the schema that is not right
 }
 
 
+def harmless(path, value) -> bool:
+    """May this stand in the schema, too? A title, a description or a default says more about a parameter and forbids nothing."""
+    if path == ("function", "strict"):
+        return value is False  # the API's own default
+    of_all = len(path) == 3 and path[:2] == ("function", "parameters")
+    of_one = len(path) == 5 and path[:3] == ("function", "parameters", "properties")
+    return (of_all or of_one) and path[-1] in ("title", "description") and isinstance(value, str) or of_one and path[-1] == "default"
+
+
+def spare(want, got, path=()) -> list:
+    """The names of what the schema says beyond the wanted one (difference() has let it through)."""
+    if not isinstance(want, dict) or not isinstance(got, dict):
+        return []
+    return [k for k in got if k not in want] + [x for k in want if k in got for x in spare(want[k], got[k], (*path, k))]
+
+
 def difference(want, got, path=()):
     """The first place where the schema is not as it should be: (path, expected, got), or None."""
     if isinstance(want, dict) and isinstance(got, dict):
@@ -22,7 +38,7 @@ def difference(want, got, path=()):
             found = difference(want[k], got[k], (*path, k)) if k in got else ((*path, k), want[k], "nothing")
             if found:
                 return found
-        extra = [k for k in got if k not in want]
+        extra = [k for k in got if k not in want and not harmless((*path, k), got[k])]
         return ((*path, extra[0]), "nothing", got[extra[0]]) if extra else None
     if path[-1:] == ("required",) and isinstance(got, list) and sorted(map(str, got)) == sorted(want):
         return None  # the order of the names does not matter
@@ -43,7 +59,7 @@ def test_registry(fake):
             return r.failed("registry", "The check hands tool() a function of its own, sample(name: str, count: int, weight: float, urgent: bool = False). "
                             f"With that one, {trouble}")
         kept = tools.TOOLS.pop("sample", None)
-        if not isinstance(kept, tuple) or len(kept) != 2:
+        if not isinstance(kept, (tuple, list)) or len(kept) != 2:
             return r.failed("registry", "tool(fn) keeps the pair (fn, schema) in TOOLS, under the function's name.", "(sample, {...})", kept)
         if callable(kept[1]) and not callable(kept[0]):
             return r.failed("registry", "The pair in TOOLS is turned round. It is (fn, schema): the function comes first.", "(sample, {...})", "({...}, sample)")
@@ -66,7 +82,11 @@ def test_registry(fake):
         names = [s["function"]["name"] for s in tools.schemas()]
         if names[:3] != ["check_stock", "weather", "reserve_gear"]:
             return r.failed("registry", "schemas() lists check_stock, weather and reserve_gear.", ["check_stock", "weather", "reserve_gear"], names)
-        r.passed("registry", "Write a function, add @tool, and the model can use it: the schema comes from the code, so it cannot drift from it.")
+        more = sorted(set(spare(want, got)))
+        r.passed("registry", "Write a function, add @tool, and the model can use it: the schema comes from the code, so it cannot drift from it."
+                 + (f" Your schema also holds {', '.join(more)}. That is more than the text asks for, and it does no harm." if more else "")
+                 + (" One thing to tidy up: you keep the pair as a list, [fn, schema]. A tuple, (fn, schema), is the usual form: nobody changes it by "
+                    "accident." if isinstance(kept, list) else ""))
     r.task("registry", check)
 
 

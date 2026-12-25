@@ -173,6 +173,7 @@ One more thing: the judge is a model, and a model can be wrong. Read some of its
 `judge(question, answer, rule)` gives back `None`. Make the model mark the answer:
 
 - The model has to read all three: the rule, the question and the answer. The text `JUDGE` has a place for each of them.
+- Ask the model once for each answer: every call costs money.
 - Its answer has to come in the form `Grade`, with `correct` (true or false) and `reason` (one sentence).
 - `judge` gives this `Grade` back as it came.
 

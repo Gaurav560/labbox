@@ -56,6 +56,9 @@ def test_local_takeover():
     r.task("local_takeover", check)
 
 
+AS_LISTS = []  # answers of handle that came as a list of two, in place of a pair
+
+
 def answer(control, headers, body):
     """(status, reply) from handle, and what is wrong if it gives anything else."""
     try:
@@ -65,9 +68,10 @@ def answer(control, headers, body):
             raise
         return None, None, (f"handle stopped with KeyError: {e}. A request may come without this header, and then the dictionary has no such entry. headers.get({e.args[0]!r}) "
                             "gives None for it, and None is not a right value.")
-    if not (isinstance(got, tuple) and len(got) == 2 and isinstance(got[0], int) and isinstance(got[1], dict)):
+    if not (isinstance(got, (tuple, list)) and len(got) == 2 and isinstance(got[0], int) and isinstance(got[1], dict)):
         return None, None, (f"handle gave {str(got)[:80]!r}. Every answer is a pair, the status as a number and a dictionary, like 404, {{\"error\": \"not found\"}}."
                             + (" A request that passes your checks must go on to the lines that run the command: are they still there?" if got is None else ""))
+    AS_LISTS.extend([got] if isinstance(got, list) else [])
     return got[0], got[1], ""
 
 
@@ -155,5 +159,7 @@ def test_local_auth():
             return r.failed("local_auth", "Every request gets the right answer, but the token is compared with == or !=. That stops at the first "
                             "wrong character, and an attacker can time it. Compare it with hmac.compare_digest.")
         r.passed("local_auth", "Only a program that can read token.txt on this machine can use the server now: web pages cannot set the "
-                 "header, cannot read the token, and get refused by Origin and Host anyway.")
+                 "header, cannot read the token, and get refused by Origin and Host anyway."
+                 + (f" One thing to tidy up: handle gives a list back, like {str(AS_LISTS[0])[:60]}. That works. The usual form is a pair without the square "
+                    "brackets, as in the function's last line." if AS_LISTS else ""))
     r.task("local_auth", check)

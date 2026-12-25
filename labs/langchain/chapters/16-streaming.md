@@ -96,6 +96,7 @@ happened:
 - `on_line` is a function that your function is given (like `on_piece` in chapter 8). Call it with each line **the moment the
   line exists**, so that a screen can show it. If nobody gives an `on_line`, it is `print`.
 - `type(message).__name__` is the kind of a message, as a text.
+- Run the agent once for each question: every run costs money, and one stream gives you every line.
 
 Two usual slips. Calling `on_line` only after the loop: the lines are right, but they all appear at once, when the run is
 over. And reading `message.tool_calls` from every message: a `ToolMessage` has none, and Python stops with `AttributeError`.
@@ -160,7 +161,8 @@ for part in agent.stream(question, stream_mode="messages", version="v2"):
 
 - `on_piece` is called with the **text** of each piece of the answer, the moment the piece arrives;
 - pieces without any text are left out, and so are the results of the tools;
-- at the end, `answer_text` returns the whole answer as one text.
+- at the end, `answer_text` returns the whole answer as one text. One stream is enough for all this: a second run would cost
+  money again.
 
 The usual slip: no look at the step. Then the member reads `360` in front of the answer, as you just saw.
 

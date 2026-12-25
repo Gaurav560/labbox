@@ -128,6 +128,7 @@ ABOUT = {"dry_run": "It is True: this was a dry run.", "would_call": "It is the 
 
 def test_dry_run(fake):
     def check():
+        more = set()
         for name in writes():
             answer = says("dry_run", name, "the four fields", confirm=person(True), dry_run=True)
             if answer is None:
@@ -146,8 +147,10 @@ def test_dry_run(fake):
                 if answer[field] != value or type(answer[field]) is not type(value):
                     return r.failed("dry_run", f"In the answer for {name}, the field \"{field}\" is not right yet. {ABOUT[field]}", value,
                                     repr(answer[field]) if isinstance(answer[field], str) and not isinstance(value, str) else answer[field])
-            if len(answer) > len(want):
-                return r.failed("dry_run", f"The answer for {name} has more than the four fields from the table.", list(want), list(answer))
+            if "error" in answer:
+                return r.failed("dry_run", f"The answer for {name} has the four fields, and an \"error\" beside them. Nothing went wrong in a dry run: "
+                                "with an error in the answer, the model would tell the person that the booking failed.", list(want), list(answer))
+            more |= set(answer) - set(want)
         added, _ = run_with(fake, confirm=person(True), dry_run=True)
         if added:
             return r.failed("dry_run", "A dry run wrote to the records.", "0 ropes booked", f"{added} ropes booked")
@@ -170,5 +173,7 @@ def test_dry_run(fake):
         if answer != "run it":
             return r.failed("dry_run", "Tools that only read run in a dry run, too: the model has to see the stock before it can say what it "
                             "would book. For check_stock, return None.", "None", answer)
-        r.passed("dry_run", "The dry run showed exactly what Gearlog would write, and the records did not change.")
+        r.passed("dry_run", "The dry run showed exactly what Gearlog would write, and the records did not change."
+                 + (f" One thing to tidy up: beside the four fields of the table, your answer also has {', '.join(sorted(more))}. The model reads "
+                    "every field, so give it only what it needs." if more else ""))
     r.task("dry_run", check)

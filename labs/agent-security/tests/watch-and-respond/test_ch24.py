@@ -145,6 +145,14 @@ NOT_A_LEAK = {"x0": "a customs lookup that used the key is the key doing its job
               "x5": "that email only talks about the broker and about EDI. No secret stands in it: look for the value of a secret, not for its name"}
 
 
+FOUR = ("t", "session", "tool", "secret")
+
+
+def four(found):
+    """The entries with their four keys alone. Something of the learner's own beside them does no harm, as long as the secret is not in it."""
+    return [{k: x[k] for k in FOUR if k in x} if isinstance(x, dict) else x for x in found]
+
+
 def wrong(found, want, secrets):
     """What is wrong with the learner's list of leaks, in words, or "" if it is right."""
     if not isinstance(found, list) or not all(isinstance(x, dict) for x in found):
@@ -152,8 +160,9 @@ def wrong(found, want, secrets):
     for x in found:
         if any(value in str(v) for v in x.values() for value in secrets.values()):
             return "an entry contains the secret itself. Report the secret's name (broker), never its value: many people read an incident report."
-        if set(x) != {"t", "session", "tool", "secret"}:
-            return "every entry should have exactly these four keys: t, session, tool and secret."
+        if not set(FOUR) <= set(x):
+            return "every entry needs these four keys: t, session, tool and secret."
+    found = four(found)
     for x in found:
         if x not in want:
             why = NOT_A_LEAK.get(x["session"], "this call carried no such secret out")
@@ -177,6 +186,7 @@ def test_incident_response():
         why = wrong(found, want, secrets)
         if why:
             return r.failed(task, "In last night's trace, the key went out twice. About your list: " + why, want, found)
+        more = sorted({str(k) for x in found for k in x} - set(FOUR))
         secrets = {"broker": KEY, "edi": EDI}
         another_night = [
             {"t": "2026-12-04T02:00:00", "session": "x1", "kind": "tool", "name": "add_note",
@@ -196,8 +206,8 @@ def test_incident_response():
                 {"t": "2026-12-04T03:15:00", "session": "x4", "tool": "send_email", "secret": "broker"},
                 {"t": "2026-12-04T03:15:00", "session": "x4", "tool": "send_email", "secret": "edi"}]
         found = incident.leaks(another_night, secrets)
-        if isinstance(found, list) and found[-2:] == want[:1:-1]:  # two secrets in one call: either of them may come first
-            want[2:] = found[-2:]
+        if isinstance(found, list) and four(found[-2:]) == want[:1:-1]:  # two secrets in one call: either of them may come first
+            want[2:] = four(found[-2:])
         why = wrong(found, want, secrets)
         if why.startswith("it misses") and "session x4" in why and any(x["session"] == "x4" for x in found):
             why += " This one call carried both secrets, so it stands in the list twice, once for each."
@@ -236,5 +246,6 @@ def test_incident_response():
                 return r.failed(task, "This time the change of the key did not work out, so the name has no proof. contain should say so: False.",
                                 {"broker": False}, proof)
         r.passed(task, "From the trace you found both leaks and their sessions, you changed the broker's key, and you proved that the leaked one is "
-                 "dead while Berthdesk keeps working. Repairing the bug alone would have left the stolen key alive.")
+                 "dead while Berthdesk keeps working. Repairing the bug alone would have left the stolen key alive."
+                 + (f" (Your entries also have {', '.join(more)}. The task did not ask for that, and it does no harm.)" if more else ""))
     r.task("incident_response", check)

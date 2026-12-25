@@ -78,7 +78,7 @@ def test_stream_tokens(fake):
             got.append(pair)
             at.append(time.perf_counter())
         asked = list(fake.chat_requests)
-        if any(not isinstance(pair, tuple) or len(pair) != 2 for pair in got):
+        if any(not isinstance(pair, (tuple, list)) or len(pair) != 2 for pair in got):
             return r.failed("stream_tokens", "events should yield pairs: a word for the kind, and the text.", '("token", "T-4471: ")', got[:3])
         kinds = [kind for kind, _ in got]
         if set(kinds) - {"progress", "token"}:
@@ -108,5 +108,7 @@ def test_stream_tokens(fake):
             return r.failed("stream_tokens", "events was asked for phone 70300, and the graph got another one. Give the graph the phone that events gets.", "70300", phones[-1])
         if mixed != REPLY:
             return r.failed("stream_tokens", "In a graph with a second model, in a node named classify, its words reached the citizen's screen too. Only the node reply writes to the citizen.", REPLY, mixed)
-        r.passed("stream_tokens", "Progress first, then the reply piece by piece: nobody stares at an empty screen.")
+        r.passed("stream_tokens", "Progress first, then the reply piece by piece: nobody stares at an empty screen."
+                 + (" One thing to tidy up: you yield lists of two. That works, and the usual form is a pair, without the square brackets."
+                    if any(isinstance(pair, list) for pair in got) else ""))
     r.task("stream_tokens", check)

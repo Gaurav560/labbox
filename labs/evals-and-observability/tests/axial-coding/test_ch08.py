@@ -69,9 +69,10 @@ def test_failure_taxonomy():
         for m in modes:
             if not re.fullmatch(r"[a-z][a-z0-9_]*", str(m.get("name", ""))):
                 return r.failed("failure_taxonomy", "a mode's name is in snake_case: small letters, digits and underscores.", "like wrong_platform", m.get("name"))
-            if len(str(m.get("description") or "")) < 20:
+            about = str(m.get("description") or "").strip()
+            if len(about) < 20 and len(about.split()) < 3:
                 return r.failed("failure_taxonomy", f"{m['name']}: a new reviewer decides with the description alone. Write a full sentence.",
-                                "a sentence of at least 20 characters", m.get("description"))
+                                "a sentence", m.get("description"))
             if not isinstance(m.get("conversations"), list) or not m["conversations"]:
                 return r.failed("failure_taxonomy", f"{m['name']}: \"conversations\" is a list of ids in square brackets, with at least one.", "[c001, c002]", m.get("conversations"))
         names = [m["name"] for m in modes]
@@ -107,8 +108,10 @@ def test_failure_taxonomy():
         if wrong_count(got, want, "counts.json"):
             return
         top = next(iter(want["modes"]))
+        short = [m["name"] for m in modes if len(str(m["description"]).strip()) < 20]
         r.passed("failure_taxonomy", f"{len(modes)} modes cover the {len(FAILING)} failures; the largest, {top}, is {want['modes'][top] / len(FAILING):.0%} of "
-                 "them. Weigh how often against how harmful before you decide what to fix first.")
+                 "them. Weigh how often against how harmful before you decide what to fix first."
+                 + (f" One thing to improve: the description of {', '.join(short)} is very short, and a new reviewer decides with it alone." if short else ""))
     r.task("failure_taxonomy", check)
 
 

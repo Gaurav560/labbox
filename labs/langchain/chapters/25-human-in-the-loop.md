@@ -200,6 +200,7 @@ thread go on with the decision, and give back what `invoke` gives back:
 | 300 crates of grapes | a `"reject"` with a reason | nothing is booked, and Navin tells the member why |
 
 `decision` is already a finished dictionary, in one of the three forms from the table above. Your function only has to pass it on.
+Call `invoke` once for each decision: every run costs money.
 
 Two usual slips, both tried. If you give the decision to `resume` as it is, the run stops with `KeyError: 'decisions'`. And with
 another thread id than the one your function gets, there is no error at all: we got an empty answer, and the booking still waited.

@@ -121,10 +121,12 @@ def test_resume_with_decision(fake, monkeypatch):
                 answers.append({"approve": approve, "note": note})
                 if saved.values.get("status") != status:
                     return r.failed("resume_with_decision", f"Job {job} went on without her answer, and it did not end the way she decided.", status, saved.values.get("status"))
-            if answers[-1] != {"approve": approve, "note": note}:
+            if (answers[-1].get("approve"), answers[-1].get("note")) != (approve, note):
                 return r.failed("resume_with_decision", "The answer arrived, but not in the form that approval waits for: a dictionary with the keys approve and note.",
                                 {"approve": approve, "note": note}, answers[-1])
             if not isinstance(state, dict) or state.get("status") != status:
                 return r.failed("resume_with_decision", "The job went on, but decide did not return its state: main.py prints the status from it.", status, state)
-        r.passed("resume_with_decision", "Each answer reached the job that was waiting for it, and each job went its own way.")
+            more = [str(key) for key in answers[-1] if key not in ("approve", "note")]
+        r.passed("resume_with_decision", "Each answer reached the job that was waiting for it, and each job went its own way."
+                 + (f" Your answer also carries {', '.join(more)}. The node approval reads only approve and note, so that does no harm." if more else ""))
     r.task("resume_with_decision", check)

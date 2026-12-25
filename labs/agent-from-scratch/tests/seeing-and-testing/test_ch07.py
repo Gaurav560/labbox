@@ -46,7 +46,7 @@ def right_summary(want, what, *path):
     if trouble:
         r.failed("step_trace", trouble + next((why for key, why in MISSING.items() if f"KeyError: '{key}'" in trouble), ""))
         return False
-    if not isinstance(got, dict) or set(got) != set(want):
+    if not isinstance(got, dict) or not set(want) <= set(got):  # numbers of the learner's own beside the five do no harm
         r.failed("step_trace", "summary() returns a dictionary with the five numbers from the table.", list(want), list(got) if isinstance(got, dict) else got)
         return False
     for name, number in want.items():
@@ -116,8 +116,10 @@ def test_step_trace(fake):
         if not right_summary({"steps": 2, "tool_calls": 2, "errors": 1, "tokens": 350, "ms": 1524},
                              "another trace, another.jsonl (summary(path) hands path on to read)", "another.jsonl"):
             return None
+        more = [str(k) for k in tracelog.summary("another.jsonl") if k not in ABOUT]
         r.passed("step_trace", "3 steps, 2 tool calls, 1 error, 405 tokens: one look tells you what a run did and cost, and the runs before it "
-                 "are still in the file.")
+                 "are still in the file." + (f" Your summary also has {', '.join(more)}, beside the five numbers of the table. That does no harm."
+                                             if more else ""))
     r.task("step_trace", check)
 
 

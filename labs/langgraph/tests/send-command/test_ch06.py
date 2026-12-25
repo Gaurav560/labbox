@@ -18,13 +18,16 @@ def test_fan_out():
         if len(sends) != len(texts):
             why = "Two of them have the same words, and each one still needs its own triage." if len(sends) == 2 else "If there is a loop, does the return stand after it?"
             return r.failed("fan_out", f"There are {len(texts)} complaints, and fan_out returned {len(sends)} Send{'s' if len(sends) != 1 else ''}. {why}", f"{len(texts)} Sends", f"{len(sends)}: {sends}")
-        if sorted(str(r.plain(s.arg)) for s in sends) != sorted(str({"text": t}) for t in texts):  # in any order: they all run at the same time
+        inputs = [r.plain(s.arg) for s in sends]
+        if sorted(str(one.get("text")) if isinstance(one, dict) else "" for one in inputs) != sorted(texts):  # in any order: they all run at the same time
             return r.failed("fan_out", "Each run should get its own small input: a dictionary with one complaint under the key text.", [{"text": t} for t in texts], [s.arg for s in sends])
         final = build_storm_graph().invoke({"complaints": ["Pipe burst", "No water", "Brown water", "Bill wrong"]})
         if len(final.get("tickets", [])) != 4 or final.get("summary") != "4 complaints, 1 urgent":
             return r.failed("fan_out", "Every complaint should get its own triage, and all tickets should reach summarise.",
                             "4 complaints, 1 urgent", final.get("summary"))
-        r.passed("fan_out", "One Send per complaint: the same node ran four times, each with its own small state.")
+        more = sorted({str(key) for one in inputs for key in one} - {"text"})
+        r.passed("fan_out", "One Send per complaint: the same node ran four times, each with its own small state."
+                 + (f" (Your Sends also carry {', '.join(more)}. triage_one reads only text, so that does no harm.)" if more else ""))
     r.task("fan_out", check)
 
 

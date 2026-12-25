@@ -45,9 +45,11 @@ def test_triage_endpoint(fake):
         if res.get("draft") != "pay" or res.get("reasons") != []:
             return r.failed("triage_endpoint", "A clean claim (policy in force, registration matching, Rs 12,500) should be drafted \"pay\" with no reasons.",
                             {"draft": "pay", "reasons": []}, res)
-        if res.get("fields") != json.loads(fields()):
+        six, read = json.loads(fields()), res.get("fields")
+        if not isinstance(read, dict) or {k: read[k] for k in six if k in read} != six:
             return r.failed("triage_endpoint", "The draft also carries the six fields, as a dict, under \"fields\": the adjuster wants to see what was read.",
                             json.loads(fields()), res.get("fields"))
+        more = [str(k) for k in read if k not in six]  # something of the learner's own beside the six fields does no harm
         for change, why in (({"amount_rs": 50000}, "Exactly Rs 50,000 is inside the pilot (\"50,000 or less\")."),
                             ({"incident_date": "2026-04-01"}, "The policy's first day, 2026-04-01, is covered."),
                             ({"incident_date": "2027-03-31"}, "The policy's last day, 2027-03-31, is covered."),
@@ -70,12 +72,18 @@ def test_triage_endpoint(fake):
             if got.get("draft") != "refer" or got.get("reasons") != want:
                 return r.failed("triage_endpoint", f"{_said(answer)} should be referred with these reasons, in the order of the task's table.",
                                 {"draft": "refer", "reasons": want}, {k: got.get(k) for k in ("draft", "reasons")})
+            told, read = json.loads(answer), got.get("fields")
+            other = [k for k in told if isinstance(read, dict) and k in read and read[k] != told[k]]
+            if other:
+                return r.failed("triage_endpoint", f"{_said(answer)} has the right reasons, but {other[0]} in \"fields\" is not what the email says. The adjuster has to see what was "
+                                "read from the email, above all when the policy says something else.", told[other[0]], read[other[0]])
         got = c_post(c, fake, "I cannot read this.")
         want = ["could not read the email: the answer did not match the claim fields"]
         if got.get("draft") != "refer" or got.get("reasons") != want:
             return r.failed("triage_endpoint", "When safe_extract cannot read the email, refer it with one reason: \"could not read the email: \" and then the problem that "
                             "safe_extract reported.", {"draft": "refer", "reasons": want}, {k: got.get(k) for k in ("draft", "reasons")})
-        r.passed("triage_endpoint", "A working demo on real cases: it pays the clean claim and refers every doubtful one, saying why.")
+        r.passed("triage_endpoint", "A working demo on real cases: it pays the clean claim and refers every doubtful one, saying why."
+                 + (f" (Beside the six fields, your \"fields\" also has {', '.join(more)}. The task did not ask for that, and it does no harm.)" if more else ""))
     r.task("triage_endpoint", check)
 
 

@@ -202,8 +202,8 @@ deploy script knows whether to go on.
 
 :::step{type=task task=smoke_test title="Your turn: the smoke test"}
 Write `smoke_test(run, cases=SMOKE)` in `smoke.py`. Each case is `(email_id, email, received_on, want)`. Call
-`run(email, received_on)` for every case. It returns a dict like the one from `triage`. Return a list with one text for every
-case that failed. When all is well, the list is empty.
+`run(email, received_on)` once for every case: in real use, each call asks the model. It returns a dict like the one from
+`triage`. Return a list with one text for every case that failed. When all is well, the list is empty.
 
 | What happened | The text |
 |---|---|

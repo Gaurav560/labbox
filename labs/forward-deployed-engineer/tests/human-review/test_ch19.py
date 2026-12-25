@@ -14,6 +14,11 @@ MEANING = {
 }
 
 
+def five(report):
+    """The five values of the task, without anything that stands beside them."""
+    return {k: report[k] for k in MEANING if k in report} if isinstance(report, dict) else report
+
+
 def about(key, got, want):
     """What is wrong with one value of the report, and what it means."""
     if isinstance(want, list) and not isinstance(got, list):
@@ -35,21 +40,23 @@ def test_shadow_report():
         rows = [row("A", "pay", "pay"), row("B", "pay", "refer"), row("C", "refer", "pay"), row("D", "refer", "refer"), row("E", "pay", "refer")]
         got = shadow_report(rows)
         want = {"cases": 5, "agree": 2, "agreement": 40.0, "unsafe": ["B", "E"], "extra_work": ["C"]}
-        if got != want:
+        more = [str(k) for k in got if k not in want] if isinstance(got, dict) else []  # a value of the learner's own beside the five does no harm
+        if five(got) != want:
             why = "Return a dict with five values: cases, agree, agreement, unsafe and extra_work."
             if isinstance(got, dict):
-                key = next((k for k in want if k not in got or got[k] != want[k]), "")
-                why = "The dict has a key too many. It has these five values." if not key else about(key, got[key], want[key]) if key in got else \
+                key = next(k for k in want if k not in got or got[k] != want[k])
+                why = about(key, got[key], want[key]) if key in got else \
                     f"The dict has no key {key!r}; its keys are {', '.join(map(repr, got))}. {MEANING[key]}"
             return r.failed("shadow_report", why, want, got)
         three = shadow_report([row("A", "pay", "pay"), row("B", "refer", "refer"), row("C", "refer", "pay")])
         if three.get("agreement") != 66.7:
             return r.failed("shadow_report", "Two of three claims agree: 66.7%. Give a percentage, rounded to 1 decimal place.", 66.7, three.get("agreement"))
-        real = shadow_report(load_shadow("data/shadow_week1.json"))
+        real = five(shadow_report(load_shadow("data/shadow_week1.json")))
         want = {"cases": 30, "agree": 25, "agreement": 83.3, "unsafe": ["E-02", "E-25", "E-30"], "extra_work": ["E-15", "E-19"]}
         if real != want:
             return r.failed("shadow_report", "On week 1, 25 of 30 claims agree, three drafts are unsafe and two are extra work.", want, real)
-        r.passed("shadow_report", "Two kinds of disagreement, kept apart: one costs an adjuster a minute, the other costs money.")
+        r.passed("shadow_report", "Two kinds of disagreement, kept apart: one costs an adjuster a minute, the other costs money."
+                 + (f" (Your report also has {', '.join(more)}. The task did not ask for that, and it does no harm.)" if more else ""))
     r.task("shadow_report", check)
 
 

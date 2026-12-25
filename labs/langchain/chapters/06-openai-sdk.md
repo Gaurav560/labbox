@@ -114,7 +114,8 @@ Press **Check**.
 `ask(openai, question)` gets the client you just built and a member's question. It returns an empty text and `None`. Make
 it do the same as chapter 5, with the SDK:
 
-- Ask the model `ai-chat`, with the same two messages: `SYSTEM` as the system message, then the question.
+- Ask the model `ai-chat`, with the same two messages: `SYSTEM` as the system message, then the question. Ask it once for
+  each question: every call costs money, and the one reply holds both the text and the usage.
 - Return two things: first the text of the answer, then the usage object, whole. `main.py` reads
   `usage.prompt_tokens` and `usage.completion_tokens` from it.
 

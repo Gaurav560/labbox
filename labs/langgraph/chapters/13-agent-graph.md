@@ -81,7 +81,7 @@ itself. Every answer of the model (an `AIMessage`) is one of these two:
 
 The two tools are ready in `tickets.py`: `find_tickets(phone)` lists a citizen's tickets, and `ticket_status(ticket_id)`
 tells how one ticket is going. Both are in the list `TOOLS`. Change the call in the node `agent`, so that the model knows
-them. The system message and the conversation stay as they are.
+them. It stays one call for each visit of the node, and the system message and the conversation stay as they are.
 
 **It works when** the request that reaches the model describes both tools.
 
