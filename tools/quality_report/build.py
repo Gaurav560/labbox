@@ -91,7 +91,7 @@ def answers(lab: str) -> dict:
                 tried = [x for x in (c.get(many) or [c.get(one)]) if isinstance(x, dict)]
                 n[good] += len(tried)
                 n[bad] += sum(not x.get(ok) for x in tried)
-    for t in [t for name in (lab, f"{lab}-2") for t in (load("answers", name) or {"tasks": []})["tasks"]]:
+    for t in [t for name in (lab, f"{lab}-2", f"{lab}-3", f"{lab}-4") for t in (load("answers", name) or {"tasks": []})["tasks"]]:
         n["right"] += t.get("right_tried", 0)
         n["right_bad"] += t.get("right_refused_before_repair", 0)
         n["wrong"] += t.get("wrong_tried", 0)
