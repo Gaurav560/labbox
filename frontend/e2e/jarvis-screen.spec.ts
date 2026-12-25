@@ -23,6 +23,11 @@ test("Jarvis sees the lab, the unsaved code and cursor, and the terminal, but ne
   await page.goto("/labs/python-basics");
   await expect(page.locator(".tab.active")).toContainText("hello.py", { timeout: 60_000 });
 
+  // The text is still on its way to the server when he looks, however slow this computer is.
+  await page.route("**/files/content", async (route) => {
+    if (route.request().method() === "PUT") await new Promise((ok) => setTimeout(ok, 15_000));
+    await route.continue().catch(() => {});
+  });
   const editor = page.locator(".monaco-editor").first();
   await editor.click();
   await page.keyboard.press("Control+End");
@@ -60,6 +65,7 @@ test("Jarvis sees the lab, the unsaved code and cursor, and the terminal, but ne
   expect(terminals[0].lines.join("\n")).toContain("jarvis-sees-this");
   expect(JSON.stringify(terminals)).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz0123");
 
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   // Leave the file as it was.
   await editor.click();
   for (let i = 0; i < 12; i++) await page.keyboard.press("Control+z");
