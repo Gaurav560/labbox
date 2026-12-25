@@ -91,7 +91,7 @@ def answers(lab: str) -> dict:
                 tried = [x for x in (c.get(many) or [c.get(one)]) if isinstance(x, dict)]
                 n[good] += len(tried)
                 n[bad] += sum(not x.get(ok) for x in tried)
-    for t in [t for name in (lab, f"{lab}-2", f"{lab}-3", f"{lab}-4") for t in (load("answers", name) or {"tasks": []})["tasks"]]:
+    for t in [t for name in (lab, *(f"{lab}-{n}" for n in range(2, 8))) for t in (load("answers", name) or {"tasks": []})["tasks"]]:
         n["right"] += t.get("right_tried", 0)
         n["right_bad"] += t.get("right_refused_before_repair", 0)
         n["wrong"] += t.get("wrong_tried", 0)
@@ -145,13 +145,15 @@ def main(out: str) -> None:
             before, *_ = core(syl)
             share, missing, partly = core(again) if (again := after_repair(lab)) else core(syl)
             now = two or one
+            exam = (blind(lab)["labs"] or [None])[0]  # the last tester's marks count as today's: round 2 was before most repairs
+            theory, task = (exam["lesson_mark"], exam["task_mark"]) if exam else (two["theory"], two["task"]) if two else (None, None)
             status, tone = state.get("status", "not tested"), state.get("tone", "no")
             colour = {"ok": "green", "gaps": "amber", "no": "red"}[tone]
             rows.append(
                 f"<tr><td><b>{e(titles[lab])}</b><br><span class='small'>{e(state.get('size', ''))}</span></td>"
                 f"<td class='{pct_class(share)}'>{f'{before:.0f}% &rarr; ' if again else ''}{share:.0f}%</td>"
-                f"<td>{one['theory']:.1f}{' &rarr; <b>%.1f</b>' % two['theory'] if two else ''}</td>"
-                f"<td>{one['task']:.1f}{' &rarr; <b>%.1f</b>' % two['task'] if two else ''}</td>"
+                f"<td>{one['theory']:.1f}{f' &rarr; <b>{theory:.1f}</b>' if theory else ''}</td>"
+                f"<td>{one['task']:.1f}{f' &rarr; <b>{task:.1f}</b>' if task else ''}</td>"
                 f"<td>{e(state.get('tasks', ''))}</td><td>{f'{tried["right"]} + {tried["wrong"]}' if tried['right'] else ''}</td><td>{e(state.get('commands', ''))}</td><td>{e(state.get('versions', ''))}</td>"
                 f"<td class='{colour}'>{e(status)}</td></tr>")
             gaps = "".join(f"<li><b>{e(what)}</b> <span class='small'>({e(how)})</span></li>" for what, how in open_gaps(lab))

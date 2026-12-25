@@ -205,6 +205,13 @@ In this order (one idea per step, each a complete lesson; see the Spring chapter
 7. **Next idea** (`concept`), with a **picture** (`:::diagram{name=...}`) when the idea is invisible
    (memory, references, concurrency).
 8. **Stretch task** (`task`): the real challenge of the chapter.
+   - **Let go of the learner's hand, step by step** (25 December). Strict testers gave the courses 4.3 to 4.8 out of 5, and nearly all of them
+     named the same thing between "almost world class" and "yes": the tasks follow the worked example too closely. So a course has three
+     kinds of tasks. In its first half they are like the worked example, or guided step by step: beginners need that. In its second half **at
+     least three tasks are independent**: the text says what must come out (the exact interface, examples with results, every edge case
+     that Check tries) and names no tool, no step and no pattern. The way stands in the three hints, from a question to nearly the plan. No
+     worked example before it solves it with other names. One of the three is a small new problem from the course's story that needs a new
+     combination of what is known, 10 to 15 minutes for a good learner, in a starter file of its own.
 9. **Quick check** (two `predict` steps, "Quick check (1 of 2)"): recall, not trickery.
 10. **Go deeper** (`deep-dive`): optional depth for experienced engineers.
 11. **Recap** (`recap`): four lines to remember.

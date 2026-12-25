@@ -110,6 +110,9 @@ labs/<lab>/
   and check the request the code builds, so checks are free and always give the same result.
 - Chapters where the task is to write tests run the learner's tests twice: on the correct code, then with
   a planted bug (`tests/<chapter>/bug/`, Spring Boot chapters 17 and 18).
+- At least three tasks in the second half of the course are independent (CONTENT_STANDARD section 2, step 8): the text states the result and
+  every edge case, and the way stands only in the hints. A test: somebody who has the worked example open should not be able to finish by
+  changing names.
 - Failure messages say what happened, why, and what to try next; they recognise the common wrong answers.
   A pass says why it matters. A later task in the same chapter that cannot run yet says so kindly ("first
   make /ask call the model ...").
