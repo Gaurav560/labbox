@@ -32,7 +32,7 @@ Qdrant uses four words, and each maps to something you already have:
 |---|---|---|
 | **collection** | a named set of points; all its vectors have the same size and are compared the same way | `"fieldbook"`: 384 numbers (bge-small's size), cosine |
 | **point** | one stored item: an id, a vector and a payload | one chunk |
-| **id** | the point's name: a whole number (0 or more) or a UUID, a 36-character random identifier | the chunk's position, 0 to 54 |
+| **id** | the point's name: a whole number (0 or more) or a UUID, a standard identifier of 36 characters | the chunk's position, 0 to 54 |
 | **payload** | any JSON data stored next to the vector (JSON is the common text format for keys and values, like a Python dict) | the chunk itself: id, title, text, kind and zone; reports also have beat and date |
 
 Fieldbook's 55 chunks are 31 manual sections (`kind` "manual", `zone` "all") and 24 patrol reports (`kind` "report";

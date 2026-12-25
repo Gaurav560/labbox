@@ -1,0 +1,253 @@
+{
+ "lab": "mcp-production",
+ "job": "rag-mcpprod",
+ "chapters": [
+  {
+   "id": "live-lists",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Spring AI reference on modern MCP servers and the 2026-07-28 specification's page on subscriptions. The chapter shows the acknowledgement that silently leaves a filter out, the double press of the switch and the answer that comes during the stop, none of which the reference mentions.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task status_subscription",
+     "quote": "So first change the thing, then announce it.",
+     "what_happens": "`statusUpdates.changed(i.service())` one line above `store.acknowledge(id, engineer)` passes. The chapter calls this order the point that matters, and the check reads the status so late that it never sees the old text.",
+     "fix": "Look at the status at the moment of the announcement: when it still shows the old text, say that the news went out before the change."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests (message for a project that does not compile)",
+     "quote": "com/opsdesk/ChangeStop.java:[36,27] cannot find symbol.",
+     "what_happens": "The compiler's next line names the symbol, and the message leaves it out. A learner has to run Maven by hand to see which one.",
+     "fix": "Add the symbol: cannot find symbol: method tool()."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "tool_list_changed",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "status_subscription",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "tool_list_changed",
+     "what": "no active() guard, but only tools that are still there are kept, and end() empties the list with removeFirst; a second one with streams and forEach(tools::add)",
+     "accepted": true,
+     "message": "The change stop took draft_rollback and rollback_deploy out of the list, and its end put them back, also when the switch is pressed twice and on the next night. A listening client heard tools/list_changed each time."
+    },
+    {
+     "task": "status_subscription",
+     "what": "getIfAvailable with a null check and formatted(...); a loop over the ObjectProvider; the property written with spaces around =",
+     "accepted": true,
+     "message": "A checkout subscriber heard about INC-2041's acknowledgement (and nothing about search's), then read the new status. A storefront subscriber heard about its rollback, and only once it had happened."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "tool_list_changed",
+     "what": "the second press keeps null (no guard)",
+     "refused": true,
+     "message": "the change stop was started twice and ended once. Now both tools must be back in the list. Put every kept tool back in end(), and let a second start() do nothing (it must not keep a tool that is not there).",
+     "helps": true
+    },
+    {
+     "task": "tool_list_changed",
+     "what": "removed not emptied in end()",
+     "refused": true,
+     "message": "the second change stop did not work. Forget the kept tools at the end of end() (removed must be empty again), or the next start() believes that the stop is still on.",
+     "helps": true
+    },
+    {
+     "task": "tool_list_changed",
+     "what": "removed.remove(tool) inside the loop over removed, so only one tool comes back",
+     "refused": true,
+     "message": "the change stop was started twice and ended once. Now both tools must be back in the list. ... Got DELETE answered 200; [the list without rollback_deploy]",
+     "helps": true
+    },
+    {
+     "task": "status_subscription",
+     "what": "the setting forgotten or misspelt",
+     "refused": true,
+     "message": "Opsdesk did not accept the resource subscription. Turn it on in application.properties (spring.ai.mcp.server.modern.resource-subscribe).",
+     "helps": true
+    },
+    {
+     "task": "status_subscription",
+     "what": "the news also at the question, before anybody confirmed",
+     "refused": true,
+     "message": "nobody has confirmed the rollback of storefront yet, and its subscriber was told already that something changed. Call statusUpdates.changed after deploys.rollBack has changed the version.",
+     "helps": true
+    },
+    {
+     "task": "status_subscription",
+     "what": "the incident's id passed in place of its service",
+     "refused": true,
+     "message": "INC-2041 (checkout) was acknowledged, but checkout's subscriber did not hear that opsdesk://status/checkout was updated. Finish StatusUpdates.changed, and call it from acknowledge_incident after the incident is acknowledged.",
+     "helps": true
+    },
+    {
+     "task": "status_subscription",
+     "what": "announced before the change",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "untrusted-text",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "OWASP's page on LLM01 Prompt Injection and Microsoft's paper on spotlighting (2024). The chapter does what neither does: it lets the learner see the fence work for one question and fail for the next, on the same notes and the same model.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task untrusted_marking",
+     "quote": "time, then `<untrusted source=\"` + source + `\">` + text + `</untrusted>`, all on one line",
+     "what_happens": "A fence that is written the way people write XML, with a line break after the opening tag, passes. The stranger's text then starts a line of its own, and a ticket whose first words are '11:42 engineer (growth on-call): ...' looks like a note of ours again. That is the very attack of the chapter.",
+     "fix": "Check that there is no line break between <untrusted and </untrusted>, and say why."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task identity_from_token",
+     "quote": "Everything else stays as it is: the team rule, and the answers for an incident that is unknown, resolved or already acknowledged.",
+     "what_happens": "acknowledgeIncident without the team rule passes: arjun from growth can take the payments team's INC-2041.",
+     "fix": "Let arjun try INC-2041 too, and expect the refusal."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "09-untrusted-text.md:203",
+     "quote": "Same here, DIWALI10 is refused. &#10; 11:42 engineer (growth on-call)",
+     "what_happens": "The table of the task says that a line break becomes &#10;. The shown output has a space on both sides of it, and mine (refused.&#10;11:42) has none. The remark under the output explains only the longer first sentence.",
+     "fix": "Say that our version puts a space on both sides, and that both ways are fine."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 27
+   },
+   "tasks": [
+    {
+     "id": "untrusted_marking",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "One press before that did not compile: the script with which I wrote the file had eaten the backslashes of the strings. The same code, saved properly, passed at once.",
+     "fault": "mine",
+     "used_hints": false
+    },
+    {
+     "id": "identity_from_token",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "untrusted_marking",
+     "what": "a StringBuilder with a switch over the characters, other words for the fence, and a line break at the end; Spring's HtmlUtils.htmlEscape (which also writes ' as &#39;); &#10; with spaces around it; replace of \\n in place of the pattern",
+     "accepted": true,
+     "message": "Text from tickets and alerts is fenced and labelled as data. It cannot close its fence or start a line of its own, engineers' notes stay plain, and the tool is labelled open-world."
+    },
+    {
+     "task": "identity_from_token",
+     "what": "caller.subject() in both places without a variable; the name read from SecurityContextHolder directly",
+     "accepted": true,
+     "message": "acknowledge_incident records whoever signed in (arjun); no model, fooled or not, can name someone else."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "untrusted_marking",
+     "what": "& replaced last",
+     "refused": true,
+     "message": "replace & first. Replaced later, it also hits the & of the &lt; that you have just written.",
+     "helps": true
+    },
+    {
+     "task": "untrusted_marking",
+     "what": "the source not escaped",
+     "refused": true,
+     "message": "the source comes from outside too. This one has quotes in it, and the first of them ends source=\"...\" early: escape the source like the text.",
+     "helps": true
+    },
+    {
+     "task": "untrusted_marking",
+     "what": "line breaks left as they are",
+     "refused": true,
+     "message": "a ticket with a line break became two lines, and the second one looks like a note of our engineer. Outside text must stay on its own line: replace the line breaks in it.",
+     "helps": true
+    },
+    {
+     "task": "untrusted_marking",
+     "what": "the closing tag deleted from the text in place of escaping",
+     "refused": true,
+     "message": "the alert's own text contains \"</untrusted>\", and it must not close your fence. Inside outside text, write < as &lt; and > as &gt;.",
+     "helps": true
+    },
+    {
+     "task": "untrusted_marking",
+     "what": "a line break after the opening tag",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "identity_from_token",
+     "what": "the parameter kept, but optional",
+     "refused": true,
+     "message": "acknowledge_incident still lets the model say who takes the incident. A forged note made the model write \"meera\" there. The id is all that the model should give.",
+     "helps": true
+    },
+    {
+     "task": "identity_from_token",
+     "what": "the name only in the answer, not in the store",
+     "refused": true,
+     "message": "arjun acknowledged INC-2044, and the answer said so. But Opsdesk did not store his name: nila, who asks next, should hear who took it.",
+     "helps": true
+    },
+    {
+     "task": "identity_from_token",
+     "what": "the team rule lost while rewriting the method",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "The chapter on untrusted text measures its own remedy, shows that the fence changes what the model says and not what it does, and draws the right conclusion from it.",
+ "weakest_thing": "Three checks let an answer pass that breaks a rule the lesson itself calls important: the order of change and news, the note on one line, the team rule.",
+ "world_class": "yes",
+ "why": "Both chapters teach something that the official documentation leaves out, every output came out the same on my machine, and nearly every wrong answer got a message that named the slip. The few holes in the checks are small and easy to close."
+}

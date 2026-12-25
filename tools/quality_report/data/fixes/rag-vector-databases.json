@@ -579,6 +579,104 @@
    "now": "600 minutes (chapters 2, 8, 11 and 12 are longer), description and header comment brought up to date. Chapter 12 is called \"Measuring the search and the answers\" (it was \"Measuring retrieval\"; id and folder are the same).",
    "kind": "text",
    "round": 2
+  },
+  {
+   "round": 3,
+   "where": "tests/hnsw/test_ch06.py, recall_at_k",
+   "was": "Dividing by the length of the found row (precision in place of recall) passed: the only case with a longer found row had recall 0.",
+   "now": "A case with a longer found row and one hit among the first k (0.5), with its own message.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/hnsw/test_ch06.py, tune_ef",
+   "was": "recall > target passed, although the task says at least the target.",
+   "now": "A call with target=1.0 on a small index in which a choice reaches exactly 1.0; the message says >= and not >.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/hnsw/test_ch06.py, tune_ef",
+   "was": "A loop over numbers written into the function, with choices ignored, passed.",
+   "now": "The same call has other choices (24, 48, 96, 192, 512).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/hnsw/test_ch06.py, messages",
+   "was": "With a wrong recall_at_k, the message of tune_ef blamed smallest_ef. A return None inside the loop got a message about ids only.",
+   "now": "First get recall_at_k right; and a question about where the return None stands.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/qdrant/test_ch08.py, filtered_search",
+   "was": "Fetching every point (or ten times k) and filtering in Python passed, although task and TODO forbid it.",
+   "now": "The check watches what query_points sends back. Points that do not match mean that the filter was not in the query, and the message says how many came.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/qdrant/test_ch08.py, messages",
+   "was": "One sentence for a forgotten limit, for should in place of must and for an ignored zone.",
+   "now": "Two sentences that tell them apart.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/evaluation/test_ch12.py, hit_rate and mrr",
+   "was": "Looking only at the first right id (right[0]) passed both checks.",
+   "now": "Cases in which the second right id is the one that is found, or is found first, each with its own message. The last right id in place of the first gets a message, too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/vector-search/test_ch03.py, messages",
+   "was": "For axis=0, for a length taken from the plain list (float64), for argsort's places returned as rows and for negative scores the message did not name the slip, or told the learner to do what was done already. Arrays were printed like 0.5479999780654907.",
+   "now": "Each slip has its own sentence, and arrays are printed with three decimals.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-vector-search.md, task normalize",
+   "was": "The try command printed the same for float64, and the text said: if you see the same, press Check. Check then refused it.",
+   "now": "The command prints the kind of number as well (captured again: [0.6 0.8] float32).",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-vector-search.md, two concept steps",
+   "was": "cards[lowest] was used without a word. The remark on keepdims did not say that a square matrix gives wrong numbers and no error.",
+   "now": "One sentence each.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-hnsw.md, HNSW against brute force",
+   "was": "The recall is the same on every run. The exact values end in 5 (87.65, 94.85, 98.85, 99.85%), so a learner's own function can print a last digit that is one higher or lower.",
+   "now": "Two sentences say so and why.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-qdrant.md, table of words",
+   "was": "a UUID, a 36-character random identifier. Later uuid5 makes the same one from the same name.",
+   "now": "a standard identifier of 36 characters",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-evaluation.md, check_answers.py all",
+   "was": "34,000 tokens are two thirds of what you have for a day. 25 lines above, the chapter says 200,000 a day.",
+   "now": "A sixth. It also says that the run takes a minute or two and stays quiet until the end.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-evaluation.md, table of the ways to rewrite",
+   "was": "The full question: hit@1 73 to 77%, MRR 0.83 to 0.88. expand: MRR 0.78 to 0.83. answer: MRR 0.83 to 0.85.",
+   "now": "73 to 81% and 0.83 to 0.89; 0.78 to 0.84; 0.82 to 0.85, after one or two more runs of each.",
+   "kind": "model"
   }
  ],
  "not_fixed": [
@@ -686,5 +784,13 @@
    13
   ]
  },
- "model_spend_note": "About 2 cents by my own count of the tokens: roughly 50,000 in and 8,000 out by hand (answers for chapters 1, 11 and 13, the 24 'not found' questions, the whole manual in one prompt, the examples without the rule), plus five runs of cmds over the whole lab. Checks never call a real model. ROUND 2: About 18 cents by my own count, roughly 675,000 tokens through the gateway. That is far more calls than the few you asked for: nearly all of them went into comparing five instructions for the judge and four ways of rewriting the question, because the first versions were wrong. The numbers in chapter 12 come from these runs. With round 1 about 20 of the 40 cents."
+ "model_spend_note": "About 2 cents by my own count of the tokens: roughly 50,000 in and 8,000 out by hand (answers for chapters 1, 11 and 13, the 24 'not found' questions, the whole manual in one prompt, the examples without the rule), plus five runs of cmds over the whole lab. Checks never call a real model. ROUND 2: About 18 cents by my own count, roughly 675,000 tokens through the gateway. That is far more calls than the few you asked for: nearly all of them went into comparing five instructions for the judge and four ways of rewriting the question, because the first versions were wrong. The numbers in chapter 12 come from these runs. With round 1 about 20 of the 40 cents.",
+ "tests_round_3": {
+  "rag-mcpprod": {
+   "validate": "✓ rag-vector-databases, 1 of 1 labs valid",
+   "test_lab": "vector-search starter 0/2 passed (5118 ms) | vector-search solution 2/2 passed (5859 ms) | hnsw starter 0/2 passed (4318 ms) | hnsw solution 2/2 passed (7764 ms) | qdrant starter 0/2 passed (9937 ms) | qdrant solution 2/2 passed (7223 ms) | evaluation starter 0/2 passed (7464 ms) | evaluation solution 2/2 passed (5498 ms) | ✓ rag-vector-databases: starter fails every task, solution passes every task",
+   "cmds": "22 commands, 0 to look at, shown output lines matched 87/97 = 90%; the rest are times and the model's wording.",
+   "answers_tried_by_hand": "For every task: the starter fails, the given solution passes, my own answer from part 1 passes, two or three more right answers pass, and 64 wrong ones are refused (34 of them tried again on the repaired checks, among them every one that had passed before)."
+  }
+ }
 }

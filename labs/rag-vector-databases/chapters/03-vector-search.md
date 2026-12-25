@@ -61,7 +61,7 @@ array([[0.6 , 0.2 , 0.2 ],
   per row. In a single vector the last direction is the only one, so you get one number.
 - `keepdims=True` keeps those numbers standing in a column, one next to each row. That is what lets the division take
   **each row by its own number**. Without it, NumPy cannot line the two up, and says so: `ValueError: operands could not be
-  broadcast together with shapes (2,3) (2,)`.
+  broadcast together with shapes (2,3) (2,)`. (With as many rows as columns it says nothing, and divides by the wrong numbers.)
 
 `np.linalg.norm` from chapter 2, the length of a vector, takes the same `axis=` and `keepdims=`.
 
@@ -94,14 +94,15 @@ matrix, and in a matrix every row is divided by **its own** length. The result i
 The second line is the one to think about: the three rows have the lengths 5, 1 and 2. If you divide the whole matrix by
 one number, at most one of them ends up with length 1.
 
-Write it in `03-vector-search/fieldbook.py`. Then try both rows of the table:
+Write it in `03-vector-search/fieldbook.py`. Then try both rows of the table. The word after the first result is the kind of its
+numbers:
 
 ```bash run
-cd /workspace/03-vector-search && python -c "from fieldbook import normalize; print(normalize([3, 4])); print(normalize([[3, 4], [1, 0], [0, 2]]))"
+cd /workspace/03-vector-search && python -c "from fieldbook import normalize; v = normalize([3, 4]); print(v, v.dtype); print(normalize([[3, 4], [1, 0], [0, 2]]))"
 ```
 
 ```text
-[0.6 0.8]
+[0.6 0.8] float32
 [[0.6 0.8]
  [1.  0. ]
  [0.  1. ]]
@@ -151,6 +152,7 @@ array([0, 1, 2, 3, 4, 5, 6, 7])
 - `np.argpartition(cards, 299)` returns places (row numbers), arranged so that the 300 lowest cards come first, in **any
   order**. It does not sort them, and it does not touch the order of the rest. `299` is the last of these places, because
   counting starts at 0.
+- `cards[lowest]` has a whole array of places in the square brackets. It gives you the numbers at all these places at once.
 - `np.argsort(values)` gives the order that sorts the values, so `lowest[np.argsort(cards[lowest])]` puts the 300 places in
   order. Sorting 300 numbers costs nothing next to sorting 5,000.
 

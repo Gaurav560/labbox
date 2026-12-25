@@ -54,6 +54,13 @@ def test_filtered_search():
         client.upsert(fb.COLLECTION, points=[models.PointStruct(id=i, vector=v.tolist(), payload=c) for i, (c, v) in enumerate(zip(chunks, vectors))])
         q = vectors[3]
         scores = vectors @ q
+        fetched, plain = [], client.query_points          # which points Qdrant sent back to the function: the filter must work inside the query
+
+        def watched(*args, **kwargs):
+            answer = plain(*args, **kwargs)
+            fetched.extend(point.id for point in answer.points)
+            return answer
+        client.query_points = watched
 
         def ref(k, kind=None, zone=None):
             ok = [i for i, c in enumerate(chunks) if (kind is None or c["kind"] == kind) and (zone is None or c["zone"] == zone)]
@@ -62,6 +69,7 @@ def test_filtered_search():
         for options in ({}, {"kind": "report"}, {"zone": "buffer"}, {"kind": "report", "zone": "core"}):
             call = "filtered_search(client, q, k=4" + "".join(f", {key}={value!r}" for key, value in options.items()) + ")"
             r.trying(f"in the call {call}")
+            fetched.clear()
             try:
                 got = fb.filtered_search(client, q, k=4, **options)
             except AttributeError as e:
@@ -83,7 +91,16 @@ def test_filtered_search():
                                     "query_points itself (query_filter=...): then it returns the 4 nearest that match.", want, ids)
                 if options and ids == nearest:
                     return r.failed("filtered_search", f"{call} returned the 4 nearest of all chunks: the filter had no effect.", want, ids)
+                if len(ids) > 4 and ids[:4] == want:
+                    return r.failed("filtered_search", f"{call} returned {len(ids)} chunks. Pass k on to the query as its limit (without one, Qdrant takes 10).", want, ids)
+                if len(options) == 2 and ids in (ref(4, kind=options["kind"]), ref(4, zone=options["zone"])):
+                    return r.failed("filtered_search", f"In {call} it was enough that one of the two values fits. When both are given, both must hold: put both conditions in the list under must.", want, ids)
                 return r.failed("filtered_search", f"{call} must return the 4 nearest chunks whose payload has every given value (both conditions under must).", want, ids)
+            wrong = [i for i in fetched if any(chunks[i][key] != value for key, value in options.items())]
+            if wrong:
+                return r.failed("filtered_search", f"{call} gave the right chunks, but the query had no filter for them: Qdrant sent {len(fetched)} points, and your code threw the wrong ones "
+                                "away. With a million points that is a million payloads for 4 results. Give the filter to query_points itself (query_filter=...).",
+                                "4 points from Qdrant, all of them matching", f"{len(fetched)} points, {len(wrong)} of them not matching")
             by_id = {c["id"]: i for i, c in enumerate(chunks)}
             for h in got:
                 if "score" not in h or abs(h["score"] - float(scores[by_id[h["id"]]])) > 1e-3:

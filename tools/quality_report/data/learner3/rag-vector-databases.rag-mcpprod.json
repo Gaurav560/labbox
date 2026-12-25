@@ -1,0 +1,559 @@
+{
+ "lab": "rag-vector-databases",
+ "job": "rag-mcpprod",
+ "chapters": [
+  {
+   "id": "vector-search",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Pinecone's 'Faiss: The Missing Manual' (flat index) and the FAISS wiki. This chapter also explains keepdims, argpartition and the cache effect, and measures its own numbers.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "tests for task top_k (message)",
+     "quote": "Score every row with matrix @ query and take the highest.",
+     "what_happens": "I wrote `order = np.argsort(-scores[best])` and used `order` as the row numbers, the classic slip with argpartition: argsort gives places inside the k best, not rows. The message says what I already do and does not name the slip.",
+     "fix": "Recognise rows that are all smaller than k while the right rows are not, and say: argsort of the k best gives places within those k; use them to index the array of rows, as the lesson does with lowest[...]."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "tests for task normalize (message)",
+     "quote": "Return float32 numbers, for a list as well as for a matrix: np.asarray(m, dtype=np.float32) turns both into such an array.",
+     "what_happens": "`return np.asarray(m, dtype=np.float32) / np.linalg.norm(m, axis=-1, keepdims=True)` is refused with this, though it uses exactly that call. The lengths were taken from the plain list, so they are float64 and the quotient too. The lesson's own try command shows no difference.",
+     "fix": "Say in the message that the lengths must come from the float32 array as well, because a float64 anywhere makes the quotient float64."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests for task normalize (message)",
+     "quote": "Each row divided by its own length.",
+     "what_happens": "Shown for axis=0. The page prints the expected and the returned matrix below it, but the sentence is a rule and not a finding: it does not say that the columns were divided.",
+     "fix": "Name the slip: every column was divided by the length of the column (axis=0)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests for task top_k (message)",
+     "quote": "Each pair is (row, that row's score).",
+     "what_happens": "Shown when the scores come out negative, because the minus sign was kept. The page prints both lists of scores, but the sentence does not say what is wrong with mine.",
+     "fix": "Say: your score is -0.6 where the row's score is 0.6; the minus sign is only for the search."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "03-vector-search.md:144",
+     "quote": ">>> cards[lowest][:8]                                     # the first 8 of them",
+     "what_happens": "An array in the square brackets of another array is used without a word. before_you_start says that NumPy is not required and that what a task needs is explained right before it.",
+     "fix": "One sentence: cards[lowest] picks the cards at all those places at once."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "normalize",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "top_k",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "normalize",
+     "what": "a Python loop over the rows with sqrt of the sum of squares; and a version that guards zero vectors with np.where",
+     "accepted": true,
+     "message": "Length-1 vectors: now a dot product is the cosine, and a whole matrix can be scored in one product."
+    },
+    {
+     "task": "top_k",
+     "what": "sorted(enumerate(scores.tolist())) with reverse=True; heapq.nlargest; argpartition from the high end with [::-1]",
+     "accepted": true,
+     "message": "Exact nearest neighbours: one matrix product and a partial sort. Every vector database is measured against this answer."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "normalize",
+     "what": "the whole matrix divided by one norm",
+     "refused": true,
+     "message": "Every row needs its own length: pass axis=-1 and keepdims=True to np.linalg.norm, or the whole matrix is divided by one number.",
+     "helps": true
+    },
+    {
+     "task": "normalize",
+     "what": "keepdims forgotten",
+     "refused": true,
+     "message": "With a matrix of 3 rows NumPy stopped: operands could not be broadcast together with shapes (3,2) (3,). The lengths must stand in a column next to the rows: keepdims=True keeps them there.",
+     "helps": true
+    },
+    {
+     "task": "normalize",
+     "what": "axis=0",
+     "refused": true,
+     "message": "Each row divided by its own length.",
+     "helps": false
+    },
+    {
+     "task": "normalize",
+     "what": "the length taken from the plain list (float64), only the numerator float32",
+     "refused": true,
+     "message": "Return float32 numbers, for a list as well as for a matrix: np.asarray(m, dtype=np.float32) turns both into such an array.",
+     "helps": false
+    },
+    {
+     "task": "top_k",
+     "what": "argpartition without the last sort",
+     "refused": true,
+     "message": "With k=300 the pairs are not in order, best first. argpartition only gathers the k best; sort those k by their scores afterwards. (With a small k they often come out in order by luck.)",
+     "helps": true
+    },
+    {
+     "task": "top_k",
+     "what": "the minus sign forgotten (lowest scores)",
+     "refused": true,
+     "message": "Those are the 5 worst rows: partition the negative scores (-scores) so the highest come first.",
+     "helps": true
+    },
+    {
+     "task": "top_k",
+     "what": "k larger than the number of rows not handled",
+     "refused": true,
+     "message": "A matrix with 3 rows and k=10 stopped with: kth(=9) out of bounds (3). When k is larger than the number of rows, return every row: make k no larger than the number of scores first.",
+     "helps": true
+    },
+    {
+     "task": "top_k",
+     "what": "argsort's places inside the k best returned as row numbers",
+     "refused": true,
+     "message": "Score every row with matrix @ query and take the highest.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "hnsw",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Pinecone's 'Hierarchical Navigable Small Worlds' chapter and the FAISS wiki's guidelines. This chapter counts its own layers and dot products, and has the learner write the recall measure and the tuning loop.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task recall_at_k",
+     "quote": "A found row can be longer.",
+     "what_happens": "`len(set(found[:k]) & set(truth)) / len(found)` passes: divided by the length of the found row, the usual mix-up of recall and precision. recall_at_k([[1, 2, 3, 4]], [[1, 2]]) gives 0.5 instead of 1.0 and Check says PASS. The only case with a longer found row has recall 0.",
+     "fix": "Add a case whose found row is longer and has true ids among its first k."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task tune_ef",
+     "quote": "whose recall is at least `target`",
+     "what_happens": "`if recall > target` passes. With target=1.0 this function returns None although efSearch 256 finds every true neighbour.",
+     "fix": "Add a call with target=1.0 on an index where one of the choices reaches exactly 1.0."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "tests for task tune_ef",
+     "quote": "returns the smallest value in `choices`",
+     "what_happens": "A loop over the numbers 16 to 512 written into the function, with `choices` ignored, passes.",
+     "fix": "Call it once with other choices, for example (24, 48, 96, 200)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests for task tune_ef (message)",
+     "quote": "efSearch 128 does reach a recall of 0.9008, but a smaller value already does.",
+     "what_happens": "With a right smallest_ef and a wrong recall_at_k this message sends the learner to smallest_ef. The fault is in the other function.",
+     "fix": "When recall_at_k is not right yet, say: first get recall_at_k right, this function uses it."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "06-hnsw.md:260 and 270",
+     "quote": "The recall is the same on every run",
+     "what_happens": "My run printed 99.9% at efSearch 128, the lesson shows 99.8%. The true values are 87.65, 94.85, 98.85 and 99.85%, all exactly on a rounding border, so the last digit depends on the order in which a learner's own recall_at_k adds the shares.",
+     "fix": "Say in one sentence that the last digit may differ by one and why."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "recall_at_k",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tune_ef",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "recall_at_k",
+     "what": "np.mean of np.intersect1d sizes (a NumPy float); and one total of hits divided by k times the number of questions",
+     "accepted": true,
+     "message": "Recall: the share of the true neighbours an index found. The number every ANN index trades for speed."
+    },
+    {
+     "task": "tune_ef",
+     "what": "next(...) with a helper function; all choices measured and min of the good ones; faiss.SearchParametersHNSW for each search in place of index.hnsw.efSearch",
+     "accepted": true,
+     "message": "Tuning by measurement: the smallest efSearch that meets your recall target is the fastest good-enough search."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "recall_at_k",
+     "what": "the found row not cut to k",
+     "refused": true,
+     "message": "Only the first k found ids count (k is the length of a truth row): [5, 6, 1, 2] against the truth [1, 2] has recall 0, because 1 and 2 came too late.",
+     "helps": true
+    },
+    {
+     "task": "recall_at_k",
+     "what": "divided by the length of the found row (precision)",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "recall_at_k",
+     "what": "positions compared one by one, so order matters",
+     "refused": true,
+     "message": "The recall is not right for recall_at_k([[3, 2, 1]], [[1, 2, 3]]). For each question: how many of its true ids are among the first k found, divided by k; then the average over the questions.",
+     "helps": true
+    },
+    {
+     "task": "tune_ef",
+     "what": "the value with the best recall",
+     "refused": true,
+     "message": "efSearch 256 does reach a recall of 0.9008, but a smaller value already does. Try the choices from small to large and return at the first one that is good enough.",
+     "helps": true
+    },
+    {
+     "task": "tune_ef",
+     "what": "the scores used as ids",
+     "refused": true,
+     "message": "Your function found no choice that reaches a recall of 0.9008, but efSearch 32 does. index.search returns two arrays, first the scores and then the ids. Is the recall measured with the ids? (A function that ends without a return gives None, too.)",
+     "helps": true
+    },
+    {
+     "task": "tune_ef",
+     "what": "efSearch never set",
+     "refused": true,
+     "message": "Your function does not change index.hnsw.efSearch, so every search has the same effort. Set it before each search.",
+     "helps": true
+    },
+    {
+     "task": "tune_ef",
+     "what": "> in place of >=",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "qdrant",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Qdrant's own Quickstart and its article on filterable HNSW. This chapter goes further than the Quickstart: a collection on disk, stable ids and fingerprints, and deleting what is gone.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task filtered_search",
+     "quote": "The filter belongs **inside** the query.",
+     "what_happens": "A function that asks Qdrant for every point (limit = the whole collection), drops the wrong ones in a Python loop and cuts to k passes. It never makes a filter, which is what the chapter teaches, and the task text and the TODO both forbid it.",
+     "fix": "Watch what query_points returns to the function: when points come back that do not match, say that the right chunks are there but the filtering happened after the query."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "tests for task filtered_search (message)",
+     "quote": "filtered_search(client, q, k=4) must return the 4 nearest chunks whose payload has every given value (both conditions under must).",
+     "what_happens": "The same sentence for a forgotten limit (10 came back), for should in place of must, and for a zone that is ignored when kind is given. The page prints both lists of ids, and the learner has to work out from them which of the three it is.",
+     "fix": "Tell the three apart: too many came back, or one of the two values was enough."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "08-qdrant.md:35",
+     "quote": "a UUID, a 36-character random identifier",
+     "what_happens": "Later in the same chapter uuid5 makes a UUID from the chunk's id, the same in every run. A reader who has just learned that a UUID is random stops there.",
+     "fix": "a UUID, an identifier of 36 characters (it can be random, or made from a name)"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "make_store",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "filtered_search",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "make_store",
+     "what": "models.Batch with ids, vectors and payloads; client.upload_collection; one upsert for each chunk with NumPy rows and size=len(vectors[0])",
+     "accepted": true,
+     "message": "A collection of points: id, vector and payload, the same three things in every vector database."
+    },
+    {
+     "task": "filtered_search",
+     "what": "a loop over {kind, zone} with a filter whose must list may be empty; the score written into hit.payload in place; must_not with MatchExcept",
+     "accepted": true,
+     "message": "Search by meaning, but only among the chunks that match: payload filters are what make a vector database more than a matrix."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "make_store",
+     "what": "size=384 typed in",
+     "refused": true,
+     "message": "Qdrant refused the vectors: Wrong input: Vector dimension error: expected dim: 384, got 16 for vector ''. This check sends vectors of 16 numbers. Take the size of the collection from the matrix, not from a number you type.",
+     "helps": true
+    },
+    {
+     "task": "make_store",
+     "what": "the chunk's text id as the point's id",
+     "refused": true,
+     "message": "Qdrant refused a point: Point id FM-1.1 is not a valid UUID. A point's id is a whole number (or a UUID): use the chunk's position in the list. Its text id stays in the payload.",
+     "helps": true
+    },
+    {
+     "task": "make_store",
+     "what": "return forgotten",
+     "refused": true,
+     "message": "Return the client, so that the caller can search in it. (None is what a function gives back when it ends without a return.)",
+     "helps": true
+    },
+    {
+     "task": "filtered_search",
+     "what": "k nearest first, wrong ones dropped afterwards",
+     "refused": true,
+     "message": "filtered_search(client, q, k=4, kind='report') took the 4 nearest chunks of all and dropped the wrong ones afterwards, so 1 came back and not 4. Give the filter to query_points itself (query_filter=...): then it returns the 4 nearest that match.",
+     "helps": true
+    },
+    {
+     "task": "filtered_search",
+     "what": "a condition for None",
+     "refused": true,
+     "message": "filtered_search(client, q, k=4) stopped with a ValidationError: a condition was made with the value None. Make a condition only for kind or zone when it was given.",
+     "helps": true
+    },
+    {
+     "task": "filtered_search",
+     "what": "a loop over the answer object without .points",
+     "refused": true,
+     "message": "filtered_search(client, q, k=4) stopped with AttributeError: 'tuple' object has no attribute 'payload'. query_points returns one answer object, and the results are inside it, in .points.",
+     "helps": true
+    },
+    {
+     "task": "filtered_search",
+     "what": "should in place of must",
+     "refused": true,
+     "message": "filtered_search(client, q, k=4, kind='report', zone='core') must return the 4 nearest chunks whose payload has every given value (both conditions under must).",
+     "helps": true
+    },
+    {
+     "task": "filtered_search",
+     "what": "every point fetched, then filtered in Python",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "evaluation",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Manning, Raghavan and Schuetze, 'Introduction to Information Retrieval', chapter 8, and the RAG evaluation part of Chip Huyen's 'AI Engineering'. Every claim here is a number that the learner prints, and the judge is tested before it is trusted.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "12-evaluation.md:414",
+     "quote": "It makes 52 calls and uses about 34,000 tokens. That is two thirds of what you have for a day",
+     "what_happens": "25 lines earlier the chapter says that a learner has 200,000 tokens a day. 34,000 is about a sixth of that, not two thirds. The learner is talked out of a command that would cost almost nothing.",
+     "fix": "about a sixth of what you have for a day; say also that the run takes a minute or two and prints only the answers with a fault."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task hit_rate",
+     "quote": "one of the two right ids is enough",
+     "what_happens": "`if right[0] in got[:k]` passes. It looks only at the first right id. In every test the found one is the first in the list.",
+     "fix": "Add a case in which the second right id is found and the first is not."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "tests for task mrr",
+     "quote": "a is the first right id, in second place",
+     "what_happens": "`got.index(right[0])` passes for the same reason.",
+     "fix": "Add a case in which the first right id of the results is not the first in the list of right ids, for example mrr([['q', 'b', 'a']], [['a', 'b']]) = 0.5 and one with only the second."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "12-evaluation.md:296-297",
+     "quote": "0.78 to 0.83 ... 0.83 to 0.85",
+     "what_happens": "My single runs of expand and answer gave an MRR of 0.84 and 0.82, both just outside the ranges of the table.",
+     "fix": "Widen the two ranges by what was measured."
+    }
+   ],
+   "commands": {
+    "ran": 10,
+    "worked": 10,
+    "model_calls": 78
+   },
+   "tasks": [
+    {
+     "id": "hit_rate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "mrr",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "hit_rate",
+     "what": "one line with sum and any; np.mean over isdisjoint",
+     "accepted": true,
+     "message": "Hit rate at k: did the right chunk make it into what the model will read?"
+    },
+    {
+     "task": "mrr",
+     "what": "next(..., 0) in one line; the places of all right ids with list.index and min, averaged with NumPy",
+     "accepted": true,
+     "message": "MRR rewards putting the right chunk first, not just somewhere: the measure for what the model reads first."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "hit_rate",
+     "what": "the two lists compared with ==",
+     "refused": true,
+     "message": "hit_rate([['a', 'b'], ['c']], [['b'], ['d']], k=2): only the first k results count, and one right id among them is enough.",
+     "helps": true
+    },
+    {
+     "task": "hit_rate",
+     "what": "got[k] in place of got[:k]",
+     "refused": true,
+     "message": "hit_rate([['a', 'b'], ['c']], [['b'], ['d']], k=2) stopped with IndexError: list index out of range. A question can have fewer than k results. got[k] asks for one single id; got[:k] takes the first k, or as many as there are.",
+     "helps": true
+    },
+    {
+     "task": "hit_rate",
+     "what": "every right id counted, so a question can give 2",
+     "refused": true,
+     "message": "hit_rate([['a', 'b']], [['b', 'a']], k=2): a question with two right ids among its first k is still one hit.",
+     "helps": true
+    },
+    {
+     "task": "hit_rate",
+     "what": "only the first right id looked at",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "mrr",
+     "what": "break forgotten",
+     "refused": true,
+     "message": "mrr([['q', 'a', 'b']], [['a', 'b']]): Only the first right id counts: a in second place gives 1/2, and b adds nothing. Stop at the first one.",
+     "helps": true
+    },
+    {
+     "task": "mrr",
+     "what": "positions counted from 0",
+     "refused": true,
+     "message": "mrr([['a'], ['b']], [['a'], ['b']]) divided by zero. The first place has position 1, not 0: enumerate(..., start=1).",
+     "helps": true
+    },
+    {
+     "task": "mrr",
+     "what": "questions without a hit left out of the average",
+     "refused": true,
+     "message": "mrr([['a', 'b'], ['c', 'd']], [['b'], ['x']]): The second question found nothing. It scores 0, and it still counts in the average: divide by the number of all questions.",
+     "helps": true
+    },
+    {
+     "task": "mrr",
+     "what": "only the first right id looked at",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every number in the four chapters came out again on my machine, digit for digit where chance plays no part: scores, recalls, layers, dot products, hit rates.",
+ "weakest_thing": "The checks are friendly to right answers, but each of three chapters lets one or two real mistakes pass (precision for recall, > for >=, filtering after the query, only the first right id).",
+ "world_class": "almost",
+ "why": "The teaching is as good as the best material I know and more honest, because it measures what others claim. What keeps it from yes are the holes in the checks and a few messages that do not name the slip."
+}

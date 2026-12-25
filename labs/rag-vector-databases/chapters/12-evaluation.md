@@ -291,10 +291,10 @@ search:
 | Command | What the search gets | hit@1 | hit@5 | MRR |
 |---|---|---|---|---|
 | (no rewriting) | the ranger's question | 58% | 92% | 0.74 |
-| `python rewrite.py` | a full question in the manual's words | 73 to 77% | 96 to 100% | 0.83 to 0.88 |
+| `python rewrite.py` | a full question in the manual's words | 73 to 81% | 96 to 100% | 0.83 to 0.89 |
 | `python rewrite.py short` | a search query of a few words | 46 to 50% | 96% | 0.65 to 0.67 |
-| `python rewrite.py expand` | the question and a few related words (**query expansion**) | 65 to 73% | 100% | 0.78 to 0.83 |
-| `python rewrite.py answer` | an invented answer (**HyDE**) | 73 to 77% | 96 to 100% | 0.83 to 0.85 |
+| `python rewrite.py expand` | the question and a few related words (**query expansion**) | 65 to 73% | 100% | 0.78 to 0.84 |
+| `python rewrite.py answer` | an invented answer (**HyDE**) | 73 to 77% | 96 to 100% | 0.82 to 0.85 |
 
 - The numbers move because the model does not choose the same words every time. Once it left the jeep a jeep, and that section came
   only from 8th place to 7th.
@@ -411,9 +411,9 @@ Now the ranger reads what the manual says, and also what it does not say. We ask
 answer had the fault. (Every chapter has its own `fieldbook.py`, and the one of chapter 13 still has the old instruction. Put the two
 sentences there, too, if you want to keep them.)
 
-`python check_answers.py all` checks the answers to all 26 questions. It makes 52 calls and uses about 34,000 tokens. That is two
-thirds of what you have for a day, so you may prefer to read our result: with the new instruction, all 26 answers cited a right chunk,
-and the judge accepted all 26.
+`python check_answers.py all` checks the answers to all 26 questions. It makes 52 calls and uses about 34,000 tokens, a sixth of what you
+have for a day. It takes a minute or two, and it shows only the answers in which one of the checks found a fault, so the terminal stays
+quiet until the end. Our result with the new instruction: all 26 answers cited a right chunk, and the judge accepted all 26.
 
 But do not trust a judge blindly. The version before this one was wrong about 7 of 48 big cat answers: it let 2 faulty ones pass, and
 it objected to 5 good ones. "Go deeper" tells how we made this one.

@@ -257,8 +257,10 @@ cd /workspace/06-hnsw && python hnsw_bench.py
 :::step{type=try title="HNSW against brute force"}
 `hnsw_bench.py` builds an HNSW graph over 100,000 vectors and asks 200 questions. As in chapter 5, these are
 **synthetic** vectors from `fake_embeddings`, so read the results as the shape of the trade, not as fixed values. Both
-searches use FAISS on **one** processor thread, so the comparison is fair. The recall is the same on every run; the times
-were measured on the lab machine, and yours will differ a little:
+searches use FAISS on **one** processor thread, so the comparison is fair. The recall is the same on every run, but its last
+digit may be one higher or lower than here. (At efSearch 16, for example, it is exactly 87.65%, and tiny rounding errors in
+your own function decide whether you see 87.6 or 87.7.) The times were measured on the lab machine, and yours will differ
+a little:
 
 ```text
 brute force: 6.76 ms a query
