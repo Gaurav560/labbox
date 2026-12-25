@@ -963,7 +963,7 @@ const TASKS = {
   } },
 
   // Chapter 12
-  same_tracks: { chapter: "closures", file: "11b-closures/tracks.js", run(task, m) {
+  same_tracks: { chapter: "closures", file: "12-closures/tracks.js", run(task, m) {
     const A = ["Neon Lanes", "Slow Sunday"], code = String(m.sameTracks);
     const looks = /\[\w+\]|\bfor\b|\.(every|some|includes|join|toString|sort|toSorted|at|has|entries)\b|JSON|String\(/.test(code);
     const lengths = "The two playlists have different lengths, so they cannot be the same. Compare the lengths first: walking through one of them does not notice that the other one is longer.";
@@ -991,7 +991,7 @@ const TASKS = {
     if (m.sameTracks(x, x) !== true) return fail(task, "sameTracks(x, x), the very same array twice, should be true.", "true", show(m.sameTracks(x, x)));
     pass(task);
   } },
-  id_maker: { chapter: "closures", file: "11b-closures/tracks.js", run(task, m) {
+  id_maker: { chapter: "closures", file: "12-closures/tracks.js", run(task, m) {
     if (typeof m.makeIdMaker !== "function") return notExported(task, "makeIdMaker");
     const code = String(m.makeIdMaker).replace(/\/\/.*|\/\*[^]*?\*\//g, ""), slip = silentSlip(m.makeIdMaker);
     const next = m.makeIdMaker("track");
@@ -1040,7 +1040,7 @@ const TASKS = {
   } },
 
   // Chapter 13
-  save_playlist: { chapter: "modules-and-json", file: "12-modules-and-json/playlist.js", run(task, m, file) {
+  save_playlist: { chapter: "modules-and-json", file: "13-modules-and-json/playlist.js", run(task, m, file) {
     if (typeof m.savePlaylist !== "function") return notExported(task, "savePlaylist");
     const two = [{ title: "Monsoon Drive", seconds: 245 }, { title: "Neon Lanes", seconds: 198 }], fn = m.savePlaylist, code = String(fn);
     const quoting = "A text with a quote in it needs a backslash there, or JSON takes the quote for the end of the text. JSON.stringify does that by itself: give it the whole object, and do not write JSON by hand.";
@@ -1077,7 +1077,7 @@ const TASKS = {
     }
     pass(task);
   } },
-  load_playlist: { chapter: "modules-and-json", file: "12-modules-and-json/playlist.js", run(task, m) {
+  load_playlist: { chapter: "modules-and-json", file: "13-modules-and-json/playlist.js", run(task, m) {
     const text = JSON.stringify({ name: "Rainy day", count: 2, songs: [{ title: "Neon Lanes", seconds: 198 }, { title: "Monsoon Drive", seconds: 245 }] });
     const spaced = JSON.stringify({ name: "Mix", songs: [{ title: 'The "Rain" Song', seconds: 61 }, { seconds: 312, title: "Slow Sunday" }] }, null, 2);
     const code = String(m.loadPlaylist);
@@ -1100,7 +1100,7 @@ const TASKS = {
   } },
 
   // Chapter 14
-  parse_age: { chapter: "10-errors", file: "13-errors/ages.js", run(task, m) {
+  parse_age: { chapter: "10-errors", file: "14-errors/ages.js", run(task, m) {
     if (!cases(task, m, "parseAge", [[["17"], 17], [[" 42 "], 42, "Spaces around the number are fine: trim() takes them off."], [["0"], 0, "0 is allowed: 0 to 150."], [["150"], 150, "150 is allowed: 0 to 150."]])) return;
     // "-1" may be read as "not digits only" (TypeError) or "a number out of range" (RangeError): both pass (28 November).
     for (const [bad, ...kinds] of [["abc", TypeError], ["12.5", TypeError], ["12 years", TypeError], ["", TypeError], ["   ", TypeError], ["-1", TypeError, RangeError], ["151", RangeError]]) {
@@ -1128,7 +1128,7 @@ const TASKS = {
     }
     pass(task);
   } },
-  safe_sum: { chapter: "10-errors", file: "13-errors/ages.js", run(task, m) {
+  safe_sum: { chapter: "10-errors", file: "14-errors/ages.js", run(task, m) {
     const tip = (got) => (got === undefined ? "" : Array.isArray(got) ? "Square brackets make an array. The task wants an object with the names total and bad, and an object stands in curly braces."
       : !isObject(got) ? "Give back an object with total and bad." : !has(got, "total") || !has(got, "bad") ? "The object needs the two names of the task, total and bad."
       : Number.isNaN(got.total) ? "One NaN makes the whole sum NaN: keep the bad values out of the total."
@@ -1148,7 +1148,7 @@ const TASKS = {
   } },
 
   // Chapter 15
-  bank_account: { chapter: "11-classes", file: "14-classes/bank.js", run(task, m, file) {
+  bank_account: { chapter: "11-classes", file: "15-classes/bank.js", run(task, m, file) {
     if (typeof m.BankAccount !== "function") return notExported(task, "BankAccount");
     const code = String(m.BankAccount).replace(/\/\/.*|\/\*[^]*?\*\//g, "");
     const slip = silentSlip(m.BankAccount) || (!/\bthrow\b/.test(code) && /RangeError|return false/.test(code) ? "To give something back or to print it is not enough: the word throw sends an error off."
@@ -1197,7 +1197,7 @@ const TASKS = {
     if (account.balance !== 0) return fail(task, `with a balance of 300, withdraw(300) should leave 0, but balance is ${show(account.balance)}.`, 0, show(account.balance));
     pass(task);
   } },
-  total_area: { chapter: "11-classes", file: "14-classes/bank.js", run(task, m) {
+  total_area: { chapter: "11-classes", file: "15-classes/bank.js", run(task, m) {
     const { Rect, Circle } = m;
     for (const shape of ["Rect", "Circle"]) if (typeof m[shape] !== "function") return notExported(task, shape);
     const code = String(m.totalArea), circle = String(Circle).replace(/\/\/.*|\/\*[^]*?\*\//g, "");
@@ -1244,7 +1244,7 @@ const TASKS = {
   } },
 
   // Chapter 16
-  fetch_all: { chapter: "12-async", file: "15-async/prices.js", async run(task, m) {
+  fetch_all: { chapter: "12-async", file: "16-async/prices.js", async run(task, m) {
     if (typeof m.fetchAll !== "function") return notExported(task, "fetchAll");
     let running = 0, most = 0, asked = 0;
     const fetchPrice = (item) => {
@@ -1275,7 +1275,7 @@ const TASKS = {
     if (most < 4) return fail(task, `the prices are right, but ${most === 1 ? "each fetch waited for the one before it" : `only ${most} fetches ran at once`} (${took} ms in all). Start them all, then wait for them together.`, "4 fetches at once", most === 1 ? "one after the other" : `${most} at once`);
     pass(task);
   } },
-  retry: { chapter: "12-async", file: "15-async/prices.js", async run(task, m) {
+  retry: { chapter: "12-async", file: "16-async/prices.js", async run(task, m) {
     if (typeof m.retry !== "function") return notExported(task, "retry");
     const tries = (n) => many(n, "try", "tries");
     let calls = 0, got, error, threw = false;
@@ -1303,7 +1303,7 @@ const TASKS = {
     }
     if (calls !== 2) return fail(task, `retry(task, 2) tried ${many(calls, "time")}; it should try exactly 2.`, "2 tries", tries(calls));
     if (!threw) return fail(task, `when every try fails, retry should throw, but it gave back ${show(got)}. Keep the last error in a variable and throw it after the loop.`, "throws the last error, \"fail 2\"", `gives back ${show(got)}`);
-    if (/^\w+ is not defined$/.test(error?.message)) return fail(task, `when every try fails, retry should throw the last error, "fail 2", but it stopped with ${thrown(error, "15-async/prices.js")}. The error of a catch block exists only inside that block: keep it in a variable that is made above the loop.`, "throws \"fail 2\"", `throws ${show(error.message)}`);
+    if (/^\w+ is not defined$/.test(error?.message)) return fail(task, `when every try fails, retry should throw the last error, "fail 2", but it stopped with ${thrown(error, "16-async/prices.js")}. The error of a catch block exists only inside that block: keep it in a variable that is made above the loop.`, "throws \"fail 2\"", `throws ${show(error.message)}`);
     if (error === "fail 2") return fail(task, "when every try fails, retry should throw the last error itself. It threw only the text of its message, and a text has no name and no stack trace: keep the error, not error.message.", "throws the error \"fail 2\"", "throws the text \"fail 2\"");
     if (error?.message !== "fail 2") return fail(task, `when every try fails, retry should throw the last error, "fail 2", but it threw ${show(error?.message ?? error)}.`, "throws \"fail 2\"", `throws ${show(error?.message ?? error)}`);
     calls = 0;
@@ -1321,7 +1321,7 @@ const TASKS = {
   } },
 
   // Chapter 17
-  read_playlist: { chapter: "files-and-cli", file: "16-files-and-cli/library.js", run(task, m) {
+  read_playlist: { chapter: "files-and-cli", file: "17-files-and-cli/library.js", run(task, m) {
     const good = [{ title: "Alpha", seconds: 100 }, { title: "Gamma", seconds: 215 }];
     const code = String(m.readPlaylist);
     const first = (got) => (!Array.isArray(got) ? "" : got.length === 0 && !/split\([^)]*\\n/.test(code) ? "The file is one long text at first. Cut it into lines, at every \\n, and then cut each line at its comma."
@@ -1353,8 +1353,8 @@ const TASKS = {
     fail(task, `a missing file should throw, but readPlaylist("missing.csv") gave ${show(got)}. readFileSync throws for you: do not catch its error inside readPlaylist.`, "throws an error (ENOENT)", `gives back ${show(got)}`);
   } },
   playlist_cli: { chapter: "files-and-cli", run(task) {
-    const cli = path.join(W, "16-files-and-cli", "cli.js");
-    if (!fs.existsSync(cli)) return fail(task, "16-files-and-cli/cli.js is missing from your workspace.");
+    const cli = path.join(W, "17-files-and-cli", "cli.js");
+    if (!fs.existsSync(cli)) return fail(task, "17-files-and-cli/cli.js is missing from your workspace.");
     const crashed = (r) => /\n\s+at /.test(r.err); // Node's own report of an error, with its "at" lines
     const firstLine = (r) => show(crashed(r) && /^node:|^\//.test(r.err) ? firstError(r.err) : r.err.trim().split("\n")[0]);
     const source = fs.readFileSync(cli, "utf8");
@@ -1365,7 +1365,7 @@ const TASKS = {
       const r = node([cli, file]);
       if (r.slow) return fail(task, `for ${what}, node cli.js did not finish. Is there a loop that never ends?`);
       if (r.code === 0 && r.out.replace(/\n$/, "") === want) continue;
-      const noise = ownNoise("16-files-and-cli/library.js");
+      const noise = ownNoise("17-files-and-cli/library.js");
       if (noise) return fail(task, `cli.js loads library.js first, and ${noise}`);
       if (r.code !== 0 && !crashed(r) && r.out.replace(/\n$/, "") === want) return fail(task, `for ${what}, node cli.js printed the right lines, but then it ended with exit code ${r.code}, and only 0 means success. The other codes are for a missing file and for no file name.`, "exit code 0", `exit code ${r.code}`);
       if (r.code !== 0) return fail(task, `for ${what}, node cli.js stopped with exit code ${r.code}: ${(firstError(r.err) || "no message").replace(/\.$/, "")}${lineIn("cli.js", r.err)}.${crashed(r) ? (file === empty ? " With no songs there is no longest one: look for it only when there are songs." : "")
@@ -1374,7 +1374,7 @@ const TASKS = {
       if (r.out.trim() === "") return fail(task, `for ${what}, node cli.js printed nothing yet. The answer goes to console.log.`, want, "(nothing)");
       let read = 0;
       try {
-        read = require(path.join(W, "16-files-and-cli", "library.js")).readPlaylist(file).length;
+        read = require(path.join(W, "17-files-and-cli", "library.js")).readPlaylist(file).length;
       } catch {
         // then the first task is not done yet
       }
@@ -1413,7 +1413,7 @@ const TASKS = {
   } },
 
   // Chapter 18
-  fix_skip: { chapter: "testing", file: "17-testing/skip.js", run(task, m) {
+  fix_skip: { chapter: "testing", file: "18-testing/skip.js", run(task, m) {
     const code = String(m.nextIndex);
     const on = (text) => (got) => (got === undefined ? "" : typeof got === "string" ? "That is a text, and a position is a number. Quotes and a template literal make a text of it."
       : /return +index *% *\w+ *;/.test(code) ? "index is the song that plays now. The next one is index + 1, and that is the number to bring back to 0." : text);
@@ -1423,8 +1423,8 @@ const TASKS = {
     if (cases(task, m, "nextIndex", [[[0, 3], 1, on("With 3 songs, Skip goes from position 0 to position 1.")], [[1, 3], 2, on("With 3 songs, position 2 is the last one: Skip still goes there.")], [[2, 3], 0, wrap(3)], [[4, 5], 0, wrap(5)], [[2, 5], 3, on("With 5 songs, position 2 is not the last one.")], [[0, 1], 0, wrap(1)]])) pass(task);
   } },
   test_duration: { chapter: "testing", run(task) {
-    const test = path.join(W, "17-testing", "duration.test.js");
-    if (!fs.existsSync(test)) return fail(task, "17-testing/duration.test.js is missing. Your tests for formatDuration go there.");
+    const test = path.join(W, "18-testing", "duration.test.js");
+    if (!fs.existsSync(test)) return fail(task, "18-testing/duration.test.js is missing. Your tests for formatDuration go there.");
     const runWith = (variant) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), `check-${variant}-`));
       fs.copyFileSync(path.join(__dirname, "testing", variant, "duration.js"), path.join(dir, "duration.js"));
@@ -1442,7 +1442,7 @@ const TASKS = {
       // An error in a line outside every test: Node names that line, Object.<anonymous>, or says that the error came from something left running.
       const stopped = good.out.match(/^\w*Error\b.*\n(?: +at .*\n)+/gm)?.find((s) => /at Object\.<anonymous> \(.*\/duration\.test\.js:/.test(s));
       const [, errorName, message] = /^(\w+)(?: \[.*?\])?: (.*)/.exec(stopped ?? "") ?? [];
-      if (stopped) return fail(task, ownFault("17-testing/duration.test.js", Object.assign(new Error(message), { name: errorName, stack: stopped })));
+      if (stopped) return fail(task, ownFault("18-testing/duration.test.js", Object.assign(new Error(message), { name: errorName, stack: stopped })));
       const left = find(/This activity created the error "(.*?)" which/);
       if (left) return fail(task, `duration.test.js leaves an error that nobody catches: ${left}. It comes from a line outside your tests: fix or remove it.`);
       // The report of the first failing test: its name, then its error, "RangeError [Error]: seconds cannot be negative: -1".
@@ -1473,7 +1473,7 @@ const TASKS = {
   } },
 
   // Chapter 19. The three columns are a date, a category and a number, whatever the file is about.
-  read_totals: { chapter: "13-capstone", file: "18-capstone/report.js", run(task, m) {
+  read_totals: { chapter: "13-capstone", file: "19-capstone/report.js", run(task, m) {
     const day = "2026-03-0", code = String(m.readTotals);
     const first = (got) => (got instanceof Map ? "The task wants a plain object. Object.fromEntries(...) makes one of a Map."
       : Array.isArray(got) ? "That is a list of pairs. The task wants the object itself, with a total for every category."
@@ -1504,7 +1504,7 @@ const TASKS = {
     if (cases(task, m, "readTotals", [...list.map(([rows, want, tip, crash], i) => [[csvFile(`march${i + 1}.csv`, "date,category,minutes", rows)], want, tip, onRows("readTotals", rows), crash]),
       [[noLastBreak(["date,category,minutes", `${day}1,songs,40`, `${day}2,songs,20`])], { songs: 60 }, LAST_PIECE, "readTotals, on a file that ends right behind its second row, with no new line there,"]])) pass(task);
   } },
-  monthly_report: { chapter: "13-capstone", file: "18-capstone/report.js", run(task, m) {
+  monthly_report: { chapter: "13-capstone", file: "19-capstone/report.js", run(task, m) {
     const day = "2026-03-0";
     const lines = (wrong, tip) => (got) => (isObject(got) && same(got.badLines, wrong) ? tip : "");
     const first = (got) => (!isObject(got) ? "" : typeof got.total === "string" ? "toFixed makes a text of the number. Number(...) around it turns that back into one."

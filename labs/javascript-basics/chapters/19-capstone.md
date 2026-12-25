@@ -22,7 +22,7 @@ category and the line numbers of every broken row.
 Before writing code for a file, look at the file. Four classic terminal tools help, `wc`, `cut`, `sort` and `uniq`:
 
 ```bash run
-cd /workspace/18-capstone && wc -l listening.csv && cut -d, -f2 listening.csv | sort | uniq -c | sort -rn
+cd /workspace/19-capstone && wc -l listening.csv && cut -d, -f2 listening.csv | sort | uniq -c | sort -rn
 ```
 
 ```text
@@ -128,7 +128,7 @@ On `listening.csv`, `readTotals("listening.csv").songs` is `1285.1`. The file's 
 for the totals directly:
 
 ```bash run
-cd /workspace/18-capstone && node -e 'console.log(require("./report.js").readTotals("listening.csv"))'
+cd /workspace/19-capstone && node -e 'console.log(require("./report.js").readTotals("listening.csv"))'
 ```
 
 Before you start it prints `{}`. A finished `readTotals` prints (we ran one):
@@ -164,7 +164,7 @@ For the five lines in "Guess first", it gives a total of `67.5`, a count of `2`,
 `[3, 4]`. On the whole month:
 
 ```bash run
-cd /workspace/18-capstone && node report.js
+cd /workspace/19-capstone && node report.js
 ```
 
 ```text
@@ -191,7 +191,7 @@ The usual slips, each one tried on this file and against the real check:
 - Dividing without looking at the count. In a month with no good rows, `0 / 0` makes the average `NaN`.
 :::
 
-:::step{type=concept title="The date column: real dates" file="18-capstone/days.js" line="4-23"}
+:::step{type=concept title="The date column: real dates" file="19-capstone/days.js" line="4-23"}
 Your report is finished, and it never looked at the first column. For JavaScript, `"2026-11-01"` is text, ten
 characters. Text cannot tell you that this day was a Sunday, or how far it is from another day. A **Date** can. Open
 `days.js`, which starts like this:
@@ -205,7 +205,7 @@ console.log((last - first) / oneDay, "days from the first to the last");
 ```
 
 ```bash run
-cd /workspace/18-capstone && node days.js
+cd /workspace/19-capstone && node days.js
 ```
 
 ```text
@@ -397,7 +397,7 @@ category and a number, whatever they are about. `expenses.csv`, in the same fold
 spending, in rupees. `report.js` takes the name of a file as its first word (chapter 17's `process.argv`), so try it:
 
 ```bash run
-cd /workspace/18-capstone && node report.js expenses.csv
+cd /workspace/19-capstone && node report.js expenses.csv
 ```
 
 ```text

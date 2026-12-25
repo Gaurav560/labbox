@@ -22,11 +22,11 @@ Make `fetchAll` ask for every price at the same time, and make `retry` try a fla
 :::
 :::
 
-:::step{type=try title="The real order" file="15-async/order.js" line="2-5"}
+:::step{type=try title="The real order" file="16-async/order.js" line="2-5"}
 Open `order.js` and run it:
 
 ```bash run
-cd /workspace/15-async && node order.js
+cd /workspace/16-async && node order.js
 ```
 
 ```text
@@ -93,7 +93,7 @@ One suspended function can wait while other work keeps moving.
 :::
 :::
 
-:::step{type=try title="Forgetting await" file="15-async/forgot.js" line="4-8"}
+:::step{type=try title="Forgetting await" file="16-async/forgot.js" line="4-8"}
 Open `forgot.js`:
 
 ```js
@@ -105,7 +105,7 @@ async function main() {
 ```
 
 ```bash run
-cd /workspace/15-async && node forgot.js
+cd /workspace/16-async && node forgot.js
 ```
 
 ```text
@@ -128,7 +128,7 @@ such a line yourself: real functions that wait, such as `fetch`, which asks a se
 already. You will use it later in this chapter.
 :::
 
-:::step{type=try title="When the work fails" file="15-async/failing.js" line="2-27"}
+:::step{type=try title="When the work fails" file="16-async/failing.js" line="2-27"}
 Networks break, and songs are missing. What happens to a promise then? Open `failing.js`. Its `download` refuses an
 empty title, the way you learned in chapter 14:
 
@@ -162,19 +162,19 @@ async function careless() {
 `main` calls `careful` first, then `careless`:
 
 ```bash run
-cd /workspace/15-async && node failing.js
+cd /workspace/16-async && node failing.js
 ```
 
 ```text
 caught: no title to download
-/workspace/15-async/failing.js:4
+/workspace/16-async/failing.js:4
     throw new Error("no title to download");
           ^
 
 Error: no title to download
-    at download (/workspace/15-async/failing.js:4:11)
-    at careless (/workspace/15-async/failing.js:18:28)
-    at main (/workspace/15-async/failing.js:23:9)
+    at download (/workspace/16-async/failing.js:4:11)
+    at careless (/workspace/16-async/failing.js:18:28)
+    at main (/workspace/16-async/failing.js:23:9)
 ```
 
 This program is meant to stop. In `careful`, `await` threw the error inside the `try`, `catch` dealt with it, and the
@@ -193,11 +193,11 @@ const download = (title) =>
 `await download("Neon Lanes")` then throws `Error: no network` (we tried it).
 :::
 
-:::step{type=try title="One at a time, or all at once?" file="15-async/download.js" line="4-29"}
+:::step{type=try title="One at a time, or all at once?" file="16-async/download.js" line="4-29"}
 Open `download.js`. Three downloads of 300 ms each, done two ways:
 
 ```bash run
-cd /workspace/15-async && node download.js
+cd /workspace/16-async && node download.js
 ```
 
 ```text
@@ -242,7 +242,7 @@ The worked example started two prices, each by its own name. Here the list can h
 **each item**, and collect the promises in an array.
 
 ```bash run
-cd /workspace/15-async && node prices.js
+cd /workspace/16-async && node prices.js
 ```
 
 The first line shows the prices and the time they took: `[ 30, 15, 20 ] after 301 ms` before your change, and about
@@ -294,7 +294,7 @@ With a task that fails twice and then works, `retry(task, 5)` gives its value on
 fails, with `times` of 2, is tried exactly twice.
 
 ```bash run
-cd /workspace/15-async && node prices.js
+cd /workspace/16-async && node prices.js
 ```
 
 The last two lines of the output show your `retry` at work. The function `tryRetry`, near the end of the file, gives
@@ -328,7 +328,7 @@ The usual slips, each one tried with the real check:
   times; it should try exactly 2`.
 :::
 
-:::step{type=concept title="fetch: ask a server for data" file="15-async/songs.js" line="2-9"}
+:::step{type=concept title="fetch: ask a server for data" file="16-async/songs.js" line="2-9"}
 Until now, every download in this chapter was pretend: a timer that waits a little and then hands you a title. Now a
 real one. **`fetch`** asks a **server** for data. A server is a program that waits for questions and answers them.
 Most servers run on computers far away. This one, `server.js`, runs on your own machine, so you can watch both sides.
@@ -362,7 +362,7 @@ async function getJson(path) {
 Start the server. It keeps running, and this terminal stays busy with it:
 
 ```bash run
-cd /workspace/15-async && node server.js
+cd /workspace/16-async && node server.js
 ```
 
 ```text
@@ -374,7 +374,7 @@ The music server is ready at http://127.0.0.1:3000
 Now open a **second terminal** (the **+** button next to the terminal's tab), and ask from there:
 
 ```bash run
-cd /workspace/15-async && node songs.js
+cd /workspace/16-async && node songs.js
 ```
 
 ```text
@@ -391,7 +391,7 @@ too. The server wrote down both questions, `GET /songs 200` and `GET /albums 404
 step is about the second one. Leave the server running.
 :::
 
-:::step{type=concept title="A 404 is an answer, and silence is an error" file="15-async/songs.js" line="11-24"}
+:::step{type=concept title="A 404 is an answer, and silence is an error" file="16-async/songs.js" line="11-24"}
 `songs.js` also asked for `/albums`, and this server has no albums. It said so with the status **404**: there is
 nothing at this address. Here is a trap for nearly everybody: **`fetch` does not throw when the answer is a 404.**
 Your question arrived, and an answer came back, so for `fetch` all is well. Without the `if (!response.ok)` in

@@ -361,9 +361,10 @@ chapters:
       note: ties alphabetical
 - id: closures
   title: Comparing arrays, and closures
-  file: chapters/11b-closures.md
+  file: chapters/12-closures.md
   minutes: 50
-  folder: 11b-closures
+  folder: 12-closures
+  folder_was: [11b-closures]
   tasks:
   - id: same_tracks
     title: 'tracks.js: sameTracks(a, b)'
@@ -391,9 +392,10 @@ chapters:
       note: "each maker counts on its own"
 - id: modules-and-json
   title: Modules and JSON
-  file: chapters/12-modules-and-json.md
+  file: chapters/13-modules-and-json.md
   minutes: 55
-  folder: 12-modules-and-json
+  folder: 13-modules-and-json
+  folder_was: [12-modules-and-json]
   tasks:
   - id: save_playlist
     title: 'playlist.js: savePlaylist(name, songs)'
@@ -418,9 +420,10 @@ chapters:
       note: no songs at all
 - id: 10-errors
   title: Errors
-  file: chapters/13-errors.md
+  file: chapters/14-errors.md
   minutes: 45
-  folder: 13-errors
+  folder: 14-errors
+  folder_was: [13-errors]
   part: Real programs
   tasks:
   - id: parse_age
@@ -451,9 +454,10 @@ chapters:
       gives: '{ total: 0, bad: [] }'
 - id: 11-classes
   title: Classes
-  file: chapters/14-classes.md
+  file: chapters/15-classes.md
   minutes: 45
-  folder: 14-classes
+  folder: 15-classes
+  folder_was: [14-classes]
   tasks:
   - id: bank_account
     title: 'bank.js: deposit and withdraw'
@@ -480,9 +484,10 @@ chapters:
       gives: '0'
 - id: 12-async
   title: Promises and async/await
-  file: chapters/15-async.md
+  file: chapters/16-async.md
   minutes: 55
-  folder: 15-async
+  folder: 16-async
+  folder_was: [15-async]
   tasks:
   - id: fetch_all
     title: 'prices.js: fetchAll(items, fetchPrice)'
@@ -513,9 +518,10 @@ chapters:
       gives: throws the last error
 - id: files-and-cli
   title: Files and a command-line program
-  file: chapters/16-files-and-cli.md
+  file: chapters/17-files-and-cli.md
   minutes: 55
-  folder: 16-files-and-cli
+  folder: 17-files-and-cli
+  folder_was: [16-files-and-cli]
   tasks:
   - id: read_playlist
     title: 'library.js: readPlaylist(path)'
@@ -548,9 +554,10 @@ chapters:
       note: stderr, exit code 1
 - id: testing
   title: Testing with node:test
-  file: chapters/17-testing.md
+  file: chapters/18-testing.md
   minutes: 50
-  folder: 17-testing
+  folder: 18-testing
+  folder_was: [17-testing]
   tasks:
   - id: fix_skip
     title: 'skip.js: make the red test green'
@@ -576,9 +583,10 @@ chapters:
       note: and fail on three broken copies of it
 - id: 13-capstone
   title: 'Capstone: a monthly report'
-  file: chapters/18-capstone.md
+  file: chapters/19-capstone.md
   minutes: 60
-  folder: 18-capstone
+  folder: 19-capstone
+  folder_was: [18-capstone]
   part: Capstone
   tasks:
   - id: read_totals

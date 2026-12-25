@@ -17,7 +17,7 @@ remember their own count.
 :::
 :::
 
-:::step{type=try title="Equal, or the same?" file="11b-closures/remember.js" line="2-6"}
+:::step{type=try title="Equal, or the same?" file="12-closures/remember.js" line="2-6"}
 Open `remember.js`. It begins with two playlists that hold the same songs:
 
 ```js
@@ -29,7 +29,7 @@ console.log(mine[0] === yours[0]);
 ```
 
 ```bash run
-cd /workspace/11b-closures && node remember.js
+cd /workspace/12-closures && node remember.js
 ```
 
 ```text
@@ -103,7 +103,7 @@ Open `tracks.js`. Make `sameTracks(a, b)` give back `true` when the two playlist
 order, and `false` otherwise. The starter's `return a === b;` is the puzzle from the start of the chapter.
 
 ```bash run
-cd /workspace/11b-closures && node tracks.js
+cd /workspace/12-closures && node tracks.js
 ```
 
 The first line shows three answers: for two playlists with the same tracks, for the same tracks in another order, and
@@ -121,7 +121,7 @@ The usual slips (each one is named by the check):
   `a.join("|")`, the trouble is the same.
 :::
 
-:::step{type=concept title="Scope: where a name can be seen" file="11b-closures/scope.js" line="2-12"}
+:::step{type=concept title="Scope: where a name can be seen" file="12-closures/scope.js" line="2-12"}
 Before the second puzzle, a question that decides a lot in every program: which names can a line of code see? The
 answer is called **scope**, and the rule is short. **From the inside you can look out. From the outside you cannot
 look in.** Open `scope.js`:
@@ -152,13 +152,13 @@ The line in the loop stands innermost, so it can use all three. The last line of
 and asks for `mood`:
 
 ```bash run
-cd /workspace/11b-closures && node scope.js
+cd /workspace/12-closures && node scope.js
 ```
 
 ```text
 Mixtape, for a rainy day: Monsoon Drive
 Mixtape, for a rainy day: Paper Boats
-/workspace/11b-closures/scope.js:12
+/workspace/12-closures/scope.js:12
 console.log(mood);
             ^
 
@@ -173,12 +173,12 @@ inner one wins. JavaScript looks for a name in the nearest place first and then 
 until it finds it.
 :::
 
-:::step{type=concept title="Why let and const, and never var" file="11b-closures/var.js" line="2-14"}
+:::step{type=concept title="Why let and const, and never var" file="12-closures/var.js" line="2-14"}
 Until 2015, JavaScript had only one word for making a variable: `var`. It still works, and older code is full of it,
 so you will meet it. Open `var.js`. It should print two albums with three songs each, and then the title of a song:
 
 ```bash run
-cd /workspace/11b-closures && node var.js
+cd /workspace/12-closures && node var.js
 ```
 
 ```text
@@ -228,7 +228,7 @@ Album 2
   song 1
   song 2
   song 3
-/workspace/11b-closures/var.js:13
+/workspace/12-closures/var.js:13
 console.log("Now playing:", song);
                             ^
 
@@ -248,7 +248,7 @@ mode**, and then the same line stops with `ReferenceError: total is not defined`
 and files with `import` (chapter 13) are always strict.
 :::
 
-:::step{type=concept title="Functions that remember: closures" file="11b-closures/remember.js" line="8-19"}
+:::step{type=concept title="Functions that remember: closures" file="12-closures/remember.js" line="8-19"}
 Now the second puzzle. Lines 8 to 14 of `remember.js`:
 
 ```js
@@ -345,7 +345,7 @@ Each maker counts on its own: a second maker, `makeIdMaker("mix")`, starts at `"
 done.
 
 ```bash run
-cd /workspace/11b-closures && node tracks.js
+cd /workspace/12-closures && node tracks.js
 ```
 
 The file makes two makers, `nextId` for `"track"` and `nextMix` for `"mix"`, and calls them in turn. The second line is

@@ -925,7 +925,7 @@ def _groups_tip(fn, spends: list, got, want: dict) -> str:
 
 
 def counting_and_grouping() -> None:
-    mod, err = load("11b-counting-and-grouping", "counting")
+    mod, err = load("12-counting-and-grouping", "counting")
 
     fn, e = get_func(mod, err, "top_categories")
     if fn is None:
@@ -1001,7 +1001,7 @@ def counting_and_grouping() -> None:
 # ---------- chapter 16: classes ----------
 
 def classes() -> None:
-    mod, err = load("15-classes", "pocket")
+    mod, err = load("16-classes", "pocket")
     Expense = getattr(mod, "Expense", None) if mod else None
     Pocket = getattr(mod, "Pocket", None) if mod else None
     if Expense is None:
@@ -1090,7 +1090,7 @@ def _expense(Expense) -> None:
             tip = ("Yours is a text that __init__ keeps on the object, and a text cannot be called: write a def for it, inside the class."
                    if hasattr(e, "label") else
                    "Yours stands outside the class: indent its def line as far as the one of __init__."
-                   if any(isinstance(n, ast.FunctionDef) and n.name == "label" for n in getattr(parsed("15-classes", "pocket.py"), "body", []))
+                   if any(isinstance(n, ast.FunctionDef) and n.name == "label" for n in getattr(parsed("16-classes", "pocket.py"), "body", []))
                    else "")
             report("expense_class", False, f"An Expense needs a method label(self). {tip}".strip())
             return
@@ -1303,7 +1303,7 @@ def _tracker(folder: str) -> tuple[str, str, str]:
 
 
 def modules() -> None:
-    folder = "16-modules"
+    folder = "17-modules"
     msg, want, got = _money(folder), "", ""
     if not msg:
         msg, want, got = _tracker(folder)
@@ -1329,7 +1329,7 @@ def _pytest(test_file: str, module: str, module_text: str) -> subprocess.Complet
     """Run the learner's test file against one version of the module, in a fresh folder."""
     d = tempfile.mkdtemp(prefix="t17-")
     with open(os.path.join(d, test_file), "w", encoding="utf-8") as f:
-        f.write(open(os.path.join(W, "17-testing", test_file), encoding="utf-8").read())
+        f.write(open(os.path.join(W, "18-testing", test_file), encoding="utf-8").read())
     with open(os.path.join(d, f"{module}.py"), "w", encoding="utf-8") as f:
         f.write(module_text)
     try:
@@ -1347,7 +1347,7 @@ def _why_unread(error: str, test_file: str, module: str) -> str:
         return "The expected answer is a text, so it stands in quotes."
     if "No module named" in error:
         return f"The module is called {module}, without an ending."
-    if "SyntaxError" in error and re.search(r"assert [^#\n]*[^=!<>]=[^=]", open(os.path.join(W, "17-testing", test_file), encoding="utf-8").read()):
+    if "SyntaxError" in error and re.search(r"assert [^#\n]*[^=!<>]=[^=]", open(os.path.join(W, "18-testing", test_file), encoding="utf-8").read()):
         return "== compares two things. One = alone stores a value, and an assert cannot do that."
     return ""
 
@@ -1464,9 +1464,9 @@ def _weak_test(tests: list, tree=None, name: str = "", few: bool = False) -> str
 
 
 def _own_tests(task: str, test_file: str, module: str, ok: str, bugs: dict, min_tests: int) -> None:
-    path = os.path.join(W, "17-testing", test_file)
+    path = os.path.join(W, "18-testing", test_file)
     if not os.path.isfile(path):
-        report(task, False, f"Could not find 17-testing/{test_file}.")
+        report(task, False, f"Could not find 18-testing/{test_file}.")
         return
     good = _pytest(test_file, module, ok)
     out = good.stdout + good.stderr
@@ -1482,7 +1482,7 @@ def _own_tests(task: str, test_file: str, module: str, ok: str, bugs: dict, min_
         print(out.strip()[-1500:], flush=True)
         report(task, False, _why_red(out, test_file, module))
         return
-    tree = parsed("17-testing", test_file) or ast.Module([], [])
+    tree = parsed("18-testing", test_file) or ast.Module([], [])
     tests = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name.startswith("test")]
     name = {"money": "format_price", "budget": "over_budget"}[module]
     found = int(passed.group(1))

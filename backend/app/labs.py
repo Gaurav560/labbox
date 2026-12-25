@@ -202,6 +202,9 @@ class Chapter(_Strict):
     # The chapter's own project folder in starter/ when it is not named like the chapter id (Python from zero
     # keeps its old ids while chapters moved: id 01-functions lives in 03-functions/). The tutor reads only it.
     folder: str | None = None
+    # Names that this folder had in earlier releases. A learner who has it under one of them keeps every file: their folder
+    # gets today's name (containers.follow_renames).
+    folder_was: list[str] = []
     # Runs once, as root, when a learner first opens the chapter (failure injection, seed data).
     # The script lives in the image under /lab/setup/, never in /workspace.
     setup: list[str] | None = None
@@ -356,6 +359,9 @@ class LabConfig(_Strict):
         dupes = sorted({t for t in task_ids if task_ids.count(t) > 1})
         if dupes:
             raise ValueError(f"duplicate task ids: {', '.join(dupes)}")
+        today, before = {c.folder or c.id for c in self.chapters}, [old for c in self.chapters for old in c.folder_was]
+        if taken := sorted({old for old in before if old in today or before.count(old) > 1 or "/" in old}):
+            raise ValueError(f"folder_was must be old names that no chapter's folder has today: {', '.join(taken)}")
         return self
 
     @property

@@ -13,7 +13,7 @@ their total and the biggest one.
 :::
 :::
 
-:::step{type=concept title="A class is a blueprint; objects are what you build" file="15-classes/shop.py" line="2-8"}
+:::step{type=concept title="A class is a blueprint; objects are what you build" file="16-classes/shop.py" line="2-8"}
 Open `shop.py`. Its first part defines a class:
 
 ```python
@@ -41,11 +41,11 @@ A class is a blueprint and objects are the houses built from it: same plan, each
 :::
 :::
 
-:::step{type=try title="One class, two objects" file="15-classes/shop.py" line="11-17"}
+:::step{type=try title="One class, two objects" file="16-classes/shop.py" line="11-17"}
 Run it:
 
 ```bash run
-cd /workspace/15-classes && python3 shop.py
+cd /workspace/16-classes && python3 shop.py
 ```
 
 ```text
@@ -123,7 +123,7 @@ Open `pocket.py` and write the class `Expense`:
 The amount uses the format you learned in chapter 3.
 
 ```bash run
-cd /workspace/15-classes && python3 -c "from pocket import Expense; print(Expense('lunch', 120, 'food').label())"
+cd /workspace/16-classes && python3 -c "from pocket import Expense; print(Expense('lunch', 120, 'food').label())"
 ```
 
 Then press **Check**. Delete the `pass` line when you write the class body; it was only holding the place.
@@ -189,7 +189,7 @@ In `pocket.py`, write the class `Pocket`:
 With lunch (120) and a bus ride (30) added, `total()` gives `150` and `biggest().name` gives `"lunch"`.
 
 ```bash run
-cd /workspace/15-classes && python3 -c "from pocket import Expense, Pocket; p = Pocket(); p.add(Expense('lunch', 120, 'food')); p.add(Expense('bus', 30)); print(p.total(), p.biggest().name)"
+cd /workspace/16-classes && python3 -c "from pocket import Expense, Pocket; p = Pocket(); p.add(Expense('lunch', 120, 'food')); p.add(Expense('bus', 30)); print(p.total(), p.biggest().name)"
 ```
 
 Then press **Check**.
@@ -200,7 +200,7 @@ step before); calling `max` on an empty pocket raises `ValueError` (check first,
 class body, from the trap step.
 :::
 
-:::step{type=example title="Inheritance: a class built on another class" file="15-classes/sale.py" line="2-28"}
+:::step{type=example title="Inheritance: a class built on another class" file="16-classes/sale.py" line="2-28"}
 The shop from the beginning of this chapter starts a sale. A cake with 25% off is still an item, with a name and a price.
 Only one thing about it is different: what you pay for it. Do you have to write a new class and copy half of `Item` into it?
 No. A class can be **built on another class**. Open `sale.py`:
@@ -236,7 +236,7 @@ print(isinstance(basket[1], Item))
 ```
 
 ```bash run
-cd /workspace/15-classes && python3 sale.py
+cd /workspace/16-classes && python3 sale.py
 ```
 
 ```text

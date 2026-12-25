@@ -77,12 +77,10 @@ rounded to 2 decimals, always a float.
 - `total()` gives `0.0`.
 
 ```bash run
-cd /workspace/12-functions-in-depth && python3 -c "from functions import total; print(total(100, 50), total(100, 50, discount=10), total(100, 50, 10), total())"
+cd /workspace/13-functions-in-depth && python3 -c "from functions import total; print(total(100, 50), total(100, 50, discount=10), total(100, 50, 10), total())"
 ```
 
-It should print `150.0 135.0 160.0 0.0`. (Did you notice the folder? It is called `12-functions-in-depth`, and this is
-chapter 13. Chapter 12 joined the course later, in a folder with the number 11b, and the other folders kept their old
-names. So from here on, a folder's number is one lower than its chapter's.)
+It should print `150.0 135.0 160.0 0.0`.
 
 Then press **Check**. It also tries `total(10, discount=33)`, which is `6.7` (33% off 10 is 6.70), and
 `total(0.99, 0.99, 0.99, discount=33)`, which is `1.99`. So round only once, at the very end: with every price rounded
@@ -93,7 +91,7 @@ itself: `sum(prices) - discount` gives `140` for the second example, ten rupees 
 because `discount / 100` is a float, the multiply version always gives back a float, even for `total()`.
 :::
 
-:::step{type=concept title="Where do names live?" file="12-functions-in-depth/scope.py" line="2-12"}
+:::step{type=concept title="Where do names live?" file="13-functions-in-depth/scope.py" line="2-12"}
 Open `scope.py`. There is a `total` outside the function, and another `total` inside it:
 
 ```python
@@ -113,7 +111,7 @@ print("outside:", total)
 Before you run it: does `add_tip(50)` change the outside `total` to 60?
 
 ```bash run
-cd /workspace/12-functions-in-depth && python3 scope.py
+cd /workspace/13-functions-in-depth && python3 scope.py
 ```
 
 ```text
@@ -142,7 +140,7 @@ argument, let it **return** the new value, and let the caller store that. (Put t
 check reads `scope.py`.)
 :::
 
-:::step{type=concept title="The famous trap: a default list" file="12-functions-in-depth/functions.py" line="4-7"}
+:::step{type=concept title="The famous trap: a default list" file="13-functions-in-depth/functions.py" line="4-7"}
 Now the trap. Open `functions.py` and look at `add_item`:
 
 ```python
@@ -205,7 +203,7 @@ Fix `add_item` in `functions.py`, so every call without a basket starts with its
 Use the pattern from the trap step.
 
 ```bash run
-cd /workspace/12-functions-in-depth && python3 -c "from functions import add_item; print(add_item('mint')); print(add_item('bread'))"
+cd /workspace/13-functions-in-depth && python3 -c "from functions import add_item; print(add_item('mint')); print(add_item('bread'))"
 ```
 
 Then press **Check**.
@@ -215,7 +213,7 @@ passes their own **empty** basket loses it: `not []` is also `True`, so the func
 saw the caller's basket stay `[]`. `is None` asks exactly "was nothing given?". The check tries an empty basket too.
 :::
 
-:::step{type=concept title="Type hints: say what goes in and what comes out" file="12-functions-in-depth/hints.py" line="2-17"}
+:::step{type=concept title="Type hints: say what goes in and what comes out" file="13-functions-in-depth/hints.py" line="2-17"}
 You have written more than twenty functions by now. In a month you will come back to one of them and ask: does it want a
 list or a dictionary? And what does it give back when there is nothing to find? You would have to read its whole body
 again. Python lets you write the answers down, right where the function begins. Open `hints.py`:
@@ -246,7 +244,7 @@ Now the interesting question: does Python check the hints? `double` in the same 
 a text. What will happen? Guess, then run it:
 
 ```bash run
-cd /workspace/12-functions-in-depth && python3 hints.py
+cd /workspace/13-functions-in-depth && python3 hints.py
 ```
 
 ```text

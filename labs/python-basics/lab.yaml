@@ -369,9 +369,10 @@ chapters:
           note: "books and lunch tie on 120"
   - id: counting-and-grouping
     title: Counting and grouping
-    file: chapters/11b-counting-and-grouping.md
+    file: chapters/12-counting-and-grouping.md
     minutes: 40
-    folder: 11b-counting-and-grouping
+    folder: 12-counting-and-grouping
+    folder_was: [11b-counting-and-grouping]
     tasks:
       - id: top_categories
         title: "counting.py: the busiest categories"
@@ -399,9 +400,10 @@ chapters:
           gives: "{}"
   - id: 09-functions-in-depth
     title: Functions in depth
-    file: chapters/12-functions-in-depth.md
+    file: chapters/13-functions-in-depth.md
     minutes: 45
-    folder: 12-functions-in-depth
+    folder: 13-functions-in-depth
+    folder_was: [12-functions-in-depth]
     tasks:
       - id: total
         title: "functions.py: any number of prices, with a discount"
@@ -430,9 +432,10 @@ chapters:
           note: "a fresh basket each time"
   - id: 10-errors
     title: Errors
-    file: chapters/13-errors.md
+    file: chapters/14-errors.md
     minutes: 40
-    folder: 13-errors
+    folder: 14-errors
+    folder_was: [13-errors]
     part: Real programs
     tasks:
       - id: to_number
@@ -460,9 +463,10 @@ chapters:
           gives: "(0.0, [])"
   - id: 11-files
     title: Files
-    file: chapters/14-files.md
+    file: chapters/15-files.md
     minutes: 50
-    folder: 14-files
+    folder: 15-files
+    folder_was: [14-files]
     tasks:
       - id: save_lines
         title: "file_tools.py: warm-up, write lines to a file"
@@ -489,9 +493,10 @@ chapters:
           gives: "4095.0"
   - id: classes
     title: Classes and objects
-    file: chapters/15-classes.md
+    file: chapters/16-classes.md
     minutes: 50
-    folder: 15-classes
+    folder: 16-classes
+    folder_was: [15-classes]
     tasks:
       - id: expense_class
         title: "pocket.py: an Expense"
@@ -517,9 +522,10 @@ chapters:
           gives: "None"
   - id: modules-and-packages
     title: Modules, packages and pip
-    file: chapters/16-modules.md
+    file: chapters/17-modules.md
     minutes: 50
-    folder: 16-modules
+    folder: 17-modules
+    folder_was: [16-modules]
     tasks:
       - id: money_module
         title: "money.py: Pocket's money helpers, in a module"
@@ -546,9 +552,10 @@ chapters:
           gives: "2.5"
   - id: testing
     title: Testing your code
-    file: chapters/17-testing.md
+    file: chapters/18-testing.md
     minutes: 45
-    folder: 17-testing
+    folder: 18-testing
+    folder_was: [17-testing]
     tasks:
       - id: first_tests
         title: "test_money.py: tests that catch broken prices"
@@ -573,9 +580,10 @@ chapters:
           gives: "True"
   - id: 12-running-a-program
     title: Running a program
-    file: chapters/18-running-a-program.md
+    file: chapters/19-running-a-program.md
     minutes: 50
-    folder: 18-running-a-program
+    folder: 19-running-a-program
+    folder_was: [18-running-a-program]
     tasks:
       - id: summary_top
         title: "summary.py: print the top categories"
@@ -604,9 +612,10 @@ chapters:
           gives: "prints nothing"
   - id: 13-capstone
     title: "Capstone: a monthly report"
-    file: chapters/19-capstone.md
+    file: chapters/20-capstone.md
     minutes: 60
-    folder: 19-capstone
+    folder: 20-capstone
+    folder_was: [19-capstone]
     part: Capstone
     tasks:
       - id: fix_budget

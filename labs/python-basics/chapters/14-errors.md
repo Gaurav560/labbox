@@ -189,7 +189,7 @@ message `'<text>' is not a number` (the bad text in single quotes).
 - `to_number("abc")` raises `ValueError: 'abc' is not a number`.
 
 ```bash run
-cd /workspace/13-errors && python3 -c "from errors import to_number; print(to_number(' 7 ')); to_number('abc')"
+cd /workspace/14-errors && python3 -c "from errors import to_number; print(to_number(' 7 ')); to_number('abc')"
 ```
 
 Then press **Check**.
@@ -201,7 +201,7 @@ words (the check looks for the words of the task, `'abc' is not a number`, with 
 when the answers are right.
 :::
 
-:::step{type=try title="What did the error say?" file="13-errors/split_bill.py" line="2-13"}
+:::step{type=try title="What did the error say?" file="14-errors/split_bill.py" line="2-13"}
 When you catch an error, its message is not lost. Your code can keep it and show it. Friends split a few bills. Open
 `split_bill.py`, which uses the `to_number` you have just written:
 
@@ -221,7 +221,7 @@ for amount, people in bills:
 ```
 
 ```bash run
-cd /workspace/13-errors && python3 split_bill.py
+cd /workspace/14-errors && python3 split_bill.py
 ```
 
 ```text
@@ -253,7 +253,7 @@ came in, in the same order, and one that comes twice is in it twice.
 Use your `to_number` inside a `try`, and catch the `ValueError` it raises, by its name again.
 
 ```bash run
-cd /workspace/13-errors && python3 -c "from errors import safe_sum; print(safe_sum(['10', 'x', '2.5', '']))"
+cd /workspace/14-errors && python3 -c "from errors import safe_sum; print(safe_sum(['10', 'x', '2.5', '']))"
 ```
 
 Then press **Check**. Notice the empty string `""` lands in the bad list: `float("")` raises

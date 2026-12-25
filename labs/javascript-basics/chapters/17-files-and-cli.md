@@ -20,7 +20,7 @@ with friendly messages when something is missing.
 :::
 :::
 
-:::step{type=try title="Read a whole file" file="16-files-and-cli/readme-demo.js" line="2-7"}
+:::step{type=try title="Read a whole file" file="17-files-and-cli/readme-demo.js" line="2-7"}
 Open `playlist.csv` first: a header line, then one song per line. Then open `readme-demo.js`:
 
 ```js
@@ -33,7 +33,7 @@ console.log(lines.slice(0, 3));
 ```
 
 ```bash run
-cd /workspace/16-files-and-cli && node readme-demo.js
+cd /workspace/17-files-and-cli && node readme-demo.js
 ```
 
 ```text
@@ -138,7 +138,7 @@ On `playlist.csv`, it gives four songs: Monsoon Drive (245), Neon Lanes (198), S
 (301).
 
 ```bash run
-cd /workspace/16-files-and-cli && node library.js
+cd /workspace/17-files-and-cli && node library.js
 ```
 
 Before you start it prints `[]`. Then press **Check**. The check uses small files of its own, each with one bad row in
@@ -151,11 +151,11 @@ The usual slip, tried against the real check: testing the seconds with `Number.i
 3). The "only digits" pattern of the worked example refuses all of them.
 :::
 
-:::step{type=concept title="A program people can run" file="16-files-and-cli/args.js" line="2-7"}
+:::step{type=concept title="A program people can run" file="17-files-and-cli/args.js" line="2-7"}
 The words typed after `node file.js` arrive in **`process.argv`**. Open `args.js` and try it:
 
 ```bash run
-cd /workspace/16-files-and-cli && node args.js playlist.csv --longest
+cd /workspace/17-files-and-cli && node args.js playlist.csv --longest
 ```
 
 ```text
@@ -167,7 +167,7 @@ cd /workspace/16-files-and-cli && node args.js playlist.csv --longest
 first word is always `process.argv[2]`. Now run it with no words, and ask the terminal how it ended:
 
 ```bash run
-cd /workspace/16-files-and-cli && node args.js; echo "exit $?"
+cd /workspace/17-files-and-cli && node args.js; echo "exit $?"
 ```
 
 ```text
@@ -209,7 +209,7 @@ Open `cli.js` and make it a real tool:
   code **1**.
 
 ```bash run
-cd /workspace/16-files-and-cli && node cli.js playlist.csv; echo "exit $?"
+cd /workspace/17-files-and-cli && node cli.js playlist.csv; echo "exit $?"
 ```
 
 ```text
@@ -223,7 +223,7 @@ other error go on (`throw error;`), as chapter 14 advised. When someone types th
 code is `"EISDIR"`, and "File not found" would be a lie. Then try the other two cases:
 
 ```bash run
-cd /workspace/16-files-and-cli && node cli.js missing.csv; echo "exit $?"; node cli.js; echo "exit $?"
+cd /workspace/17-files-and-cli && node cli.js missing.csv; echo "exit $?"; node cli.js; echo "exit $?"
 ```
 
 A finished tool prints (we ran one):
@@ -241,7 +241,7 @@ The usual slip, tried against the real check: printing `File not found` with `co
 identical, but it went to standard output, and the check reads standard error: it reports `got exit code 1 and ""`.
 :::
 
-:::step{type=concept title="Ask the user, and wait for the answer" file="16-files-and-cli/ask.js" line="11-36"}
+:::step{type=concept title="Ask the user, and wait for the answer" file="17-files-and-cli/ask.js" line="11-36"}
 Your tool gets its words once, when it starts. Other programs ask while they run: your name, a number, "are you
 sure?". Node has a module for that, `node:readline/promises`. Open `ask.js`. These are the lines that ask:
 
@@ -267,7 +267,7 @@ After that, the program plays songs from its list, as many as fit into the time.
 Try a wrong one as well:
 
 ```bash run
-cd /workspace/16-files-and-cli && node ask.js
+cd /workspace/17-files-and-cli && node ask.js
 ```
 
 ```text

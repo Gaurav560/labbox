@@ -211,6 +211,89 @@ def test_the_history_comes_from_every_earlier_commit(tmp_path):
     assert found["demo"]["01-first/pom.xml"] == [old] and found[containers.HISTORY_TEXTS] == {old: "<version>4.2.0</version>\n"}
 
 
+# ---------- a chapter's folder gets another name ----------
+
+
+def _renamed(tmp_path: Path) -> SimpleNamespace:
+    """A lab whose second chapter lived in 01b-second until this release, and in 07-second long before."""
+    starter = tmp_path / "labs" / "demo" / "starter"
+    (starter / "02-second").mkdir(parents=True)
+    (starter / "02-second" / "app.py").write_text("# TODO (task hello), today's version\n")
+    (starter / "02-second" / "helper.py").write_text("X = 2\n")
+    return SimpleNamespace(id="demo", starter_dir=starter, reveal="all", chapter_folders=dict,
+                           chapters=[SimpleNamespace(id="first", folder="01-first", folder_was=[]),
+                                     SimpleNamespace(id="second", folder="02-second", folder_was=["01b-second", "07-second"])])
+
+
+def test_a_renamed_folder_takes_the_learners_work_along(tmp_path):
+    lab = _renamed(tmp_path)
+    _history(lab, {"02-second/app.py": ["# TODO: hello\n"], "02-second/helper.py": ["X = 1\n"]})
+    ws = _learner(tmp_path, {"01b-second/app.py": "print('my own answer')\n", "01b-second/notes.txt": "mine\n", "01-first/a.txt": "a\n"})
+    folder = Path(ws.volume_path)
+    containers._write_record(folder, {"01-first/a.txt", "01b-second/app.py", "01b-second/helper.py"})  # helper.py was given, and deleted since
+    assert containers.follow_renames(lab, ws) == ["01b-second"]
+    containers.top_up(lab, ws)
+    containers.refresh_untouched(lab, ws)
+    assert sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file()) == ["01-first/a.txt", "02-second/app.py", "02-second/notes.txt"]
+    assert (folder / "02-second/app.py").read_text() == "print('my own answer')\n"
+    assert containers._read_record(folder) == {"01-first/a.txt", "02-second/app.py", "02-second/helper.py"}
+    assert containers.follow_renames(lab, ws) == []
+
+
+def test_an_untouched_file_in_a_renamed_folder_becomes_todays(tmp_path):
+    lab = _renamed(tmp_path)
+    _history(lab, {"02-second/app.py": ["# TODO: hello\n"], "02-second/helper.py": ["X = 1\n"]})
+    ws = _learner(tmp_path, {"07-second/app.py": "# TODO: hello\n", "07-second/helper.py": "X = 1\n"})
+    containers._write_record(Path(ws.volume_path), {"07-second/app.py", "07-second/helper.py"})
+    assert containers.follow_renames(lab, ws) == ["07-second"]
+    assert containers.top_up(lab, ws) == []
+    assert containers.refresh_untouched(lab, ws) == ["02-second/app.py", "02-second/helper.py"]
+    assert (Path(ws.volume_path) / "02-second/helper.py").read_text() == "X = 2\n"
+
+
+def test_a_folder_of_the_learner_with_the_new_name_is_not_overwritten(tmp_path):
+    lab = _renamed(tmp_path)
+    ws = _learner(tmp_path, {"01b-second/app.py": "old\n", "02-second/own.py": "theirs\n"})
+    folder = Path(ws.volume_path)
+    assert containers.follow_renames(lab, ws) == []
+    assert (folder / "01b-second/app.py").read_text() == "old\n" and (folder / "02-second/own.py").read_text() == "theirs\n"
+
+
+def test_an_old_name_that_a_folder_has_today_is_refused():
+    from app.labs import LabConfig, load_lab
+
+    data = load_lab(get_settings().LABS_DIR / "python-basics").model_dump()
+    for bad in ("02-functions", "a/b"):  # the folder of another chapter today, and a path
+        chapters = [{**c, "folder_was": [bad] if i == 4 else []} for i, c in enumerate(data["chapters"])]
+        with pytest.raises(ValueError, match="folder_was"):
+            LabConfig.model_validate({**data, "chapters": chapters})
+
+
+def test_the_history_follows_a_renamed_folder(tmp_path):
+    sys.path.insert(0, str(TOOLS))
+    try:
+        import labbox_cli as cli
+    finally:
+        sys.path.remove(str(TOOLS))
+    repo, env = tmp_path / "repo", {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    lab = repo / "labs" / "demo"
+
+    def commit(folder: str, text: str, yaml: str) -> str:
+        (lab / "starter" / folder).mkdir(parents=True, exist_ok=True)
+        (lab / "starter" / folder / "a.py").write_text(text)
+        (lab / "lab.yaml").write_text(yaml)
+        subprocess.run(["git", "add", "-A"], cwd=repo, env=env, check=True)
+        subprocess.run(["git", "commit", "-qm", "x"], cwd=repo, env=env, check=True)
+        return containers.file_id(text.encode())
+
+    subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
+    one = commit("01b-second", "one\n", "chapters: [{id: second, folder: 01b-second}]\n")
+    subprocess.run(["git", "mv", "labs/demo/starter/01b-second", "labs/demo/starter/02-second"], cwd=repo, env=env, check=True)
+    commit("02-second", "two\n", "chapters: [{id: second, folder: 02-second, folder_was: [01b-second]}]\n")
+    assert cli.starter_history(repo) == {"demo": {"02-second/a.py": [one]}}
+
+
 # ---------- database files of an older Postgres ----------
 
 

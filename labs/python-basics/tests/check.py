@@ -735,7 +735,7 @@ def _basket_tip(second) -> str:
 
 
 def functions_in_depth() -> None:
-    fun_mod, fun_err = load("12-functions-in-depth", "functions")
+    fun_mod, fun_err = load("13-functions-in-depth", "functions")
 
     fn, err = get_func(fun_mod, fun_err, "add_item")
     if fn is None:
@@ -830,7 +830,7 @@ def functions_in_depth() -> None:
 # ---------- chapter 14: errors ----------
 
 def errors() -> None:
-    err_mod, err_mod_err = load("13-errors", "errors")
+    err_mod, err_mod_err = load("14-errors", "errors")
 
     fn, err = get_func(err_mod, err_mod_err, "to_number")
     if fn is None:
@@ -1067,7 +1067,7 @@ def save_crash_tip(e: BaseException, fn) -> str:
 
 
 def files() -> None:
-    ft_mod, ft_err = load("14-files", "file_tools")
+    ft_mod, ft_err = load("15-files", "file_tools")
 
     fn, err = get_func(ft_mod, ft_err, "read_totals")
     if fn is None:
@@ -1148,7 +1148,7 @@ OURS = "(big.csv is a small test file of ours.)"
 
 def run_py(*args: str) -> subprocess.CompletedProcess:
     """Runs python3 in the chapter's folder. The whole text goes to the output as well, for Show output."""
-    r = subprocess.run([sys.executable, *args], cwd=f"{W}/18-running-a-program", capture_output=True, text=True, timeout=6)
+    r = subprocess.run([sys.executable, *args], cwd=f"{W}/19-running-a-program", capture_output=True, text=True, timeout=6)
     r.stdout, r.stderr = (s.replace(f"{TMP}/", "").replace(W, "/workspace") for s in (r.stdout, r.stderr))
     print(f"$ python3 {' '.join(a.replace(f'{TMP}/', '') for a in args)}\n{r.stdout}{r.stderr}", flush=True)
     return r
@@ -1161,7 +1161,7 @@ def lines(text: str) -> list[str]:
 def silent_tip() -> str:
     """Why does summary.py print nothing at all? Looks at the last two lines: is main() called, and only under the right name?"""
     try:
-        with open(f"{W}/18-running-a-program/summary.py", encoding="utf-8") as f:
+        with open(f"{W}/19-running-a-program/summary.py", encoding="utf-8") as f:
             tree = ast.parse(f.read())
     except (OSError, SyntaxError, ValueError):
         return ""
@@ -1322,8 +1322,8 @@ def _summary_errors() -> None:
 
 def running_a_program() -> None:
     for task, check in [("summary_top", _summary_top), ("summary_errors", _summary_errors)]:
-        if not os.path.exists(f"{W}/18-running-a-program/summary.py"):
-            report(task, False, "Could not find 18-running-a-program/summary.py in your workspace.")
+        if not os.path.exists(f"{W}/19-running-a-program/summary.py"):
+            report(task, False, "Could not find 19-running-a-program/summary.py in your workspace.")
             continue
         try:
             check()
@@ -1454,7 +1454,7 @@ def report_crash_tip(label: str, e: Exception) -> str:
 
 
 def capstone() -> None:
-    rep_mod, rep_err = load("19-capstone", "report")
+    rep_mod, rep_err = load("20-capstone", "report")
 
     fn, err = get_func(rep_mod, rep_err, "monthly_report")
     if fn is None:
@@ -1493,7 +1493,7 @@ def capstone() -> None:
             traceback.print_exc()
             report("monthly_report", False, f"For {label}, monthly_report raised {python_says(e)} {report_crash_tip(label, e)}")
 
-    bud_mod, bud_err = load("19-capstone", "budget")
+    bud_mod, bud_err = load("20-capstone", "budget")
     fn, err = get_func(bud_mod, bud_err, "over_budget")
     run_cases("fix_budget", fn, err, [
         (({"food": 500, "travel": 50}, {"food": 400, "travel": 100}), ["food"]),

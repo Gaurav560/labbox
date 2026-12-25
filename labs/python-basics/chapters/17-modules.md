@@ -13,7 +13,7 @@ median of your spending.
 :::
 :::
 
-:::step{type=concept title="Every Python file is a module" file="16-modules/tracker.py" line="6-12"}
+:::step{type=concept title="Every Python file is a module" file="17-modules/tracker.py" line="6-12"}
 A **module** is simply a Python file. Any `.py` file can use the functions of another one with `import`. Say
 `money.py` contains a function `format_price`. There are two ways to use it from `tracker.py`, in the same folder:
 
@@ -47,7 +47,7 @@ is needed.
 Run it to see what it prints today:
 
 ```bash run
-cd /workspace/16-modules && python3 tracker.py
+cd /workspace/17-modules && python3 tracker.py
 ```
 
 ```text
@@ -67,10 +67,10 @@ When Python meets `import money`, it goes looking. Press Play to follow the sear
 Python checks the modules it already loaded, then your script's folder, then the standard library, then installed packages.
 :::
 
-So right now, in this chapter's folder, `16-modules`:
+So right now, in this chapter's folder, `17-modules`:
 
 ```bash run
-cd /workspace/16-modules && python3 -c "import money"
+cd /workspace/17-modules && python3 -c "import money"
 ```
 
 ```text
@@ -121,7 +121,7 @@ One word on `round`, because you need it in a minute. With a second number it ke
 :::step{type=task task=money_module title="Your turn: a money module"}
 Give Pocket a module of its own for money:
 
-1. Create a new file `money.py` in the `16-modules` folder (the **New file** button above the file list, or
+1. Create a new file `money.py` in the `17-modules` folder (the **New file** button above the file list, or
    `touch money.py` in the terminal).
 2. Move `format_price(amount)` into it, and add `to_paise(amount)`, which gives back the amount in whole paise
    as an `int`: `to_paise(45.5)` gives `4550`, and `to_paise(0.29)` gives `29`. The last line of `tracker.py` works
@@ -132,7 +132,7 @@ Give Pocket a module of its own for money:
 Run the tracker, and then ask your new function for the two amounts above:
 
 ```bash run
-cd /workspace/16-modules && python3 tracker.py && python3 -c "from money import to_paise; print(to_paise(45.5), to_paise(0.29))"
+cd /workspace/17-modules && python3 tracker.py && python3 -c "from money import to_paise; print(to_paise(45.5), to_paise(0.29))"
 ```
 
 ```text
@@ -183,13 +183,13 @@ module, or `None` for an empty list. The statistics module refuses an empty list
 `None`.
 
 ```bash run
-cd /workspace/16-modules && python3 -c "from stats_tools import median_spend; print(median_spend([120, 45, 900]), median_spend([1, 2, 3, 4]), median_spend([]))"
+cd /workspace/17-modules && python3 -c "from stats_tools import median_spend; print(median_spend([120, 45, 900]), median_spend([1, 2, 3, 4]), median_spend([]))"
 ```
 
 Then press **Check**.
 :::
 
-:::step{type=try title="Dates you can count with, and a little luck: datetime and random" file="16-modules/month_facts.py" line="6-17"}
+:::step{type=try title="Dates you can count with, and a little luck: datetime and random" file="17-modules/month_facts.py" line="6-17"}
 The dates in Pocket's file are text, like everything in a CSV file (chapter 15). A text has no weekday, and you cannot
 subtract one text from another. Two modules from the table make more of the month. Open `month_facts.py` (the
 `expenses.csv` from chapter 15 is in this folder too). It reads the rows, and then it goes on like this:
@@ -209,7 +209,7 @@ print("Do you still have this receipt?", pick["date"], pick["category"])
 Run it three times, and compare the last lines:
 
 ```bash run
-cd /workspace/16-modules && python3 month_facts.py
+cd /workspace/17-modules && python3 month_facts.py
 ```
 
 ```text
@@ -243,7 +243,7 @@ python3 -c "from datetime import date; print((date(2027, 8, 15) - date.today()).
 ```
 :::
 
-:::step{type=concept title="Patterns in text: the module re" file="16-modules/messages.py" line="4-15"}
+:::step{type=concept title="Patterns in text: the module re" file="17-modules/messages.py" line="4-15"}
 You pay with your phone, and the bank sends a message: `Paid Rs 450 to Fresh Mart on 2026-03-03.` Money apps read such
 messages, so that nobody has to type every expense. But how does a program get the `450` out? You cannot know the text, or
 where in it the number will stand. You know only its **shape**: the letters `Rs`, a space, then digits.
@@ -261,7 +261,7 @@ for message in messages:
 ```
 
 ```bash run
-cd /workspace/16-modules && python3 messages.py
+cd /workspace/17-modules && python3 messages.py
 ```
 
 ```text

@@ -31,7 +31,7 @@ An error stops the work until something handles it.
 :::
 :::
 
-:::step{type=try title="One broken playlist, and the rest carry on" file="13-errors/catch.js" line="2-12"}
+:::step{type=try title="One broken playlist, and the rest carry on" file="14-errors/catch.js" line="2-12"}
 Open `catch.js`:
 
 ```js
@@ -47,7 +47,7 @@ console.log("all done");
 ```
 
 ```bash run
-cd /workspace/13-errors && node catch.js
+cd /workspace/14-errors && node catch.js
 ```
 
 ```text
@@ -135,7 +135,7 @@ Open `ages.js` and finish `parseAge(text)`:
 - the messages name the bad value.
 
 ```bash run
-cd /workspace/13-errors && node ages.js
+cd /workspace/14-errors && node ages.js
 ```
 
 Before you start, it prints `42`, and then the two lines of the next task. The file also tries `parseAge("abc")`, inside
@@ -148,11 +148,11 @@ as `0` and `"-1"` through as `-1`, and the check reports `parseAge("") returned 
 Check for empty text, and for numbers below 0.
 :::
 
-:::step{type=try title="The quiet failures" file="13-errors/quiet.js" line="2-6"}
+:::step{type=try title="The quiet failures" file="14-errors/quiet.js" line="2-6"}
 Now the twist. Open `quiet.js`: four lines that look like bugs, and not one of them throws:
 
 ```bash run
-cd /workspace/13-errors && node quiet.js
+cd /workspace/14-errors && node quiet.js
 ```
 
 ```text
@@ -196,7 +196,7 @@ stand in `bad` just as they came in, in the same order, and one that comes twice
 `{ total: 2, bad: [] }`. An empty list gives `{ total: 0, bad: [] }`.
 
 ```bash run
-cd /workspace/13-errors && node ages.js
+cd /workspace/14-errors && node ages.js
 ```
 
 The last two lines of the output are the first two examples. Before you start, both say `{ total: 0, bad: [] }`; when
@@ -211,12 +211,12 @@ The usual slips, each one tried on a lab machine:
   `{ total: 2, bad: [ '0' ] }`: a good value is reported as bad.
 :::
 
-:::step{type=concept title="finally: the clean-up that always runs" file="13-errors/finally.js" line="2-19"}
+:::step{type=concept title="finally: the clean-up that always runs" file="14-errors/finally.js" line="2-19"}
 Sometimes code must run whatever happens: turn the speaker off, close a file. That is `finally`. Open `finally.js`
 and run it:
 
 ```bash run
-cd /workspace/13-errors && node finally.js
+cd /workspace/14-errors && node finally.js
 ```
 
 ```text
@@ -232,7 +232,7 @@ Look at the order for the empty title: `speaker off` comes **before** `refused`.
 `play`, and JavaScript stopped to run `finally` first. Success or failure, the speaker was turned off.
 :::
 
-:::step{type=try title="Catch what you expect, pass on the rest" file="13-errors/pass-on.js" line="2-16"}
+:::step{type=try title="Catch what you expect, pass on the rest" file="14-errors/pass-on.js" line="2-16"}
 A `catch` block catches **every** error, also one you never thought of. If it answers all of them in the same way, it
 hides real bugs. So a careful `catch` looks at the error first. Open `pass-on.js`:
 
@@ -258,19 +258,19 @@ function nameOf(text) {
 Now run it. The file asks for three names: from a good text, from a damaged one, and from the text `null`:
 
 ```bash run
-cd /workspace/13-errors && node pass-on.js
+cd /workspace/14-errors && node pass-on.js
 ```
 
 ```text
 Rainy day
 (not readable)
-/workspace/13-errors/pass-on.js:8
+/workspace/14-errors/pass-on.js:8
       throw error;
       ^
 
 TypeError: Cannot read properties of null (reading 'name')
-    at nameOf (/workspace/13-errors/pass-on.js:5:21)
-    at Object.<anonymous> (/workspace/13-errors/pass-on.js:16:13)
+    at nameOf (/workspace/14-errors/pass-on.js:5:21)
+    at Object.<anonymous> (/workspace/14-errors/pass-on.js:16:13)
 ```
 
 (Below these two, Node lists a few lines of its own.) This program is meant to stop here. `null` is perfectly good

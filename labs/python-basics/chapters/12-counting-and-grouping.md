@@ -15,7 +15,7 @@ which groups the expense names under their category.
 :::
 :::
 
-:::step{type=concept title="Counter: a dictionary that counts" file="11b-counting-and-grouping/month.py" line="6-16"}
+:::step{type=concept title="Counter: a dictionary that counts" file="12-counting-and-grouping/month.py" line="6-16"}
 In chapter 9 you counted with a dictionary, like this (lines 6 to 10 of `month.py`):
 
 ```python
@@ -48,7 +48,7 @@ It adds two things a plain dictionary does not have:
 Run it:
 
 ```bash run
-cd /workspace/11b-counting-and-grouping && python3 month.py
+cd /workspace/12-counting-and-grouping && python3 month.py
 ```
 
 ```text
@@ -123,14 +123,14 @@ afterwards still showed `Counter({'food': 2, 'travel': 1})`: asking does not add
 :::
 :::
 
-:::step{type=try title="Count whole dictionaries?" file="11b-counting-and-grouping/counting.py" line="4-14"}
+:::step{type=try title="Count whole dictionaries?" file="12-counting-and-grouping/counting.py" line="4-14"}
 Open `counting.py`. `MONTH` holds nine of Pocket's expenses, each a dictionary with a name, a category and an amount.
 
 Before your task, see what happens if you give `Counter` the expenses themselves instead of their categories. Try
 it in the terminal:
 
 ```bash run
-cd /workspace/11b-counting-and-grouping && python3 -c "from collections import Counter; from counting import MONTH; print(Counter(MONTH))"
+cd /workspace/12-counting-and-grouping && python3 -c "from collections import Counter; from counting import MONTH; print(Counter(MONTH))"
 ```
 
 You get a crash that ends like this:
@@ -164,7 +164,7 @@ Step by step:
 3. Keep the first `n`.
 
 ```bash run
-cd /workspace/11b-counting-and-grouping && python3 -c "from counting import top_categories, MONTH; print(top_categories(MONTH, 2))"
+cd /workspace/12-counting-and-grouping && python3 -c "from counting import top_categories, MONTH; print(top_categories(MONTH, 2))"
 ```
 
 It prints `None` until you write it. Then press **Check**. It also tries `n = 10` (more than there are categories:
@@ -178,7 +178,7 @@ The usual slips (we tried each against the check):
   Z to A. Put the minus on the count only.
 :::
 
-:::step{type=concept title="defaultdict: a dictionary that fills in missing keys" file="11b-counting-and-grouping/month.py" line="18-23"}
+:::step{type=concept title="defaultdict: a dictionary that fills in missing keys" file="12-counting-and-grouping/month.py" line="18-23"}
 Now the second job: **grouping**. For each category, a list of its expense names. With a plain dictionary you
 would write:
 
@@ -296,7 +296,7 @@ Step by step:
 3. Give back `dict(...)` of it.
 
 ```bash run
-cd /workspace/11b-counting-and-grouping && python3 -c "from counting import names_by_category, MONTH; print(names_by_category(MONTH))"
+cd /workspace/12-counting-and-grouping && python3 -c "from counting import names_by_category, MONTH; print(names_by_category(MONTH))"
 ```
 
 Then press **Check**. It also tries an empty list (the answer is `{}`) and checks that the expenses you were given

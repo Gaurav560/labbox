@@ -1103,6 +1103,18 @@ def cmd_db_copy(args: argparse.Namespace) -> int:
     return 0
 
 
+def _renamed_folders(root: Path) -> dict[str, str]:
+    """Starter folders that had another name in earlier releases (folder_was), as `labs/<lab>/starter/<folder>/`: old to today's."""
+    import yaml
+
+    out: dict[str, str] = {}
+    for f in root.glob("labs/*/lab.yaml"):
+        base = f"labs/{f.parent.name}/starter/"
+        for c in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("chapters") or []:
+            out |= {f"{base}{old}/": f"{base}{c.get('folder') or c['id']}/" for old in c.get("folder_was") or []}
+    return out
+
+
 def starter_history(root: Path) -> dict[str, dict]:
     """Per lab and starter file: Git's id of every version an earlier commit had, without today's. Files with a single
     version are left out. The app uses it to tell an untouched old file from one the learner changed. Old build files
@@ -1112,11 +1124,13 @@ def starter_history(root: Path) -> dict[str, dict]:
     raw = subprocess.run(["git", "-C", str(root), "-c", "core.quotePath=false", "log", "--format=", "--raw", "--no-abbrev",
                           "--no-renames", "--", ":(glob)labs/*/starter/**"], capture_output=True, text=True, check=True).stdout
     seen: dict[str, set[str]] = {}
+    was = _renamed_folders(root)
     for line in raw.splitlines():
         if not line.startswith(":"):
             continue
         head, _, path = line.partition("\t")
         new = head.split()[3]
+        path = next((today + path[len(old):] for old, today in was.items() if path.startswith(old)), path)
         if set(new) != {"0"}:  # zeros: the commit deleted the file
             seen.setdefault(path, set()).add(new)
     out: dict[str, dict] = {}

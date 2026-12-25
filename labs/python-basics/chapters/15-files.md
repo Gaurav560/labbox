@@ -46,7 +46,7 @@ A text file is a stack of lines: you can write them in, add more at the end, and
 :::
 :::
 
-:::step{type=try title="Pocket's diary" file="14-files/diary.py" line="2-11"}
+:::step{type=try title="Pocket's diary" file="15-files/diary.py" line="2-11"}
 Open `diary.py`. It opens the same file three times: to write, to add a line, and to read.
 
 ```python
@@ -65,7 +65,7 @@ with open("diary.txt") as f:
 The last part is how you **read** a text file: a `for` loop over the open file gives you one line per lap. Run it:
 
 ```bash run
-cd /workspace/14-files && python3 diary.py
+cd /workspace/15-files && python3 diary.py
 ```
 
 ```text
@@ -126,7 +126,7 @@ belong to it, and an empty one makes an empty line. The function gives back how 
 those two lines. `save_lines("empty.txt", [])` gives `0` and leaves an empty file.
 
 ```bash run
-cd /workspace/14-files && python3 -c "from file_tools import save_lines; print(save_lines('report.txt', ['food: 200.00', 'travel: 40.50']))" && cat report.txt
+cd /workspace/15-files && python3 -c "from file_tools import save_lines; print(save_lines('report.txt', ['food: 200.00', 'travel: 40.50']))" && cat report.txt
 ```
 
 (`cat report.txt` prints the file, so you see exactly what landed in it.) Then press **Check**.
@@ -135,7 +135,7 @@ The usual slips: forgetting `"\n"`, so the file holds one long line, `food: 200.
 `"a"`, so running it twice doubles the lines; or returning nothing, so the caller gets `None` instead of the count.
 :::
 
-:::step{type=concept title="CSV: a table in a text file" file="14-files/expenses.csv" line="1-5"}
+:::step{type=concept title="CSV: a table in a text file" file="15-files/expenses.csv" line="1-5"}
 Open `expenses.csv`. It is a whole month of Pocket's spending:
 
 ```text
@@ -172,11 +172,11 @@ with open("expenses.csv", newline="") as f:
 arrives as **text**: `row["amount"]` is `"18000"`, not a number, so you convert it with `float(...)`.
 :::
 
-:::step{type=try title="How many expenses in a month?" file="14-files/expenses.csv" line="1"}
+:::step{type=try title="How many expenses in a month?" file="15-files/expenses.csv" line="1"}
 Count them:
 
 ```bash run
-cd /workspace/14-files && python3 -c "import csv; rows = list(csv.DictReader(open('expenses.csv', newline=''))); print(len(rows)); print(rows[0])"
+cd /workspace/15-files && python3 -c "import csv; rows = list(csv.DictReader(open('expenses.csv', newline=''))); print(len(rows)); print(rows[0])"
 ```
 
 ```text
@@ -203,7 +203,7 @@ a dictionary of the total amount per category, each rounded to 2 decimals.
   `4095.0`. A file with only the header line gives `{}`.
 
 ```bash run
-cd /workspace/14-files && python3 -c "from file_tools import read_totals; print(read_totals('expenses.csv'))"
+cd /workspace/15-files && python3 -c "from file_tools import read_totals; print(read_totals('expenses.csv'))"
 ```
 
 Then press **Check**.
@@ -224,7 +224,7 @@ and `float(None)` raises a different one: `TypeError: float() argument must be a
 'NoneType'`. One line catches both: `except (TypeError, ValueError):` (chapter 14).
 :::
 
-:::step{type=try title="JSON: save a whole dictionary, and get it back" file="14-files/save_json.py" line="4-20"}
+:::step{type=try title="JSON: save a whole dictionary, and get it back" file="15-files/save_json.py" line="4-20"}
 A CSV file holds one table, and every value in it comes back as text. But much of what a program knows has another shape.
 Think of all that Pocket knows about one person: a name, a budget, and a **list** of expenses. No table fits that. For such
 data there is **JSON**, a text format that almost every programming language can read and write. Open `save_json.py`:
@@ -250,7 +250,7 @@ print(loaded["expenses"][0]["amount"] + 10)
 ```
 
 ```bash run
-cd /workspace/14-files && python3 save_json.py
+cd /workspace/15-files && python3 save_json.py
 ```
 
 ```text
@@ -346,7 +346,7 @@ What does `f.write("rice")` followed by `f.write("bus")` put in the file?
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: one row at a time with yield, encodings and paths" file="14-files/one_by_one.py" line="5-15"}
+:::step{type=deep-dive title="Go deeper: one row at a time with yield, encodings and paths" file="15-files/one_by_one.py" line="5-15"}
 **One value at a time.** `return` gives back one answer and ends the function. With `yield` in its place, a function can
 give back **many** values, one after the other, and it waits in between. `one_by_one.py` reads the month like that, to find
 the first bill:
@@ -366,7 +366,7 @@ for row in rows("expenses.csv"):
 ```
 
 ```bash run
-cd /workspace/14-files && python3 one_by_one.py
+cd /workspace/15-files && python3 one_by_one.py
 ```
 
 ```text
@@ -397,7 +397,7 @@ computer and with every version.
 
 ```python
 from pathlib import Path
-p = Path("14-files") / "expenses.csv"
+p = Path("15-files") / "expenses.csv"
 p.exists()          # True or False
 p.read_text()       # the whole file as one string
 ```

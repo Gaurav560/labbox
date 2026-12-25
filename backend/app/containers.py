@@ -171,6 +171,7 @@ def get_workspace(session: Session, user: User, lab: LabConfig, chapter_id: str 
                 session.add(ws)
                 session.commit()
     else:
+        follow_renames(lab, ws)
         top_up(lab, ws, upto)
         refresh_untouched(lab, ws)
     return ws
@@ -246,6 +247,33 @@ def _read_record(folder: Path) -> set[str] | None:
         return set(json.loads(_record_path(folder).read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return None  # a workspace from before the record existed
+
+
+def follow_renames(lab: LabConfig, ws: Workspace) -> list[str]:
+    """A release may give a chapter's folder another name (folder_was in lab.yaml: a chapter that joined the course later moved
+    all numbers behind it). The learner's own folder gets the new name too, with everything in it, before a starter copy could
+    take that place. Returns the old names that moved."""
+    names = {old: c.folder or c.id for c in lab.chapters for old in c.folder_was}
+    folder = Path(ws.volume_path)
+    if not names or not (any((folder / old).is_dir() for old in names) or any(f.split("/")[0] in names for f in _read_record(folder) or ())):
+        return []
+    moved: list[str] = []
+    with shared.lock(f"{ws.container_name}:seed"):
+        for old, new in names.items():
+            a, b = folder / old, folder / new
+            if a.is_symlink() or not a.is_dir() or b.exists() or b.is_symlink():
+                continue  # both names are there: each stays as the learner made it
+            try:
+                a.rename(b)
+                moved.append(old)
+            except OSError as e:
+                log.warning("Could not rename %s in %s: %s", old, folder, e)
+        known = _read_record(folder)
+        if known is not None:  # also what they deleted: it stays deleted under the new name
+            _write_record(folder, {"/".join([names.get(f.split("/")[0], f.split("/")[0]), *f.split("/")[1:]]) for f in known})
+    if moved:
+        log.info("Renamed %d chapter folders of %s in %s: %s", len(moved), lab.id, folder, ", ".join(moved))
+    return moved
 
 
 def top_up(lab: LabConfig, ws: Workspace, upto: int | None = None) -> list[str]:

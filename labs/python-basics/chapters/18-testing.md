@@ -54,18 +54,18 @@ your task.
 Name each test after what it proves, like `test_whole_rupees`: when one fails, the name tells you what broke.
 :::
 
-:::step{type=try title="Run your first tests" file="17-testing/test_example.py" line="2-10"}
+:::step{type=try title="Run your first tests" file="18-testing/test_example.py" line="2-10"}
 Open `test_example.py`: two finished tests for `to_paise`. Run them:
 
 ```bash run
-cd /workspace/17-testing && python3 -m pytest -v test_example.py
+cd /workspace/18-testing && python3 -m pytest -v test_example.py
 ```
 
 ```text
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
 cachedir: .pytest_cache
-rootdir: /workspace/17-testing
+rootdir: /workspace/18-testing
 collecting ... collected 2 items
 
 test_example.py::test_whole_rupees PASSED                                [ 50%]
@@ -163,7 +163,7 @@ Your tests must **pass** on the correct `money.py`. Then LabBox runs them agains
 So think: which amounts would show those two mistakes? Run your tests:
 
 ```bash run
-cd /workspace/17-testing && python3 -m pytest -v test_money.py
+cd /workspace/18-testing && python3 -m pytest -v test_money.py
 ```
 
 When they pass, press **Check**: it tells you if a planted bug slipped through.
@@ -203,7 +203,7 @@ Your tests must pass on the correct `budget.py`, and fail on both broken version
 - one that only notices when you are **more than one rupee** over.
 
 ```bash run
-cd /workspace/17-testing && python3 -m pytest -v test_budget.py
+cd /workspace/18-testing && python3 -m pytest -v test_budget.py
 ```
 
 Then press **Check**. The usual slip: tests at 120 and 900 only. Both broken versions agree with the correct one

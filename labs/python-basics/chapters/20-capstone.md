@@ -14,7 +14,7 @@ report.
 :::
 :::
 
-:::step{type=try title="Code someone else left behind" file="19-capstone/budget.py" line="1-11"}
+:::step{type=try title="Code someone else left behind" file="20-capstone/budget.py" line="1-11"}
 Open `budget.py`. A colleague wrote `over_budget` before leaving the team. It should give back the **sorted** list
 of categories whose spending is **above** their budget. Its tests are failing.
 
@@ -24,13 +24,13 @@ docstring: notes for whoever reads the code, from chapter 13. Python does not ch
 Try it:
 
 ```bash run
-cd /workspace/19-capstone && python3 -c "from budget import over_budget; print(over_budget({'food': 500}, {'food': 400, 'travel': 100}))"
+cd /workspace/20-capstone && python3 -c "from budget import over_budget; print(over_budget({'food': 500}, {'food': 400, 'travel': 100}))"
 ```
 
 ```text
 Traceback (most recent call last):
   File "<string>", line 1, in <module>
-  File "/workspace/19-capstone/budget.py", line 9, in over_budget
+  File "/workspace/20-capstone/budget.py", line 9, in over_budget
     if totals[category] >= budgets[category]:
        ~~~~~~^^^^^^^^^^
 KeyError: 'travel'
@@ -39,7 +39,7 @@ KeyError: 'travel'
 A crash: there is a budget for travel, but no travel spending yet. And when every category does have spending:
 
 ```bash run
-cd /workspace/19-capstone && python3 -c "from budget import over_budget; print(over_budget({'food': 500, 'travel': 50}, {'food': 400, 'travel': 100}))"
+cd /workspace/20-capstone && python3 -c "from budget import over_budget; print(over_budget({'food': 500, 'travel': 50}, {'food': 400, 'travel': 100}))"
 ```
 
 ```text
@@ -69,7 +69,7 @@ through `budgets`, so a category without a budget never comes up. Keep it that w
 Fix one bug at a time, and run this after each one. It makes the two calls from the last step again:
 
 ```bash run
-cd /workspace/19-capstone && python3 -c "from budget import over_budget; print(over_budget({'food': 500}, {'food': 400, 'travel': 100})); print(over_budget({'food': 500, 'travel': 50}, {'food': 400, 'travel': 100}))"
+cd /workspace/20-capstone && python3 -c "from budget import over_budget; print(over_budget({'food': 500}, {'food': 400, 'travel': 100})); print(over_budget({'food': 500, 'travel': 50}, {'food': 400, 'travel': 100}))"
 ```
 
 When both calls are right, it prints:
@@ -131,7 +131,7 @@ and rent 18000, so the total is 18120.0 from 2 rows.
 :::
 :::
 
-:::step{type=example title="Worked example: a smaller report, in two parts" file="19-capstone/walks.py" line="5-27"}
+:::step{type=example title="Worked example: a smaller report, in two parts" file="20-capstone/walks.py" line="5-27"}
 Before you build the big one, read a small one that is finished. Somebody writes down their steps every day, in
 `walks.csv`, and not every line is right:
 
@@ -148,7 +148,7 @@ Fri,5000
 `walks.py` makes a report of it. Run it, then open it in the editor and read along:
 
 ```bash run
-cd /workspace/19-capstone && python3 walks.py
+cd /workspace/20-capstone && python3 walks.py
 ```
 
 ```text
@@ -207,7 +207,7 @@ Write `monthly_report(path)` in `report.py`, following the contract above exactl
 the names that you chose. Then run the function on the small file, where you know every answer:
 
 ```bash run
-cd /workspace/19-capstone && python3 -c "from report import monthly_report; print(monthly_report('five.csv'))"
+cd /workspace/20-capstone && python3 -c "from report import monthly_report; print(monthly_report('five.csv'))"
 ```
 
 With only the reading done, we get `[('food', 120.0), ('rent', 18000.0)] [3, 4]`, and then `None`, because nothing is given
@@ -222,7 +222,7 @@ back yet. Is it the same for you? Then take the line `print(good, bad_lines)` ou
 (The order of the keys does not matter.) Then on a real month:
 
 ```bash run
-cd /workspace/19-capstone && python3 -c "from report import monthly_report; r = monthly_report('expenses.csv'); print(r['count'], r['total'], r['average'], r['bad_lines'])"
+cd /workspace/20-capstone && python3 -c "from report import monthly_report; r = monthly_report('expenses.csv'); print(r['count'], r['total'], r['average'], r['bad_lines'])"
 ```
 
 ```text
@@ -251,7 +251,7 @@ gives: `over_budget` needs the totals of each category, and that is exactly the 
 together, although two different people wrote them. Give a few categories a budget:
 
 ```bash run
-cd /workspace/19-capstone && python3 -c "from report import monthly_report; from budget import over_budget; r = monthly_report('expenses.csv'); print(over_budget(r['per_category'], {'food': 2000, 'travel': 1000, 'fun': 3000, 'gifts': 500}))"
+cd /workspace/20-capstone && python3 -c "from report import monthly_report; from budget import over_budget; r = monthly_report('expenses.csv'); print(over_budget(r['per_category'], {'food': 2000, 'travel': 1000, 'fun': 3000, 'gifts': 500}))"
 ```
 
 ```text

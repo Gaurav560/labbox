@@ -13,12 +13,8 @@ Write `savePlaylist`, which turns a playlist into JSON text, and `loadPlaylist`,
 :::
 :::
 
-:::step{type=try title="A module, and the file that uses it" file="12-modules-and-json/library.js" line="2-10"}
-Open `library.js`, in the folder `12-modules-and-json`. (This is chapter 13, and the folder says 12. That is no mistake:
-chapter 12 was added to the course later, and the folders after it kept their names, so that nobody's files had to move.
-From here on, a folder's number is one lower than its chapter's.)
-
-`library.js` is a **module**: a file that shares some of what it has.
+:::step{type=try title="A module, and the file that uses it" file="13-modules-and-json/library.js" line="2-10"}
+Open `library.js`, in the folder `13-modules-and-json`. It is a **module**: a file that shares some of what it has.
 
 ```js
 function formatLength(seconds) {
@@ -44,7 +40,7 @@ console.log(Object.keys(library));
 ```
 
 ```bash run
-cd /workspace/12-modules-and-json && node app.js
+cd /workspace/13-modules-and-json && node app.js
 ```
 
 ```text
@@ -70,7 +66,7 @@ when Check loads it. If such a line stops with an error, the whole file stops th
 functions.
 :::
 
-:::step{type=concept title="import and export: the newer way" file="12-modules-and-json/format.mjs" line="2-10"}
+:::step{type=concept title="import and export: the newer way" file="13-modules-and-json/format.mjs" line="2-10"}
 JavaScript has two ways to share code between files, because modules arrived late. `require` and `module.exports` came
 with Node in 2009; this style is called **CommonJS**. In 2015 the language itself got modules, **ES modules**, with
 the words `export` and `import`. Browsers and most new projects use them. Open `format.mjs`, the same module in the
@@ -98,7 +94,7 @@ console.log(`${appName}: ${formatLength(245)}`);
 ```
 
 ```bash run
-cd /workspace/12-modules-and-json && node show.mjs
+cd /workspace/13-modules-and-json && node show.mjs
 ```
 
 ```text
@@ -136,7 +132,7 @@ Node also comes with built-in modules, named with `node:` in front: `require("no
 (chapter 17), and `require("node:test")` runs tests (chapter 18).
 :::
 
-:::step{type=concept title="npm: code that others wrote" file="12-modules-and-json/npm-demo/length.mjs" line="2-4"}
+:::step{type=concept title="npm: code that others wrote" file="13-modules-and-json/npm-demo/length.mjs" line="2-4"}
 Mixtape would like to say "4 minutes 5 seconds" in words. You could write that function yourself. But somebody has
 done it already, and thought of hours, days and "1 minute" without an s. Code that is shared like this is called a
 **package**. More than three million packages stand in one public place on the internet, the **npm registry**. The
@@ -154,11 +150,11 @@ There is no `./` this time. A name without a path means a package, not a file of
 This package shares one main thing, its **default export**, and you give it a name of your own.) Run it:
 
 ```bash run
-cd /workspace/12-modules-and-json/npm-demo && node length.mjs
+cd /workspace/13-modules-and-json/npm-demo && node length.mjs
 ```
 
 ```text
-Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pretty-ms' imported from /workspace/12-modules-and-json/npm-demo/length.mjs
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pretty-ms' imported from /workspace/13-modules-and-json/npm-demo/length.mjs
 ```
 
 That is the line that counts. Node looked for the package, and it is not there yet. So install it. Your lab machine
@@ -166,7 +162,7 @@ can reach the npm registry, though nothing else on the internet. On your own com
 commands:
 
 ```bash run
-cd /workspace/12-modules-and-json/npm-demo && npm init -y && npm install pretty-ms
+cd /workspace/13-modules-and-json/npm-demo && npm init -y && npm install pretty-ms
 ```
 
 The first command writes a file, `package.json`, and shows it to you. The second one fetches the package. It prints a
@@ -180,7 +176,7 @@ added 1 package, and audited 2 packages in 1s
 Now the program finds it:
 
 ```bash run
-cd /workspace/12-modules-and-json/npm-demo && node length.mjs
+cd /workspace/13-modules-and-json/npm-demo && node length.mjs
 ```
 
 ```text
@@ -202,7 +198,7 @@ One rule before you install anything: everybody may put a package on npm, carele
 its page on npmjs.com first. Is the name spelled exactly right? Do many people use it? When was it last changed?
 :::
 
-:::step{type=try title="An object becomes text, and back" file="12-modules-and-json/json.js" line="2-11"}
+:::step{type=try title="An object becomes text, and back" file="13-modules-and-json/json.js" line="2-11"}
 Open `json.js` and run it:
 
 ```js
@@ -219,7 +215,7 @@ console.log(JSON.stringify(playlist, null, 2));
 ```
 
 ```bash run
-cd /workspace/12-modules-and-json && node json.js
+cd /workspace/13-modules-and-json && node json.js
 ```
 
 ```text
@@ -311,7 +307,7 @@ Open `playlist.js` and make `savePlaylist(name, songs)` give back **JSON text** 
 `'{"name":"Rainy day","count":1,"songs":[{"title":"Monsoon Drive","seconds":245}]}'`.
 
 ```bash run
-cd /workspace/12-modules-and-json && node playlist.js
+cd /workspace/13-modules-and-json && node playlist.js
 ```
 
 Before you start, the first line is empty: the placeholder gives back `""`. When your function works, the JSON text
@@ -337,7 +333,7 @@ Saved files can be old or incomplete: when the JSON has no `songs` at all, give 
 The way back of the worked example fits here. And turning every song into its title is a job you know from chapter 11.
 
 ```bash run
-cd /workspace/12-modules-and-json && node playlist.js
+cd /workspace/13-modules-and-json && node playlist.js
 ```
 
 The second line of the output reads the playlist you saved, and then an old one without songs. When it works, it is
@@ -386,7 +382,7 @@ the lock file to get exactly the same versions.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: JSON everywhere, and a function that calls itself" file="12-modules-and-json/folders.js" line="10-16"}
+:::step{type=deep-dive title="Go deeper: JSON everywhere, and a function that calls itself" file="13-modules-and-json/folders.js" line="10-16"}
 **JSON everywhere.** Web APIs answer in JSON (you will ask one in chapter 16), settings files are JSON, and databases
 like MongoDB store documents that look just like it. Douglas Crockford named and described JSON in the early 2000s,
 taking the idea straight from JavaScript's own object syntax.
@@ -406,7 +402,7 @@ function countSongs(folder) {
 ```
 
 ```bash run
-cd /workspace/12-modules-and-json && node folders.js
+cd /workspace/13-modules-and-json && node folders.js
 ```
 
 ```text

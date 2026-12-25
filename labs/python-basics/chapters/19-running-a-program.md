@@ -14,13 +14,13 @@ behave like a professional tool when things go wrong.
 :::
 :::
 
-:::step{type=concept title="sys.argv: the words after the program's name" file="18-running-a-program/args_demo.py" line="2-5"}
+:::step{type=concept title="sys.argv: the words after the program's name" file="19-running-a-program/args_demo.py" line="2-5"}
 When a program starts, Python puts the words you typed into a list called `sys.argv`. The name comes from the language
 C and is short for **arg**ument **v**ector: vector is an old word for a list. Open `args_demo.py`, then run it with some
 words after its name:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 args_demo.py expenses.csv --top 2
+cd /workspace/19-running-a-program && python3 args_demo.py expenses.csv --top 2
 ```
 
 ```text
@@ -35,7 +35,7 @@ You could pick the arguments out of that list yourself, but checking them proper
 required, what is a number, what happens when one is missing. Python has a standard module for exactly that job.
 :::
 
-:::step{type=example title="Worked example: argparse does the hard work" file="18-running-a-program/convert.py" line="2-9"}
+:::step{type=example title="Worked example: argparse does the hard work" file="19-running-a-program/convert.py" line="2-9"}
 `argparse` (from the standard library, chapter 17) turns a description of your arguments into a full command-line
 interface. `convert.py` in this chapter's folder is a small finished program that uses it. It turns kilometres into
 miles:
@@ -54,7 +54,7 @@ print(round(args.km * 0.621371, args.decimals), "miles")
 Try it with the length of a marathon:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 convert.py 42.195 --decimals 1
+cd /workspace/19-running-a-program && python3 convert.py 42.195 --decimals 1
 ```
 
 ```text
@@ -74,12 +74,12 @@ cd /workspace/18-running-a-program && python3 convert.py 42.195 --decimals 1
 Now run it again without `--decimals 1`. It prints `26.22 miles`: nobody said how many decimals, so the default did.
 :::
 
-:::step{type=try title="A tool that writes its own help page" file="18-running-a-program/convert.py" line="4-7"}
+:::step{type=try title="A tool that writes its own help page" file="19-running-a-program/convert.py" line="4-7"}
 With `argparse` you get three things for free. The first is a help page. Every program that uses `argparse` has one,
 behind `--help`:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 convert.py --help
+cd /workspace/19-running-a-program && python3 convert.py --help
 ```
 
 ```text
@@ -101,7 +101,7 @@ first line, square brackets mean "you may leave this out".
 The second is a check of every value. Give it a word where a number belongs:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 convert.py many
+cd /workspace/19-running-a-program && python3 convert.py many
 ```
 
 ```text
@@ -125,7 +125,7 @@ as `file_tools.py`). It does nothing else yet, so running it prints nothing. Wri
 3. Print the top categories, biggest first, one per line as `category: amount` with two decimals.
 
 ```bash run
-cd /workspace/18-running-a-program && python3 summary.py expenses.csv --top 2
+cd /workspace/19-running-a-program && python3 summary.py expenses.csv --top 2
 ```
 
 It must print exactly `rent: 18000.00` and `shopping: 4095.00`. Without `--top` it prints three lines, and the third is
@@ -136,7 +136,7 @@ only the number to keep comes from `args` now.
 "A whole number" is a job for `type=int`. Then argparse refuses a word by itself:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 summary.py expenses.csv --top two
+cd /workspace/19-running-a-program && python3 summary.py expenses.csv --top two
 ```
 
 ```text
@@ -171,7 +171,7 @@ See what your program does today when the file is not there. (`;` means "and the
 the second command shows the exit code of the first.)
 
 ```bash run
-cd /workspace/18-running-a-program && python3 summary.py missing.csv; echo "exit code $?"
+cd /workspace/19-running-a-program && python3 summary.py missing.csv; echo "exit code $?"
 ```
 
 You get a traceback that ends in `FileNotFoundError: [Errno 2] No such file or directory: 'missing.csv'`. All of it is
@@ -197,7 +197,7 @@ You see the difference when somebody wants to keep the results. In the terminal,
 the normal output into this file, not on the screen". This little program prints one line to each channel:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 -c "import sys; print('rent: 18000.00'); print('2 rows skipped', file=sys.stderr)" > out.txt
+cd /workspace/19-running-a-program && python3 -c "import sys; print('rent: 18000.00'); print('2 rows skipped', file=sys.stderr)" > out.txt
 ```
 
 ```text
@@ -207,7 +207,7 @@ cd /workspace/18-running-a-program && python3 -c "import sys; print('rent: 18000
 The result went into the file. The problem still reached you. Look into the file:
 
 ```bash run
-cat /workspace/18-running-a-program/out.txt
+cat /workspace/19-running-a-program/out.txt
 ```
 
 ```text
@@ -256,7 +256,7 @@ Make `summary.py` behave like a professional tool:
 - `import summary` prints nothing at all: the work runs only under `if __name__ == "__main__":`.
 
 ```bash run
-cd /workspace/18-running-a-program && python3 summary.py missing.csv; echo "exit code $?"; python3 -c "import summary"
+cd /workspace/19-running-a-program && python3 summary.py missing.csv; echo "exit code $?"; python3 -c "import summary"
 ```
 
 The first line should say `File not found: missing.csv`, the exit code should be 1, and the import should print
@@ -268,7 +268,7 @@ only `FileNotFoundError`, around the `read_totals` call); or leaving the work at
 prints argparse's usage message, `error: the following arguments are required: path`.
 :::
 
-:::step{type=try title="One program asks another: data from the web" file="18-running-a-program/ask_rates.py" line="8-21"}
+:::step{type=try title="One program asks another: data from the web" file="19-running-a-program/ask_rates.py" line="8-21"}
 A friend in Germany wants to know what your month cost in euros. The rate changes every day, so nobody can write it into
 Pocket once and for all. Pocket has to **ask** for it, as a weather app asks for the weather. One program sends a question,
 the **request**. Another one, the **server**, sends back an answer, very often as JSON (chapter 15). That is how most of the
@@ -281,7 +281,7 @@ its standard library. (It is there for trying things out, not for a real website
 with rates we made up for this lesson:
 
 ```bash run
-cd /workspace/18-running-a-program/web && python3 -m http.server 8000 --bind 127.0.0.1
+cd /workspace/19-running-a-program/web && python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 ```text
@@ -295,7 +295,7 @@ as a program. `8000` is the **port**: one machine can run many servers, and each
 **Ask it a question.** Open a second terminal with the **+** next to the terminal's tab, and run the other side there:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 ask_rates.py http://localhost:8000/rates.json
+cd /workspace/19-running-a-program && python3 ask_rates.py http://localhost:8000/rates.json
 ```
 
 ```text
@@ -333,7 +333,7 @@ what you want from there. Look into the first terminal now. The server has writt
 **Two things that go wrong every day.** First ask for something that is not there. Then ask at a port where nobody listens:
 
 ```bash run
-cd /workspace/18-running-a-program && python3 ask_rates.py http://localhost:8000/rate.json; python3 ask_rates.py http://localhost:8001/rates.json
+cd /workspace/19-running-a-program && python3 ask_rates.py http://localhost:8000/rate.json; python3 ask_rates.py http://localhost:8001/rates.json
 ```
 
 ```text

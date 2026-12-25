@@ -23,7 +23,7 @@ three bugs you cannot see.
 :::
 :::
 
-:::step{type=try title="Red: a test that fails" file="17-testing/skip.test.js" line="6-12"}
+:::step{type=try title="Red: a test that fails" file="18-testing/skip.test.js" line="6-12"}
 Open `skip.test.js`. A test is a name and a small function:
 
 ```js
@@ -39,7 +39,7 @@ test("after the last song, back to the first", () => {
 Run every test in the folder:
 
 ```bash run
-cd /workspace/17-testing && node --test
+cd /workspace/18-testing && node --test
 ```
 
 ```text
@@ -63,7 +63,7 @@ test at skip.test.js:10:1
 
   3 !== 0
 
-      at TestContext.<anonymous> (/workspace/17-testing/skip.test.js:11:10)
+      at TestContext.<anonymous> (/workspace/18-testing/skip.test.js:11:10)
 ```
 
 Your timings will differ. Below this, Node prints six more `at` lines from its own test runner and a short block that
@@ -73,13 +73,13 @@ called **red**. Read the report like a sentence: the test "after the last song, 
 at line 10, failed; its message says why; it got `3` where it expected `0`.
 :::
 
-:::step{type=task task=fix_skip title="Your turn: make it green" file="17-testing/skip.js" line="3-7"}
+:::step{type=task task=fix_skip title="Your turn: make it green" file="18-testing/skip.js" line="3-7"}
 Open `skip.js`. (What stands between `/**` and `*/` above the function is a comment too, often used to say what a function
 is for.) After the last song, Skip should go back to the first one: with 3 songs, the positions are 0, 1, 2, and after 2
 comes 0 again. Find the mistake the test points at, fix it, and run the tests again:
 
 ```bash run
-cd /workspace/17-testing && node --test
+cd /workspace/18-testing && node --test
 ```
 
 When every line starts with `✔`, the run is **green**. Then press **Check**.
@@ -180,7 +180,7 @@ In `duration.test.js`, write tests for these rules, so that **any** of three sma
 would make at least one test fail. Work out each expected answer from the rules above, not by running the code.
 
 ```bash run
-cd /workspace/17-testing && node --test
+cd /workspace/18-testing && node --test
 ```
 
 All green on the real code? Then try the experiment yourself first. Change one small thing in `duration.js`, for example

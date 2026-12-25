@@ -38,7 +38,7 @@ One blueprint, many houses, each with its own furniture.
 :::
 :::
 
-:::step{type=try title="Two songs, two play counts" file="14-classes/song.js" line="2-26"}
+:::step{type=try title="Two songs, two play counts" file="15-classes/song.js" line="2-26"}
 Open `song.js`. The class also has a method, a **private** field and a getter:
 
 ```js
@@ -57,7 +57,7 @@ class Song {
 ```
 
 ```bash run
-cd /workspace/14-classes && node song.js
+cd /workspace/15-classes && node song.js
 ```
 
 ```text
@@ -140,7 +140,7 @@ Open `bank.js` and finish `deposit` and `withdraw`:
 After `deposit(500)` and `withdraw(200)`, `balance` is `300`.
 
 ```bash run
-cd /workspace/14-classes && node bank.js
+cd /workspace/15-classes && node bank.js
 ```
 
 The file pays in 500, takes out 200, and then tries two amounts that your account should refuse. Before you start it
@@ -168,7 +168,7 @@ The usual slips, each one tried on a lab machine:
   only a getter`. A getter only reads. The methods change `#balance` itself.
 :::
 
-:::step{type=try title="The method that forgot its object" file="14-classes/lostthis.js" line="13-22"}
+:::step{type=try title="The method that forgot its object" file="15-classes/lostthis.js" line="13-22"}
 Now the famous surprise. Open `lostthis.js`:
 
 ```js
@@ -180,7 +180,7 @@ console.log(later());
 ```
 
 ```bash run
-cd /workspace/14-classes && node lostthis.js
+cd /workspace/15-classes && node lostthis.js
 ```
 
 ```text
@@ -242,7 +242,7 @@ every shape's area and round the total to 2 decimals: once, at the end.
 `totalArea([new Rect(3, 4), new Circle(1)])` gives `15.14`, and `totalArea([])` gives `0`.
 
 ```bash run
-cd /workspace/14-classes && node bank.js
+cd /workspace/15-classes && node bank.js
 ```
 
 The last line shows the first example: `0` before you start, `15.14` when it works. Then press **Check**. It also brings a
@@ -257,7 +257,7 @@ The usual slips, each one tried on a lab machine:
 - Rounding every single area before adding. Four circles with radius 1 then give `12.56`, and `12.57` is right.
 :::
 
-:::step{type=try title="A podcast is a kind of track" file="14-classes/podcast.js" line="2-30"}
+:::step{type=try title="A podcast is a kind of track" file="15-classes/podcast.js" line="2-30"}
 One more tool. Open `podcast.js`. A `Track` has a title, a length in seconds and two methods. A `Podcast` **extends**
 `Track`: it gets everything a track has, adds a host, and writes only what is different:
 
@@ -287,7 +287,7 @@ class Podcast extends Track {
 ```
 
 ```bash run
-cd /workspace/14-classes && node podcast.js
+cd /workspace/15-classes && node podcast.js
 ```
 
 ```text
@@ -343,7 +343,7 @@ methods are not copied: JavaScript finds them through a link to the parent.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: prototypes, static and arrow methods" file="14-classes/prototype.js" line="14-22"}
+:::step{type=deep-dive title="Go deeper: prototypes, static and arrow methods" file="15-classes/prototype.js" line="14-22"}
 **Prototypes: where the methods live.** An object made from a class holds only its own data. So where does it find its
 methods? Open `prototype.js`. A `Podcast` extends a `Track` again, and only `Track` has a `label()`. The program calls it,
 and then looks for the place where it was found:
@@ -361,7 +361,7 @@ while (place !== null) {
 ```
 
 ```bash run
-cd /workspace/14-classes && node prototype.js
+cd /workspace/15-classes && node prototype.js
 ```
 
 ```text
