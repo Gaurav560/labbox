@@ -38,10 +38,15 @@ def test_registry(fake):
             continues here."""
             return {"ok": True}
 
-        back = tools.tool(sample)
+        back, trouble = r.attempt(tools.tool, sample)
+        if trouble:
+            return r.failed("registry", "The check hands tool() a function of its own, sample(name: str, count: int, weight: float, urgent: bool = False). "
+                            f"With that one, {trouble}")
         kept = tools.TOOLS.pop("sample", None)
         if not isinstance(kept, tuple) or len(kept) != 2:
             return r.failed("registry", "tool(fn) keeps the pair (fn, schema) in TOOLS, under the function's name.", "(sample, {...})", kept)
+        if callable(kept[1]) and not callable(kept[0]):
+            return r.failed("registry", "The pair in TOOLS is turned round. It is (fn, schema): the function comes first.", "(sample, {...})", "({...}, sample)")
         want = {"type": "function", "function": {"name": "sample", "description": "Line one continues here.", "parameters": {
             "type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "integer"}, "weight": {"type": "number"},
                                              "urgent": {"type": "boolean"}},
@@ -75,11 +80,14 @@ def test_error_results(fake):
             try:
                 out = tools.run_tool(name, args)
             except Exception as e:  # noqa: BLE001
+                if "Error is not JSON serializable" in str(e):
+                    return r.failed("error_results", f"{call} raised {type(e).__name__}: {e}. json.dumps cannot write an error object. Its text is "
+                                    "str(e).")
                 return r.failed("error_results", f"{call} raised {type(e).__name__}: {e}. A mistake that the model can fix must come "
                                 "back as a result: JSON text with the key \"error\".")
             if not isinstance(out, str):
-                return r.failed("error_results", f"{call} gave back a {type(out).__name__}. A tool message carries text, so return JSON "
-                                "text: json.dumps(...).", "JSON text", out)
+                return r.failed("error_results", f"{call} gave back {'nothing at all' if out is None else 'a ' + type(out).__name__}. A tool message "
+                                "carries text, so return JSON text: json.dumps(...).", "JSON text", out)
             try:
                 data = json.loads(out)
             except ValueError:
@@ -100,8 +108,8 @@ def test_error_results(fake):
                   "colour is not an argument of check_stock; the error should name it"),
                  ("reserve_gear", json.dumps({"kind": "stretcher", "count": 5, "date": "2026-12-05", "mission": "x"}), "only 2",
                   "the store says how many are free: pass its own message on"),
-                 ("reserve_gear", json.dumps({"kind": "rope", "count": "2", "date": "2026-12-05", "mission": "x"}), "",
-                  "count is text here, so the function raises a TypeError"),
+                 ("reserve_gear", json.dumps({"kind": "rope", "count": "two", "date": "2026-12-05", "mission": "x"}), "",
+                  "count is a word here and no number, so the function raises a TypeError"),
                  ("check_stock", json.dumps({"kind": "kayak", "date": "2026-12-05"}), "unknown kind", "the store has no kayaks: pass its own message on")]
         for name, args, must_say, why in cases:
             out = result(name, args)

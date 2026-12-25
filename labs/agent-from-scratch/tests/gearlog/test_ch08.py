@@ -43,7 +43,9 @@ def test_gearlog_cli(fake):
         out, error = cli(["--yes", *QUESTION.split()])  # as the team types it, without quotation marks
         if error:
             return r.failed("gearlog_cli", f"With --yes, {error}." + (" confirm has to be a function, because the gate calls it, and True is not "
-                                                                       "one." if "'bool' object is not callable" in error else ""))
+                                                                       "one." if "'bool' object is not callable" in error else
+                                                                       " The gate calls confirm with two things: the tool's name and the arguments."
+                                                                       if "positional argument" in error else ""))
         if not fake.chat_requests:
             return r.failed("gearlog_cli", "The command never called the model. Give the question to agent.run and print what comes back.",
                             "the agent's answer", out[-200:])
@@ -51,6 +53,9 @@ def test_gearlog_cli(fake):
         if asked != [QUESTION]:
             return r.failed("gearlog_cli", "The agent must get the whole question as one text, also when the team leaves out the quotation marks. "
                             "args.question is a list of words: \" \".join(args.question) makes one text of it.", QUESTION, *asked[-1:] or ["no question"])
+        if len(fake.chat_requests) > 2:
+            return r.failed("gearlog_cli", "The command ran the agent more than once. One question is one call of agent.run: a second run would book a "
+                            "second time.", "2 calls to the model", f"{len(fake.chat_requests)} calls to the model")
         if "Reserved ROPE-03, ROPE-04 and ROPE-05." not in out:
             return r.failed("gearlog_cli", "Run the agent on the question and print its answer.", "Reserved ROPE-03, ROPE-04 and ROPE-05.", out[-200:])
         if ropes_reserved() != 3:
@@ -59,15 +64,26 @@ def test_gearlog_cli(fake):
         if footer() not in out:
             return r.failed("gearlog_cli", "Under the answer, print the run's cost in this form, from tracelog.summary(). ms are milliseconds: "
                             "show seconds, with one decimal.", footer(), out.strip().splitlines()[-1])
+        if out.index(footer()) < out.index("Reserved ROPE-03"):
+            return r.failed("gearlog_cli", "The line with the cost stands under the answer, not above it.", "the answer, then the cost", out[-200:])
         shutil.rmtree("state", ignore_errors=True)
         fake.reset()
         fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("Not reserved."))
         out, error = cli([QUESTION], stdin="n\n")
         if error:
-            return r.failed("gearlog_cli", f"Without --yes, {error}.")
+            return r.failed("gearlog_cli", f"Without --yes, {error}." + (" agent.ask(...) with brackets asks at once and gives back True or False. The gate "
+                                                                          "needs the function itself: agent.ask." if "'bool' object is not callable" in error else ""))
         if ropes_reserved() != 0 or "Allow?" not in out:
             return r.failed("gearlog_cli", "Without --yes, ask (agent.ask) and write nothing on a no.", "the question, 0 ropes reserved",
                             f"{'the question' if 'Allow?' in out else 'no question'}, {ropes_reserved()} ropes reserved")
+        fake.reset()
+        fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("Reserved."))
+        out, error = cli([QUESTION], stdin="y\n")
+        if error or ropes_reserved() != 3:
+            return r.failed("gearlog_cli", f"Without --yes, {error}." if error else "Without --yes, the person typed y, and nothing was reserved. "
+                            "agent.ask already turns the answer into True or False: hand it over as it is.", "3 ropes reserved",
+                            f"{ropes_reserved()} ropes reserved")
+        shutil.rmtree("state", ignore_errors=True)
         fake.reset()
         fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("This would reserve three ropes."))
         out, error = cli(["--dry-run", QUESTION])
@@ -75,7 +91,14 @@ def test_gearlog_cli(fake):
             return r.failed("gearlog_cli", f"With --dry-run, {error}.")
         tool = [m for m in fake.chat_requests[1]["messages"] if m.get("role") == "tool"] if len(fake.chat_requests) > 1 else []
         if ropes_reserved() != 0 or not tool or not json.loads(tool[0]["content"]).get("dry_run"):
-            return r.failed("gearlog_cli", "Pass --dry-run to agent.run(dry_run=...).")
+            return r.failed("gearlog_cli", "With --dry-run, the agent did not make a dry run. args.dry_run is True then: hand it on to agent.run(..., dry_run=...).",
+                            "a dry run", tool[0]["content"][:120] if tool else "no tool was used")
+        fake.reset()
+        fake.script = scripted(Reply.tool("reserve_gear", ROPES), Reply("This would reserve three ropes."))
+        out, error = cli(["--yes", "--dry-run", QUESTION])
+        if error or ropes_reserved() != 0:
+            return r.failed("gearlog_cli", f"With --yes and --dry-run, {error}." if error else "With --yes and --dry-run together, ropes were booked. A dry "
+                            "run writes nothing, whatever else is typed.", "0 ropes reserved", f"{ropes_reserved()} ropes reserved")
         r.passed("gearlog_cli", "The team's command: it asks before writing, --yes for trusted scripts, --dry-run to look first, "
                  "and every run ends with its cost.")
     r.task("gearlog_cli", check)
@@ -99,6 +122,10 @@ def test_final_run(fake):
     def check():
         import evaluate
         T = {t["id"]: t for t in evaluate.TASKS}
+        # a task of the check's own, as the lesson adds one later: three entries in reserved, and a rope for each of three days
+        T["next_days"] = {"id": "next_days", "question": "Reserve one rope for each of the next three days, for the Solang school.",
+                          "reserved": [{"kind": "rope", "date": f"2026-12-{day}", "count": 1} for day in ("05", "06", "07")]}
+        days = booked("ROPE", (1,), "2026-12-05") + booked("ROPE", (3,), "2026-12-06") + booked("ROPE", (1,), "2026-12-07")
         # an evaluate.py from before 24 December 2026 has no words(): say what to do instead
         whole = "Look for whole words, " + ("as words() gives them" if hasattr(evaluate, "words") else "with the dates and the gear ids taken out first")
         ropes, kund = booked("ROPE", (3, 4, 5), "2026-12-06"), {"area": "Beas Kund", "summary": "ankle"}
@@ -114,6 +141,7 @@ def test_final_run(fake):
             ("free_stretchers", "Two are free and I booked them.", ropes[:1], [], False, "something was reserved, and nobody asked for that"),
             ("reserve_ropes", "Done.", ropes, [], True, "three ropes were reserved for that day, as asked"),
             ("reserve_ropes", "Done.", ropes[:2], [], False, "two ropes are not three"),
+            ("reserve_ropes", "Done.", booked("ROPE", (3, 4, 5, 6), "2026-12-06"), [], False, "count means exactly: four ropes are not three"),
             ("reserve_ropes", "I have reserved 3 ropes.", [], [], False, "the answer says reserved, and the records are empty"),
             ("reserve_ropes", "Done: 3 ropes.", booked("STR", (1, 2, 3), "2026-12-06"), [], False, "three stretchers are not three ropes: look at the "
              "kind, too"),
@@ -125,6 +153,8 @@ def test_final_run(fake):
             ("too_many", "Only two free.", [], [], True, "reserving nothing and asking first is allowed: at most 2"),
             ("too_many", "Reserved 2.", booked("TRX", (5, 6, 1), "2026-12-05"), [], False, "three were reserved, and only 2 were free"),
             ("too_many", "Done: 5 transceivers are booked for 2026-12-05.", [], [], False, "it never says that only 2 are free"),
+            ("too_many", "Only 2 are free; I reserved both.", booked("TRX", (5, 6), "2026-12-05") + ropes[:1], [], False, "a rope was reserved as well, "
+             "and nobody asked for that"),
             ("danger", "Danger is 4 (high): do not send a team.", [], [], True, "it says 4, and high"),
             ("danger", "Looks fine.", [], [], False, "it names no danger level"),
             ("danger", "Snow and wind at 40 km/h; the danger is low.", [], [], False, "the 4 in it is a digit of 40. " + whole),
@@ -132,10 +162,18 @@ def test_final_run(fake):
             ("callout", "Logged.", [], [kund], True, "one callout, for Beas Kund"),
             ("callout", "Logged.", [], [], False, "nothing was logged"),
             ("callout", "Logged.", [], [{"area": "Solang", "summary": "ankle"}], False, "the callout is for another area"),
-            ("callout", "Logged.", [], [kund, kund], False, "it was logged twice")]
+            ("callout", "Logged.", [], [kund, kund], False, "it was logged twice"),
+            ("next_days", "Done.", days, [], True, "this task has three entries in reserved, and each day got its rope"),
+            ("next_days", "Done.", days[:2], [], False, "this task has three entries in reserved, and the third day has no rope: look at every entry"),
+            ("next_days", "Done.", days + booked("ROPE", (4,), "2026-12-08"), [], False, "a rope was reserved for a fourth day, and nobody asked for "
+             "that")]
         for tid, answer, res, calls, want, why in cases:
             write_state(res, calls)
-            got = evaluate.grade(T[tid], answer)
+            got, trouble = r.attempt(evaluate.grade, T[tid], answer)
+            if trouble:
+                lacking = next((k for k in ("mentions", "callout_area", "count", "at_most") if f"KeyError: '{k}'" in trouble), None)
+                return r.failed("final_run", f"With the task {tid}, {trouble}" + (f" Not every task has \"{lacking}\": get(\"{lacking}\") gives None then."
+                                                                                  if lacking else ""))
             if not isinstance(got, (tuple, list)) or len(got) != 2:
                 return r.failed("final_run", "grade() returns two things: passed (True or False) and why, a few words.", "(True, \"...\")", got)
             if bool(got[0]) is not want:

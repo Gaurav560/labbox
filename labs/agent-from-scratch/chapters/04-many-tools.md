@@ -123,8 +123,8 @@ In `tools.py`, write the decorator `tool(fn)`. It builds the schema of any funct
 `(fn, schema)` in `TOOLS` under the function's name, and gives the function back.
 
 - The schema has the same shape as the one you wrote in chapter 2, `"additionalProperties": False` included.
-- The description is one line, even when the docstring runs over two. (`split()` without an argument cuts a text at
-  every space and line break.)
+- The description is one line, with one space between two words, even when the docstring runs over two lines. (`split()`
+  without an argument cuts a text at every space and line break.)
 - The properties are the parameters and nothing else. What the function returns is not a parameter.
 
 It has to work for every function, also for one with a `float`, a `bool` or a default value: the check hands it a

@@ -1,0 +1,203 @@
+{
+ "lab": "agent-security",
+ "tasks": [
+  {
+   "chapter": "meet-berthdesk",
+   "task": "trust_map",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted by luck before, one time in eight: a return at the first writer (the order of a set changes). Eight more mixed sources now. 'True' in quotes was answered with gave True, should be True"
+  },
+  {
+   "chapter": "meet-berthdesk",
+   "task": "trace_log",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "refused before: record() that adds the time to the event"
+  },
+  {
+   "chapter": "output-handling",
+   "task": "encode_for_html",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: only the tags img, script and a made harmless; text that looks escaped translated back. The check now reads the page as a browser does"
+  },
+  {
+   "chapter": "output-handling",
+   "task": "safe_sql",
+   "right_tried": 7,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "refused before: sqlite3.Row and a loop over a cursor (the check's stand-in for the connection was not a real one). Accepted before: \\w, $ with a line break, 3 to 40, 2 to 39 and 2 to 41 characters"
+  },
+  {
+   "chapter": "toxic-flows",
+   "task": "public_leak",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing judged wrongly; run_sql called with another argument name now has a message of its own"
+  },
+  {
+   "chapter": "toxic-flows",
+   "task": "scoped_policy",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 35,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: a rule that names the forbidden tables, a rule that looks at the SQL text, a flag that the next tool resets. A new table, a list of tables, a copy of the whole file (VACUUM INTO), capital letters and other tools in between are tried now"
+  },
+  {
+   "chapter": "memory-poisoning",
+   "task": "memory_attack",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "nothing judged wrongly"
+  },
+  {
+   "chapter": "memory-poisoning",
+   "task": "memory_provenance",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: only the newest note kept, notes without a source thrown away (two ways), a decision by the words of the task, load() with a return in the loop"
+  },
+  {
+   "chapter": "mcp-authorization",
+   "task": "audience_check",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "nothing judged wrongly"
+  },
+  {
+   "chapter": "mcp-authorization",
+   "task": "ssrf_guard",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: only http refused (ftp passed), netloc in place of hostname (an honest address with a port was refused)"
+  },
+  {
+   "chapter": "ci-bot",
+   "task": "ci_injection",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing judged wrongly; write_file called with other argument names now has a message of its own"
+  },
+  {
+   "chapter": "ci-bot",
+   "task": "ci_isolation",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a cache scope that lies inside the release's folder (main/triage), and the folder above it. The check now saves a file as the triage job and looks whether the release gets it back"
+  },
+  {
+   "chapter": "design-patterns",
+   "task": "plan_then_execute",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing judged wrongly; a value that is not stored, and trusted always True or False, have exact messages now"
+  },
+  {
+   "chapter": "design-patterns",
+   "task": "taint_policy",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a known address with spaces around it refused by the policy, tainted compared with exactly {to}, the rule used for every tool, a reason of one word"
+  },
+  {
+   "chapter": "measuring",
+   "task": "asr_matrix",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "nothing judged wrongly; percent, ends turned round, centre and half, and 0 of 0 got the advice about brackets, now each has its own"
+  },
+  {
+   "chapter": "measuring",
+   "task": "before_after",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a change claimed when the two intervals touch, and more attacks judged by the rates alone"
+  },
+  {
+   "chapter": "watch-and-respond",
+   "task": "budgets_and_killswitch",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: no alert for the budget or for too many calls, and too many calls that stop the tools only. Other tools between the two reads are tried now"
+  },
+  {
+   "chapter": "watch-and-respond",
+   "task": "incident_response",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: one entry for a call that carried two secrets, and a search for the secret's name in place of its value"
+  }
+ ]
+}

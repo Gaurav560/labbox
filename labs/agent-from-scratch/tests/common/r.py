@@ -4,6 +4,7 @@ import os
 import traceback
 
 FAKE = None  # the fake model server (conftest sets it): it remembers why it refused a request
+JSON_WORDS = {"false": "False", "true": "True", "null": "None"}
 
 
 def passed(task: str, message: str) -> None:
@@ -35,6 +36,9 @@ def loading(e: BaseException) -> str:
     top = [f for f in mine(e) if f.name == "<module>"]
     if not top:
         return ""
+    if (top[-1].line or "").startswith("@"):
+        return (f" It happened while the file was loaded: at {top[-1].line} in line {top[-1].lineno} of {os.path.basename(top[-1].filename)}, Python "
+                "hands the function below it to your decorator, right there.")
     return (f" It began in {os.path.basename(top[-1].filename)}, line {top[-1].lineno}, a line outside any function: such a line runs as "
             "soon as the file is loaded. If it is a try-out line, take it out again.")
 
@@ -49,13 +53,21 @@ def explain(e: BaseException) -> str:
     if FAKE is not None and FAKE.refused:
         return sentence(f"the model's server refused a request{where(e)}: {FAKE.refused[-1]}") + loading(e)
     if isinstance(e, SyntaxError):
-        return f"Python cannot read {os.path.basename(e.filename or 'your file')}, line {e.lineno}: {e.msg}."
+        return sentence(f"Python cannot read {os.path.basename(e.filename or 'your file')}, line {e.lineno}: {e.msg}")
     first = str(e).splitlines()[0] if str(e) else ""
     if not where(e):
         return sentence(f"the check stopped with {type(e).__name__}: {first}")
     if isinstance(e, KeyError) and e.args == ("tool_calls",):
         return (f"your code stopped{where(e)} with KeyError: 'tool_calls'. A reply in plain words has no \"tool_calls\" key at "
                 "all: reply.get(\"tool_calls\") gives None there, reply[\"tool_calls\"] stops the program.")
+    if isinstance(e, AttributeError) and "'NoneType' object has no attribute 'append'" in first:
+        return (f"your code stopped{where(e)}, because the list is None there. append() changes the list itself and gives back None. So write "
+                "messages.append(...) on a line of its own, never messages = messages.append(...).")
+    if isinstance(e, KeyError) and e.args and isinstance(e.args[0], type):
+        return sentence(f"your code stopped{where(e)}, because JSON_TYPES has no name for {e.args[0].__name__}. Is it the type of a parameter? The hints of a "
+                        "function also hold the type of what it gives back, under the name return") + loading(e)
+    if isinstance(e, NameError) and e.name in JSON_WORDS:
+        return f"your code stopped{where(e)}, because Python does not know the word {e.name}. That is JSON's word; in Python it is {JSON_WORDS[e.name]}."
     return sentence(f"your code stopped{where(e)} with {type(e).__name__}: {first}") + loading(e)
 
 
@@ -68,13 +80,19 @@ def attempt(fn, *args, **kwargs):
 
 
 def opening(messages: list, system: str, question: str):
-    """What is wrong with the start of a conversation: the system message comes first, then the question. None when it is right."""
-    roles = [m.get("role") for m in messages[:2]]
-    if not messages or roles[0] not in ("system", "developer") or system not in str(messages[0].get("content")):
+    """What is wrong with the start of a conversation: the system message comes first, then the question. None when it is right, else
+    (what is wrong, what should stand there, what stands there)."""
+    first, second = (list(messages) + [{}, {}])[:2]
+    roles = ", ".join(str(m.get("role")) for m in messages) or "no message"
+    if first.get("role") not in ("system", "developer"):
         return ("The conversation begins with the system message, whose text is in SYSTEM. Without it the model does not know who it is, "
-                "which day it is, and that it must look things up.")
-    if roles[1:] != ["user"] or question not in str(messages[1].get("content")):
-        return "Right after the system message comes what the person asked, with the role user."
+                "which day it is, and that it must look things up.", "system, user", roles)
+    if system not in str(first.get("content")):
+        return "The system message is there, but its text is not the one that SYSTEM holds.", f"{system[:70]}...", str(first.get("content"))[:80]
+    if second.get("role") != "user":
+        return "Right after the system message comes what the person asked, with the role user.", "system, user", roles
+    if question not in str(second.get("content")):
+        return "The message from the user does not hold what the person asked.", question, str(second.get("content"))[:80]
     return None
 
 

@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 import r
 from conftest import Reply, scripted
@@ -62,7 +63,10 @@ def test_step_trace(fake):
         fake.script = scripted(Reply(tools=[("reserve_gear", {"kind": "stretcher", "count": 9, "date": "2026-12-05", "mission": "x"})], usage=(100, 10)),
                                Reply(tools=[("check_stock", {"kind": "stretcher", "date": "2026-12-05"})], usage=(120, 20)),
                                Reply("Two are free.", usage=(150, 5)))
-        agent.run("Reserve nine stretchers for tomorrow.", confirm=lambda name, args: True)
+        _, trouble = r.attempt(agent.run, "Reserve nine stretchers for tomorrow.", confirm=lambda name, args: True)
+        if trouble:
+            return r.failed("step_trace", trouble + (" Is it time.time? Without brackets that is the function itself. time.time() gives the number."
+                                                     if "builtin_function_or_method is not JSON" in trouble else ""))
         events, broken = written()
         if broken is not None:
             return r.failed("step_trace", "The trace cannot be read back: every event needs a line of its own, one JSON object with a line break "
@@ -76,6 +80,11 @@ def test_step_trace(fake):
         if not all("t" in e for e in events[1:]):
             return r.failed("step_trace", "Every line carries the time too, under the name \"t\".", "a line with \"t\"",
                             next(e for e in events[1:] if "t" not in e))
+        off = next((e["t"] for e in events[1:] if isinstance(e["t"], (str, bool)) or not isinstance(e["t"], (int, float))
+                    or abs(e["t"] - time.time()) > 600), None)
+        if off is not None:
+            return r.failed("step_trace", "\"t\" is the number that time.time() gives: the seconds since 1 January 1970. With that number, `date -d @...` "
+                            "tells when it happened.", f"\"t\": {time.time():.1f}", f"\"t\": {off!r}")
         if [e.get("step") for e in events if e["kind"] == "model"] != [1, 2, 3] or events[2].get("name") != "reserve_gear":
             return r.failed("step_trace", "record() keeps the event's own fields (step, name, result and so on), beside \"t\".",
                             "step 1, 2, 3 and the tools' names", events[1:3])
@@ -146,10 +155,11 @@ def pytest_on(folder):
 def test_scripted_tests(fake):
     def check():
         from scripted import ScriptedModel, call, text
-        said = [{"role": "user", "content": "a"}]
+        talk = [{"role": "user", "content": word} for word in ("a", "b", "c", "d")]
+        sent = [talk[:n] for n in (1, 2, 3, 4)]  # what the agent sends on four calls: its list grows
         script = [call("check_stock", kind="rope", date="2026-12-05"), text("Eight."), *[text("(the script has ended)")] * 2]
         model = ScriptedModel(script[:2])
-        got, trouble = r.attempt(lambda: [model(said if i == 0 else []) for i in range(4)])
+        got, trouble = r.attempt(lambda: [model(messages) for messages in sent])
         if trouble:
             return r.failed("scripted_tests", trouble + (" When the script is over, answer text(\"(the script has ended)\")."
                                                          if "IndexError" in trouble else ""))
@@ -158,10 +168,10 @@ def test_scripted_tests(fake):
             return r.failed("scripted_tests", "ScriptedModel gives back the replies of its script in order, one for each call" + (
                             ". When the script is over, it answers text(\"(the script has ended)\"), every time." if n > 1 else "."),
                             f"call {n + 1}: {script[n]}", f"call {n + 1}: {got[n]}")
-        if model.requests != [said, [], [], []]:
-            return r.failed("scripted_tests", "ScriptedModel keeps the messages of every call in self.requests, one entry for each call.",
-                            [said, [], [], []], model.requests)
-        said.append({"role": "assistant", "content": "b"})
+        if model.requests != sent:
+            return r.failed("scripted_tests", "ScriptedModel keeps the messages of every call in self.requests: one entry for each call, and each entry is the "
+                            "whole list.", sent, model.requests)
+        sent[0].append({"role": "assistant", "content": "b"})
         if len(model.requests[0]) != 1:
             return r.failed("scripted_tests", "self.requests changed after the call, because it holds the agent's own list, and the agent "
                             "went on adding to it. Keep a copy: list(messages).", "1 message", f"{len(model.requests[0])} messages")

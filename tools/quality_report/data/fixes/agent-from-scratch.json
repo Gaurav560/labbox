@@ -535,6 +535,153 @@
    "was": "(Gap, three of five courses.) Gearlog's tools worked on the team's records only.",
    "now": "A running step: three tools that list, read and write files, the check that keeps every name inside one folder, and how one sentence in the request made the model read first (3 of 10 runs, then 10 of 10).",
    "kind": "new step"
+  },
+  {
+   "round": 4,
+   "where": "tests/one-call/test_ch01.py, first_call",
+   "was": "sys.exit(...) at an HTTP error was refused, although the text only says: stop",
+   "now": "accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/one-call/test_ch01.py, first_call",
+   "was": "a chat() that stops only at 4xx, or only at 401 and 429, passed and read a 500 like an answer; one that sends only the last or the first message passed, because the check sent one",
+   "now": "the check answers 429, 401 and 500, and sends two messages",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/one-call/test_ch01.py, history",
+   "was": "passed: only the last exchange kept, code written for two questions, lists made outside converse() (the next conversation carried the old one)",
+   "now": "three questions, a second conversation, and a message that says which call lacks what",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/01-one-call.md, task history",
+   "was": "'One list, made once' could be read as a list outside the function",
+   "now": "converse() makes it when it begins",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-tool/test_ch02.py, tool_schema",
+   "was": "passed: the description of road_status left in, the lesson's order as a description, a CHECK_STOCK written below SCHEMAS (the model never got it)",
+   "now": "refused, each with its own message",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-tool/test_ch02.py, tool_schema",
+   "was": "the enum as a tuple was refused; False in quotes was answered with 'Expected: False, Got: False'",
+   "now": "accepted; the quotes are shown",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-tool/test_ch02.py, one_round",
+   "was": "a second call without the system message and the question passed",
+   "now": "refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/02-first-tool.md, One round trip",
+   "was": "'The content is the result, as text' allowed str(result), which Check refuses",
+   "now": "the result as JSON text, just as tools.run gives it",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/the-loop/test_ch03.py, agent_loop",
+   "was": "the question lost after the first round passed; a text given to show() was answered with 'run every call'",
+   "now": "every call must carry the beginning; show() is looked at",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/the-loop/test_ch03.py, step_limit",
+   "was": "a limit that counts tools or messages passed, and half of the text too",
+   "now": "a model that asks for two tools in every reply, and the whole text",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/many-tools/test_ch04.py",
+   "was": "an error at a decorator said 'take the line out again'; an answer that converts '2' to 2 was refused",
+   "now": "exact messages; the word 'two' in place of '2'",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapters/04-many-tools.md, task registry",
+   "was": "'one line' did not say what Check asks for: single spaces",
+   "now": "one space between two words",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/context-and-memory/test_ch05.py, notes_memory",
+   "was": "notes kept in a list of the program passed; the next run of the program wiped the file",
+   "now": "a second run of Python saves a note, and all three must be there",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/context-and-memory/test_ch05.py, trim_context",
+   "was": "two messages named the question when the real cause was the results or characters in place of tokens()",
+   "now": "both causes named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/asking-before-acting/test_ch06.py, confirm_writes",
+   "was": "the error without its second sentence passed, and a gate that runs the tool itself",
+   "now": "refused, as the lesson's table says",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/asking-before-acting/test_ch06.py, dry_run",
+   "was": "a gate that looks at a missing confirm before dry_run passed (the lesson's own command then says no), and one that always gives the dry-run text",
+   "now": "both refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/seeing-and-testing/test_ch07.py, step_trace",
+   "was": "'t' as a text, in quotes or from perf_counter() passed",
+   "now": "t must be the number of time.time()",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/gearlog/test_ch08.py, gearlog_cli",
+   "was": "passed: y at the keyboard ignored, --yes stronger than --dry-run, the cost above the answer, the agent run twice",
+   "now": "all four refused; the task now says that a dry run writes nothing beside --yes too (chapters/08-gearlog.md)",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/gearlog/test_ch08.py, final_run",
+   "was": "passed: at least in place of exactly, and three ways to look at the first entry of reserved only (repeat.py and the next step use three entries)",
+   "now": "four ropes, a task with three entries, and a rope beside the transceivers",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/08-gearlog.md, A request it gets wrong",
+   "was": "'in 10 of 10 runs' the model counted today; the run of the commands met one that did not, and a learner would not know what to think",
+   "now": "21 of 22 runs, all on gpt-6-luna (the 10 of the lesson, one of round 3's command run, one of mine that booked the right days, and ten more counted with python repeat.py 10 next_days), and what to do after the rare run",
+   "kind": "model"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/r.py",
+   "was": "the start of a wrong conversation was shown as 'Expected: system, user, Got: system, user'; false, true and null of JSON and messages = messages.append(...) got Python's bare error",
+   "now": "exact messages",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -895,5 +1042,11 @@
    "File tools and a sandbox for commands are a chapter each and stay under gaps_left in coverage_after/agent-from-scratch.json."
   ]
  },
- "line_numbers": "Entries without \"round\" name the lines of round 1 (commit 16bff579), entries with \"round\": 2 the lines of the files as they are now."
+ "line_numbers": "Entries without \"round\" name the lines of round 1 (commit 16bff579), entries with \"round\": 2 the lines of the files as they are now.",
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "agent-from-scratch: starter fails every task, solution passes every task (all 8 chapters)",
+  "cmds": "one-call, first-tool, many-tools, gearlog: 40 commands, 0 to look at, 131 of 157 shown lines matched. 39 ended with exit 0; one ends with 1 on purpose (many-tools, 'One mistake, and the program stops': the lesson shows this crash). The 26 lines that differ stand in 15 commands: the model's words and counts, ids and times. Two small text edits in 08-gearlog.md came after this run. Outside cmds, one more run on the real model: python repeat.py 10 next_days (ten agent runs), to check a number of the lesson",
+  "answers_tried_by_hand": "91 right answers, 0 refused; 411 wrong answers, 0 accepted; my own answer of every chapter also in a learner's machine through check: all passed"
+ }
 }

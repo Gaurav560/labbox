@@ -1,6 +1,8 @@
 """Chapter 5: trim() sends the system message, the question and the newest whole units within a budget; notes survive sessions."""
 import copy
 import json
+import subprocess
+import sys
 
 import r
 from conftest import Reply, scripted
@@ -98,9 +100,9 @@ def reason(context, msgs, got, want):
                     "user, not the first.")
         return "there is a hole between the messages that were kept: stop at the first unit that does not fit."
     if len(got) > len(want):
-        return (f"{sum(map(context.tokens, got))} tokens is too much. The system message and the question count towards the budget as "
-                "well.")
-    return "one more unit would have fitted. Does the question count only once?"
+        return (f"{sum(map(context.tokens, got))} tokens is too much. Everything that is sent counts: the system message, the question, and every "
+                "message of a unit, the results too.")
+    return "one more unit would have fitted. Does the question count only once, and is every size the number that tokens() gives?"
 
 
 def test_trim_context(fake):
@@ -115,6 +117,8 @@ def test_trim_context(fake):
                 if msgs != before:
                     return r.failed("trim_context", "trim() changed the list it was given. Build a new list instead: the agent keeps the "
                                     "full conversation for the later steps.", f"{len(before)} messages in the old list", f"{len(msgs)} messages")
+                if got is None:
+                    return r.failed("trim_context", "trim() gave back nothing. The list of messages to send comes back with return.", "a list of messages", None)
                 if not isinstance(got, list) or not all(isinstance(m, dict) for m in got):
                     return r.failed("trim_context", "trim() returns one list of messages. (Units are lists themselves: take the messages "
                                     "out of them.)", "a list of messages", f"{type(got).__name__}: {str(got)[:120]}")
@@ -174,6 +178,10 @@ def test_notes_memory(fake):
                             "model reads as the tool's result.", {"saved": note}, back)
         fake.reset()
         fake.script = scripted(Reply("Eight ropes are free, but not ROPE-07."))
+        told = notes.system_prompt("Base.")
+        if not isinstance(told, str):
+            return r.failed("notes_memory", "With notes in the file, system_prompt(base) must give the whole text back with return.", "a text",
+                            "nothing" if told is None else f"{type(told).__name__}: {told}")
         agent.run("Which ropes can we issue tomorrow?")
         system = fake.chat_requests[0]["messages"][0]["content"]
         lines = [line.rstrip() for line in system.rstrip().splitlines()]
@@ -184,5 +192,15 @@ def test_notes_memory(fake):
                    "Every note gets a line of its own, \"- \" and the note" if not {f"- {note}", f"- {second}"} <= set(lines) else
                    "In the next session's system message, base comes first, then a blank line, the heading, and the notes")
             return r.failed("notes_memory", why + ".", f"... Be brief.\n\n{HEADING}\n- {note}\n- {second}", "..." + system[-190:])
-        r.passed("notes_memory", "Two notes were saved, and a new session started knowing both. Memory is a file and a prompt.")
+        third = "Oxygen set OXY-04 is empty."
+        p = subprocess.run([sys.executable, "-c", f"import notes; notes.remember({third!r})"], capture_output=True, text=True, timeout=60)
+        if p.returncode:
+            return r.failed("notes_memory", "In a new run of the program, remember() stopped with " +
+                            r.sentence((p.stderr.strip().splitlines() or ["an error"])[-1][:200]))
+        if sorted(saved() or []) != sorted([note, second, third]):
+            return r.failed("notes_memory", "The program was started again, and it saved one more note. After that the older notes were gone from the "
+                            "file. A list that you keep in a variable is empty again at every start: load() knows what is in the file.",
+                            [note, second, third], "load() cannot read the file" if saved() is None else saved())
+        r.passed("notes_memory", "Two notes were saved, a new session started knowing both, and a third one was added to them. Memory is a file and "
+                 "a prompt.")
     r.task("notes_memory", check)

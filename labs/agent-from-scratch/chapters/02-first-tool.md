@@ -186,7 +186,8 @@ Now your code goes on:
 
 1. Append the model's message to the conversation, with its `tool_calls`. You can append it just as it came.
 2. Run each call, and append one message per call: `{"role": "tool", "tool_call_id": ..., "content": ...}`. The id is
-   the call's own id, so the model knows which result answers which call. The content is the result, as text.
+   the call's own id, so the model knows which result answers which call. The content is the result as JSON text, just as
+   `tools.run` gives it to you.
 3. Call the model again, with the longer list and the same tools. Now it has the numbers.
 
 With the road tool from the example, the list that goes out the second time would look like this:

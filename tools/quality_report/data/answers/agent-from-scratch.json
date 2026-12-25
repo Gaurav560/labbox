@@ -1,0 +1,181 @@
+{
+ "lab": "agent-from-scratch",
+ "tasks": [
+  {
+   "chapter": "one-call",
+   "task": "first_call",
+   "right_tried": 11,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 47,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "refused before: sys.exit() at an HTTP error (the text says: stop). Accepted before: only 4xx or only 401 and 429 stopped, a 500 was read as an answer; only the last or only the first message sent. The check now sends two messages and answers 429, 401 and 500. raise_for_status without brackets has a message of its own"
+  },
+  {
+   "chapter": "one-call",
+   "task": "history",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: only the last exchange kept, code written for two questions, lists made outside the function. Three questions now, a second conversation, and a message that names what is missing on which call"
+  },
+  {
+   "chapter": "first-tool",
+   "task": "tool_schema",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "refused before: the enum as a tuple. Accepted before: the description of the road tool left in, the lesson's own order as a description, a CHECK_STOCK written below SCHEMAS (the model never got it). False in quotes was answered with Expected False, Got False"
+  },
+  {
+   "chapter": "first-tool",
+   "task": "one_round",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: the second call without the system message and the question. The text now says that the content is the JSON text that tools.run gives"
+  },
+  {
+   "chapter": "the-loop",
+   "task": "agent_loop",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: the question lost after the first round. Misleading: a wrong system text (Expected equal to Got), show() given a text, the model asked inside the loop over the tools"
+  },
+  {
+   "chapter": "the-loop",
+   "task": "step_limit",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a limit that counts tools or messages, half of the text. The hint about range(1, 6) came for every number of calls"
+  },
+  {
+   "chapter": "many-tools",
+   "task": "registry",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "nothing judged wrongly; an error at the decorator said: take the line out again. The text now says one space between two words"
+  },
+  {
+   "chapter": "many-tools",
+   "task": "error_results",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "refused before: an answer that checks and converts with pydantic, because it made 2 of the text \"2\" (the check now sends the word two). One message more for an error object given to json.dumps"
+  },
+  {
+   "chapter": "context-and-memory",
+   "task": "trim_context",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "nothing judged wrongly; three messages name the real cause now (every message of a unit counts, tokens() not characters, nothing given back)"
+  },
+  {
+   "chapter": "context-and-memory",
+   "task": "notes_memory",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: notes kept in a list of the program, so the next run wiped the file. The check now saves one more note from a second run of Python"
+  },
+  {
+   "chapter": "asking-before-acting",
+   "task": "confirm_writes",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: the error without its second sentence, a gate that runs the tool itself"
+  },
+  {
+   "chapter": "asking-before-acting",
+   "task": "dry_run",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a missing confirm function looked at before dry_run (the lesson's own command then says no), a dry-run text for every write"
+  },
+  {
+   "chapter": "seeing-and-testing",
+   "task": "step_trace",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 30,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: t as a text, in quotes, or from perf_counter()"
+  },
+  {
+   "chapter": "seeing-and-testing",
+   "task": "scripted_tests",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "nothing judged wrongly; the check's own calls carried empty lists, which gave a wrong hint"
+  },
+  {
+   "chapter": "gearlog",
+   "task": "gearlog_cli",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: y at the keyboard ignored, --yes stronger than --dry-run, the cost above the answer, the agent run twice"
+  },
+  {
+   "chapter": "gearlog",
+   "task": "final_run",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: more ropes than asked for, only the first entry of reserved looked at (three ways)"
+  }
+ ]
+}

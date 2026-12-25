@@ -202,7 +202,7 @@ texts, in the same order.
   question, each earlier answer, then the new question.
 - The model's own answers belong in the list too, with the role `assistant`. Without them it cannot see what it said.
 
-One list, made once and growing with the conversation, does all of that.
+One list does all of that. `converse()` makes it when it begins, and it grows with the conversation.
 
 ```bash run
 cd /workspace/01-one-call && python converse.py

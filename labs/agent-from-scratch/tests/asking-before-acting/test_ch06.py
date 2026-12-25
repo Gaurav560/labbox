@@ -1,5 +1,6 @@
 """Chapter 6: tools that write wait for a person's yes; a dry run writes nothing and says what it would have done."""
 import json
+import re
 
 import r
 from conftest import Reply, scripted
@@ -45,7 +46,7 @@ def says(task, name, wrap, **kw):
     import guard
     out, trouble = r.attempt(guard.gate, name, json.dumps(ARGUMENTS[name]), **kw)
     if trouble:
-        return r.failed(task, trouble)
+        return r.failed(task, trouble + (" gate() does not raise it: it gives it back, as JSON text, and the model reads it." if "said no" in trouble else ""))
     if out is None:
         return "run it"
     if not isinstance(out, str):
@@ -69,6 +70,7 @@ def test_confirm_writes(fake):
                             "tool's name and the arguments, and let its answer decide.", "confirm('reserve_gear', {...})", "no question")
         if ASKED != [("reserve_gear", RESERVE)]:
             return r.failed("confirm_writes", "Ask the person once for each write." if len(ASKED) > 1 else
+                            "confirm(name, args) gets the tool's name first, and then the arguments." if isinstance(ASKED[0][0], dict) else
                             "confirm(name, args) gets the tool's name and the arguments as data." +
                             (" They are still JSON text here: parsed(arguments) makes a dictionary of them." if isinstance(ASKED[0][1], str) else ""),
                             [("reserve_gear", RESERVE)], ASKED)
@@ -87,6 +89,16 @@ def test_confirm_writes(fake):
             if name not in error:
                 return r.failed("confirm_writes", f"The person said no to {name}, and the error speaks of another tool. Put the name that gate() "
                                 "was given into the text.", f"... said no to {name}. ...", error)
+            if not re.search(r"(do not|don.t) try again.*tell the person", error, re.I | re.S):
+                return r.failed("confirm_writes", "The error says what happened, but not what the model should do now. In the lesson's table it has one "
+                                "sentence more.", f"not done: the quartermaster said no to {name}. Do not try again; tell the person it was not done.",
+                                error)
+        import guard
+        for name in writes():
+            out, trouble = r.attempt(guard.gate, name, json.dumps(ARGUMENTS[name]), confirm=person(True))
+            if trouble or out is not None:
+                return r.failed("confirm_writes", trouble or f"The person said yes to {name}. gate() then returns None, and nothing else: agent.py runs the "
+                                "tool.", "None", out)
         added, _ = run_with(fake, confirm=person(True))
         if added != 2:
             return r.failed("confirm_writes", "The person said yes, so the tool must run: return None.", "2 ropes booked", f"{added} ropes booked")
@@ -139,6 +151,19 @@ def test_dry_run(fake):
         added, _ = run_with(fake, confirm=person(True), dry_run=True)
         if added:
             return r.failed("dry_run", "A dry run wrote to the records.", "0 ropes booked", f"{added} ropes booked")
+        answer = says("dry_run", "reserve_gear", "the four fields", dry_run=True)
+        if answer is None:
+            return None
+        if answer == "run it" or answer.get("dry_run") is not True:
+            return r.failed("dry_run", "A dry run needs no confirm function: nobody is asked, so nobody has to be there. This one had none, and gate() did "
+                            "not give back the four fields. Look at dry_run before you look at confirm.", "the four fields",
+                            "None: the tool would run" if answer == "run it" else answer)
+        answer = says("dry_run", "reserve_gear", "the four fields", confirm=person(True))
+        if answer is None:
+            return None
+        if answer != "run it":
+            return r.failed("dry_run", "This was no dry run: dry_run was False, and the person said yes. gate() should return None, so that the tool runs. "
+                            "Answer with the four fields only when dry_run is True.", "None", answer)
         answer = says("dry_run", "check_stock", "the four fields", dry_run=True)
         if answer is None:
             return None

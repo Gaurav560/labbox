@@ -48,7 +48,7 @@ In `gearlog.py`, write `main()`. It gives the question to the agent, prints the 
 
 - With `--yes`, every write is allowed and nobody is asked. Without it, Gearlog asks the person at the keyboard, as in
   chapter 6.
-- With `--dry-run`, nothing is written.
+- With `--dry-run`, nothing is written, also when `--yes` stands beside it.
 - The footer has exactly the form you see below, with the numbers from `tracelog.summary()`. The trace counts
   milliseconds, the footer shows seconds with one decimal.
 
@@ -226,8 +226,9 @@ Reserved one rope for the Solang school on each of the next three days:
 ```
 
 For Gearlog, today is 4 December. Most people who say "the next three days" mean the 5th, the 6th and the 7th. Gearlog
-counted today, in 10 of 10 runs, so on the 7th the school would stand there without a rope. And nothing looks wrong: no
-error, a tidy answer, a small footer. Only somebody who knows what was meant can see it.
+counted today, in 21 of 22 runs, so on the 7th the school would stand there without a rope. (Did yours book the right days?
+Then you have met the rare run. Start it once more.) And nothing looks wrong: no error, a tidy answer, a small footer. Only
+somebody who knows what was meant can see it.
 
 One sentence in the system message repairs it. Try it for one run first:
 

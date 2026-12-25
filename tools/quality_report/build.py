@@ -6,7 +6,7 @@ data/syllabus/<lab>.json   the comparison with the five best courses found on th
 data/learner/<lab>.json    a first-time learner's report on the chapters they took (before the repairs)
 data/learner2/<lab>.json   the same by another learner on other chapters, after the repairs
 data/learner3/<lab>.<job>.json   the same for every chapter that nobody had taken yet (third round)
-data/answers/<lab>.json    every task of the other chapters, tried with many right and many wrong answers (fourth round)
+data/answers/<lab>.json, <lab>-2.json    every task tried with many right and many wrong answers (fourth round; -2: the third round's chapters)
 data/fixes/<lab>.json      what was repaired, what was not, and why
 data/coverage/<lab>.json   the comparison made again after the repairs, by an agent that did not write them
 data/summary.json          totals of the automatic tests, spend, and the texts of the first page (summarize.py fills it)
@@ -91,7 +91,7 @@ def answers(lab: str) -> dict:
                 tried = [x for x in (c.get(many) or [c.get(one)]) if isinstance(x, dict)]
                 n[good] += len(tried)
                 n[bad] += sum(not x.get(ok) for x in tried)
-    for t in (load("answers", lab) or {"tasks": []})["tasks"]:
+    for t in [t for name in (lab, f"{lab}-2") for t in (load("answers", name) or {"tasks": []})["tasks"]]:
         n["right"] += t.get("right_tried", 0)
         n["right_bad"] += t.get("right_refused_before_repair", 0)
         n["wrong"] += t.get("wrong_tried", 0)

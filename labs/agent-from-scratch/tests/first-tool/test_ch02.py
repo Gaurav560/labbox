@@ -7,38 +7,67 @@ from conftest import Reply, scripted
 
 FILES = ("tools", "once")  # the learner's files, loaded before the check begins
 
+
+def part(d, key):
+    """The dictionary that stands under a key, or an empty one when there is none."""
+    return d[key] if isinstance(d.get(key), dict) else {}
+
+
 def test_tool_schema(fake):
     def check():
         import store
         import tools
         s = tools.CHECK_STOCK
-        f = s.get("function", {})
-        p = f.get("parameters", {})
-        props = p.get("properties", {})
+        if not isinstance(s, dict):
+            return r.failed("tool_schema", f"CHECK_STOCK is a {type(s).__name__}, and a schema is one dictionary. (A comma behind the last bracket "
+                            "makes a tuple of it.)")
+        f = part(s, "function")
+        p = part(f, "parameters")
+        props = part(p, "properties")
+        kind, date = part(props, "kind"), part(props, "date")
         if s.get("type") != "function" or f.get("name") != "check_stock":
             return r.failed("tool_schema", "The schema is {\"type\": \"function\", \"function\": {\"name\": \"check_stock\", ...}}.")
-        if len(f.get("description") or "") < 20:
-            return r.failed("tool_schema", "Write a description the model can choose the tool by: what it tells you, in a sentence.")
+        texts = [str(x.get("description") or "") for x in (f, kind, date)]
+        if len(texts[0]) < 20:
+            return r.failed("tool_schema", "CHECK_STOCK has no description yet, or a very short one. The model chooses a tool by this text: say in a "
+                            "sentence what check_stock tells you.", "a sentence", texts[0] or "an empty text")
+        if re.search(r"\b(road|vehicle)s?\b", " ".join(texts), re.I) or re.match(r"\W*a description of what", texts[0], re.I):
+            return r.failed("tool_schema", "One of the descriptions in CHECK_STOCK is still the text of the lesson. The model believes what it reads "
+                            "there, so say in your own words what check_stock is about.", "a description of check_stock",
+                            next((x for x in texts if re.search(r"\b(road|vehicle)s?\b", x, re.I)), texts[0]))
+        inside = [k for k in ("required", "additionalProperties") if k in props]
+        if inside:
+            return r.failed("tool_schema", f"{' and '.join(inside)} inside \"properties\" would look like an argument of the tool. The place is one "
+                            "level higher, beside \"properties\".", ["kind", "date"], list(props))
         if set(props) != {"kind", "date"}:
-            return r.failed("tool_schema", "The parameters' properties are kind and date, nothing else.", ["kind", "date"], sorted(props))
-        if props["kind"].get("type") != "string" or props["kind"].get("enum") != store.KINDS:
+            return r.failed("tool_schema", "The parameters' properties are kind and date, nothing else." if props else
+                            "kind and date stand inside \"properties\", and \"properties\" stands inside \"parameters\". Compare the levels with "
+                            "ROAD_STATUS in the lesson.", ["kind", "date"], list(props) or "no properties at this place")
+        values = kind.get("enum")
+        if kind.get("type") != "string" or not isinstance(values, (list, tuple)) or sorted(map(str, values)) != sorted(store.KINDS):
             return r.failed("tool_schema", "kind is a string whose \"enum\" is store.KINDS, so the model sees the only values that exist.",
                             {"type": "string", "enum": store.KINDS}, props["kind"])
-        if props["date"].get("type") != "string":
-            return r.failed("tool_schema", "date is a string (YYYY-MM-DD).", "string", props["date"].get("type"))
-        about = f"{props['date'].get('description')} {f['description']}"
-        if props["date"].get("format") != "date" and not re.search(r"yyyy.?mm.?dd|\d{4}-\d\d-\d\d|\biso\b", about, re.I):
+        if date.get("type") != "string":
+            return r.failed("tool_schema", "date is a string (YYYY-MM-DD).", "string", date.get("type"))
+        about = f"{texts[2]} {texts[0]}"
+        if date.get("format") != "date" and not re.search(r"yyyy.?mm.?dd|\d{4}-\d\d-\d\d|\biso\b", about, re.I):
             return r.failed("tool_schema", "Say in the description of date which form it has: YYYY-MM-DD. The store looks for bookings with "
                             "exactly that text. With \"5 December 2026\" it would find none, and call all three stretchers free.",
                             "a description with YYYY-MM-DD in it", props["date"])
         if p.get("type") != "object":
             return r.failed("tool_schema", "\"parameters\" has a type of its own: \"object\".", "object", p.get("type"))
-        if sorted(p.get("required") or []) != ["date", "kind"]:
-            return r.failed("tool_schema", "\"required\" lists the arguments that must be there: here both, kind and date. It belongs beside "
-                            "\"properties\", not inside it.", ["kind", "date"], p.get("required"))
+        must = p.get("required")
+        if not isinstance(must, (list, tuple)) or sorted(map(str, must)) != ["date", "kind"]:
+            return r.failed("tool_schema", "\"required\" is a list with the names of the arguments that must be there: here both, kind and date. It "
+                            "stands beside \"properties\".", ["kind", "date"], "nothing" if must is None else must)
         if p.get("additionalProperties") is not False:
-            return r.failed("tool_schema", "\"additionalProperties\": False says that no other argument exists. It belongs beside "
-                            "\"properties\", not inside it.", False, p.get("additionalProperties"))
+            other = p.get("additionalProperties", "nothing")
+            return r.failed("tool_schema", "\"additionalProperties\": False says that no other argument exists. It stands beside \"properties\"."
+                            + (" In quotes it is a word, not Python's False." if isinstance(other, str) and other.lower() == "false" else ""),
+                            "False", repr(other) if other != "nothing" else other)
+        if not any(x == s for x in tools.SCHEMAS):
+            return r.failed("tool_schema", "CHECK_STOCK is complete, and the model does not get it: the list tools.SCHEMAS was made before it and "
+                            "holds the old one. The line SCHEMAS = [CHECK_STOCK] belongs below your CHECK_STOCK.")
         r.passed("tool_schema", "The model will see a tool called check_stock, with five kinds to choose from and a date to give.")
     r.task("tool_schema", check)
 
@@ -65,7 +94,7 @@ def test_one_round(fake):
             return r.failed("one_round", trouble or "answer_once() never called the model: llm.chat(messages, ...).")
         begins = r.opening(fake.chat_requests[0]["messages"], once.SYSTEM, "Are two stretchers free tomorrow?")
         if begins:
-            return r.failed("one_round", begins, "system, user", [m.get("role") for m in fake.chat_requests[0]["messages"]])
+            return r.failed("one_round", *begins)
         if not fake.chat_requests[0].get("tools"):
             return r.failed("one_round", "The first call offers the model no tools, so it cannot ask for one. llm.chat takes them as "
                             "its second argument.")
@@ -81,11 +110,19 @@ def test_one_round(fake):
         if not results or results[0].get("tool_call_id") != "call_1":
             return r.failed("one_round", "Send each result as a \"tool\" message with the tool_call_id of the call it answers." + said,
                             "call_1", results[0].get("tool_call_id") if results else None)
-        if (read(results[0].get("content")) or {}).get("free") != 2:
+        content = results[0].get("content")
+        if (read(content) or {}).get("free") != 2:
+            why = r.data(content)[1]
+            if str(content).startswith("{'"):
+                why = "it is Python's own way to write a dictionary, with single quotes: json.dumps(...) writes JSON"
             return r.failed("one_round", "The tool message's content is what tools.run(name, arguments) gives back for the call: "
-                            "check_stock's result as JSON text.", '{"kind": "stretcher", ..., "free": 2, ...}', results[0].get("content"))
+                            "check_stock's result as JSON text." + (f" Here {why}." if why else ""), '{"kind": "stretcher", ..., "free": 2, ...}', content)
         if trouble:
             return r.failed("one_round", trouble)
+        if r.opening(second["messages"], once.SYSTEM, "Are two stretchers free tomorrow?"):
+            return r.failed("one_round", "The second call must carry the whole conversation: the system message, the question, the model's own message "
+                            "with its tool_calls, and the result. The model remembers nothing of the first call.", "system, user, assistant, tool",
+                            ", ".join(str(m.get("role")) for m in second["messages"]))
         if second.get("tools") is None:
             return r.failed("one_round", "Send the same tools on the second call too.")
         if answer != "Yes: two stretchers are free tomorrow, STR-02 and STR-03.":
@@ -108,9 +145,13 @@ def test_one_round(fake):
         results = tool_messages(fake.chat_requests[1]) if len(fake.chat_requests) > 1 else []
         got = sorted((str(m.get("tool_call_id")), str((read(m.get("content")) or {}).get("kind"))) for m in results)
         want = [("call_1", "rope"), ("call_2", "satphone")]
+        if [i for i, _ in got] == ["call_1", "call_2"] and got != want:
+            return r.failed("one_round", "The model asked for two things at once, ropes and satellite phones. Both calls got an answer, but not their "
+                            "own. Run each call with the name and the arguments that stand in it.", want, got)
         if got != want:
-            return r.failed("one_round", "One reply can ask for several tools. Here it asked for two: run every call, and send one tool "
-                            "message for each, with that call's id." + (f" The API's own words: {fake.refused[-1]}" if fake.refused else ""), want, got)
+            return r.failed("one_round", "One reply can ask for several tools. Here it asked for two: run every call, and add one tool "
+                            "message for each, with that call's id. Ask the model again after that, when all results are in the list." +
+                            (f" The API's own words: {fake.refused[-1]}" if fake.refused else ""), want, got)
         if trouble:
             return r.failed("one_round", trouble)
         if answer != "8 ropes, 1 satphone.":
