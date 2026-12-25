@@ -15,8 +15,15 @@ fn labbox_checks() {
                                 everything. Multiply first, then divide.", 100, got.0));
         }
         if got != (100, 2, 0) {
-            return Err(differs("capacity_mw should give 100 MW for 40 turbines, 2 for one turbine (2.5 without its \
-                                fraction) and 0 for none.", (100, 2, 0), got));
+            let why = match got {
+                (80, 2, 0) => " In whole numbers 2_500 / 1_000 is 2, so the half of every turbine is lost before you multiply. Multiply first, then divide.",
+                (100_000, _, _) => " Yours are kilowatts. One megawatt is 1_000 of them.",
+                (100, 3, 0) => " Yours rounds up. Whole numbers only drop the fraction.",
+                (a, b, _) if a == b => " Yours is the same for every number of turbines.",
+                _ => "",
+            };
+            return Err(differs(&format!("capacity_mw should give 100 MW for 40 turbines, 2 for one turbine (2.5 without its \
+                                fraction) and 0 for none.{why}"), (100, 2, 0), got));
         }
         if !uses_the_constant() {
             return Err(fail("the numbers are right, but your calculation does not use RATED_POWER_KW. Write the name instead of the number: \
@@ -29,7 +36,14 @@ fn labbox_checks() {
             trying(format!("wind_speed({text:?})"));
             let got = wind_speed(text);
             if !close(got, want) {
-                return Err(differs(&format!("wind_speed({text:?}) should be the number {want}."), want, got));
+                let why = if close(got, want * 10.0) {
+                    " The point is lost: it belongs to the number."
+                } else if got == 0.0 {
+                    " `unwrap_or(0.0)` hides that the text could not be read. A wind speed of 0 would be a false reading."
+                } else {
+                    ""
+                };
+                return Err(differs(&format!("wind_speed({text:?}) should be the number {want}.{why}"), want, got));
             }
         }
         Ok("From text to a number: first the spaces went, then the unit, and what was left could be parsed.".into())

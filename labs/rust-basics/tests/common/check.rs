@@ -123,6 +123,8 @@ pub fn task(name: &str, check: impl FnOnce() -> Result<String, Fail>) {
                 let loan = if text.starts_with("RefCell already") {
                     " Another loan of the same RefCell was not over yet. A loan with a name lasts until the end of its block, even when you \
                      do not use the name again. Do without the name, or end the loan with drop()."
+                } else if text.contains("ParseFloatError") || text.contains("ParseIntError") {
+                    " `parse` got a text that is not only a number of this type. To see it, print it with {:?} in the line before."
                 } else if text.contains("subtract with overflow") {
                     " The result would be below zero, and this type of number has none below zero."
                 } else if text.contains("multiply with overflow") || text.contains("add with overflow") {

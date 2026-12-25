@@ -19,11 +19,20 @@ fn labbox_checks() {
         Ok("A view into the line itself: no copy, and the compiler knows it lives as long as the line.".into())
     });
     task("last_hour", || {
-        let day: Vec<f64> = (1..=10).map(|i| i as f64).collect();
-        trying("last_hour with ten readings");
-        let got = last_hour(&day);
-        if got != &[5.0, 6.0, 7.0, 8.0, 9.0, 10.0][..] {
-            return Err(differs("of ten readings, the last hour is the last six.", &day[4..], got));
+        let day: Vec<f64> = (1..=12).map(|i| i as f64).collect();
+        for n in [10, 12] {
+            trying(format!("last_hour with {n} readings"));
+            let got = last_hour(&day[..n]);
+            if got != &day[n - 6..n] {
+                let why = if got.len() != 6 && got.last() == Some(&day[n - 1]) {
+                    format!(" Yours has {} readings.", got.len())
+                } else if got.last() != Some(&day[n - 1]) {
+                    " The newest reading stands at the end of the list, and it has to be the last one in yours, too.".to_string()
+                } else {
+                    String::new()
+                };
+                return Err(differs(&format!("of {n} readings, the last hour is the last six.{why}"), &day[n - 6..n], got));
+            }
         }
         trying("last_hour(&[1.0, 2.0, 3.0])");
         let got = last_hour(&day[..3]);

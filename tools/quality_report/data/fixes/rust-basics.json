@@ -818,6 +818,146 @@
    "was": "'u32 to f64 with `as`', 'taken apart into three names', 'pushed onto a new Vec' were also said to other right ways.",
    "now": "Sentences that are true for every right answer.",
    "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, advice, first_error, stopped_by (shared)",
+   "was": "About 60 of the compiler's messages that these answers met came without a word a beginner can use, or with an advice that leads elsewhere (clone `tx`, expect(), a missing bracket for `&a Reading`).",
+   "now": "Own words for each, seen with a real answer. `match arms have incompatible types` shows the two types; a type that stands on a line of its own is found.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/check.rs, task (shared)",
+   "was": "A panic of `parse` said only `ParseFloatError { kind: Invalid }`.",
+   "now": "It says that the text is not only a number, and how to see it.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/functions/check.rs, capacity_factor; chapters/04-functions.md, table of the task",
+   "was": "An answer rounded to a whole percent passed.",
+   "now": "600 MWh, 33.3333..., not rounded, stands in the table and is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/control-flow/check.rs, status",
+   "was": "`<= 2.99` and `<= 24.9` passed.",
+   "now": "2.999 and 24.999 m/s are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/ownership/check.rs, add_reading",
+   "was": "A log that was sorted afterwards passed.",
+   "now": "A log that goes down is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/borrowing/check.rs",
+   "was": "Passed: a rounded average, the mean of the highest and the lowest reading, whole numbers, and a limit that also lifts readings below zero.",
+   "now": "Logs that tell them apart are tried, and -5.0 for the limit.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/slices-and-strings/check.rs, last_hour",
+   "was": "`len % 6` as the start passed.",
+   "now": "Logs of 10 and 12 readings are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/enums/check.rs, classify",
+   "was": "`<= 24.9`, and `fault.unwrap_or(0)`, for which the code 0 is no fault, passed. `The wind decides` was said to a right variant with wrong data.",
+   "now": "2.99, 24.99 and Some(0) are tried; the message says whether the variant or its data is wrong.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/match/check.rs",
+   "was": "A missing number was answered with `600 is not urgent any more`, a missing unit with `full power starts at 2,500 kW`; a wrong Reading with the whole Reading.",
+   "now": "The message names the part or the field that differs.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/hashmap/check.rs",
+   "was": "Every wrong map got the formula, every wrong list `T01 and T03 reported`.",
+   "now": "Ten usual mistakes are recognised.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/errors/check.rs",
+   "was": "Passed: a number may only have digits and a point (-12.5 is refused), an empty field is 0, a line with five fields is a good one.",
+   "now": "All three are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/generics/check.rs, largest",
+   "was": "None for a list with a single item passed.",
+   "now": "Such a list is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/lifetimes/check.rs",
+   "was": "A parser that gives None when wind or power is no number passed, although all four stay texts here; the wind compared in place of the power was told about ties.",
+   "now": "A line `windy,22O0` and a stormy reading with less power are tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/closures/check.rs, alerts",
+   "was": "One sentence for every wrong list.",
+   "now": "The line that is missing, the rule that is not true, or how a line looks.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/iterators/check.rs, weak_turbines; chapters/21-iterators.md",
+   "was": "A sorted list, and each turbine only once, passed.",
+   "now": "The task says that a turbine with two such readings stands there twice; a list out of order, with one twice, is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, OWN['test_curve']; chapters/22-testing.md",
+   "was": "A test without `.abs()` passed: it lets every smaller power through.",
+   "now": "A fifth bug is planted, a cube that gives too little. The lesson counts five.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/threads/check.rs, scoped_threads",
+   "was": "Two or four threads at a time passed with `Twelve threads at work together`.",
+   "now": "Check counts how many work at the same time. Right answers with one processor and six busy programs beside them: 20 of 20 passed.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/threads/check.rs, channel_alerts",
+   "was": "One sentence for every wrong list.",
+   "now": "Five messages: nothing came, T07 sends nothing, one line for each turbine, the words, the numbers.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/async/check.rs, with_timeout",
+   "was": "The turbine asked once more after the timeout passed; it takes twice as long.",
+   "now": "The time of a good answer is measured, up to five times on a slow machine; a panic names the call.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/speed/check.rs",
+   "was": "Two splits without a question about the comma passed: the line `2100` gave a turbine 2100 with 2100 kW.",
+   "now": "That line is tried. Totals that stay 0, MWh, a line left out and a map made in the loop are recognised.",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -921,5 +1061,11 @@
   "test_lab": "All 28 chapters, because run_checks.py and common/check.rs are shared: '✓ rust-basics: starter fails every task, solution passes every task'. My nine: starter 0/2, solution 2/2 in each.",
   "cmds": "why-rust, types, structs, capstone: 'rust-basics: 55 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 123/133 = 92%'. What differs is times, dates, a thread number and colour codes; the one command with an error is meant to have it (the overflow).",
   "answers_tried_by_hand": "507 answers for 18 tasks against the final checks: 146 right ones accepted, 361 wrong ones refused, none judged wrongly. They ran the lab's own check command in a container of its image with the limits of a check, read by checker.parse_results. My own answer for each task also went through Check in a learner's machine: 18 of 18 passed. The new messages were compared with the old ones on the 26 real compiler outputs of round 3."
+ },
+ "tests_round_4-2": {
+  "validate": "✓ rust-basics / 1 of 1 labs valid (strict). No em dash in the lab.",
+  "test_lab": "All 28 chapters, because run_checks.py and common/check.rs are shared: '✓ rust-basics: starter fails every task, solution passes every task'. Starter 0/2, solution 2/2 in each chapter.",
+  "cmds": "functions, iterators, testing (the lessons that I changed): 'rust-basics: 6 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 20/20 = 100%'.",
+  "answers_tried_by_hand": "530 answers for 38 tasks against the final checks: 170 right ones accepted, 360 wrong ones refused, none judged wrongly. They ran the lab's own check command in a container of its image, read by checker.parse_results. The 507 answers of my first list ran once more against the changed shared files: none judged wrongly, and their messages were compared with the ones before. My own answer for each of the 38 tasks also passed Check in a learner's machine. After these runs four advice texts changed in run_checks.py: the seven chapters that show them were run again, and test-lab for all 28."
  }
 }

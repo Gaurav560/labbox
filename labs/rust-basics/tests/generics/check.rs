@@ -24,6 +24,10 @@ fn labbox_checks() {
         if got != Some(-8.0) {
             return Err(differs("largest(&[-8.0, -12.0]) should find the largest number, here the first one.", Some(-8.0), got));
         }
+        let got = largest(&[1650.0]);
+        if got != Some(1650.0) {
+            return Err(differs("largest(&[1650.0]) should be Some(1650.0): a single item is the largest one of its list.", Some(1650.0), got));
+        }
         trying("largest(&[])");
         let got = largest::<f64>(&[]);
         if got.is_some() {

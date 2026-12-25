@@ -45,22 +45,21 @@ fn at_work(thread: &str) -> bool {
     flags.is_some_and(|f| f & 4 == 0)
 }
 
-/// Did threads of something work side by side? A watcher looks again and again: first who is there, then who of them is at
-/// work. When each thread starts only after the one before was joined, a look never finds two.
-fn side_by_side<T>(run: impl FnOnce() -> T) -> bool {
+/// How many threads of something work side by side? A watcher looks again and again: first who is there, then who of them is at
+/// work, and notes the most that it saw at three looks. When each thread starts only after the one before was joined, that is one.
+fn side_by_side<T>(run: impl FnOnce() -> T) -> usize {
     let (before, done) = (OnceLock::new(), AtomicBool::new(false));
     std::thread::scope(|s| {
         let watcher = s.spawn(|| {
             let old: &Vec<String> = before.wait();
-            let mut looks_with_two = 0;
+            let mut looks = Vec::new();
             while !done.load(Ordering::Relaxed) {
                 let new: Vec<String> = threads().into_iter().filter(|t| !old.contains(t)).collect();
-                if new.iter().filter(|t| at_work(t)).count() >= 2 {
-                    looks_with_two += 1;
-                }
+                looks.push(new.iter().filter(|t| at_work(t)).count());
                 std::thread::sleep(Duration::from_micros(50));
             }
-            looks_with_two
+            looks.sort_unstable_by(|a, b| b.cmp(a));
+            looks.get(2).copied().unwrap_or(0)
         });
         before.set(threads()).unwrap();
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
@@ -68,7 +67,7 @@ fn side_by_side<T>(run: impl FnOnce() -> T) -> bool {
         if let Err(panic) = outcome {
             std::panic::resume_unwind(panic);
         }
-        watcher.join().unwrap() >= 3
+        watcher.join().unwrap()
     })
 }
 
@@ -102,20 +101,29 @@ fn labbox_checks() {
         if started < 12 {
             return Err(differs("Each of the twelve logs should get a thread of its own.", "12 threads", format!("{started} threads")));
         }
-        // Twelve threads at work together, or one after the other? Longer logs make it visible, the first one above all: the
-        // others have to start while its thread is still busy. A slow machine gets three tries.
-        let together = [300_000, 600_000, 1_200_000].into_iter().any(|size| {
-            let mut big = logs(size);
-            big[0] = big[0].repeat(4);
-            side_by_side(|| parallel_totals(&big))
-        });
-        if !together {
-            return Err(fail("your threads run one after the other: the next one starts only when the one before has finished. Start all \
-                of them first and keep their handles, then join them."));
-        }
         if copied {
             return Err(fail("the sums are right, but your code copies the logs. A thread in a thread::scope may borrow them, so nothing \
                 has to be copied."));
+        }
+        // Twelve threads at work together, or one after the other? Longer logs make it visible, the first one above all: the
+        // others have to start while its thread is still busy. A slow machine gets four tries. All twelve are there at once then,
+        // and more than half of them is enough for the check.
+        let mut most = 0;
+        for size in [300_000, 600_000, 1_200_000, 1_200_000] {
+            let mut big = logs(size);
+            big[0] = big[0].repeat(4);
+            most = most.max(side_by_side(|| parallel_totals(&big)));
+            if most > 6 {
+                break;
+            }
+        }
+        if (2..=6).contains(&most) {
+            return Err(differs("only a few of your threads work at the same time: the next ones wait until these have finished. Start all twelve \
+                                first and keep their handles, then join them.", "12 threads at the same time", format!("{most} at the same time")));
+        }
+        if most < 2 {
+            return Err(fail("your threads run one after the other: the next one starts only when the one before has finished. Start all \
+                of them first and keep their handles, then join them."));
         }
         if !parallel_totals(&[]).is_empty() {
             return Err(fail("Without any log there are no sums: an empty list."));
@@ -128,7 +136,20 @@ fn labbox_checks() {
         let (got, started) = threads_started(|| collect_alerts(&logs, 200.0));
         let want = ["T12: 3 low readings", "T19: 1 low readings"];
         if got != want {
-            return Err(differs("T07 has 2100 and exactly 200 kW, T12 has 140, 165 and 90, T19 has 305 and 150, and the limit is 200. A turbine without a low reading sends nothing.", want, got));
+            let lines = |id: &str| got.iter().filter(|line| line.starts_with(id)).count();
+            let numbers = |lines: &[String]| -> Vec<String> { lines.iter().map(|l| l.chars().filter(char::is_ascii_digit).collect()).collect() };
+            let why = if got.is_empty() {
+                "No line came through the channel. Each thread counts, and then sends its line with `tx`."
+            } else if lines("T07") > 0 {
+                "T07 has 2100 and exactly 200 kW. 200 is not below the limit of 200, so T07 has no low reading and sends nothing."
+            } else if lines("T12") > 1 {
+                "A turbine sends one line, with the number of its low readings in it: first count, then send."
+            } else if numbers(&got) == ["123", "191"] {
+                "The numbers are right, and the words are not. A line looks like this: \"T12: 3 low readings\"."
+            } else {
+                "The limit is 200. T12 has 140, 165 and 90 kW, all three below it. T19 has 305 and 150, so one of the two."
+            };
+            return Err(differs(why, want, got));
         }
         let got = collect_alerts(&logs, 150.0);
         if got != ["T12: 2 low readings"] {

@@ -62,8 +62,8 @@ def first_error(log: str) -> tuple[str, str, int]:
     # An error inside a macro names the macro's own file first (/rustc/...), and the learner's line after ":::".
     at = re.search(r"^\s*(?:-->|:::) [^/\s][^/\s]*/([^\n]+?):(\d+):\d+$", m.group(2), re.M)
     text, line = m.group(1), int(at.group(2)) if at else 0
-    if text == "mismatched types":  # say which type the compiler wanted, and which one it got
-        types = re.search(r"\^ (expected .+, found .+)$", m.group(2), re.M)
+    if text == "mismatched types" or text.endswith("have incompatible types"):  # say which type the compiler wanted, and which one it got
+        types = re.search(r"(?:\^|\|) +(expected .+, found .+)$", m.group(2), re.M)
         text += f", {types.group(1)}" if types else ""
         # A semicolon too many: the compiler points at the function's first line, and names the semicolon only in its help.
         semicolon = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*- help: remove this semicolon to return this value", m.group(2), re.M)
@@ -73,7 +73,7 @@ def first_error(log: str) -> tuple[str, str, int]:
     missing = re.search(r"^ *(\d+) \|[^\n]*\n" + NO_SEMICOLON, m.group(2), re.M)
     if missing:
         line = int(missing.group(1))
-    moved = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*value (?:partially )?moved here", m.group(2), re.M)
+    moved = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*(?:value (?:partially )?moved here|moved due to this method call)", m.group(2), re.M)
     if moved and re.search("of (?:partially )?moved value", text):
         text += f". It moved away in line {moved.group(1)}"
     return (text, at.group(1), line) if at else (text, "", 0)
@@ -106,9 +106,108 @@ def advice(log: str) -> str:
         return " The value is inside two wrappers. Ask the `RefCell` for it first, and then name the field."
     if re.search(r"--> [^\n]*src/main\.rs", first) and "as mutable, as it is not declared as mutable" in first:
         return " Either a `mut` is missing here, or a function in lib.rs asks for `&mut self` now, where the starter has `&self`."
-    fields = re.search(r"no field `\w+` on type .*?available fields? (?:are|is): ([^\n]+)", first, re.S)
+    if re.search(r"--> [^\n]*src/main\.rs", first) and re.search("mismatched types|arguments? (?:was|were) supplied", first):
+        return (" `main` calls your functions as the starter has them. Either this is a line of your own, or the first line of a function in lib.rs "
+                "is not the one of the starter any more.")
+    if re.search(r"cannot add `[^`]+` to `Vec<", first):
+        return " A `Vec` does not grow with a plus sign. `push` puts one value at its end."
+    if re.search(r"expected `Vec<[^`]+>`, found `&(?:mut )?Vec<", first):
+        return " That is only a reference to a vector. `.clone()`, without a `&` in front, makes one with an owner of its own."
+    if re.search(r"expected `&\[(\w+)\]`, found `&\1`", first):
+        return " One place in square brackets gives one value. A range, with two dots in it, gives a slice."
+    if re.search(r"a value of type `&(?:'\w+ )?\[[^\n]*cannot be built", first):
+        return " `collect` builds something new. A slice is a view of what is there already: a `&`, the name, and a range in square brackets."
+    if re.search(r"cannot return (?:reference to|value referencing) (?:local variable|temporary value)", first):
+        return " This value is dropped when the function ends, so nothing may point at it afterwards. Give back a part of what came in, or the value itself."
+    fields = re.search(r"(?:no field `\w+` on type|has no field named) .*?available fields? (?:are|is): ([^\n]+)", first, re.S)
     if fields:
-        return f" The fields are {fields.group(1)}."
+        return f" The fields are {fields.group(1)}." if "," in fields.group(1) else f" The field is called {fields.group(1)}."
+    if "of `let...else` does not diverge" in first:
+        return " The block behind this `else` has to leave: with `return`, or inside a loop with `continue`. A value alone does not leave."
+    if "can only be used on `Option`s, not `Result`s" in first:
+        return (" This function gives an Option, and here stands a Result. `.ok()` in front of the `?` makes an Option out of it. Or take the value "
+                "out with `let Ok(...) = ... else`.")
+    if re.search(r"expected `Result<[^\n]+>`, found `Option<", first):
+        return " What is wanted here is a Result. Its two cases are called `Ok` and `Err`. (`Some` and `None` belong to an Option.)"
+    if re.search(r"expected `Option<[^\n]+>`, found `Result<", first):
+        return " What is wanted here is an Option. Its two cases are called `Some` and `None`. (`Ok` and `Err` belong to a Result.)"
+    if "borrowed for `'static`" in first and re.search(r"--> [^\n]*src/main\.rs", first):
+        return (" `'static` in src/lib.rs means: valid as long as the whole program, and a value made in `main` is not. A lifetime with a name of "
+                "its own, like `'a`, fits every caller.")
+    if "expected one of" in first and re.search(r"^ *\d+ \|[^\n]*&[a-z]\w* [A-Z]", first, re.M):
+        return " Is that a lifetime? Its name begins with an apostrophe, like `'a`."
+    if "missing lifetime specifier" in first and re.search(r"^ *\d+ \|[^\n]*&\w+<'", first, re.M):
+        return " A lifetime stands right behind the `&`, in front of the type, and not behind the type."
+    if "moved due to this method call" in first and ".count()" in first:
+        return " `count()` takes every piece out of the iterator to count it, so nothing is left for later."
+    if re.search(r"expected type parameter `T`, found (?:integer|floating-point number)|named `(?:MIN|MAX)` found for type parameter", first):
+        return " `T` may be a letter as well, so no number is right here. Begin with an item of the list."
+    if "expected type parameter `T`, found `usize`" in first:
+        return " That is a place in the list. The item itself is reached with the name of the list, and the place in square brackets."
+    if re.search(r"expected `&\[\w+\]`, found `&Vec<T>`", first):
+        return " The function that you call here takes one type only. With `T` in its first line, as in the starter, it takes all of them."
+    if "arguments to this enum variant are incorrect" in first and re.search(r"\bSome\([^\n]*\n[^\n]*found `Option<|\bOk\([^\n]*\n[^\n]*found `Result<", first):
+        return " What stands in the brackets is wrapped already, so either the wrapper around it is one too many, or a `?` is missing behind it."
+    if "couldn't convert the error to `String`" in first:
+        return " The `?` passes on the error that it finds, and this one is no String. `map_err(...)` in front of the `?` puts your own text in its place."
+    method = re.search(r"no method named `(\w+)` found", first)
+    if method and re.search(rf"^(?:pub )?fn {method.group(1)}\b", learners_code("lib"), re.M):
+        return f" `{method.group(1)}` is a function and not a method: its name stands in front, and what it works on goes into the brackets."
+    if re.search(r"no field `\w+` on type `&*Result<", first):
+        return " This is a Result still, and not the value in it. `.unwrap()` takes it out, best in the line where the Result comes from."
+    if "`Duration` is not a future" in first:
+        return " `timeout` takes the limit first, and behind it the thing to wait for."
+    if re.search(r"expected `Result<[^\n]*String>`, found `Result<[^\n]*Elapsed>`", first):
+        return " Its error is Tokio's own, `Elapsed`, and yours is a text. A `match` lets you answer with an `Err(...)` of your own."
+    if re.search(r"`&(?:'\w+ )?str` is not an iterator|`(?:std::string::)?String` is not an iterator", first):
+        return " A text does not say in which pieces you want it. `.lines()` hands out its lines, one after the other."
+    if "refutable pattern in `for` loop" in first:
+        return " The head of a `for` takes every item, also a `None`. Give the item a name there, and ask with `if let` inside the loop."
+    if "enum variant takes 1 argument but 2" in first:
+        return " It holds one value. A pair is one value when it has brackets of its own, inside those that stand there."
+    similar = re.search(r"with a similar name exists[^\n]*\n[^\n]*\n *\d+ - ([^\n]*)\n *\d+ \+ ([^\n]*)", first)
+    other = [w for w in re.findall(r"\w+", similar.group(2)) if w not in re.findall(r"\w+", similar.group(1))] if similar else []
+    if len(other) == 1:
+        capital = " In Rust a capital letter and a small one are two different letters." if other[0].lower() in similar.group(1).lower() else ""
+        return f" Did you mean `{other[0]}`?{capital}"
+    if re.search(r"consider importing this (?:struct|enum|trait|function|macro|type alias)", first):
+        use = re.search(r"\+ (use [\w:]+;)", first)
+        return f" A line is missing at the top of the file{f': `{use.group(1)}`' if use else ', a `use` that brings this name in'}."
+    if "borrowed data escapes outside of function" in first and "thread::spawn(" in first:
+        return " A thread of `thread::spawn` may run longer than this function, so it may not borrow. A thread of the scope may: `s.spawn`."
+    if "dyn Any + Send" in first:
+        return " `join()` gives a Result, because the thread may have stopped with a panic. `.unwrap()` takes the value out of it."
+    if re.search(r"^ *\d+ \|\s*let _ = \(", first, re.M):
+        return " The line `let _ = (...)` of the starter takes it away. Remove that line: it only said \"not used yet\"."
+    if "`Vec<String>` cannot be built from an iterator over elements of type" in first and re.search(r"^ *\d+ \|[^\n]*\brx\b", first, re.M):
+        return " Out of the channel comes what the threads send into it. It has to be a String, one that `format!` makes."
+    if re.search("cannot find attribute `(?:long|short|default_value|default_value_t)`", first):
+        return " The attribute is called `arg`, and this word stands in its brackets."
+    if "clap::builder::OsStr: From<" in first:
+        return " `default_value` takes a text. For a value of the field's own type there is `default_value_t`."
+    if "no method named `as_deref` found for struct `std::string::String`" in first:
+        return " In the starter `turbine` is an `Option<String>`, because the option can be left out, and `run` counts on that."
+    if re.search(r"^ *\d+ \|\s*#\[arg\(-", first, re.M):
+        return " In the brackets stand words without dashes. `long` alone makes the name with its two dashes out of the field's name."
+    if re.search(r"^ *\d+ \|[^\n]*\bargs\.low_kw\b", first, re.M) and "found `Option<f64>`" in first:
+        return " In the starter `low_kw` is a plain `f64`: when nobody gives a limit, its default stands there."
+    if re.search(r"expected an? `FnOnce\(\)[^\n]*closure, found `", first):
+        return " `with_context` takes a closure, with `||` in front of the text. (`context` takes the text itself.)"
+    if re.search(r"`\{closure@[^\n]*doesn't implement `std::fmt::Display`", first):
+        return " `context` takes the text itself, without the `||`. A closure goes into `with_context`."
+    if re.search(r"expected `([^`]+)`, found `Option<\1>`", first) and "use the `?` operator to extract" in first:
+        return " The value is still inside its Option. A `?` behind it takes it out, and leaves the function with None when nothing is in there."
+    if re.search(r"expected `([^`]+)`, found `Option<\1>`", first):
+        return " The value is still inside its Option. A pattern takes it out: `Some(x)`, in a `match` or after `if let`."
+    if re.search(r"expected `([^`]+)`, found `Result<\1, ", first):
+        return (" The value is still inside its Result. A pattern takes it out: `Ok(x)`, in a `match` or after `if let`. In a function that returns "
+                "a Result itself, a `?` does it.")
+    if re.search(r"cannot (?:assign to|borrow) data in an index of `HashMap<", first):
+        return " Square brackets only read from a map. A place that you can change comes from `entry(...)` with `or_insert(...)` behind it."
+    if re.search(r"`Vec<&(?:'\w+ )?str>` cannot be built from an iterator over elements of type `&?String`", first):
+        return " The list holds texts that are only lent. `.as_str()` lends the text of a String, and makes no new one."
+    if "expected `&str`, found `String`" in first and "try removing the method call" in first:
+        return " This is a `&str` already, before the method makes a String out of it. Leave the call out."
     if "expected `&str`, found `String`" in first:
         return " A `&` in front of a String lends it as a `&str`."
     if "non-exhaustive patterns" in first:
@@ -123,8 +222,21 @@ def advice(log: str) -> str:
     if re.search(r"expected `&str`, found (?:floating-point number|integer)", first):
         return " A text and a number cannot be compared. Make a number out of the text first, or use the one that you have."
     if re.search(r"cannot (?:multiply|divide|add|subtract|calculate)[^\n]*(?:integer|[iu](?:8|16|32|64|128|size))\b", first) and re.search(r"float|f64|f32", first):
-        return " Rust does not mix a whole number and a decimal number: turn the whole one into a decimal first."
-    if re.search(r"expected `f64`, found (?:`[iu](?:8|16|32|64|128|size)`|integer)", first):
+        return (" Rust does not mix whole and decimal numbers. Make both of the same kind: `as f64`, or a point as in 60.0, makes a decimal number, and "
+                "without a point it is a whole one.")
+    if re.search(r"(?:by|to|from) `fn(?: item)?\(|found fn item", first):
+        return " A function gives its value only when it is called: its name, and behind it its inputs in round brackets."
+    if re.search(r"expected function, found `(?:f64|u32|i32|usize|\{)", first):
+        return " What stands in front of round brackets is called like a function. Is a `*` missing between the two?"
+    if "comparison operators cannot be chained" in first:
+        return " Ask two questions and join them with `&&`: is it at least the one, and is it below the other?"
+    if re.search(r"expected `(\w+)`, found `\[\1; \d+\]`", first):
+        return " That is the whole array. The loop hands you its values one after the other."
+    if re.search(r"expected `Result<[^\n]*String[^\n]*>`, found `Result<[^\n]*&(?:'static )?str", first):
+        return " The text inside has to be a String of its own: `.to_string()` makes one out of a text in quotes."
+    if re.search(r"--> [^\n]*tests/", first) and re.search(r"expected `Result<[^\n]+>`, found `(?:&str|\((?!\)))", first):
+        return " A Result is compared with a Result: put `Ok(...)` around the good value, or `Err(...)` around the message."
+    if re.search(r"expected `(?:f64`|[^`\n]*\bf64\b[^`\n]*`), found (?:`[iu](?:8|16|32|64|128|size)`|integer|`[^`\n]*\{integer\})", first):
         return " A whole number stands where a decimal number has to be: turn it into one, with `as f64` or with a point (60.0)."
     if "missing an `else` clause" in first:
         return " When the condition is false, this `if` gives nothing back. Say in an `else` what comes back then."
@@ -149,8 +261,25 @@ def advice(log: str) -> str:
         return " The order is always the same: `impl`, the trait, `for`, the type."
     if "visibility qualifiers are not permitted here" in first:
         return " In a block for a trait there is no `pub`: its methods are as open as the trait."
+    if re.search(r"expected an `Fn\([^\n]*closure, found `bool`", first):
+        return (" This is an answer already, and the function gives back a question: a closure. First the two bars with the name of its input between "
+                "them, and then the comparison.")
+    if "closure is expected to take 1 argument" in first:
+        return " One thing goes in. Inside the closure you take the parts out of it that you need."
+    if re.search(r"expected `bool`, found `&(?:'static )?str`", first):
+        return " `true` and `false` are words of Rust, not texts: they stand without quotes."
+    if re.search(r"cannot (?:divide|multiply|add|subtract)[^\n]*`Map<", first):
+        return " `map` only says what to do with each item. It takes a `sum` at the end of the chain to make one number out of them."
+    if "cannot be made by summing an iterator over elements of type `&" in first:
+        return " `sum` adds up numbers. A `map` in front of it makes a number out of each item."
+    if "expected expression, found `.`" in first:
+        return " The line above ends with a semicolon, and that ends the whole chain. Take it away there."
+    if "`bool` is a primitive type and therefore doesn't have fields" in first:
+        return " Here only true or false is left, and no reading. `filter` keeps an item or drops it; `map` puts the answer of its closure in its place."
     if "expected `Result<(), Error>`, found `String`" in first:
         return " `format!` makes a new text. Here the text has to go into `f`, and `write!(f, ...)` does that."
+    if "format argument must be a string literal" in first and re.search(r"^ *\d+ \|[^\n]*\bassert!\(", first, re.M):
+        return " `assert!` takes one condition, true or false. To compare two values there is `assert_eq!`."
     if "format argument must be a string literal" in first:
         return (" `write!` has to know first where the text goes: `f` stands in front of the quotes." if "write!(" in first else
                 " First comes a text in quotes, with a gap {} for each value, and then the values.")
@@ -165,8 +294,14 @@ def advice(log: str) -> str:
     if "unexpected closing delimiter" in first:
         return " There is one closing bracket too many, or the bracket that opens it is missing further up."
     m = re.search(r"(?:^|- )help: ((?:consider|try|use|add|remove|if you meant to write a string literal)\b[^\n]*?):?$", first, re.M)
+    if not m and "have incompatible types" in first:
+        return " Whichever way the program goes there, a value of the same type has to come out."
+    if not m and re.search(r"cannot find value `(\w+)`[^\n]*\n[^\n]*\n[^\n]*\n *\d+ \|[^\n]*=>", first):
+        return " In a `match`, a name comes from the pattern of its arm: `floor @ 0..=2` is the range, and it calls the number `floor`."
+    if not m and re.search(r"cannot find value `(\w+)`[^|]*\|\s*\n *\d+ \|[^\n]*\b\1\.", first) and "impl Fn(" in learners_code("lib"):
+        return " In a closure, the names of its inputs stand between the two bars at its beginning."
     if not m and "cannot find value" in first:
-        return " Is the name spelled as in its `let` line, and does that line stand further up?"
+        return " Is the name spelled as in the place where it is made (a `let`, a `for`, an input), and does that place stand further up?"
     return f" The compiler's advice: {m.group(1)}." if m else ""
 
 
@@ -237,6 +372,8 @@ def stopped_by(log: str, blocked: str = "", then: str = TRY) -> str:
     text, file, line = first_error(log)
     if not file:
         return f"Cargo could not build your code: {text}. The full message is in Output."
+    if "borrowed for `'static`" in log and file == "src/main.rs":
+        then = ""
     if open_quote(log):
         return f"{open_quote(log)}: the text that begins here never ends, because its second quote is missing. The full message is in Output."
     if "unclosed delimiter" in text or "mismatched closing delimiter" in text:
@@ -266,7 +403,7 @@ def stopped_by(log: str, blocked: str = "", then: str = TRY) -> str:
         what = (f"{file}, line {line}, asks for a name that is not there: {text}. Does it have the name from the task, and does it "
                 "stand in the right place?")
     else:
-        what = f"{file}, line {line}, does not compile: {text}.{advice(log)} {then}"
+        what = f"{file}, line {line}, does not compile: {text}.{advice(log)} {then}".rstrip()
     return f"{what}{blocked if file != 'src/lib.rs' else ''} The compiler's full message is in Output."
 
 
@@ -297,6 +434,8 @@ def out_of_reach(task: str, text: str) -> str:
         return "`parse_line` has moved, and `Reading` has not: the struct belongs in src/reading.rs too, with the two lines above it."
     if task == "make_public" and text.startswith("unresolved import `ch12_modules::reading`"):
         return NO_READING
+    if task == "make_public" and re.match(r"unresolved imports? `ch12_modules::reading::", text) and not re.search(r"\b(?:struct|fn)\b", learners_code("reading")):
+        return "the module `reading` is there, and it is empty: the code has to move from lib.rs into src/reading.rs."
     if text.endswith(("is private", "are private")):
         advice = open_it(text)
     elif re.search(r"variant `[^`]+` has no field named", text):
@@ -434,7 +573,9 @@ OWN = {
         # lesson teaches, could never notice it. So this turbine makes 30 kW from 2 m/s on.
         ("the turbine starts at 2 m/s instead of at 3", "if wind_ms < 3.0 ||",
          "if (2.0..3.0).contains(&wind_ms) {\n        30.0\n    } else if wind_ms < 2.0 ||"),
-        ("the power between 3 and 12 m/s is wrong", ".powi(3)", ".powi(2)"),
+        ("the power between 3 and 12 m/s is too large", ".powi(3)", ".powi(2)"),
+        ("the power between 3 and 12 m/s is too small (then the difference is below zero, and only `.abs()` takes the minus away)",
+         ".powi(3)", ".powi(4)"),
     ]),
     "test_parse": ("parse_rejects_broken_lines", [
         ("the error for a bad power shows the text of the wind instead", 'format!("bad power {:?}", parts[3])',

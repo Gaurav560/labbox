@@ -69,7 +69,14 @@ fn labbox_checks() {
         let all: Vec<Reading> = cases.iter().map(|c| Reading::new(c.0, c.1, c.2)).collect();
         let got = weak_in_strong_wind(&all);
         if got != ["T12", "T33", "T40", "T44"] {
-            return Err(differs("The ids of all weak readings of a list, in the order of the list.", ["T12", "T33", "T40", "T44"], got));
+            return Err(differs("a list gives the ids of all its weak readings. One that stands further down is missing: does the chain end too early, \
+                                at the first reading that fits, or at the first one that does not?", ["T12", "T33", "T40", "T44"], got));
+        }
+        let log = [Reading::new("T44", 13.0, 0.0), Reading::new("T12", 13.0, 1450.0), Reading::new("T12", 13.5, 1300.0)];
+        let got = weak_in_strong_wind(&log);
+        if got != ["T44", "T12", "T12"] {
+            return Err(differs("three weak readings, of T44, T12 and T12 again, give three ids, in the order of the list: not sorted, and T12 twice.",
+                               ["T44", "T12", "T12"], got));
         }
         Ok("Strong wind, little power, no storm: the right ids, in the order of the list.".into())
     });

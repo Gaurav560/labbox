@@ -174,8 +174,8 @@ Items flow one at a time through every step; nothing happens until collect asks,
 
 :::step{type=task task=weak_turbines title="Your turn: weak in strong wind" file="21-iterators/src/lib.rs" line="22-26"}
 Finish `weak_in_strong_wind(readings)`. It returns the turbine ids of all readings that show little power in strong wind, in
-the order of the list. Strong wind means from 12 m/s up to, but not including, 25 m/s (from there on a turbine stops for the
-storm). Little power means less than 2,000 kW.
+the order of the list. A turbine with two such readings stands there twice. Strong wind means from 12 m/s up to, but not
+including, 25 m/s (from there on a turbine stops for the storm). Little power means less than 2,000 kW.
 
 | The reading | In the answer? |
 |---|---|

@@ -18,7 +18,25 @@ fn labbox_checks() {
         for (status, want, why) in cases {
             let got = describe(&status);
             if got != want {
-                let why = if got.eq_ignore_ascii_case(want) { "it differs only in a capital letter" } else { why };
+                let letters = |s: &str| s.chars().filter(|c| c.is_alphabetic()).collect::<String>().to_lowercase();
+                let number = |s: &str| s.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect::<String>();
+                let why = if got.eq_ignore_ascii_case(want) {
+                    "it differs only in a capital letter"
+                } else if letters(&got) + "kw" == letters(want) {
+                    "the unit is missing, `kW`"
+                } else if want.contains(got.trim()) {
+                    "a part of the sentence is missing"
+                } else if letters(&got) != letters(want) {
+                    why
+                } else if number(&got).is_empty() && !number(want).is_empty() {
+                    "the words are right, and the number is missing"
+                } else if number(&got).starts_with(number(want).as_str()) && number(&got).contains('.') {
+                    "the power stands in it with its decimals, and the sentence has none"
+                } else if number(&got) != number(want) {
+                    "the words are right, and the number is not the one of this turbine"
+                } else {
+                    "the words and the number are right, but a space or a sign is not"
+                };
                 return Err(differs(&format!("describe({status:?}) returns another text: {why}."), want, got));
             }
         }
@@ -30,8 +48,13 @@ fn labbox_checks() {
             let got = parse_line(line);
             let want = Some(Reading { turbine: turbine.into(), time: "2026-11-24 10:10".into(), wind_ms, power_kw });
             if got != want {
-                return Err(differs(&format!("parse_line({line:?}) is a good line. It gives Some(...) with the whole Reading. Wind and power \
-                                             are decimal numbers, f64."), want, got));
+                let why = match &got {
+                    None => "It is a good line, and your function gives None. Its wind and its power are decimal numbers, f64.",
+                    Some(r) if r.turbine != turbine || r.time != "2026-11-24 10:10" => "The turbine is the first part of the line, and the time the second.",
+                    Some(r) if r.wind_ms != wind_ms => "The wind is the third part of the line.",
+                    Some(_) => "The power is the fourth part of the line.",
+                };
+                return Err(differs(&format!("parse_line({line:?}) gives another answer. {why}"), want, got));
             }
         }
         let broken = [("T07,2026-11-24 10:20,12.9", "it has only three fields"), ("T07,x,windy,2180", "its wind is not a number"),

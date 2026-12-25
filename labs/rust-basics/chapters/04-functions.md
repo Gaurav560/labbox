@@ -74,7 +74,8 @@ Think it through on paper first:
 | 15.5 | 50 m | about 81.2 m/s |
 | 8 | 40 m | about 33.5 m/s |
 
-`PI` is ready to use: the `use` line stands at the top of the file. Then run the program:
+`PI` is ready to use: the `use` line stands at the top of the file. Do not round the answer. The table does that, and so does
+the program when it prints. Then run the program:
 
 ```bash run
 cd /workspace/04-functions && cargo run -q
@@ -183,6 +184,7 @@ that already. Call it from yours, the way `farm_area` called `swept_area`.
 | 612 MWh | 2500 kW | 720 (30 days) | 34.0 |
 | 1080 MWh | 2500 kW | 720 | 60.0 |
 | 1800 MWh | 2500 kW | 720 | 100.0 |
+| 600 MWh | 2500 kW | 720 | 33.3333..., not rounded |
 
 The caller also says how big the turbine is and how long it was watched, so use `rated_kw` and `hours`, not 2500 and 720.
 Check asks about a bigger turbine, too.
@@ -191,7 +193,7 @@ Check asks about a bigger turbine, too.
 cd /workspace/04-functions && cargo run -q
 ```
 
-The last three lines of the program are the three rows of the table. Press **Check**.
+The last three lines of the program are the first three rows of the table. Press **Check**.
 :::
 
 :::step{type=try title="Tips at highway speed"}

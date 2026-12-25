@@ -190,9 +190,9 @@ The usual slips, tried on this lab's machine:
   `left: 0.0` (what the function gave) and `right: 2500.0` (what you wrote). An `assert!` shows no values. It prints only the
   condition that did not hold.
 
-Press **Check**. It runs your test on the correct library, where it must pass. Then it plants four bugs, one at a time:
-the storm stop a little too late, the storm stop too early, a start at 2 m/s, and a wrong cube. Your test must fail each
-time. Check uses its own copy of `src/lib.rs`, so a change in yours neither helps nor harms.
+Press **Check**. It runs your test on the correct library, where it must pass. Then it plants five bugs, one at a time:
+the storm stop a little too late, the storm stop too early, a start at 2 m/s, and a cube that gives too much or too little.
+Your test must fail each time. Check uses its own copy of `src/lib.rs`, so a change in yours neither helps nor harms.
 :::
 
 :::step{type=history title="Testing built into the language"}

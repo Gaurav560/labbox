@@ -1,0 +1,291 @@
+{
+ "lab": "forward-deployed-engineer",
+ "tasks": [
+  {
+   "chapter": "scoping",
+   "task": "pilot_slice",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: the 57 claims sorted by amount, although the task asks for the order in which they came. A return inside the loop was told about 50,000, and a list that shrinks while the loop walks through it about the three conditions; both are named now."
+  },
+  {
+   "chapter": "scoping",
+   "task": "measurable_goal",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The message says now that 12.2 is a number too, that only baseline and target have to be numbers, and that a part stands there once."
+  },
+  {
+   "chapter": "customer-database",
+   "task": "policy_for_claim",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "Accepted: a join without ON (the first claim happens to have the first policy), two queries where the task asks for one, and an id pasted into the SQL text after its quotes were taken out. All 240 claims are tried, the number of queries is counted, and the SQL text may not hold the id. (claim_id) without its comma, '?' in quotes, a Row, a tuple and a list have their own words."
+  },
+  {
+   "chapter": "customer-database",
+   "task": "lapsed_claims",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "The same sentence stood for every wrong list. Now it names the first claim that is missing or too many, with its days."
+  },
+  {
+   "chapter": "legacy-system",
+   "task": "fetch_policy",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted: decimal numbers (90000.0), although the task says whole numbers. Only the first or the last child, missing tags and both names are recognised."
+  },
+  {
+   "chapter": "legacy-system",
+   "task": "retry_busy",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "A wait before the first try, a status code compared with a text, and an error of its own at the end have their own words."
+  },
+  {
+   "chapter": "data-contract",
+   "task": "claim_model",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: commercial (or car) refused, the length checked in place of the pattern, amount_rs as a float, a field with a default, a field that may be None, and an own pattern for registrations with two letters only. Good rows with each vehicle and with a one-letter series are tried, and bad ones with a letter O among the digits, with 12500.50 (now in the task's table) and without each of the six fields."
+  },
+  {
+   "chapter": "data-contract",
+   "task": "contract_report",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "The two lists turned round, the header counted, the number as a text, only the bad rows counted and a return inside the loop got `5 of the 12 rows` or `once per problem`; each has its own reason now, and Claim(row) says that two stars are missing."
+  },
+  {
+   "chapter": "first-call",
+   "task": "ask_model",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "A word in front of the question was answered with `system, user` as Expected and as Got. The message names the text that differs, the order of the two answers, a usage that is a dict or a number, and the call that the gateway does not have."
+  },
+  {
+   "chapter": "first-call",
+   "task": "call_cost",
+   "right_tried": 4,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 10,
+   "repaired": true,
+   "note": "Refused: the cost as a Decimal, a right number for money. Five wrong prices and four wrong months got the formula alone; each is recognised now."
+  },
+  {
+   "chapter": "mcp-server",
+   "task": "mcp_tools",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: the policy as JSON text, a list around it, and no type hint for what comes back, although the task asks for a dict and for hints. All three are refused with the reason. in_force that never looks at `on` is told so."
+  },
+  {
+   "chapter": "mcp-server",
+   "task": "tool_errors",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "Nothing to repair: each of the eight wrong answers gets the reason."
+  },
+  {
+   "chapter": "day-five-demo",
+   "task": "triage_endpoint",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "The reasons as one text were shown as '' against [] without a word."
+  },
+  {
+   "chapter": "day-five-demo",
+   "task": "input_guard",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: the length asked inside the function, with TriageIn(email='help') still accepted, although the task gives the limits to the field and tries exactly that. gt and lt on a text ended in `the check could not use what your code gave back`; the message names min_length and max_length."
+  },
+  {
+   "chapter": "golden-set",
+   "task": "field_match",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Accepted: True for any two bools, `in` in place of ==, all spaces taken out, ten rupees more or less, int() around 12500.9, str(None) for the word None, and an empty text for None. Seven rows are tried for them. The task says now that only None is right when the truth is None."
+  },
+  {
+   "chapter": "golden-set",
+   "task": "stratified",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Another order, a forgotten kind, not the first two of a kind, and a count that never goes up got one sentence; now each has its own."
+  },
+  {
+   "chapter": "evals",
+   "task": "eval_report",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 11,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Counts in place of percentages, percentages without a decimal place and texts with a percent sign are recognised."
+  },
+  {
+   "chapter": "evals",
+   "task": "regression_gate",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted: a tolerance taken as a share of the number, because 5.0 hides every fall. A fall of 3.3 points with a tolerance of 3.0 is tried. The form of a drop, and before and after turned round, have their own words."
+  },
+  {
+   "chapter": "failure-analysis",
+   "task": "classify_failure",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: squash asked before None. squash(None) is the word NONE, so the word none for an empty truth came out as a wrong form. That row is tried."
+  },
+  {
+   "chapter": "failure-analysis",
+   "task": "fix_fields",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "When nothing had to change, the message showed two whole dicts; it names the field that changed or is missing now."
+  },
+  {
+   "chapter": "reliability",
+   "task": "pacer",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 8,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: a gap of 3 seconds written into the code. Pacer(30) is tried too. A time that is not kept in self.last is named."
+  },
+  {
+   "chapter": "reliability",
+   "task": "cache",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "Every wrong first answer got the same sentence. Now: extract called twice, the pydantic object, the JSON text, two values in place of three, and a cache that stays empty (`if cache:` is false for an empty dict)."
+  },
+  {
+   "chapter": "human-review",
+   "task": "shadow_report",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "One sentence for every wrong dict. Now the message names the key, what it means, and what these five claims give."
+  },
+  {
+   "chapter": "human-review",
+   "task": "go_live_check",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "`Check the three rules in order` for everything. Now: a reason is missing (elif), the order, the letters of the text, ok the wrong way round, a list also when it is empty."
+  },
+  {
+   "chapter": "monitoring",
+   "task": "daily_metrics",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "The message for n says that requests with an error count too. The others named the number and its meaning already."
+  },
+  {
+   "chapter": "monitoring",
+   "task": "drift_alerts",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 10,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "Accepted: alerts for all numbers of a day, not only for WATCH. A day with more requests, a higher cost and a higher p50 is tried, and a day with less than usual. The form of an alert, the baseline and the missing day are named."
+  }
+ ]
+}

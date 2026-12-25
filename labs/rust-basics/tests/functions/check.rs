@@ -10,8 +10,14 @@ fn labbox_checks() {
                     " Yours is in metres per minute. A minute has 60 seconds."
                 } else if close(got * 2.0, want) {
                     " Yours is half of that: the way around a circle is 2 times PI times the radius."
+                } else if (got - want).abs() < 0.5 {
+                    " Yours is close to it. Use the exact `PI` from the top of the file, and do not round."
+                } else if (got - want / 2.0 * blade).abs() < 0.1 {
+                    " Yours takes the area of the circle. The tip travels along its edge, and that is 2 times PI times the radius."
+                } else if (got - want * 3.6).abs() < 0.1 {
+                    " Yours is in kilometres per hour."
                 } else {
-                    ""
+                    " One turn is 2 times PI times the blade, in metres. There are rotor_rpm such turns in 60 seconds."
                 };
                 return Err(differs(&format!("tip_speed({rpm}, {blade}) should be about {want:.1} m/s.{hint}"), want, got));
             }
@@ -19,17 +25,23 @@ fn labbox_checks() {
         Ok("12 rpm with 50 m blades: the tip moves at 62.8 m/s, about 226 km/h.".into())
     });
     task("capacity_factor", || {
-        for (made, want) in [(612.0, 34.0), (1080.0, 60.0), (1800.0, 100.0)] {
+        for (made, want) in [(612.0, 34.0), (1080.0, 60.0), (1800.0, 100.0), (600.0, 600.0 / 1800.0 * 100.0)] {
             let got = capacity_factor(made, 2500.0, 720.0);
             if !close(got, want) {
                 let hint = if close(got * 100.0, want) {
                     " Yours is the share, a number from 0 to 1. A percentage is 100 times that."
                 } else if close(got * 1_000.0, want) || close(got / 1_000.0, want) {
                     " Kilowatt-hours and megawatt-hours are mixed: max_energy_mwh gives MWh."
+                } else if close(got, 10_000.0 / want) {
+                    " Yours is upside down: what was made stands on top."
+                } else if close(got, 100.0 - want) {
+                    " Yours is the part that was not made."
+                } else if got == want.round() {
+                    " Do not round the answer. The program does that when it prints."
                 } else {
-                    ""
+                    " Divide what was made by the most that was possible, and multiply by 100."
                 };
-                return Err(differs(&format!("{made} MWh of the 1800 MWh a turbine can make in 720 hours is {want} percent.{hint}"), want, got));
+                return Err(differs(&format!("{made} MWh of the 1800 MWh a turbine can make in 720 hours is {want:.2} percent.{hint}"), want, got));
             }
         }
         let got = capacity_factor(300.0, 3000.0, 200.0);

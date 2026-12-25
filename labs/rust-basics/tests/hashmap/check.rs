@@ -21,6 +21,24 @@ fn labbox_checks() {
             return Err(differs("the first reading of each turbine is counted twice. What stands in `or_insert` is the value to start from, before \
                                 any reading is added.", want, seen.join(", ")));
         }
+        if got.is_empty() {
+            return Err(differs("the map is still empty at the end. Did the totals go into another variable, or into a new map inside the loop?",
+                               want, seen.join(", ")));
+        }
+        if !got.contains_key("T07") {
+            return Err(differs("the map has no key \"T07\". The key of a total is the id of its turbine.", want, seen.join(", ")));
+        }
+        if total("T07") == 0.0 {
+            return Err(differs("the totals stay 0. Either nothing is added to the place that `or_insert` gives you, or 10 / 60 stands there in \
+                                whole numbers: that is 0, because the fraction falls away.", want, seen.join(", ")));
+        }
+        if close(total("T07"), 4280.0) {
+            return Err(differs("the kilowatts are added up as they are, as if every reading had lasted an hour. It is ten minutes: 2100 kW for \
+                                ten minutes are 2100 * 10 / 60 = 350 kWh.", want, seen.join(", ")));
+        }
+        if close(total("T07"), 0.71333) {
+            return Err(differs("the totals are a thousand times too small: these are MWh, and the map holds kWh.", want, seen.join(", ")));
+        }
         if !close(total("T07"), 713.333) || !close(total("T12"), 23.333) {
             return Err(differs("T07 made 2100 kW and 2180 kW for ten minutes each, T12 made 140 kW for ten minutes. A total is in kWh: \
                                 2100 kW for ten minutes are 2100 * 10 / 60 = 350 kWh.", want, seen.join(", ")));
@@ -40,6 +58,19 @@ fn labbox_checks() {
             trying(format!("silent_turbines({farm:?}, {reported:?})"));
             let got = silent_turbines(farm, reported);
             if got != want {
+                let mut sorted = got.clone();
+                sorted.sort();
+                let why = if let Some(other) = got.iter().find(|id| !farm.contains(&id.as_str())) {
+                    format!("{other:?} is not one of the farm's turbines")
+                } else if let Some(heard) = got.iter().find(|id| reported.contains(&id.as_str())) {
+                    format!("{heard} did report, so it is not silent")
+                } else if sorted == want {
+                    "these are the right turbines, but they are not sorted from the smallest to the largest".to_string()
+                } else if let Some(missing) = want.iter().find(|id| !got.contains(&id.to_string())) {
+                    format!("{missing} sent nothing, and it is missing. Your code has to look at every turbine of the farm")
+                } else {
+                    why.to_string()
+                };
                 return Err(differs(&format!("silent_turbines({farm:?}, {reported:?}) is wrong: {why}."), want, got));
             }
         }

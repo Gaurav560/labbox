@@ -33,9 +33,16 @@ fn labbox_checks() {
             let (mut a, mut b) = (got.clone(), want.clone());
             a.sort();
             b.sort();
-            let why = if a == b { "The lines are right, but in another order: all the alerts of one reading come together, then those of the next reading." }
-                      else { "T07 is windy; T12 has low power and is windy. There is one line for each rule that is true, like \"T12: low power\"." };
-            return Err(differs(why, &want, &got));
+            let why = if a == b {
+                "The lines are right, but in another order: all the alerts of one reading come together, then those of the next reading.".to_string()
+            } else if got.contains(&"T07: low power".to_string()) {
+                "T07 makes 2100 kW, so \"low power\" is not true for it. A line is for a rule that is true.".to_string()
+            } else if let (true, Some(missing)) = (got.iter().all(|line| want.contains(line)), want.iter().find(|line| !got.contains(line))) {
+                format!("the line {missing:?} is missing. Your code has to try every rule on every reading, down to the last one of both.")
+            } else {
+                "There is one line for each rule that is true. It looks like \"T12: low power\": the turbine, a colon, a space, and the name of the rule.".to_string()
+            };
+            return Err(differs(&why, &want, &got));
         }
         Ok("Rules as data: a list of boxed closures, called like functions.".into())
     });
