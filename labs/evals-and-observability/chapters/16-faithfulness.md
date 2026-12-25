@@ -111,8 +111,9 @@ In `faith.py`, finish `score_all()`. It returns a dict with the `Faithfulness` s
 score rounded to 3 places.
 
 - The model is called `lab-chat`.
-- The calls go to the replay server. Its address is in the environment variable `LEDGERLINE_MODEL_URL`. It accepts any text as API
-  key, but the client insists on having one.
+- The calls go to the replay server, so the client needs its address: it is in the environment variable `LEDGERLINE_MODEL_URL`. Without an
+  address the client asks the gateway, where today's model answers. That gives other scores and costs real tokens.
+- The replay server accepts any text as API key, but the client insists on having one.
 - An item has the fields `id`, `question`, `answer`, `contexts` (a list of texts) and `expert`.
 
 ```bash run
@@ -200,16 +201,18 @@ answer:   For a nil return filed 4 days late, the late fee is Rs 20 per day. The
 - **c023** calculates as well, 20 x 4 = Rs 80. This time the verifier accepts the calculation, and the score is 1.0.
 
 So a faithfulness score comes from a judge that nobody has compared with an expert yet. Chapter 12's question applies: who checks the
-judge? The model behind it matters too. We ran the same ten answers on 24 December 2026 with gpt-6-luna:
+judge? The model behind it matters too. We scored the same ten answers three times with gpt-6-luna, on 24 and 25 December 2026:
 
-| Answer | Expert | Recorded, gpt-4o-mini | gpt-6-luna |
+| Answer | Expert | Recorded, gpt-4o-mini | gpt-6-luna, three runs |
 |---|---|---|---|
-| c167, 48,000 plus 5% | pass | 0.0 | 1.0: it did the sum |
-| c007, a deadline in 2027 | pass | 0.333 | 0.0 |
-| c044, no sales to Mumbai under the composition scheme | pass | 1.0 | 0.5: "It does not specify the trader's state" |
-| x012, the constructed one | fail | 1.0 | 1.0 |
+| c167, 48,000 plus 5% | pass | 0.0 | 1.0, 1.0, 1.0: it did the sum |
+| c007, a deadline in 2027 | pass | 0.333 | 0.0, 0.5, 0.0 |
+| c044, no sales to Mumbai under the composition scheme | pass | 1.0 | 0.5, 0.5, 1.0. A reason for 0.5: "It does not specify the trader's state" |
+| x012, the constructed one | fail | 1.0 | 1.0, 0.5, 1.0 |
 
-The other six kept their scores. If you change the judge's model, an average can move although no answer has changed.
+The other six got their recorded score every time. Two things follow. If you change the judge's model, an average can move although no answer
+has changed. And the last three rows moved from one run to the next, with the same model and the same answers. So score everything a few times
+before you believe that a small change of an average means something.
 :::
 
 :::step{type=concept title="Two kinds of disagreement" file="16-faithfulness/compare.py" line="1-14"}

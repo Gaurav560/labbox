@@ -282,7 +282,10 @@ Processing test file: /tmp/broken/tests.yml
             ]
 ```
 
-`exp` is what the test expects at that time: nothing. `got` is what your rule did: it paged somebody after 8 minutes. Press **Check**.
+`exp` is what the test expects at that time: nothing. `got` is what your rule did: it paged somebody after 8 minutes.
+
+A test sees only what its author thought of. With `[5m]` in place of `[10m]` in your rule, all seven tests still pass. So **Check** has one more test, for the
+time that `rate` looks back. Press **Check**.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -363,7 +366,7 @@ one more program, Alertmanager.
 More from practice:
 
 - **From a peak to a trace.** A histogram bucket can carry the ids of a few example traces, called **exemplars**. Then a peak on the dashboard leads straight
-  to a slow trace in Phoenix. The connector adds them with `exemplars: enabled: true`.
+  to a slow trace in Phoenix. The connector adds them with `exemplars: { enabled: true }`.
 - **Tokens are metrics too.** The library of chapter 3 sends `gen_ai.client.inference.duration` and counters such as
   `gen_ai.client.inference.usage.input_tokens` by itself. Older releases of it use other names (chapter 3), so when a chart goes empty after an update, look at the names first.
 - **Not too many dimensions.** Every combination of labels is a series of its own. Split by a trader's id, and 10,000 traders make 10,000 times as many

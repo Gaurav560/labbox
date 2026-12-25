@@ -79,8 +79,21 @@ answers to measure on, and the expert's labels are in `ITEMS` (field `human`). R
 | `kappa` | between the expert and the judge, for pass against not pass, rounded to 3 places |
 | `unknown` | how many verdicts were neither pass nor fail |
 
-The ten answers of the example are your test case: you know what must come out. `main` (already written) then applies your function to
-the team's first judge, from its recorded verdicts, on train and dev.
+The ten answers of the example are your test case: you know what must come out. This puts them in the place of the judge set, only for
+this one run:
+
+```bash run
+cd /workspace/12-judging-the-judge && python - <<'EOF'
+import metrics
+expert = ["pass"] * 6 + ["fail"] * 4
+judge = ["pass"] * 4 + ["fail", "unknown", "fail", "fail", "pass", "pass"]
+metrics.ITEMS = {n: {"human": label} for n, label in enumerate(expert, 1)}
+print(metrics.judge_metrics(dict(enumerate(judge, 1)), list(range(1, 11))))
+EOF
+```
+
+You want to see a TPR of 0.667, a TNR of 0.5, a kappa of 0.167 and one unknown. Then the team's first judge, from its recorded verdicts,
+on train and dev. The lines at the end of `metrics.py` do that with your function:
 
 ```bash run
 cd /workspace/12-judging-the-judge && python metrics.py
@@ -154,10 +167,11 @@ one, measure it on fresh labels.)
 
 :::step{type=task task=frozen_test_run title="Your turn: one run on test" file="12-judging-the-judge/test_run.py" line="19-23"}
 The folder comes with our own judge in `judge.py`. You want to measure yours, so copy it over first. (If chapter 11 is not finished yet,
-leave this command out and measure ours.)
+this command says so and leaves ours in place. Then you measure ours.)
 
 ```bash run
-cp /workspace/11-writing-a-judge/judge.py /workspace/12-judging-the-judge/judge.py
+cd /workspace && if grep -qx 'SYSTEM = ""' 11-writing-a-judge/judge.py; then echo "Chapter 11 is not finished: our judge stays."
+else cp 11-writing-a-judge/judge.py 12-judging-the-judge/judge.py && echo "Your judge is in place."; fi
 ```
 
 In `test_run.py`, finish `main()`. `TEST` holds the ids of 30 test answers.

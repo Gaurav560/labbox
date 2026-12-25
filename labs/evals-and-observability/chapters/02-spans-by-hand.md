@@ -148,10 +148,11 @@ invoke_agent ledgerline [INTERNAL] 2383 ms {"gen_ai.operation.name": "invoke_age
 ```
 
 Read the tree. The first model call ended with `tool_calls` and had read 431 tokens. The tool took no measurable time. The
-second call read 483 tokens (the same 431, plus the tool's result) and ended with `stop`. One trader message, two model
-calls, and the second paid again for everything the first one had read. The trader waited 2.4 seconds, and the model had
-almost all of them. (The replay server waits as long as the real answers took, so these times are real; yours will differ by
-a few milliseconds.) Press **Check**.
+second call read 483 tokens (the same 431, the model's own tool call, and the tool's result) and ended with `stop`. One trader
+message, two model calls, and the second paid again for everything the first one had read. The trader waited 2.4 seconds, and
+the model had almost all of them. (The replay server waits as long as the real answers took, so these times are real; yours
+will differ by a few milliseconds.) Press **Check**. It also plays a turn that ends with the apology, and looks for the agent
+span there.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

@@ -1,7 +1,7 @@
 :::step{type=story title="Spans that leave the program"}
 In chapter 2 your spans lived in memory and died with `show_spans.py`. Ledgerline in production is a web service that
 runs for weeks; its spans have to go somewhere that keeps them, searches them and draws them. And "somewhere" changes:
-today a trace UI beside the lab machine, next month the company's tracing system, tomorrow a second tool to compare.
+today a trace UI beside the lab machine, tomorrow a second tool to compare, next month the company's tracing system.
 
 So programs do not send spans straight to a tool. They send them, in one standard format (OTLP), to a small program next
 to them, the **OpenTelemetry Collector**, which receives, processes and forwards them wherever its configuration says.

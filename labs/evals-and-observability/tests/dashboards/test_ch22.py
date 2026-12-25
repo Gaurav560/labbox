@@ -1,10 +1,12 @@
 """Chapter 22: span metrics from the week's traces through the learner's Collector config, quantiles from histograms, and
-alert rules that pass the promtool unit tests (alerts.yml here is the tests.yml of the chapter)."""
+alert rules that pass the promtool unit tests (alerts.yml here is the tests.yml of the chapter; window.yml is one test more)."""
 import json
 import os
 import re
 import subprocess
 import sys
+
+import yaml
 
 import r
 
@@ -98,6 +100,13 @@ def explain(output):
     return f'in the test "{name}", {alert} is {"firing" if fires else "silent"} after {time}. {why}', "firing" if wanted else "silent", "firing" if fires else "silent"
 
 
+def times() -> str:
+    """The two times in the learner's rule for slow answers: how far rate() looks back, and how long the condition has to hold."""
+    rules = [rule for group in yaml.safe_load(open("rules.yml"))["groups"] for rule in group["rules"]]
+    rule = next((rule for rule in rules if rule.get("alert") == "LedgerlineSlowAnswers"), {})
+    return (" ".join(re.findall(r"\[[^\]]+\]", str(rule.get("expr")))) or "no time in square brackets") + f", for: {rule.get('for', 'nothing')}"
+
+
 def test_alert_rules():
     def check():
         p = subprocess.run(["promtool", "check", "rules", "rules.yml"], capture_output=True, text=True, timeout=60)
@@ -111,6 +120,12 @@ def test_alert_rules():
             if "\n    name: " not in output:
                 return r.failed("alert_rules", "promtool test rules: " + output.strip().splitlines()[-1].strip()[:240])
             return r.failed("alert_rules", *explain(output))
+        with open("window_of_the_check.yml", "w") as f:
+            f.write(open(os.path.join(os.path.dirname(__file__), "window.yml")).read())
+        p = subprocess.run(["promtool", "test", "rules", "window_of_the_check.yml"], capture_output=True, text=True, timeout=60)
+        if p.returncode != 0:
+            return r.failed("alert_rules", "both alerts pass the tests in tests.yml, but the rule for slow answers does not use the times of the task. It has to look at the last 10 minutes "
+                            "(the time in the square brackets of rate()) and to hold for 10 minutes (for:).", "[10m], for: 10m", times())
         r.passed("alert_rules", "Both alerts pass their seven tests: slow answers page somebody after 10 minutes, a slow tool or one small slow process pages "
                  "nobody, and a low pass rate opens a ticket after two hours.")
     r.task("alert_rules", check)

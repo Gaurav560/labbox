@@ -51,8 +51,12 @@ A drawer of the copyright card catalogue at the Library of Congress, where pre-1
 
 :::step{type=concept title="Four measures of a ranking" file="15-retrieval-metrics/retrieval.py" line="11-19"}
 A search does not answer yes or no. It returns a **ranking**: all 18 sections of the handbook, the closest one first. Ledgerline then
-shows the model only the first three. `ranking()` in your file is already written. It asks for the question's embedding (from the
-replay server, which has all of them recorded) and returns the section names in order. This is what c092's search would have brought:
+shows the model only the first three.
+
+What does "closest" mean? An embedding model turns a text into a list of numbers, its **embedding** (chapter 2). Texts that mean similar
+things get similar numbers. The search compares the question's numbers with those of every section. `ranking()` in your file does that, and
+it is already written. It gets the question's embedding from the replay server, which has all of them recorded, and returns the section names
+in order. This is what c092's search would have brought:
 
 ```bash run
 cd /workspace/15-retrieval-metrics && LEDGERLINE_REPLAY_SPEED=20 ledgerline-replay start && python - <<'EOF'
@@ -77,7 +81,9 @@ replay server running on 127.0.0.1:8700 ({"recorded":2444,"recording":false,"spe
 The two sections that would have helped are at places 4 and 5. The model would have received returns, late fees and reminders. So
 searching alone would not have saved c092.
 
-(The speed setting only shortens the recorded waiting times. Time is not measured in this chapter.)
+(The speed setting only shortens the recorded waiting times. Time is not measured in this chapter. If a script ends with
+`APIConnectionError: Connection error` later, on another day for example, the replay server is not running.
+`LEDGERLINE_REPLAY_SPEED=20 ledgerline-replay start` starts it again.)
 
 One question is an anecdote. `/opt/ledgerline/retrieval/retrieval_set.json` has 36, each with the sections that answer it
 (`relevant`), labelled by the person who wrote the handbook. Four measures turn a ranking and its right sections into numbers. With

@@ -71,6 +71,9 @@ def test_judge_metrics():
 def dry_run() -> tuple | None:
     """test_run.py with a stand-in for the model: what it does wrong as (message, expected, actual), or None."""
     import judge
+    if not str(judge.SYSTEM).strip() or not judge.build_messages(ITEMS[TEST[0]]):
+        return ("judge.py holds no judge: it is the file of chapter 11 before that chapter is finished. Finish chapter 11 first, then copy its judge.py over "
+                "once more.", "instructions in SYSTEM, and the messages from build_messages()", "an empty SYSTEM" if not str(judge.SYSTEM).strip() else "no messages")
     wants = {i: judge.build_messages(ITEMS[i]) for i in TEST}
     twin = {i: next(j for j in TEST if wants[j] == wants[i]) for i in TEST}  # two test answers are the same, word for word
     says = {i: json.dumps({"critique": f"about {twin[i]}", "verdict": ITEMS[twin[i]]["human"]}) for i in TEST}

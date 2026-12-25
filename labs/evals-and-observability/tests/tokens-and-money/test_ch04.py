@@ -96,8 +96,10 @@ def test_slowest_turns():
         if got.get("slowest") != slow and sorted(map(str, got.get("slowest") or [])) == sorted(slow):
             return r.failed("slowest_turns", "\"slowest\" has the right trace ids, but not the slowest one first.", slow[0], got["slowest"][0])
         if got.get("slowest") != slow:
+            ids = got.get("slowest") if isinstance(got.get("slowest"), list) else []
+            waited = f", the first one waited {turns[ids[0]] / 1000:.1f} s" if ids and isinstance(ids[0], str) and ids[0] in turns else ""
             return r.failed("slowest_turns", "\"slowest\": the trace ids of the slowest 5% of turns (math.ceil of 5% of the count), "
-                            "slowest first.", f"{len(slow)} ids", f"{len(got.get('slowest') or [])} ids")
+                            "slowest first.", f"{len(slow)} ids, the first one waited {turns[slow[0]] / 1000:.1f} s", f"{len(ids)} ids{waited}")
         chats = {}
         for s in all_spans:
             if s["name"].startswith("chat "):

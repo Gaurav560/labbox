@@ -1,7 +1,9 @@
-"""Chapter 2: Ledgerline's spans, read from an in-memory exporter after one recorded conversation."""
+"""Chapter 2: Ledgerline's spans, read from an in-memory exporter after one recorded conversation, after the same one with
+another model's name in the replies, and after a turn that ends with the apology."""
 import importlib
 import os
 import tempfile
+import time
 
 import r
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -13,6 +15,7 @@ RECORDED = [  # the two model calls of this question: what each one read, wrote 
 OTHER = "gpt-4o-mini-2024-07-18"
 MEMORY = InMemorySpanExporter()
 SPANS = []
+TOOL_RAN = []  # when a tool of that run began its work, in the clock of the spans
 
 
 def ask(client=None):
@@ -26,9 +29,18 @@ def ask(client=None):
 def spans():
     """The spans of one run, the same for both tasks."""
     if not SPANS:
-        from ledgerline import telemetry
+        from ledgerline import telemetry, tools
         telemetry.setup(MEMORY)
-        SPANS.extend(ask())
+        run = tools.run
+
+        def watched(*args, **kwargs):
+            TOOL_RAN.append(time.time_ns())
+            return run(*args, **kwargs)
+        tools.run = watched
+        try:
+            SPANS.extend(ask())
+        finally:
+            tools.run = run
     return SPANS
 
 
@@ -42,6 +54,19 @@ def another_model():
         reply.model = OTHER
         return reply
     client.chat.completions.create = renamed
+    return client
+
+
+def never_done():
+    """A model that asks for the same tool in every round: after six of them Ledgerline apologises."""
+    client = importlib.import_module("ledgerline.agent").client()
+    create, first = client.chat.completions.create, []
+
+    def again(*args, **kwargs):
+        if not first:
+            first.append(create(*args, **kwargs))
+        return first[0]
+    client.chat.completions.create = again
     return client
 
 
@@ -73,6 +98,10 @@ def test_chat_span():
                 if got != v:
                     return bad(f"{k} is not what the recorded reply says. (prompt_tokens is what the model read, "
                                "completion_tokens is what it wrote.)", v, got)
+        for s in chats:
+            if any(s.start_time <= ran < s.end_time for ran in TOOL_RAN):
+                return bad("a tool ran while a chat span was still open. The span times the model call and nothing else: end its with block "
+                           "as soon as the reply is there, and leave the rest of the round outside.", "the tool after the chat span", "the tool inside it")
         # The lab's gateway answers under the name that was asked for, so MODEL and reply.model look the same above.
         for s in ask(another_model()):
             if not s.name.startswith("chat"):
@@ -100,7 +129,7 @@ def test_tool_spans():
         root = roots[0]
         if root.attributes.get("gen_ai.operation.name") != "invoke_agent" or root.attributes.get("gen_ai.agent.name") != "ledgerline":
             return bad("the agent span needs gen_ai.operation.name \"invoke_agent\" and gen_ai.agent.name \"ledgerline\".")
-        tools = [s for s in all_spans if s.name.startswith("execute_tool")]
+        tools = [s for s in all_spans if s.name.startswith("execute_tool") or "gen_ai.tool.name" in s.attributes]
         if not tools:
             return bad("the tool call left no execute_tool span: record the place where tools.run does the work.")
         t = tools[0]
@@ -125,6 +154,11 @@ def test_tool_spans():
             if parent is not root:
                 return bad(f"{s.name} is a child of {parent.name}. A chat span ends when the model's reply is there; what "
                            "happens after it belongs to the agent span.", "a child of invoke_agent ledgerline", f"a child of {parent.name}")
+        sorry = [s.name for s in ask(never_done())]
+        if sorry.count("invoke_agent ledgerline") != 1:
+            return bad("the check asked once more, with a model that wants a tool in every round. After six rounds Ledgerline apologises, and that "
+                       "turn left no agent span. A span is recorded only when it ends, so it has to end on this way out too.",
+                       "invoke_agent ledgerline", f"{len(sorry)} spans, and no agent span among them" if sorry else "no spans at all")
         r.passed("tool_spans", f"One trace for the turn: invoke_agent ledgerline, with {len(tools)} execute_tool span "
                  "(lookup_rate) between the two chat spans.")
     r.task("tool_spans", check)

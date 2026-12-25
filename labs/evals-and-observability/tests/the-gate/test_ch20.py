@@ -43,7 +43,13 @@ def test_regression_gate():
         base = run_of(e=True, a=False, b=False, c=True, d=False, f=True, x=False)
         cand = run_of(y=False, e=False, c=False, b=False, a=True, d=False, f=True)
         want = {"before": 3, "after": 4, "new": ["c", "e"], "fixed": ["a"]}
-        rep = mine.compare(base, cand)
+        try:
+            rep = mine.compare(base, cand)
+        except KeyError as e:
+            if e.args and e.args[0] in ("x", "y"):
+                return r.failed("regression_gate", f"compare() stops with KeyError: {e} on two small runs. The conversation {e} is in one of them only, and only conversations that are in "
+                                "both runs count.")
+            raise
         if not isinstance(rep, dict) or set(rep) != {"other_trader", "duplicate_action", "wrong_language", "wrong_fact"}:
             return r.failed("regression_gate", "compare() has to return one entry for every failure mode in grade.CHECKS.",
                             ["other_trader", "duplicate_action", "wrong_language", "wrong_fact"], list(rep) if isinstance(rep, dict) else rep)
@@ -59,7 +65,7 @@ def test_regression_gate():
             reasons = mine.verdict({m: {"before": 9, "after": 9, "new": [f"c{i:03}" for i in range(n)], "fixed": ["c900"] * 9} for m, n in counts.items()})
             if not isinstance(reasons, list) or len(reasons) != len(blocked) or not all(any(m in str(x) for x in reasons) for m in blocked):
                 return r.failed("regression_gate", f"verdict() on a report with these new failures: {counts}. ALLOWED_NEW allows {mine.ALLOWED_NEW}, and a mode blocks when it has more than "
-                                "that.", f"{len(blocked)} reason{'' if len(blocked) == 1 else 's'} {blocked}", reasons)
+                                "that, however many were fixed.", f"{len(blocked)} reason{'' if len(blocked) == 1 else 's'} {blocked}", reasons)
         p, g = gate(V1, V2)
         if g is None:
             return r.failed("regression_gate", "gate.py wrote no gate.json: " + r.said(p))

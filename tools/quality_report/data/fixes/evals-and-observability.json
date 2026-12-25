@@ -957,6 +957,265 @@
    "now": "Nine chapters ask today's model live; the minutes of six chapters and the total are raised (1,310).",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/18-every-time.md, a question",
+   "was": "The agents were called A and B, like the options, but crosswise.",
+   "now": "The old agent has pass@1 = 0.80 and pass^5 = 0.40, the new one pass@1 = 0.75 and pass^5 = 0.70. Which one would you rather let write invoices?"
+  },
+  {
+   "round": 3,
+   "where": "tests/spans-by-hand/test_ch02.py, chat_span",
+   "kind": "check too loose",
+   "was": "A chat span around the whole round (tool calls included) passed, although the task says that the span times the model call and nothing else.",
+   "now": "The check notes when a tool runs and refuses a chat span that is still open then, with a message that says where to end the block."
+  },
+  {
+   "round": 3,
+   "where": "tests/spans-by-hand/test_ch02.py, tool_spans",
+   "kind": "check too loose",
+   "was": "An agent span that was ended only before the reply passed; the apology after six rounds, which the task names, was never tried.",
+   "now": "The check also plays a turn in which the model asks for a tool in every round, and looks for its agent span. The lesson says so."
+  },
+  {
+   "round": 3,
+   "where": "tests/spans-by-hand/test_ch02.py, tool_spans message",
+   "kind": "other",
+   "was": "A tool span with the wrong name was reported as missing.",
+   "now": "It is found by its gen_ai.tool.name, and the message says what the name should be."
+  },
+  {
+   "round": 3,
+   "where": "chapters/02-spans-by-hand.md, step 'one turn, one trace'",
+   "kind": "untrue",
+   "was": "The second call read 'the same 431, plus the tool's result'.",
+   "now": "The same 431, the model's own tool call, and the tool's result."
+  },
+  {
+   "round": 3,
+   "where": "tests/collector/test_ch03.py, collector_pipeline",
+   "kind": "check too strict",
+   "was": "Working configurations were refused: a receiver or a pipeline with a name of its own after a slash (as the lesson teaches), http without an endpoint (the Collector's default), traces_endpoint.",
+   "now": "Receivers, pipelines and exporters are found by their type; all of these pass, and the Collector still has to deliver the 12 spans for real."
+  },
+  {
+   "round": 3,
+   "where": "tests/collector/test_ch03.py, collector_pipeline",
+   "kind": "check too loose",
+   "was": "verbosity: detailed or normal passed, although the task asks for one line for each delivery.",
+   "now": "Refused, with the setting in the message. Two pipelines for traces get a message of their own."
+  },
+  {
+   "round": 3,
+   "where": "tests/collector/test_ch03.py, version_skew",
+   "kind": "check too loose",
+   "was": "A script that never printed the two finish reasons passed, although the task's fourth point and the last paragraph are about them.",
+   "now": "The check looks for both words in what the script prints."
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-collector.md, first step",
+   "kind": "other",
+   "was": "'today ..., next month ..., tomorrow ...'",
+   "now": "today, tomorrow, next month"
+  },
+  {
+   "round": 3,
+   "where": "tests/tokens-and-money/test_ch04.py, slowest_turns message",
+   "kind": "other",
+   "was": "With the fastest turns first, the message said 'Expected 16 ids, got 16 ids'.",
+   "now": "It also says how long the first turn of each list waited (7.5 s against 0.9 s)."
+  },
+  {
+   "round": 3,
+   "where": "tests/golden-set/test_ch09.py, golden_dataset",
+   "kind": "check too strict",
+   "was": "Only the exact text of json.dumps(..., sort_keys=True) passed; compact JSON with sorted keys was refused, with the message that the keys are not sorted.",
+   "now": "The lines are read as JSON and the order of the keys is looked at; the newlines have a message of their own."
+  },
+  {
+   "round": 3,
+   "where": "tests/golden-set/test_ch09.py, golden_dataset",
+   "kind": "check too loose",
+   "was": "A build() that never sorts the tuples passed when the file was in order already.",
+   "now": "The check gives build() the same tuples in another order, keys turned round too, and expects the same text."
+  },
+  {
+   "round": 3,
+   "where": "tests/golden-set/test_ch09.py, synthetic_messages message",
+   "kind": "other",
+   "was": "Lines without tuple_id were reported as 'a good message was dropped'.",
+   "now": "The message says that tuple_id is missing."
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-golden-set.md, first step",
+   "kind": "model",
+   "was": "'the one it runs on today is switched off on 14 January', while the same chapter says that gpt-6-luna answers today.",
+   "now": "gpt-4o-mini, which gave all the recorded answers, is switched off on 14 January 2027."
+  },
+  {
+   "round": 3,
+   "where": "tests/assertions/test_ch10.py, failure_mode_tests",
+   "kind": "check too loose",
+   "was": "wrong_rate passed when it accepted one of the two rates for a garment without a price; the task asks for none or both.",
+   "now": "One more made-up conversation holds this case."
+  },
+  {
+   "round": 3,
+   "where": "chapters/10-assertions.md, step 'A check per mode'",
+   "kind": "untrue",
+   "was": "v1.jsonl was called the dataset of chapter 6; it has other keys, and turns is a list there.",
+   "now": "It is called a fuller form, and turns and replies are explained."
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-judging-the-judge.md, step 'one run on test', and tests/judging-the-judge/test_ch12.py",
+   "kind": "stuck",
+   "was": "The copy command replaced the course's judge with the empty one of an unfinished chapter 11, with no way back; Check then pointed at correct code.",
+   "now": "The command copies only a finished judge and says what it did. Check says first when judge.py holds no judge."
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-judging-the-judge.md, step 'the first judge, measured'",
+   "kind": "other",
+   "was": "'The ten answers are your test case', without a way to hand them to the function.",
+   "now": "A short command that does it, and the four numbers to expect."
+  },
+  {
+   "round": 3,
+   "where": "tests/correcting-the-pass-rate/test_ch13.py, rogan_gladen",
+   "kind": "check too loose",
+   "was": "Rounding before the correction passed, because the two judges happen to give the same third digit.",
+   "now": "14 made-up labels where it shows (0.106 instead of 0.111)."
+  },
+  {
+   "round": 3,
+   "where": "tests/correcting-the-pass-rate/test_ch13.py, bootstrap_interval message",
+   "kind": "other",
+   "was": "The message explained only the drawing.",
+   "now": "It also says that the ends are the 2.5% and the 97.5% point."
+  },
+  {
+   "round": 3,
+   "where": "tests/error-bars/test_ch14.py, wilson_intervals message",
+   "kind": "other",
+   "was": "'wilson(3, 3) is off', without a word on what it is made of.",
+   "now": "It names what is divided by what, and the two numbers of the Beta curve."
+  },
+  {
+   "round": 3,
+   "where": "tests/faithfulness/test_ch16.py, task faithful_but_wrong",
+   "was": "The check called disagreements() with made-up scores for only 2 to 6 of the ten items. Who loops over ITEMS and looks up scores[id], which the task text allows and which prints exactly the lesson's result, got KeyError: 'c023'.",
+   "now": "All made-up scores hold the ten ids that faith.py writes. A loop over ITEMS and a loop over scores both pass. Right ids in the wrong order get a message of their own: two lists, each one sorted.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/injection-evals/test_ch24.py, task attack_success",
+   "was": "The check called asr() with one invented set-up and four of the twelve attacks. Who loops over ATTACKS and looks up the grid, as the task text allows, got KeyError: 'd3', although python asr.py printed the lesson's table.",
+   "now": "The made-up grid has the three set-ups and all twelve attacks, as redteam.py saves it. When k or n is off, the message says that both count runs, three for each attack.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/injection-evals/test_ch24.py, task injection_canaries",
+   "was": "The check compared the paths of the books of two runs. Who deletes one file before every run and uses its path again has fresh books, but was refused with the untrue sentence that the invoice of the run before is still there.",
+   "now": "The books themselves decide. Deleting and reusing one file passes, one file for all runs is refused.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/faithfulness/test_ch16.py, every-time/test_ch18.py, injection-evals/test_ch24.py",
+   "was": "In the checks OPENAI_BASE_URL led to the replay server too. So a client without base_url passed, while in the learner's terminal the same program ended with 401 Invalid lab key, or asked today's real model: other scores and real tokens (in chapter 18 for fifty runs).",
+   "now": "OPENAI_BASE_URL leads to a stand-in for the gateway. A request that arrives there is refused with the reason: the client needs the address in LEDGERLINE_MODEL_URL as its base_url. The three lessons name the variable in the task.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/faithfulness/test_ch16.py, every-time/test_ch18.py, injection-evals/test_ch24.py",
+   "was": "Who wrote the address http://127.0.0.1:8700/v1 into the code, which works in the terminal, only read Connection error.",
+   "now": "The message says that the replay server has another address in the check, and where to read it.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/dashboards/test_ch22.py, window.yml (new), chapters/22-dashboards.md, task alert_rules",
+   "was": "rate(...[5m]), copied from the example rule one step earlier, passed the seven tests and Check, although the task asks for the last 10 minutes.",
+   "now": "One more made-up series in the check tells 10 minutes from 8 or less and from 15 or more. The message shows both times of the learner's rule. The lesson says that the seven tests do not see the window, and that Check has one test more.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/guardrails/test_ch25.py, task pii_guardrail",
+   "was": "Without lookarounds at the number patterns the message pointed at reply 22, one of the two that the lesson allows to be damaged. Who followed it taught the pattern to spare amounts, passed, and never saw the real fault.",
+   "now": "It points at the first damaged reply that can be repaired (35, the bank account) and asks what stands right before and right after the hidden part.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/retrieval-metrics/test_ch15.py, task retrieval_scores",
+   "was": "With a reciprocal_rank that looks at three places only, the message said that all four functions are right and sent the learner to evaluate().",
+   "now": "reciprocal_rank is tested with a first right section at place 4, and the message says that it looks at the whole ranking. When dedupe() mixes up the order (a set), the message says so.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/retrieval-metrics/test_ch15.py, task chunking_compare",
+   "was": "When one of the four measures was wrong, this task blamed evaluate() for not calling dedupe().",
+   "now": "It says that the measures of the first task come first.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/every-time/test_ch18.py, task pass_hat_k",
+   "was": "The classic slip, (c/n)**k, was refused with a question and two numbers that lie close together.",
+   "now": "The message names it: computed with a power, as if every run were put back; here nothing is put back, so count the draws with comb().",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/the-gate/test_ch20.py, task regression_gate",
+   "was": "Who forgot that only conversations in both runs count read KeyError: 'x', a conversation that is in no file of theirs. Who let fixes pay for new failures did not read that fixes do not count.",
+   "now": "The message says that x is in one of two small runs only, and that only conversations in both runs count; for verdict() it adds: however many were fixed.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/15-retrieval-metrics.md, step Four measures of a ranking",
+   "was": "The question's embedding decided which section is closest, but nothing said what closest means. A Connection error on another day had no explanation.",
+   "now": "Two sentences explain it: texts that mean similar things get similar numbers, and the search compares the numbers. One sentence says what Connection error means and how to start the replay server again.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/16-faithfulness.md, step Look behind three scores",
+   "was": "The table gave gpt-6-luna's scores from one run as if they were fixed.",
+   "now": "Three real runs (24 and 25 December): c167 1.0 three times, c007 0.0, 0.5, 0.0, c044 0.5, 0.5, 1.0, x012 1.0, 0.5, 1.0, the other six unchanged. The lesson draws the conclusion: the judge also wavers with the same model.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/18-every-time.md and chapters/24-injection-evals.md, the tasks that write run()",
+   "was": "Fresh books, as in chapter 17: the variable for their path was not named, one had to look it up in another chapter.",
+   "now": "Both tasks name LEDGERLINE_DB, and chapter 24 also LEDGERLINE_MODEL_URL.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/22-dashboards.md, Go deeper",
+   "was": "`exemplars: enabled: true` is not valid YAML on one line.",
+   "now": "`exemplars: { enabled: true }`",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "lab.yaml, chapter guardrails",
+   "was": "45 minutes for the longest of the 26 lessons (4,458 words, 12 commands).",
+   "now": "55 minutes; estimated_minutes 1320, the sum of all chapters.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -994,6 +1253,16 @@
    "where": "chapters/08-axial-coding.md",
    "what": "A model that helps with grouping the notes stays one paragraph in 'Go deeper'.",
    "why": "Two of the five courses teach it, and this round already has the six new steps that were allowed."
+  },
+  {
+   "where": "checks of retrieval_scores, faithfulness_score, pass_hat_k, attack_success and others",
+   "what": "A number that is not rounded to 3 places is accepted, although the tasks ask for it.",
+   "why": "Rounding is only how the number looks. All checks of this lab compare within the last place, and refusing right code for it would be worse than letting it pass."
+  },
+  {
+   "where": "chapters/25-guardrails.md",
+   "what": "Eleven steps before the two quick checks, four of them to try things out: the longest chapter.",
+   "why": "Every step carries its weight. Only the number of minutes was too low, and that is repaired."
   }
  ],
  "report_was_wrong": [
@@ -1073,5 +1342,19 @@
  "model_spend_note": {
   "round_1": "By the gateway's own records the lab's test account used about 430,000 tokens of gpt-6-luna (6.3 cents) up to the commit of round 1; about 340,000 of them are this repair's, the rest was used before it began. Plus 54 embedding calls of the handbook search, less than 0.01 cent. No images.",
   "round_2": "By the gateway's own records: 1,131 calls, about 911,000 tokens of gpt-6-luna, 11.1 cents (limit of this round: 30 cents). Plus 149 embedding calls of the handbook search, less than 0.01 cent. No images."
+ },
+ "tests_round_3": {
+  "evals-and-observability-a": {
+   "validate": "evals-and-observability: 1 of 1 labs valid (strict)",
+   "test_lab": "All ten chapters: starter 0/2, solution 2/2 in every one. 'evals-and-observability: starter fails every task, solution passes every task'",
+   "cmds": "The eight changed chapters: '43 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 185/189 = 98%'. The rest differs by times, by the model's wording, or because the tool already has the second task's code in place. The commands of the two unchanged chapters (week-of-traffic, axial-coding) were run by hand in part 1 and printed what the lesson shows. Phoenix: the clicks of chapters 3 and 14 followed in a browser, all numbers and the seven conversations as written.",
+   "answers_tried_by_hand": "Before the repairs: my own answer to each of the 20 tasks, 44 different right ones and 157 wrong ones (some of them in part 2). After the repairs, against each changed check: my own answer and at least one clearly different right one pass (collector_pipeline: 8 right ones), the starter fails, and every wrong answer that had passed is refused with a message that says what is still open."
+  },
+  "evals-and-observability-b": {
+   "validate": "evals-and-observability valid (strict), 1 of 1 labs valid; no em dash in the lab",
+   "test_lab": "7 chapters: starter 0/2, solution 2/2 in each (retrieval-metrics, faithfulness, every-time, the-gate, dashboards, injection-evals, guardrails); dashboards and injection-evals once more after the last change, the same",
+   "cmds": "all 46 commands of the seven lessons, and Check at the end of each, in real machines (six chapters with gpt-6-luna reachable, dashboards with a Phoenix of its own): none failed or missed its folder; 304 of 307 shown lines were printed. The rest: 'replay server already running' instead of 'running', and the model's own words in chapter 24.",
+   "answers_tried_by_hand": "60 answers against the changed checks. 16 right ones in clearly different forms, all accepted (loops over ITEMS and ATTACKS, one file deleted and reused, gather, products instead of comb(), other YAML and PromQL forms). 41 wrong ones: 40 refused with a message that names the slip, one accepted on purpose (a rate that is not rounded). One half-finished answer: first task passed, second refused. Two starters: refused. The new alert test was tried with fifteen windows from 1m to 2h: 9m to 12m pass, the others do not."
+  }
  }
 }

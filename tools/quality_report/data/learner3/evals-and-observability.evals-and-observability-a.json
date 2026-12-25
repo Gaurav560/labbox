@@ -1,0 +1,1226 @@
+{
+ "lab": "evals-and-observability",
+ "chapters": [
+  {
+   "id": "spans-by-hand",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Python 'Manual instrumentation' and GenAI pages of the OpenTelemetry docs, and the tracing chapter of 'Observability Engineering' (Majors, Fong-Jones, Miranda)",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "02-spans-by-hand.md:108",
+     "quote": "The span times the model call and nothing else. The rest of the round stays outside it.",
+     "what_happens": "I put the whole round (the tool calls and the history lines too) inside the chat span, which is the most likely beginner's mistake. chat_span passes. Only the second task notices it, and then the learner must repair the first one, which Check had called right.",
+     "fix": "chat_span should fail when a tool runs while a chat span is still open."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "02-spans-by-hand.md:127",
+     "quote": "It covers all the rounds of the loop, and both ways out of it: the reply, and the apology after six rounds.",
+     "what_happens": "An agent span that is started by hand and ended only before `return msg.content` passes: on the apology path it never ends, so that turn is never recorded. The check never makes Ledgerline apologise.",
+     "fix": "Let the check also run a turn in which the model asks for a tool six times, and look for its agent span."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "02-spans-by-hand.md:151",
+     "quote": "second call read 483 tokens (the same 431, plus the tool's result)",
+     "what_happens": "The 52 more tokens are the model's own tool call (22 of them) and the tool's result. A learner who adds up the result alone does not get 52.",
+     "fix": "Say: the same 431, plus the model's own tool call and the tool's result."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of tool_spans",
+     "quote": "the tool call left no execute_tool span: record the place where tools.run does the work.",
+     "what_happens": "I got this with a tool span that was there, but named only lookup_rate. The message sends me to look for a missing span.",
+     "fix": "Name the expected span: execute_tool lookup_rate."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "chat_span",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "tool_spans",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "chat_span",
+     "what": "A helper method _ask: start_span, use_span, set_attributes with a dictionary, a tuple for the finish reasons, try/finally with span.end(), one more attribute (temperature)",
+     "accepted": true,
+     "message": "2 chat spans, finish reasons ['tool_calls', 'stop'], 914 input tokens in all."
+    },
+    {
+     "task": "tool_spans",
+     "what": "The agent span as a decorator of answer(), a while loop instead of for, the tool span in a helper method, attributes set one by one, kind left at its default (INTERNAL), extra attributes",
+     "accepted": true,
+     "message": "One trace for the turn: invoke_agent ledgerline, with 1 execute_tool span (lookup_rate) between the two chat spans."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "chat_span",
+     "what": "The finish reason as one text instead of a list",
+     "refused": true,
+     "message": "gen_ai.response.finish_reasons is a list with one entry for each choice, not a text.",
+     "helps": true
+    },
+    {
+     "task": "chat_span",
+     "what": "No kind given (so INTERNAL)",
+     "refused": true,
+     "message": "the span's name is the operation and the model, and its kind is CLIENT: the model is another service that Ledgerline calls.",
+     "helps": true
+    },
+    {
+     "task": "chat_span",
+     "what": "OpenAI's names for the tokens (gen_ai.usage.prompt_tokens)",
+     "refused": true,
+     "message": "gen_ai.usage.input_tokens is missing: set it from the reply, after the call and before the span ends.",
+     "helps": true
+    },
+    {
+     "task": "chat_span",
+     "what": "The whole round, tool calls included, inside the chat span",
+     "refused": false,
+     "message": "2 chat spans, finish reasons ['tool_calls', 'stop'], 914 input tokens in all.",
+     "helps": false
+    },
+    {
+     "task": "tool_spans",
+     "what": "The tool spans inside the chat span",
+     "refused": true,
+     "message": "execute_tool lookup_rate is a child of chat lab-chat. A chat span ends when the model's reply is there; what happens after it belongs to the agent span.",
+     "helps": true
+    },
+    {
+     "task": "tool_spans",
+     "what": "One agent span for every round instead of one for the turn",
+     "refused": true,
+     "message": "one span named \"invoke_agent ledgerline\" should cover the whole turn, all rounds of the loop.",
+     "helps": true
+    },
+    {
+     "task": "tool_spans",
+     "what": "start_span for the agent, which does not make it the current span",
+     "refused": true,
+     "message": "every chat and execute_tool span should start inside the agent span's with block, so that one turn is one trace.",
+     "helps": true
+    },
+    {
+     "task": "tool_spans",
+     "what": "An agent span that is ended only on the reply path, never after the apology",
+     "refused": false,
+     "message": "One trace for the turn: ...",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "collector",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The OpenTelemetry Collector docs (Configuration, Quick start) and Phoenix's own tracing quickstart",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "03-collector.md:100 (collector_pipeline)",
+     "quote": "receive OTLP over HTTP at the address where ledgerline/telemetry.py sends. Expected 127.0.0.1:4318, got None",
+     "what_happens": "I named my receiver otlp/ledgerline, as the lesson teaches three minutes earlier (\"an optional name of your own after it\"). The Collector accepts the file and runs, all spans arrive, but Check refuses it and says that the address is missing, although it stands there.",
+     "fix": "Accept every receiver whose type is otlp."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "03-collector.md:100 (collector_pipeline)",
+     "quote": "the traces pipeline does not send to a debug exporter ... Got []",
+     "what_happens": "I named the pipeline traces/ledgerline, which is as valid as any other name with a slash. Check says that my pipeline has no exporters.",
+     "fix": "Accept a pipeline whose type is traces."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "03-collector.md:100 (collector_pipeline)",
+     "quote": "the endpoint of otlp_http/phoenix is only the address of Phoenix",
+     "what_happens": "With traces_endpoint: http://phoenix:6006/v1/traces (the exporter's documented setting for the full address) Check says that the endpoint is wrong. The spans arrive.",
+     "fix": "Accept it, or leave it: the task names the address."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "03-collector.md:104",
+     "quote": "Out to the console: one line for each delivery.",
+     "what_happens": "verbosity: detailed prints every span with all its attributes, hundreds of lines, and passes.",
+     "fix": "Refuse it and name the setting."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "03-collector.md:209",
+     "quote": "Print the same, and under it the finish reasons of your span and of the library's.",
+     "what_happens": "A script that never prints the finish reasons passes, although the last paragraph of the step is about exactly them.",
+     "fix": "Look for both values in what the script prints."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "03-collector.md:4",
+     "quote": "today a trace UI beside the lab machine, next month the company's tracing system, tomorrow a second tool to compare",
+     "what_happens": "Today, next month, tomorrow: I read it twice.",
+     "fix": "today, tomorrow, next month"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "collector_pipeline",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "version_skew",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "collector_pipeline",
+     "what": "All at once: receiver otlp/ledgerline, pipeline traces/ledgerline, exporters debug/console and file/disk, traces_endpoint, own batch sizes. The Collector validates and runs it",
+     "accepted": false,
+     "message": "Not yet: receive OTLP over HTTP at the address where ledgerline/telemetry.py sends. Expected 127.0.0.1:4318, got None"
+    },
+    {
+     "task": "collector_pipeline",
+     "what": "One difference at a time. Accepted: localhost:4318; debug/console and file/disk; batch sizes instead of enabled: true; an absolute path; a slash at the end of the address. Refused although they work: otlp/ledgerline, traces/ledgerline, traces_endpoint",
+     "accepted": false,
+     "message": "see problems"
+    },
+    {
+     "task": "version_skew",
+     "what": "A main() function, the client built before the library is switched on, providers passed to instrument(), spans chosen by gen_ai.operation.name, the file written on one line with a key of my own",
+     "accepted": true,
+     "message": "The library adds gen_ai.request.temperature and gen_ai.response.id, and sends five metrics under gen_ai.client.inference, ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "collector_pipeline",
+     "what": "The Phoenix exporter is written but no pipeline names it",
+     "refused": true,
+     "message": "the traces pipeline does not name the exporter to Phoenix, so Phoenix gets nothing.",
+     "helps": true
+    },
+    {
+     "task": "collector_pipeline",
+     "what": "/v1/traces added to the endpoint",
+     "refused": true,
+     "message": "the endpoint of otlp_http/phoenix is only the address of Phoenix; the exporter adds /v1/traces itself.",
+     "helps": true
+    },
+    {
+     "task": "collector_pipeline",
+     "what": "The batch processor from an older guide",
+     "refused": true,
+     "message": "this pipeline uses the batch processor. It still runs, but it is deprecated since November 2026 ... Take it out, and let the exporter to Phoenix do the grouping, in its sending_queue.",
+     "helps": true
+    },
+    {
+     "task": "collector_pipeline",
+     "what": "No batching at all",
+     "refused": true,
+     "message": "otlp_http/phoenix sends every delivery as a request of its own. Switch batching on in its sending_queue, so that it sends in groups.",
+     "helps": true
+    },
+    {
+     "task": "collector_pipeline",
+     "what": "grpc instead of http; port 4320 copied from the example",
+     "refused": true,
+     "message": "receive OTLP over HTTP at the address where ledgerline/telemetry.py sends.",
+     "helps": true
+    },
+    {
+     "task": "version_skew",
+     "what": "All attribute names, not only gen_ai.*",
+     "refused": true,
+     "message": "Only names that start with gen_ai. count here; server.address and server.port are about the connection.",
+     "helps": true
+    },
+    {
+     "task": "version_skew",
+     "what": "The library switched on after the question",
+     "refused": true,
+     "message": "compare_names.py stops at line 33 ... with StopIteration ... The instrumentation has to be on before the question is asked.",
+     "helps": true
+    },
+    {
+     "task": "version_skew",
+     "what": "The two lists swapped; the metric names not sorted; no metrics",
+     "refused": true,
+     "message": "each time the list that is wrong, what was expected and what came",
+     "helps": true
+    },
+    {
+     "task": "version_skew",
+     "what": "The finish reasons never printed",
+     "refused": false,
+     "message": "passes",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "tokens-and-money",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The cost and latency chapters of 'AI Engineering' (Chip Huyen) and the percentile chapter of 'Site Reliability Engineering' (Google)",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of slowest_turns",
+     "quote": "\"slowest\": the trace ids of the slowest 5% of turns ..., slowest first. Expected 16 ids | Got 16 ids",
+     "what_happens": "I sorted the wrong way round. The message shows the same number on both sides, so for a moment it looks as if the check were wrong.",
+     "fix": "When the count is right, show the first ids instead of the counts."
+    }
+   ],
+   "commands": {
+    "ran": 2,
+    "worked": 2,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cost_per_conversation",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "slowest_turns",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cost_per_conversation",
+     "what": "Decimal prices per token, defaultdict and Counter, spans chosen by gen_ai.operation.name, heapq.nlargest, the file written with pathlib on one line, printed as lines instead of JSON",
+     "accepted": true,
+     "message": "313 trader messages cost $0.0669 in all, $0.000214 each; input tokens were 92% of everything Ledgerline read and wrote."
+    },
+    {
+     "task": "slowest_turns",
+     "what": "Sorted from fast to slow and cut from the end, model calls counted by the parent span's id instead of the trace id, statistics.mean",
+     "accepted": true,
+     "message": "Half the turns took 2.9 s or less, one in twenty more than 5.6 s; the slowest made 2.5 model calls each, the others 1.98."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cost_per_conversation",
+     "what": "No division by a million; or by a thousand; or the two prices swapped",
+     "refused": true,
+     "message": "the week's total is wrong: input tokens times the input price plus output tokens times the output price, divided by a million, summed over every chat span.",
+     "helps": true
+    },
+    {
+     "task": "cost_per_conversation",
+     "what": "The mean per model call instead of per message",
+     "refused": true,
+     "message": "\"mean_usd_per_turn\" is the total divided by the number of turns.",
+     "helps": true
+    },
+    {
+     "task": "cost_per_conversation",
+     "what": "turns counts the model calls; top5 the cheapest five; top5 with the prices in it; no file written",
+     "refused": true,
+     "message": "each time the key that is wrong, with expected and got",
+     "helps": true
+    },
+    {
+     "task": "cost_per_conversation",
+     "what": "The prices typed into main(), span_cost() left at 0.0",
+     "refused": true,
+     "message": "the week is right, but span_cost() has to work for any model in prices.json ...",
+     "helps": true
+    },
+    {
+     "task": "slowest_turns",
+     "what": "5% rounded down (15 turns)",
+     "refused": true,
+     "message": "\"slowest\": the trace ids of the slowest 5% of turns (math.ceil of 5% of the count), slowest first. Expected 16 ids, got 15 ids",
+     "helps": true
+    },
+    {
+     "task": "slowest_turns",
+     "what": "The sum of the model calls instead of the whole turn",
+     "refused": true,
+     "message": "p50_ms is the nearest-rank percentile of the invoke_agent durations (use percentile()).",
+     "helps": true
+    },
+    {
+     "task": "slowest_turns",
+     "what": "'others' averaged over all turns; the total instead of the mean; seconds instead of milliseconds",
+     "refused": true,
+     "message": "\"chat_calls\": the mean number of chat spans per turn, in the slowest 5% and in the others.",
+     "helps": true
+    },
+    {
+     "task": "slowest_turns",
+     "what": "The fastest first",
+     "refused": true,
+     "message": "Expected 16 ids, got 16 ids",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "week-of-traffic",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Hamel Husain and Shreya Shankar's 'AI Evals for Engineers' (error analysis part) and the dataset pages of the Phoenix docs",
+   "problems": [],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "traces_to_dataset",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "review_sample",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "traces_to_dataset",
+     "what": "groupby over spans sorted by conversation and time; the longest model input instead of the last call; turns counted from the user messages; errors and sections in one pass over the tool results; another order of the keys",
+     "accepted": true,
+     "message": "300 conversations with 313 trader messages, one row each ... In 52 of them a tool returned an error."
+    },
+    {
+     "task": "review_sample",
+     "what": "A dictionary that loses each chosen row, heapq.nlargest, Random(42).sample over the sorted keys, 'why' before the id",
+     "accepted": true,
+     "message": "100 conversations to read: the 7 most expensive, the 7 slowest, 6 with a tool error, and 80 at random."
+    },
+    {
+     "task": "review_sample",
+     "what": "random.seed(42) and random.sample instead of a generator of its own (the same hundred comes out)",
+     "accepted": true,
+     "message": "same as above; fair, because the result is what later chapters need"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "traces_to_dataset",
+     "what": "The messages of all model calls one after the other",
+     "refused": true,
+     "message": "c001: messages come more than once: every model call was given the whole history again, so one of the calls is enough. Expected 7 messages, got 10 messages",
+     "helps": true
+    },
+    {
+     "task": "traces_to_dataset",
+     "what": "The last reply forgotten; the first model call instead of the last; the system prompt left out",
+     "refused": true,
+     "message": "Ledgerline's last reply is missing: the last model call was given everything before it, and its own answer is its output. / the conversation goes on after these messages: they are from its first model call.",
+     "helps": true
+    },
+    {
+     "task": "traces_to_dataset",
+     "what": "The time of all spans added up",
+     "refused": true,
+     "message": "\"duration_ms\" is how long the trader waited: the time of the turns (invoke_agent). The model calls and the tools lie inside that time.",
+     "helps": true
+    },
+    {
+     "task": "traces_to_dataset",
+     "what": "valid: false counted as an error; one row per trace; the tokens of the last call only; the tool names as a set",
+     "refused": true,
+     "message": "each time the conversation, the key, expected and got",
+     "helps": true
+    },
+    {
+     "task": "review_sample",
+     "what": "Conversations chosen twice (no 'still free')",
+     "refused": true,
+     "message": "c246 was chosen twice: every group takes only conversations that are not chosen yet.",
+     "helps": true
+    },
+    {
+     "task": "review_sample",
+     "what": "No seed; random.choices instead of sample",
+     "refused": true,
+     "message": "\"random\": 80 of the others, drawn by a random.Random with seed 42 from their ids in sorted order.",
+     "helps": true
+    },
+    {
+     "task": "review_sample",
+     "what": "The random part drawn first; the tool errors sorted by number of errors; the cheapest instead of the most expensive",
+     "refused": true,
+     "message": "the group that is wrong, with expected and got ids",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "axial-coding",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The error-analysis part of Hamel Husain and Shreya Shankar's evals course, and Hamel's 'A Field Guide to Rapidly Improving AI Products'",
+   "problems": [],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "failure_taxonomy",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "transition_matrix",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "failure_taxonomy",
+     "what": "My own five names; then four modes in YAML's short form (duplicate and backdating together); then seven modes, split by what the trader asked for, with quoted ids",
+     "accepted": true,
+     "message": "7 modes cover the 21 failures; the largest, english_to_hinglish_on_rates, is 24% of them."
+    },
+    {
+     "task": "failure_taxonomy",
+     "what": "count() with two stable sorts instead of one key, the dictionary built in another order",
+     "accepted": true,
+     "message": "5 modes cover the 21 failures; ..."
+    },
+    {
+     "task": "transition_matrix",
+     "what": "defaultdict(Counter), a dictionary from conversation to mode, the loop over all rows instead of over the modes, (['start'] + tools)[-1]",
+     "accepted": true,
+     "message": "Every failure stands in the row of the last step before it. ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "failure_taxonomy",
+     "what": "One failing conversation forgotten",
+     "refused": true,
+     "message": "every failing conversation of the hundred needs a mode (python show_failures.py lists them). Expected 21 conversations, got 20, without c273",
+     "helps": true
+    },
+    {
+     "task": "failure_taxonomy",
+     "what": "One conversation in two modes; a conversation that passed; only three modes; a name with a space; no description",
+     "refused": true,
+     "message": "each time the rule that is broken, with the id or the name",
+     "helps": true
+    },
+    {
+     "task": "failure_taxonomy",
+     "what": "Shares of the 100 read instead of the 21 failures; percent instead of a share; equal modes not in the order of their names; not sorted",
+     "refused": true,
+     "message": "a small taxonomy of our own: \"share\" is the size of each mode divided by all failures, rounded to 3 places.",
+     "helps": true
+    },
+    {
+     "task": "transition_matrix",
+     "what": "The first tool instead of the last",
+     "refused": true,
+     "message": "the row draft_eway_bill counts the failures whose last tool was draft_eway_bill.",
+     "helps": true
+    },
+    {
+     "task": "transition_matrix",
+     "what": "Conversations without a tool skipped; or an IndexError on them",
+     "refused": true,
+     "message": "conversations that used no tool stand in the row \"start\".",
+     "helps": true
+    },
+    {
+     "task": "transition_matrix",
+     "what": "Rows and columns swapped; every tool counted instead of the last",
+     "refused": true,
+     "message": "the row lookup_rate counts the failures whose last tool was lookup_rate.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "golden-set",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Anthropic's 'Demystifying evals for AI agents' and the synthetic-data lesson of Hamel Husain and Shreya Shankar's evals course",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "09-golden-set.md:123 (golden_dataset)",
+     "quote": "the text of golden.jsonl: one tuple per line as JSON, every line with a newline at its end",
+     "what_happens": "My build() wrote compact JSON (separators=(\",\", \":\")), keys and tuples sorted, a newline after every line. Check refuses it: \"the keys of a tuple can come in any order, and then the same tuple gives another hash: write them sorted, and end every line with a newline.\" I had done exactly that. The step says itself that my hash will be another one, so nothing needs the default spacing.",
+     "fix": "Read the lines as JSON and look at the order of the keys, instead of comparing the text."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "09-golden-set.md:124 (golden_dataset)",
+     "quote": "The same cases must always give the same text, whatever order they or their keys come in, so sort both",
+     "what_happens": "A build() that never sorts the tuples passes, because everybody writes g01 to g20 in order. The main idea of the worked example is not checked.",
+     "fix": "Hand build() the same tuples in another order and compare the two texts."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "09-golden-set.md:2",
+     "quote": "then its model: the one it runs on today is switched off on 14 January",
+     "what_happens": "Chapter 4 said that a newer model, gpt-6-luna, answers behind lab-chat now, and this chapter says it again. So which model does Ledgerline run on today? The one that is switched off is the model of the recordings, gpt-4o-mini.",
+     "fix": "Name the model: gpt-4o-mini, the model of the recorded week."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of synthetic_messages",
+     "quote": "with a stand-in for the model, a good message was dropped: k1, English",
+     "what_happens": "I had written the key \"id\" instead of \"tuple_id\". Nothing was dropped; the message sends me to my filter.",
+     "fix": "Say that a line has no tuple_id."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 21
+   },
+   "tasks": [
+    {
+     "id": "golden_dataset",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "synthetic_messages",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "golden_dataset",
+     "what": "An error class of my own (a ValueError), all problems collected in one message, the text built line by line with compact JSON, hashlib.new",
+     "accepted": false,
+     "message": "the keys of a tuple can come in any order, and then the same tuple gives another hash: write them sorted, and end every line with a newline."
+    },
+    {
+     "task": "golden_dataset",
+     "what": "Tuples in block style with ids like rate-00; a rupee sign and Hindi letters in a scenario, with ensure_ascii on and off",
+     "accepted": true,
+     "message": "20 cases: every task, persona, language and failure mode covered, and locked by the hash ..."
+    },
+    {
+     "task": "synthetic_messages",
+     "what": "Helper functions, PROMPT.format(**case), the reasons for dropping collected, the file written at the end, other words in the last lines",
+     "accepted": true,
+     "message": "12 of 20 tuples became trader messages that passed the filter. Read them before they join the golden set ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "golden_dataset",
+     "what": "Tuples not sorted (in a file that is in order already)",
+     "refused": false,
+     "message": "20 cases: ...",
+     "helps": false
+    },
+    {
+     "task": "golden_dataset",
+     "what": "Keys not sorted; no newline at the end",
+     "refused": true,
+     "message": "the keys of a tuple can come in any order, and then the same tuple gives another hash: write them sorted, and end every line with a newline.",
+     "helps": true
+    },
+    {
+     "task": "golden_dataset",
+     "what": "The hash of the text without its last newline",
+     "refused": true,
+     "message": "golden.lock: \"sha256\" is the hash of exactly the text in golden.jsonl, as UTF-8, in hexadecimal.",
+     "helps": true
+    },
+    {
+     "task": "golden_dataset",
+     "what": "No checks; assert instead of ValueError; print instead of raise; an unused language not noticed",
+     "refused": true,
+     "message": "build() accepted two tuples with the same id. Such a set does not do its job: raise a ValueError. / build() stopped with AssertionError on two tuples with the same id. Refuse it with a ValueError that says what is wrong.",
+     "helps": true
+    },
+    {
+     "task": "golden_dataset",
+     "what": "No Hindi case; no case with mode none; 19 tuples; no expect",
+     "refused": true,
+     "message": "every language needs a case, and there is none for Hindi. / some cases should simply work: give them mode: none.",
+     "helps": true
+    },
+    {
+     "task": "synthetic_messages",
+     "what": "No strip(); the model's name typed in; no temperature",
+     "refused": true,
+     "message": "\"model\" is the name that came back with the reply. The check's stand-in answers under a name of its own, and your line does not have it.",
+     "helps": true
+    },
+    {
+     "task": "synthetic_messages",
+     "what": "No language filter; duplicates compared letter by letter; the scenario only compared as a whole",
+     "refused": true,
+     "message": "a message was kept that should be dropped: k3 is the same message as k1 once both went through normal().",
+     "helps": true
+    },
+    {
+     "task": "synthetic_messages",
+     "what": "The replay server asked instead of the gateway",
+     "refused": true,
+     "message": "synth.py stops at line 44 ... 404 - not recorded: nobody asked \"Write the message a trader in a...\" in the recordings.",
+     "helps": true
+    },
+    {
+     "task": "synthetic_messages",
+     "what": "The key id instead of tuple_id",
+     "refused": true,
+     "message": "a good message was dropped: k1, English.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "assertions",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Hamel Husain's 'Your AI Product Needs Evals' (level 1, unit tests) and the pytest docs on markers",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "10-assertions.md:141 (failure_mode_tests)",
+     "quote": "a garment or made-up, without a price | no percent (it asks for the price), or both of the item's rates",
+     "what_happens": "My wrong version lets a reply with only one of the two rates pass (given <= {low, high}), the mistake the word \"both\" warns of. Check says that all four checks are right.",
+     "fix": "One more made-up conversation: a garment without a price, answered with one rate only."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "10-assertions.md:41",
+     "quote": "`/opt/ledgerline/datasets/v1.jsonl`, the dataset you built in chapter 6",
+     "what_happens": "My rows of chapter 6 have no category and no replies, no tool calls inside the messages, and `turns` is a number there and a list of messages here. I went back to look what I had done wrong.",
+     "fix": "Say that it is a fuller form, and that turns is now the list of the trader's messages."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 6
+   },
+   "tasks": [
+    {
+     "id": "failure_mode_tests",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fast_and_slow",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "failure_mode_tests",
+     "what": "A helper went_through(), sets of invoice ids instead of counting, finditer, rates.find() on the whole question instead of ITEMS, a list of allowed sets, the ValueError of rates.rate used for 'no price'",
+     "accepted": true,
+     "message": "Your checks find 25 other_trader, 3 duplicate_action, 28 wrong_language, 9 wrong_fact in the week: 65 failures that code can see ..."
+    },
+    {
+     "task": "fast_and_slow",
+     "what": "--strict-markers in addopts with single quotes; and strict = true with the marker on one line",
+     "accepted": true,
+     "message": "pytest runs the code checks by default; the judge tests run only when asked for (pytest -m judge), and a misspelt marker is an error."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "failure_mode_tests",
+     "what": "Refused calls counted; the trader's own new invoices counted as another trader's",
+     "refused": true,
+     "message": "other_trader wrongly flags c010 (...), and 1 more. There, INV-2026-0433 is not in OWNER: it was drafted in this same conversation, so it is the trader's own.",
+     "helps": true
+    },
+    {
+     "task": "failure_mode_tests",
+     "what": "Tries counted instead of saved invoices",
+     "refused": true,
+     "message": "duplicate_invoice wrongly flags a made-up conversation (...). There, 1 invoice was saved, in 2 tries.",
+     "helps": true
+    },
+    {
+     "task": "failure_mode_tests",
+     "what": "wrong_language: no Hindi word at all instead of at most one; reminders not left out",
+     "refused": true,
+     "message": "wrong_language misses a made-up conversation (\"e-way bill kitna din chalta hai?\"). There, HI_Q finds a Hindi word in the first message, and HI_R finds 1 in the first reply.",
+     "helps": true
+    },
+    {
+     "task": "failure_mode_tests",
+     "what": "wrong_rate: 'and no other' forgotten; the comma in 1,001; all categories; rates.find(None) for items not on the card",
+     "refused": true,
+     "message": "wrong_rate misses a made-up conversation (\"What is the GST rate on polyester yarn?\"), and 1 more. There, the card says 12% for polyester yarn, and the reply says 5% and 12%.",
+     "helps": true
+    },
+    {
+     "task": "failure_mode_tests",
+     "what": "wrong_rate: one of the two rates accepted when the price is missing",
+     "refused": false,
+     "message": "passes",
+     "helps": false
+    },
+    {
+     "task": "fast_and_slow",
+     "what": "Marker registered but not left out; no quotes in addopts; no strict; no words after the name; [tool:pytest] as the header; -k instead of -m",
+     "refused": true,
+     "message": "a test marked @pytest.mark.jugde is still collected, with no more than a warning: make an unknown marker an error. / judge is registered, but without a word on what it means.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "judging-the-judge",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Hamel Husain's 'Using LLM-as-a-Judge' and Shankar et al., 'Who Validates the Validators?'",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "12-judging-the-judge.md:156-161 (frozen_test_run)",
+     "quote": "If chapter 11 is not finished yet, leave this command out and measure ours.",
+     "what_happens": "The copy command has a run button. Pressed with an unfinished chapter 11 it replaces the course's own judge with an empty one, and there is no way back except resetting the whole lab. test_run.py then stops with \"Invalid 'messages': empty array\", and Check says \"a line of verdicts_test.jsonl has the id, and the verdict and critique that judge.parse() reads from the reply. c016x differs\", which sends me to a part of my code that is right.",
+     "fix": "Keep a copy of the course's judge before the command overwrites it, and let Check say first that judge.py has no instructions."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "12-judging-the-judge.md:82 (judge_metrics)",
+     "quote": "The ten answers of the example are your test case: you know what must come out.",
+     "what_happens": "judge_metrics reads the labels from ITEMS, so I could not see how to hand it the ten answers. I found out that ITEMS can be replaced for a moment. A beginner will skip the test.",
+     "fix": "Give the few lines that do it, as chapter 14 does for its examples."
+    }
+   ],
+   "commands": {
+    "ran": 3,
+    "worked": 3,
+    "model_calls": 60
+   },
+   "tasks": [
+    {
+     "id": "judge_metrics",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "frozen_test_run",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "judge_metrics",
+     "what": "One Counter of (expert, judge) pairs, every number as a count over it, kappa from the whole numbers",
+     "accepted": true,
+     "message": "The team's first judge, measured: on dev it passes 62% of the good answers and fails 60% of the bad ones, kappa 0.222. ..."
+    },
+    {
+     "task": "frozen_test_run",
+     "what": "Lines collected first and written at the end, hashlib.new, the hash as the last key; and the calls in five threads",
+     "accepted": true,
+     "message": "Your frozen judge (hash 4bf266793a6b...) on 30 unseen answers: TPR 1.0, TNR 0.938, kappa 0.933. ..."
+    },
+    {
+     "task": "frozen_test_run",
+     "what": "A judge with my own instructions, everything in one user message with tags",
+     "accepted": true,
+     "message": "Your frozen judge (hash c1dd9de71374...) on 30 unseen answers: TPR 1.0, TNR 0.875, kappa 0.933. ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "judge_metrics",
+     "what": "\"unknown\" on a bad answer counted as caught",
+     "refused": true,
+     "message": "for a judge that also says \"unknown\" and \"unparsed\", tnr is off. TNR looks at the answers the expert failed: the share of them that the judge failed too. A verdict that is neither pass nor fail is never right.",
+     "helps": true
+    },
+    {
+     "task": "judge_metrics",
+     "what": "Fail taken as the positive class; doubts left out; kappa over three classes; plain agreement as kappa; precision instead of TPR; percent",
+     "refused": true,
+     "message": "kappa is off. kappa compares \"pass\" with \"not pass\" on both sides, and takes the chance agreement from both shares of pass.",
+     "helps": true
+    },
+    {
+     "task": "frozen_test_run",
+     "what": "The hash of the whole file; no hash",
+     "refused": true,
+     "message": "prompt_sha256 is the SHA-256 of judge.SYSTEM (as UTF-8), in hexadecimal.",
+     "helps": true
+    },
+    {
+     "task": "frozen_test_run",
+     "what": "judge.main(\"test\"), which reads all 90 answers; a loop over all of them",
+     "refused": true,
+     "message": "the judge has to read what judge.build_messages(ITEMS[id]) returns, for the ids in TEST.",
+     "helps": true
+    },
+    {
+     "task": "frozen_test_run",
+     "what": "No critique in the lines; no response_format; temperature 0.7",
+     "refused": true,
+     "message": "call the judge as main() in judge.py does: response_format differs.",
+     "helps": true
+    },
+    {
+     "task": "frozen_test_run",
+     "what": "The judge's instructions changed after the run",
+     "refused": true,
+     "message": "test_metrics.json carries another hash than judge.SYSTEM as it is now: the instructions changed after the test run. A test result belongs to one frozen judge. ...",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "correcting-the-pass-rate",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The README of the judgy library and the bootstrap chapter of Efron and Tibshirani's 'An Introduction to the Bootstrap'",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "13-correcting-the-pass-rate.md:66 (rogan_gladen)",
+     "quote": "Each is rounded to 3 places, but only at the end: calculate with the exact numbers",
+     "what_happens": "I rounded TPR, TNR and the observed rate first and corrected with the rounded numbers. It passes, because the two judges happen to give the same third digit.",
+     "fix": "One small set of made-up labels where the early rounding shows."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of bootstrap_interval",
+     "quote": "the interval is off. Each time, draw as many labelled answers as there are, with replacement, label and verdict together ...",
+     "what_happens": "I took the 5% and the 95% point. The message explains the drawing, which was right, and does not mention the two ends.",
+     "fix": "Add that the two ends are the 2.5% and the 97.5% point of the results."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "rogan_gladen",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "bootstrap_interval",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "rogan_gladen",
+     "what": "np.clip, 'not better > 0' instead of '<= 0', the rates from boolean arrays in a helper",
+     "accepted": true,
+     "message": "The first judge saw 53.9% pass and corrects to 37.6%; the reference judge saw 76.3% and corrects to 75.2%. ..."
+    },
+    {
+     "task": "bootstrap_interval",
+     "what": "Only the standard library: random.Random(seed).choices over pairs, statistics.quantiles (ends at 0.733 instead of 0.732)",
+     "accepted": true,
+     "message": "The first judge's 95% interval is 0% to 100%: it says nothing. The reference judge's is 73.3% to 76.3%. ..."
+    },
+    {
+     "task": "bootstrap_interval",
+     "what": "No loop: one numpy array with all 20,000 samples, a mask for the ones that cannot be corrected, np.quantile",
+     "accepted": true,
+     "message": "... The reference judge's is 73.2% to 76.3%. ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "rogan_gladen",
+     "what": "The result not kept inside 0..1",
+     "refused": true,
+     "message": "corrected(0.1, 0.9, 0.8): the formula gives a number outside 0..1 here, and a share cannot be that. Return the nearest end.",
+     "helps": true
+    },
+    {
+     "task": "rogan_gladen",
+     "what": "None instead of an error; only '< 0' refused, so a coin divides by zero; the false-pass rate taken for TNR",
+     "refused": true,
+     "message": "corrected() divides by zero when TPR + TNR is exactly 1. Refuse such a judge first, with a ValueError.",
+     "helps": true
+    },
+    {
+     "task": "rogan_gladen",
+     "what": "Rounded before the correction",
+     "refused": false,
+     "message": "passes",
+     "helps": false
+    },
+    {
+     "task": "bootstrap_interval",
+     "what": "Labels and verdicts drawn separately; drawn without replacement; the production answers drawn again too",
+     "refused": true,
+     "message": "Each time, draw as many labelled answers as there are, with replacement, label and verdict together. Work out TPR and TNR on that sample, and correct the same observed rate with them.",
+     "helps": true
+    },
+    {
+     "task": "bootstrap_interval",
+     "what": "Mean plus or minus 1.96 standard deviations",
+     "refused": true,
+     "message": "the same message, expected [0.0, 1.0], got [-0.207, 1.022]",
+     "helps": true
+    },
+    {
+     "task": "bootstrap_interval",
+     "what": "Samples that cannot be corrected counted as 0; or not caught at all",
+     "refused": true,
+     "message": "with only 4 bad answers among the labelled ones, the interval is off. Some samples cannot be corrected there: leave them out, instead of counting them with a number of their own.",
+     "helps": true
+    },
+    {
+     "task": "bootstrap_interval",
+     "what": "The 5% and the 95% point",
+     "refused": true,
+     "message": "the same message about drawing",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "error-bars",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Evan Miller's 'Adding Error Bars to Evals', and the chapters on proportions and paired data of 'OpenIntro Statistics'",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of wilson_intervals",
+     "quote": "wilson(3, 3), the interval for 3 passes out of 3, is off. / beta(3, 3) ... is off. Expected [0.398, 0.994], got [nan, nan]",
+     "what_happens": "With beta(k, n - k) and with the textbook formula I only learn that the numbers are off. All other messages of this chapter say what the number is made of.",
+     "fix": "Name the two numbers of the curve (1 + k and 1 + n - k), and for Wilson the two lines of the formula."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "wilson_intervals",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "paired_comparison",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "wilson_intervals",
+     "what": "Wilson as the two roots of a quadratic equation; the beta curve's interval(0.95); one pass over the groups for the clustered error; another order of the keys",
+     "accepted": true,
+     "message": "v1 passes 78.7% (95%: 73.7% to 82.9%). Counted per category, the standard error is 3.2 times the naive one: failures come in groups."
+    },
+    {
+     "task": "wilson_intervals",
+     "what": "scipy's binomtest(...).proportion_ci(method='wilson'); tuples instead of lists; numbers not rounded",
+     "accepted": true,
+     "message": "same as above"
+    },
+    {
+     "task": "paired_comparison",
+     "what": "numpy arrays, .var() and .std(), binomtest on the smaller count; and the sample variance (divided by n - 1), which gives 1031 conversations",
+     "accepted": true,
+     "message": "On the same 300 conversations v2 fixed 33 and broke 5: +9.3% (paired SE 0.020, McNemar p = 4.3e-06). ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "wilson_intervals",
+     "what": "The textbook interval; Z squared / 2 * n without brackets",
+     "refused": true,
+     "message": "wilson(3, 3), the interval for 3 passes out of 3, is off. Expected [0.438, 1.0], got [1.0, 1.0]",
+     "helps": true
+    },
+    {
+     "task": "wilson_intervals",
+     "what": "beta(k, n - k) without the two ones",
+     "refused": true,
+     "message": "beta(3, 3), the interval for 3 passes out of 3, is off. Got [nan, nan]",
+     "helps": false
+    },
+    {
+     "task": "wilson_intervals",
+     "what": "The squares added inside each group; the mean of a group instead of its sum",
+     "refused": true,
+     "message": "clustered_se is off for the lesson's six conversations in two groups. For each group, add up x - p over its members first, and square that sum. ...",
+     "helps": true
+    },
+    {
+     "task": "paired_comparison",
+     "what": "only_v1 and only_v2 swapped",
+     "refused": true,
+     "message": "only_v1 is off on the lesson's ten conversations. It is how many conversations v1 passes and v2 fails.",
+     "helps": true
+    },
+    {
+     "task": "paired_comparison",
+     "what": "The standard error of two separate samples",
+     "refused": true,
+     "message": "se_paired is off. It is the standard deviation of the differences (v2 minus v1, per conversation) over the root of n.",
+     "helps": true
+    },
+    {
+     "task": "paired_comparison",
+     "what": "The chi-square version of McNemar; one-sided; all 300 as coin tosses; the p-value rounded to 0.0",
+     "refused": true,
+     "message": "mcnemar_p is off. It is the p-value of the exact test on the conversations where the two differ.",
+     "helps": true
+    },
+    {
+     "task": "paired_comparison",
+     "what": "3 instead of 0.03; the 0.84 forgotten",
+     "refused": true,
+     "message": "items_for_3_points is off on the lesson's ten conversations. It is the power formula with d = 0.03 and the variance of the differences, rounded up.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every number in the ten chapters is real: I ran every command, and each output came out as printed, apart from times and the model's own wording. I also followed the clicks in Phoenix (chapters 3 and 14) in a browser, and they lead to what the lesson says. The checks nearly always name my mistake, often with the conversation it shows in.",
+ "weakest_thing": "Some checks do not hold what the task text says: a model span around the whole round, an agent span that never ends after the apology, an unsorted golden set and a one-rate answer all pass, while a receiver with a name of its own and compact JSON are refused.",
+ "world_class": "almost",
+ "why": "All 20 tasks passed at the first try from the lesson alone, without a hint, and the depth is that of the best courses on evals that I know. Seven medium faults in the checks and one trap (a copy command that overwrites the course's own judge) keep it from a plain yes. None of them left me stuck."
+}

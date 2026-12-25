@@ -110,10 +110,13 @@ def test_golden_dataset():
         if rows != in_order:
             return r.failed("golden_dataset", "golden.jsonl has every tuple once, sorted by id.", ", ".join(t["id"] for t in in_order[:4]) + ", ...",
                             ", ".join(str(x.get("id")) if isinstance(x, dict) else "?" for x in rows[:4]) + f", ... ({len(rows)} lines)")
-        wants = ["".join(json.dumps(t, sort_keys=True, ensure_ascii=a) + "\n" for t in in_order) for a in (True, False)]
-        if text not in wants:
-            return r.failed("golden_dataset", "the keys of a tuple can come in any order, and then the same tuple gives another hash: write them sorted, and end "
-                            "every line with a newline.", wants[1].splitlines()[0][:120], text.splitlines()[0][:120])
+        keys = next((k for k in (json.loads(line, object_pairs_hook=lambda pairs: [k for k, _ in pairs]) for line in text.splitlines()) if k != sorted(k)), None)
+        if keys:
+            return r.failed("golden_dataset", "the keys of a tuple can come in any order, and then the same tuple gives another hash: write them sorted.",
+                            ", ".join(sorted(keys)), ", ".join(keys))
+        if text.count("\n") != len(tuples) or not text.endswith("\n"):
+            return r.failed("golden_dataset", "every line of golden.jsonl ends with a newline, the last one too, and there are no empty lines.", f"{len(tuples)} newlines",
+                            f"{text.count(chr(10))} newlines")
         lock = json.load(open("golden.lock"))
         want = {"version": 1, "count": len(tuples), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
         for k, v in want.items():
@@ -121,6 +124,11 @@ def test_golden_dataset():
                 return r.failed("golden_dataset", "golden.lock: " + {"version": "this is version 1.", "count": "\"count\" is the number of tuples.",
                                 "sha256": "\"sha256\" is the hash of exactly the text in golden.jsonl, as UTF-8, in hexadecimal."}[k], v, lock.get(k) if isinstance(lock, dict) else lock)
         import golden
+        turned = {**copy.deepcopy(spec), "tuples": [dict(reversed(t.items())) for t in reversed(copy.deepcopy(tuples))]}
+        again = golden.build(turned)[0]
+        if again != text:
+            return r.failed("golden_dataset", "the check gave build() your tuples once more, in another order, and got another text, so another hash. The same cases must always "
+                            "give the same text: sort the tuples by their id, and the keys inside each one.", text.splitlines()[0][:120], str(again).splitlines()[0][:120] if again else "nothing")
         for what, bad in bad_sets(spec):
             try:
                 golden.build(bad)
@@ -174,7 +182,10 @@ def synth_problem() -> tuple | None:
         return "one call per tuple is enough.", f"{len(CASES)} calls for {len(CASES)} tuples", f"{len(requests)} calls"
     if any(q.get("temperature") != 0.7 or q.get("model") != "lab-chat" for q in requests):
         return "ask \"lab-chat\" at temperature 0.7: a higher temperature gives more variety.", "lab-chat, 0.7", f"{requests[0].get('model')}, {requests[0].get('temperature')}"
-    kept = {x.get("tuple_id"): x for x in rows if isinstance(x, dict)}
+    if rows and not all(isinstance(x, dict) and "tuple_id" in x for x in rows):
+        return ("a line of synthetic.jsonl has no \"tuple_id\". It says which case the message belongs to.", "tuple_id, message, model",
+                ", ".join(rows[0]) if isinstance(rows[0], dict) else str(rows[0])[:120])
+    kept = {x.get("tuple_id"): x for x in rows}
     for t, text, why in CASES:
         if why and t["id"] in kept:
             return f"with a stand-in for the model, a message was kept that should be dropped: {why}.", "dropped", text.strip()

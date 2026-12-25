@@ -38,9 +38,10 @@ words around it. That is what assertions do.
 
 :::step{type=concept title="A check per mode, over real conversations" file="10-assertions/grade.py" line="1-57"}
 Each check in `grade.py` is a function that takes one conversation and returns `True` when the failure happened. The
-conversations come from `/opt/ledgerline/datasets/v1.jsonl`, the dataset you built in chapter 6: one row for each conversation,
-with the trader, the category, the turns, the replies and every message in between, tool calls included. Look at one row the
-way a check sees it:
+conversations come from `/opt/ledgerline/datasets/v1.jsonl`, a fuller form of the dataset you built in chapter 6. It has one row
+for each conversation too, with the trader, the category (rate, invoice, eway and so on), what the trader wrote (`turns`, here a
+list), what Ledgerline replied (`replies`) and every message in between, tool calls included. Look at one row the way a check
+sees it:
 
 ```bash run
 cd /workspace/10-assertions && python - <<'EOF'

@@ -1,8 +1,8 @@
 :::step{type=story title="The cases every version must face"}
-Next month the team will change Ledgerline's system prompt, then its tools, then its model: the one it runs on today is
-switched off on 14 January. Each time someone will ask "is it better?", and each time the honest answer needs the same set of
-cases, run the same way, so that before and after can be compared. A week of traffic is different every week; you cannot
-compare two versions on two different weeks.
+Next month the team will change Ledgerline's system prompt, then its tools, then its model: gpt-4o-mini, which gave all the
+recorded answers, is switched off on 14 January 2027. Each time someone will ask "is it better?", and each time the honest
+answer needs the same set of cases, run the same way, so that before and after can be compared. A week of traffic is different
+every week; you cannot compare two versions on two different weeks.
 
 So teams keep a **golden set**: a fixed, versioned list of cases, chosen deliberately to cover what the product must do and
 the ways it has failed. You built the raw material in the last two chapters: you know Ledgerline's tasks, its traders, its

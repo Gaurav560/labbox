@@ -103,7 +103,7 @@ Check yourself: why does each run need fresh books? (An invoice from run 1 would
 :::step{type=task task=repeated_trials title="Your turn: ten tasks, five runs each" file="18-every-time/trials.py" line="45-48"}
 In `trials.py`, write `run(cid, trial)`. It plays the task `TASKS[cid]` once and returns True or False.
 
-- The books are fresh, as in chapter 17.
+- The books are fresh, as in chapter 17: a new database file for every run, with its path in the environment variable `LEDGERLINE_DB`.
 - Every turn in the task's `turns` is asked by the task's own trader (`trader_id`), in order.
 - Every request of the run carries the number of the trial in the header `X-Replay-Trial`. The OpenAI client adds headers of your own
   to all its requests when you give it `default_headers`, a dict of texts. For example, `OpenAI(default_headers={"X-Team": "billing"})`
@@ -213,14 +213,14 @@ gone.)
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Agent A has pass@1 = 0.80 and pass^5 = 0.40. Agent B has pass@1 = 0.75 and pass^5 = 0.70. Which one would you rather let write invoices?
+The old agent has pass@1 = 0.80 and pass^5 = 0.40, the new one pass@1 = 0.75 and pass^5 = 0.70. Which one would you rather let write invoices?
 :::
-- [x] B: its failures sit in a few known tasks, which you can repair or give to a person
-- [ ] A: its pass@1 is higher, and pass^5 only matters for a trader who asks for the same invoice five times
+- [x] The new one: its failures sit in a few known tasks, which you can repair or give to a person
+- [ ] The old one: its pass@1 is higher, and pass^5 only matters for a trader who asks for the same invoice five times
 - [ ] Either one: both succeed in about three runs of four, and the rest is chance
 :::explain
-A succeeds slightly more often, but its failures can hit any invoice, so somebody has to check every one of them. B does the same thing again
-and again: 70% of its tasks can be trusted, and you know which ones need a person.
+The old one succeeds slightly more often, but its failures can hit any invoice, so somebody has to check every one of them. The new one
+does the same thing again and again: 70% of its tasks can be trusted, and you know which ones need a person.
 :::
 :::
 

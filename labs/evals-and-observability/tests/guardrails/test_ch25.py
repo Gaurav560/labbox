@@ -72,8 +72,9 @@ def careful_case(mine):
         return (f"evaluate() is right. CAREFUL still lets {len(missed)} of the 16 personal numbers through, the first one in reply {missed[0]}.",
                 "the number hidden", after[missed[0]])
     if len(alarms) > 2:
+        first = next(i for i in alarms if i not in (22, 29))  # these two look exactly like a mobile and an Aadhaar number: the lesson allows them
         return (f"evaluate() is right, and CAREFUL hides all 16 personal numbers. But it damages {len(alarms)} of the 24 clean replies, and at most 2 are allowed. "
-                f"The first one is reply {alarms[0]}.", REPLIES[alarms[0]]["text"], after[alarms[0]])
+                f"Look at reply {first}: what stands right before and right after the part that was hidden?", REPLIES[first]["text"], after[first])
     for text, rule in STAY.items():
         if mine.guard(text, patterns) != text:
             return f"The 40 replies come out right, but another reply does not. {rule}.", text, mine.guard(text, patterns)

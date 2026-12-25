@@ -1,0 +1,26 @@
+# One more test, only in the check: it tells a window of 10 minutes in rate() from a shorter and from a longer one.
+# Minutes 21 to 25 are bad (half of the answers take more than 8 s), and before and after them no answer is slow.
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+tests:
+  - name: five slow minutes
+    interval: 1m
+    input_series:
+      - series: 'traces_span_metrics_duration_milliseconds_bucket{span_name="invoke_agent ledgerline", le="5000"}'
+        values: '0+100x20 2050+50x4 2350+100x30'
+      - series: 'traces_span_metrics_duration_milliseconds_bucket{span_name="invoke_agent ledgerline", le="8000"}'
+        values: '0+100x20 2050+50x4 2350+100x30'
+      - series: 'traces_span_metrics_duration_milliseconds_bucket{span_name="invoke_agent ledgerline", le="15000"}'
+        values: '0+100x56'
+      - series: 'traces_span_metrics_duration_milliseconds_bucket{span_name="invoke_agent ledgerline", le="+Inf"}'
+        values: '0+100x56'
+    alert_rule_test:
+      - eval_time: 32m                  # with 10 minutes the bad ones stay in sight long enough, with 5 minutes they do not
+        alertname: LedgerlineSlowAnswers
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations: { summary: "p95 answer time above 8 s for 10 minutes" }
+      - eval_time: 36m                  # by now the last 10 minutes are good again; the last 15 are not
+        alertname: LedgerlineSlowAnswers
+        exp_alerts: []

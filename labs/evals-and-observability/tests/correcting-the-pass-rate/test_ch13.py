@@ -81,6 +81,11 @@ def test_rogan_gladen():
                                     ("corrected", theta, "is what corrected() makes of the other three. judgy gets another number")):
                 if not isinstance(g.get(key), (int, float)) or abs(g[key] - want) > 0.0011:
                     return r.failed("rogan_gladen", f"{name}: \"{key}\" {what}.", round(want, 3), g.get(key))
+        # 14 made-up labels for a weak judge: TPR and TNR are 4/7 each, and rounding them before the correction gives 0.106 instead of 0.111.
+        early = correct.estimate([1] * 7 + [0] * 7, [1] * 4 + [0] * 3 + [0] * 4 + [1] * 3, [1] * 4 + [0] * 5)
+        if abs(early["corrected"] - 1 / 9) > 0.002:
+            return r.failed("rogan_gladen", "estimate() on 14 made-up labels, with TPR 4/7 and TNR 4/7, and 4 of 9 production answers passed: \"corrected\" is off. "
+                            "Calculate with the exact numbers, and round only what you return.", 0.111, early["corrected"])
         f, ref = got["first"], got["reference"]
         r.passed("rogan_gladen", f"The first judge saw {f['observed']:.1%} pass and corrects to {f['corrected']:.1%}; the reference judge saw "
                  f"{ref['observed']:.1%} and corrects to {ref['corrected']:.1%}. Same answers, very different instruments.")
@@ -98,7 +103,8 @@ def test_bootstrap_interval():
             g = (got.get(name) or {}).get("interval") or []
             if len(g) != 2 or any(abs(a - b) > 0.0025 for a, b in zip(g, want)):  # another seed moves the ends by 0.001 or 0.002
                 return r.failed("bootstrap_interval", f"{name}: the interval is off. Each time, draw as many labelled answers as there are, with replacement, "
-                                "label and verdict together. Work out TPR and TNR on that sample, and correct the same observed rate with them.", want, g or "an empty list")
+                                "label and verdict together. Work out TPR and TNR on that sample, and correct the same observed rate with them. The two ends are the "
+                                "2.5% and the 97.5% point of all the results.", want, g or "an empty list")
         few = [1] * 30 + [0] * 4, [1] * 27 + [0] * 3 + [0, 0, 0, 1], [1] * 17 + [0] * 3  # with four bad answers, some samples have none
         try:
             g = correct.interval(*few, 4000, 13)

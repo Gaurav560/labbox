@@ -5,14 +5,21 @@ import subprocess
 import sys
 
 import r
+from fake_model import gateway
 
 RECORDED = {"c060": 0.333, "c023": 1.0, "c007": 0.333, "c167": 0.0, "c044": 1.0, "c112": 0.0, "c216": 0.5, "c101": 1.0,
             "c024": 1.0, "x012": 1.0}
-# Made-up scores for real items (c112, c060 and x012 were failed by the expert, the others passed), with what they give.
-MADE_UP = [({"x012": 1.0, "c060": 0.95, "c216": 0.1, "c007": 0.2, "c112": 0.3, "c024": 0.97}, ["c060", "x012"], ["c007", "c216"], ""),
-           ({"c112": 0.9, "c023": 0.6, "c024": 0.59, "x012": 0.89}, ["c112"], ["c024"],
+# Made-up scores for all ten items, as faith.py writes them (the expert failed c060, c112 and x012, and passed the others), with what they give.
+MADE_UP = [({"x012": 1.0, "c060": 0.95, "c216": 0.1, "c007": 0.2, "c112": 0.3, "c024": 0.97, "c023": 0.4, "c167": 0.8, "c044": 0.75, "c101": 1.0},
+            ["c060", "x012"], ["c007", "c023", "c216"], ""),
+           ({"c112": 0.9, "c023": 0.6, "c024": 0.59, "x012": 0.89, "c060": 0.5, "c007": 1.0, "c167": 0.7, "c044": 0.95, "c216": 0.65, "c101": 0.8}, ["c112"], ["c024"],
             " A score of exactly 0.9 is still faithful, and a score of exactly 0.6 is not below 0.6."),
-           ({"c101": 1.0, "c112": 0.0}, [], [], " When nothing disagrees, both lists are empty.")]
+           ({"c060": 0.0, "c112": 0.4, "x012": 0.5, "c023": 1.0, "c007": 0.9, "c167": 0.8, "c044": 1.0, "c216": 0.7, "c101": 1.0, "c024": 1.0}, [], [],
+            " When nothing disagrees, both lists are empty.")]
+
+
+def not_replay(request: dict) -> str:
+    raise RuntimeError("this is the gateway, not the replay server")
 
 
 def number(x) -> bool:
@@ -23,10 +30,16 @@ def test_faithfulness_score():
     def check():
         if os.path.exists("faithfulness.json"):
             os.remove("faithfulness.json")
-        p = subprocess.run([sys.executable, "faith.py"], capture_output=True, text=True, timeout=150)
+        with gateway(not_replay) as (env, asked):
+            p = subprocess.run([sys.executable, "faith.py"], capture_output=True, text=True, timeout=150, env=env)
+        if asked:
+            return r.failed("faithfulness_score", "your calls went to the gateway, where today's real model answers, and not to the replay server. Give AsyncOpenAI the address of the replay "
+                            "server as its base_url. It is in the environment variable LEDGERLINE_MODEL_URL.")
         if not os.path.exists("faithfulness.json"):
+            said = p.stderr + p.stdout
             hint = (" The replay server only knows the requests that were recorded: the model is lab-chat, and Ragas needs the item's own question, "
-                    "answer and whole list of contexts.") if "not recorded" in (p.stderr + p.stdout) else ""
+                    "answer and whole list of contexts." if "not recorded" in said else
+                    " Is the address of the replay server written into your code? In the check it is another one than in your terminal. Read it from LEDGERLINE_MODEL_URL." if "Connection error" in said else "")
             return r.failed("faithfulness_score", "faith.py wrote no faithfulness.json: " + r.said(p) + hint)
         got = json.load(open("faithfulness.json"))
         if not isinstance(got, dict) or not got:
@@ -50,6 +63,8 @@ def test_faithful_but_wrong():
             want = {"faithful_but_wrong": high, "correct_but_unfaithful": low}
             got = mine.disagreements(dict(scores))
             if got != want:
+                if isinstance(got, dict) and {k: sorted(v) for k, v in got.items() if isinstance(v, (list, tuple, set))} == want:
+                    return r.failed("faithful_but_wrong", "disagreements() finds the right ids. But the task asks for two lists, each one sorted.", want, got)
                 return r.failed("faithful_but_wrong", f"disagreements({scores}) is off.{why} faithful_but_wrong needs a high score and the expert's fail, "
                                 "correct_but_unfaithful a low score and the expert's pass; both lists are sorted.", want, got)
         if not os.path.exists("faithfulness.json"):

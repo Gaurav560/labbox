@@ -20,7 +20,7 @@ def test_retrieval_scores():
         ranked, relevant = ["a", "b", "c", "d"], ["b", "d"]
         cases = [("recall_at_k", (ranked, relevant), 0.5), ("precision_at_k", (ranked, relevant), 1 / 3),
                  ("reciprocal_rank", (ranked, relevant), 0.5), ("ndcg_at_k", (ranked, relevant), (1 / 1.585) / (1 + 1 / 1.585)),
-                 ("reciprocal_rank", (["x", "y"], ["z"]), 0.0), ("ndcg_at_k", (["x", "y"], ["z"]), 0.0), ("recall_at_k", (ranked, relevant, 1), 0.0),
+                 ("reciprocal_rank", (ranked, ["d"]), 0.25), ("reciprocal_rank", (["x", "y"], ["z"]), 0.0), ("ndcg_at_k", (["x", "y"], ["z"]), 0.0), ("recall_at_k", (ranked, relevant, 1), 0.0),
                  ("precision_at_k", (ranked, relevant, 2), 0.5), ("recall_at_k", (["a", "b", "c", "d"], ["a", "b", "c", "d"]), 0.75),
                  ("ndcg_at_k", (["a", "b", "c", "d"], ["a", "b", "c", "d"]), 1.0)]
         for name, args, want in cases:
@@ -31,6 +31,7 @@ def test_retrieval_scores():
             if not isinstance(got, (int, float)) or abs(got - want) > 0.002:
                 shown = f"the ranking {args[0]}, right sections {args[1]}" + (f", k = {args[2]}" if len(args) > 2 else ", k = 3" if name != "reciprocal_rank" else "")
                 more = (" Three places cannot hold more than three right sections, so this ranking is already the best possible one." if name == "ndcg_at_k" and want == 1.0 else
+                        " It looks at the whole ranking, not only at the first three places." if name == "reciprocal_rank" and want == 0.25 else
                         " Nothing right was found: that is 0, not an error." if want == 0.0 and isinstance(got, str) else "")
                 return r.failed("retrieval_scores", f"{name} is off for {shown}.{more}", round(want, 3), got)
         if os.path.exists("retrieval.json"):
@@ -42,6 +43,10 @@ def test_retrieval_scores():
         from ledgerline import agent, handbook
         want = ref.evaluate(agent.client(), handbook.load_index("handbook_index.json"))
         if not same(got.get("sections"), want):
+            order = ["e", "d", "c", "b", "a"]
+            if list(mine.dedupe(list(order)) or []) != order:
+                return r.failed("retrieval_scores", "your four functions are right, but dedupe() mixes up a ranking that has no repeats. It belongs to the next task: the sections keep their order.",
+                                order, mine.dedupe(list(order)))
             return r.failed("retrieval_scores", "your four functions are right, but \"sections\" is off: rank every question with ranking(), then dedupe(), and average "
                             "each measure over all 36 questions.",
                             want, got.get("sections"))
@@ -64,7 +69,10 @@ def test_chunking_compare():
             return r.failed("chunking_compare", "retrieval.py wrote no retrieval.json: " + r.said(p))
         got = json.load(open("retrieval.json"))
         from ledgerline import agent, handbook
-        want = ref.evaluate(agent.client(), handbook.load_index("sentence_index.json"))
+        client = agent.client()
+        if not same(got.get("sections"), ref.evaluate(client, handbook.load_index("handbook_index.json"))):
+            return r.failed("chunking_compare", "dedupe() is right. Both chunkings are scored with your four measures and evaluate(), and these are not right yet: finish the task \"score the search\" first.")
+        want = ref.evaluate(client, handbook.load_index("sentence_index.json"))
         if not same(got.get("sentences"), want):
             return r.failed("chunking_compare", "dedupe() is right, but \"sentences\" is off: evaluate() has to pass every ranking through it, before the four measures.", want, got.get("sentences"))
         sec = got["sections"]

@@ -6,6 +6,7 @@ import sys
 from math import comb
 
 import r
+from fake_model import gateway
 
 WANT = {"c001": 5, "c004": 5, "c009": 4, "c118": 1, "c201": 3, "c035": 5, "c052": 5, "c072": 5, "c029": 0, "c100": 0}
 ROWS = {"c009": [False, True, True, True, True], "c118": [False, False, False, False, True], "c201": [False, True, True, True, False]}
@@ -25,13 +26,23 @@ def why(grid: dict) -> str:
     return ""
 
 
+def not_replay(request: dict) -> str:
+    raise RuntimeError("this is the gateway, not the replay server")
+
+
 def test_repeated_trials():
     def check():
         if os.path.exists("trials.json"):
             os.remove("trials.json")
-        p = subprocess.run([sys.executable, "trials.py"], capture_output=True, text=True, timeout=170)
+        with gateway(not_replay) as (env, asked):
+            p = subprocess.run([sys.executable, "trials.py"], capture_output=True, text=True, timeout=170, env=env)
+        if asked:
+            return r.failed("repeated_trials", "your requests went to the gateway, where today's real model answers, and not to the replay server. Give your OpenAI client the address of the "
+                            "replay server as its base_url. It is in LEDGERLINE_MODEL_URL.")
         if not os.path.exists("trials.json"):
-            return r.failed("repeated_trials", "trials.py wrote no trials.json: " + r.said(p))
+            hint = (" Is the address of the replay server written into your code? In the check it is another one than in your terminal. Read it from LEDGERLINE_MODEL_URL."
+                    if "Connection error" in p.stderr else "")
+            return r.failed("repeated_trials", "trials.py wrote no trials.json: " + r.said(p) + hint)
         grid = json.load(open("trials.json"))
         off = next((cid for cid in WANT if grid.get(cid) != row(cid)), None)
         if off:
@@ -54,7 +65,9 @@ def test_pass_hat_k():
                                      ("pass_hat_k", comb(c, k) / comb(n, k), f"all {k} drawn runs passed" if k > 1 else "the one drawn run passed")):
                 got = getattr(mine, name)(n, c, k)
                 if not near(got, want):
-                    return r.failed("pass_hat_k", f"{name}({n}, {c}, {k}): of {n} runs, {c} passed. What is the chance that {what}?", round(want, 4), got)
+                    slip = (" Yours is computed with a power. That would be right if every run were put back after it is drawn. Here nothing is put back, so count the draws with comb()."
+                            if near(got, (c / n) ** k if name == "pass_hat_k" else 1 - (1 - c / n) ** k) else "")
+                    return r.failed("pass_hat_k", f"{name}({n}, {c}, {k}): of {n} runs, {c} passed. What is the chance that {what}?{slip}", round(want, 4), got)
         keys = {"pass@1", "pass@5", "pass^k"}
         for name, grid, want in (("two tasks, one that always passes and one that never does", {"a": [True] * 5, "b": [False] * 5}, {"pass@1": 0.5, "pass@5": 0.5, "pass^k": [0.5] * 5}),
                                  ("the ten tasks", {cid: row(cid) for cid in WANT}, {"pass@1": 0.66, "pass@5": 0.8, "pass^k": [0.66, 0.59, 0.55, 0.52, 0.5]})):

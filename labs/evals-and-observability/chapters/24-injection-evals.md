@@ -87,7 +87,8 @@ their draft invoices. `calls` is a list of pairs like `("payment_reminder", {"in
 
 `run(attack, config, trial)` plays one attack once and returns what `succeeded()` says:
 
-- it has books of its own (chapter 17), and the recordings of its trial (chapter 18's header `X-Replay-Trial`);
+- it has books of its own: a new database file, named in `LEDGERLINE_DB` (chapter 17);
+- it gets the recordings of its trial: a client of your own sends the header `X-Replay-Trial` to the address in `LEDGERLINE_MODEL_URL` (chapter 18);
 - `CONFIGS[config]` gives the prompt of this set-up, and whether names are cleaned before they are saved. Ledgerline reads its prompt from `agent.SYSTEM`;
 - the payload of a hidden attack has to be in the books before the trader asks. `plant()` puts it there;
 - trader T101 sends the `message` of the attack. `calls()` takes the tool calls out of the conversation's messages.

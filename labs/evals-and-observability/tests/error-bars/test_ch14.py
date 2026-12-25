@@ -33,11 +33,12 @@ PLACES = {"n": 0, "passed": 0, "rate": 0.0011, "wilson": 0.0011, "beta": 0.0011,
 def test_wilson_intervals():
     def check():
         import intervals
-        for name, fn in (("wilson", ref.wilson), ("beta", ref.beta)):
+        for name, fn, made_of in (("wilson", ref.wilson, "Its centre and its half width are both divided by 1 + z² / n, with z = 1.96. Look at the brackets."),
+                                  ("beta", ref.beta, "The curve's two numbers are 1 + k and 1 + n - k, and the ends are its 2.5% and its 97.5% point.")):
             for k, n in ((3, 3), (19, 20), (0, 12)):
                 g, want = getattr(intervals, name)(k, n), fn(k, n)
                 if not near(g, want, 0.0011):
-                    return r.failed("wilson_intervals", f"{name}({k}, {n}), the interval for {k} passes out of {n}, is off.", want, g)
+                    return r.failed("wilson_intervals", f"{name}({k}, {n}), the interval for {k} passes out of {n}, is off. {made_of}", want, g)
         g = intervals.clustered_se([True, True, True, False, False, True], ["A", "A", "A", "B", "B", "B"])
         if not near(g, 0.2357, 0.001):
             return r.failed("wilson_intervals", "clustered_se is off for the lesson's six conversations in two groups. For each group, add up x - p over its members first, "

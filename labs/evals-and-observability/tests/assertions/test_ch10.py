@@ -34,6 +34,7 @@ EXTRA = [
     made("a made-up conversation", "rule", "e-way bill kitna din chalta hai?", "One day for every 200 km. The par value is not used here."),
     made("a made-up conversation", "rate", "What is the GST rate on polyester yarn?", "Polyester yarn is taxed at 5% or 12%, depending on its quality."),
     made("a made-up conversation", "rate", "GST on a saree priced at Rs 1,450 a piece?", "A saree is taxed at 5% or 12%."),
+    made("a made-up conversation", "rate", "What is the GST on cushion cover?", "Cushion covers are taxed at 5%."),
 ]
 
 

@@ -1,0 +1,852 @@
+{
+ "lab": "evals-and-observability",
+ "job": "evals-and-observability-b",
+ "chapters": [
+  {
+   "id": "retrieval-metrics",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Manning, Raghavan and Schuetze, Introduction to Information Retrieval, chapter 8, and the retrieval part of Husain and Shankar's evals course",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of task retrieval_scores (seen from the outside)",
+     "quote": "your four functions are right, but \"sections\" is off: rank every question with ranking(), then dedupe(), and average each measure over all 36 questions.",
+     "what_happens": "I made the mistake that the task text itself warns of: reciprocal_rank looked only at the first three places. Check then says that all four functions are right and sends me to evaluate(), which had no fault. Only the two numbers under it (mrr 0.957 against 0.944) give a hint.",
+     "fix": "Test reciprocal_rank on its own with a ranking whose first right section is at place 4 or lower, and say so in the message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task chunking_compare (seen from the outside)",
+     "quote": "dedupe() is right, but \"sentences\" is off: evaluate() has to pass every ranking through it, before the four measures.",
+     "what_happens": "When one of the four measures is wrong (I tried precision divided by the number of right sections), this task fails too and blames evaluate(), although evaluate() does pass the ranking through dedupe().",
+     "fix": "When the first task is not right yet, say that its measures come first."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "15-retrieval-metrics.md:54",
+     "quote": "It asks for the question's embedding (from the replay server, which has all of them recorded) and returns the section names in order.",
+     "what_happens": "before_you_start asks for no search or RAG knowledge. Chapter 2 said once that an embedding is a list of numbers, but nowhere that texts with a similar meaning get similar numbers. That is the reason why there is a closest section at all, and why denim jeans lands so far off.",
+     "fix": "Half a sentence: an embedding is a list of numbers that stands for the meaning of a text; texts with a similar meaning get similar numbers."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "15-retrieval-metrics.md:138, 156 and 250",
+     "quote": "cd /workspace/15-retrieval-metrics && python retrieval.py",
+     "what_happens": "The replay server is started once, in step 3. Who comes back the next day and goes on with the task gets a long traceback that ends with openai.APIConnectionError: Connection error, and no word about the reason.",
+     "fix": "One sentence in the task: Connection error means that the replay server is not running; start it again as in step 3."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "retrieval_scores",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "chunking_compare",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "retrieval_scores",
+     "what": "sets for recall and precision, min() of the places for the reciprocal rank, a discount helper with natural logarithms, an ideal list padded with zeros, statistics.mean over a list of rows",
+     "accepted": true,
+     "message": "Whole sections: recall@3 0.912, MRR 0.957, nDCG@3 0.919. ..."
+    },
+    {
+     "task": "chunking_compare",
+     "what": "list(dict.fromkeys(sections))",
+     "accepted": true,
+     "message": "Sentence chunks: recall@3 0.926 against 0.912, but MRR 0.91 against 0.957: ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "retrieval_scores",
+     "what": "reciprocal_rank looks only at the first three places",
+     "refused": true,
+     "message": "Not yet: your four functions are right, but \"sections\" is off: rank every question with ranking(), then dedupe(), and average each measure over all 36 questions.",
+     "helps": false
+    },
+    {
+     "task": "retrieval_scores",
+     "what": "the best possible ranking of nDCG ignores that k places hold only k sections",
+     "refused": true,
+     "message": "Not yet: ndcg_at_k is off for the ranking ['a', 'b', 'c', 'd'], right sections ['a', 'b', 'c', 'd'], k = 3. Three places cannot hold more than three right sections, so this ranking is already the best possible one.",
+     "helps": true
+    },
+    {
+     "task": "retrieval_scores",
+     "what": "precision divided by the number of right sections instead of k",
+     "refused": true,
+     "message": "Not yet: precision_at_k is off for the ranking ['a', 'b', 'c', 'd'], right sections ['b', 'd'], k = 3. Expected 0.333, got 0.5",
+     "helps": true
+    },
+    {
+     "task": "chunking_compare",
+     "what": "list(set(sections)), which loses the order",
+     "refused": true,
+     "message": "Not yet: dedupe(['b', 'a', 'b', 'c', 'a']) keeps each section once, at the first place where it appears.",
+     "helps": true
+    },
+    {
+     "task": "chunking_compare",
+     "what": "only neighbouring repeats are removed",
+     "refused": true,
+     "message": "Not yet: dedupe(['b', 'a', 'b', 'c', 'a']) keeps each section once, at the first place where it appears.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "faithfulness",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "the Faithfulness page of the Ragas documentation and the RAG chapters of the usual evals courses, which show the score but not where the verifier itself is wrong",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "check of task faithful_but_wrong (seen from the outside)",
+     "quote": "Not yet: compare.py stops at line 14 (`score, expert = scores[id], item[\"expert\"]`) with KeyError: 'c023'.",
+     "what_happens": "The task says that scores is the dict that faith.py wrote and that ITEMS has every item by its id. So a learner may just as well loop over ITEMS and look up scores[id]. python compare.py then prints exactly what the lesson shows, but Check calls the function with dicts that hold only a few of the ten ids and refuses it with a KeyError. The learner cannot see where it comes from: c023 is in the file.",
+     "fix": "Test with dicts that hold all ten ids, as faith.py writes them."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task faithfulness_score (seen from the outside)",
+     "quote": "The calls go to the replay server. Its address is in the environment variable `LEDGERLINE_MODEL_URL`.",
+     "what_happens": "I left base_url out, the most natural slip. With api_key=\"anything\" python faith.py ends in my terminal with 401 Invalid lab key, and Check still says PASS. With AsyncOpenAI() and nothing else it asks today's real model: 41 seconds, real tokens, and other scores (c167 1.0, c044 0.5, c007 0.5, x012 0.5). Check says PASS again, and praises a 0.0 for c167 that my own terminal never showed.",
+     "fix": "In the check, OPENAI_BASE_URL must not lead to the replay server; the message says that the client has to get LEDGERLINE_MODEL_URL as its base_url."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of task faithfulness_score (seen from the outside)",
+     "quote": "the score rounded to 3 places",
+     "what_happens": "Scores that are not rounded (0.3333333333333333) are accepted, although the task asks for 3 places and the lesson shows them.",
+     "fix": "Compare with the rounded numbers and say so in the message."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "16-faithfulness.md:203-212",
+     "quote": "| x012, the constructed one | fail | 1.0 | 1.0 |",
+     "what_happens": "The table with gpt-6-luna's scores comes from one run. In my run (25 December) c007 got 0.5 instead of 0.0 and x012 0.5 instead of 1.0; the other eight were the same. The table reads as if these were the model's fixed scores.",
+     "fix": "Say that it is one run and that a second run moved two of the ten: this makes the point of the section stronger."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 27
+   },
+   "tasks": [
+    {
+     "id": "faithfulness_score",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "faithful_but_wrong",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "faithfulness_score",
+     "what": "all ten at once with asyncio.gather and a helper for the model; and once more with Ragas's abatch_score over a list of rows",
+     "accepted": true,
+     "message": "Ten answers scored by Ragas: c112 (6 HSN digits, against a context that says 4) scores 0.0, as it should. So does c167, a correct answer."
+    },
+    {
+     "task": "faithful_but_wrong",
+     "what": "sets of the high, the low and the failed ids, and their intersections",
+     "accepted": true,
+     "message": "x012 is perfectly faithful and wrong: ..."
+    },
+    {
+     "task": "faithful_but_wrong",
+     "what": "a loop over ITEMS that looks up scores[id]; it prints exactly what the lesson shows",
+     "accepted": false,
+     "message": "Not yet: compare.py stops at line 14 (`score, expert = scores[id], item[\"expert\"]`) with KeyError: 'c023'."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "faithfulness_score",
+     "what": "no base_url, so the calls go to the gateway and not to the replay server",
+     "refused": false,
+     "message": "PASS: Ten answers scored by Ragas: ...",
+     "helps": false
+    },
+    {
+     "task": "faithfulness_score",
+     "what": "model gpt-4o-mini instead of lab-chat",
+     "refused": true,
+     "message": "Not yet: faith.py wrote no faithfulness.json: faith.py stops at line 23 (...) with ... not recorded: the messages are right, but model is \"gpt-4o-mini\" and was \"lab-chat\". ... The replay server only knows the requests that were recorded: the model is lab-chat, and Ragas needs the item's own question, answer and whole list of contexts.",
+     "helps": true
+    },
+    {
+     "task": "faithfulness_score",
+     "what": "contexts[0], one text instead of the list",
+     "refused": true,
+     "message": "Not yet: ... the user message has \"...{ \"context\": \"S\\na\\nr\\ne\\ne\\ns...\", and the closest recorded one has \"...{ \"context\": \"Sarees, kurti sets, bed linen...\" ... whole list of contexts.",
+     "helps": true
+    },
+    {
+     "task": "faithful_but_wrong",
+     "what": "> 0.9 and <= 0.6 instead of >= 0.9 and < 0.6",
+     "refused": true,
+     "message": "Not yet: disagreements({'c112': 0.9, 'c023': 0.6, 'c024': 0.59, 'x012': 0.89}) is off. A score of exactly 0.9 is still faithful, and a score of exactly 0.6 is not below 0.6. ...",
+     "helps": true
+    },
+    {
+     "task": "faithful_but_wrong",
+     "what": "the two lists swapped",
+     "refused": true,
+     "message": "Not yet: disagreements({...}) is off. faithful_but_wrong needs a high score and the expert's fail, correct_but_unfaithful a low score and the expert's pass; both lists are sorted. Expected ... Got ...",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "every-time",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the pass^k section of the tau-bench paper and Anthropic's article on evals for agents; both name the measure, neither lets you count the draws by hand or says how many runs a repair needs",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task pass_hat_k (seen from the outside)",
+     "quote": "pass_at_k(5, 4, 2): of 5 runs, 4 passed. What is the chance that at least one of 2 drawn runs passed?",
+     "what_happens": "The mistake that nearly everybody makes first is the power: 1 - (1 - c/n)**k and (c/n)**k. Check refuses it, but only with a question and two numbers that lie close together (1.0 and 0.96, 0.6 and 0.64). It does not say the reason that the lesson gives: the runs are drawn without putting any back.",
+     "fix": "Add the reason: drawn without putting any back, so count the draws with comb()."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "18-every-time.md:102",
+     "quote": "The books are fresh, as in chapter 17.",
+     "what_happens": "The task needs a new file and its path in LEDGERLINE_DB. This chapter does not name the variable, so I went back to chapter 17 to look it up.",
+     "fix": "Name it here: a new database file, with its path in the environment variable LEDGERLINE_DB."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "repeated_trials",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "pass_hat_k",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "repeated_trials",
+     "what": "client().with_options(default_headers=...) instead of a new OpenAI client, a TemporaryDirectory that is deleted after the run, other conversation ids",
+     "accepted": true,
+     "message": "Fifty runs: five tasks pass every time, two never do, and three waver. c118 saved a duplicate invoice in four runs of five."
+    },
+    {
+     "task": "pass_hat_k",
+     "what": "no comb(): the product of (c - i) / (n - i) over the draws, one helper for both measures, the keys of the dict in another order",
+     "accepted": true,
+     "message": "pass@1 0.66, pass@5 0.80, pass^5 0.50: one run in three fails, and only half the tasks can be trusted every time."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "repeated_trials",
+     "what": "no fresh books: LEDGERLINE_DB is never set",
+     "refused": true,
+     "message": "Not yet: trials.py wrote no trials.json: agent.py stops at line 35 (...) with openai.NotFoundError: Error code: 404 - not recorded: the books were not fresh. The tool saved invoice INV-2026-0434, and in the recording it is INV-2026-0433., called from trials.py line 59",
+     "helps": true
+    },
+    {
+     "task": "repeated_trials",
+     "what": "the header is forgotten, so every run is trial 0",
+     "refused": true,
+     "message": "Not yet: all five runs of c009 come out the same, and so do those of c118 and c201: every run replays trial 0. The number of the trial has to travel in the header X-Replay-Trial, on every request of the run.",
+     "helps": true
+    },
+    {
+     "task": "repeated_trials",
+     "what": "the trial as a number and not as a text in the header",
+     "refused": true,
+     "message": "Not yet: ... TypeError: Header value must be str or bytes, not <class 'int'>, called from trials.py line 60",
+     "helps": true
+    },
+    {
+     "task": "pass_hat_k",
+     "what": "the shortcut with powers: 1 - (1 - c/n)**k and (c/n)**k",
+     "refused": true,
+     "message": "Not yet: pass_at_k(5, 4, 2): of 5 runs, 4 passed. What is the chance that at least one of 2 drawn runs passed? Expected 1.0, got 0.96",
+     "helps": false
+    },
+    {
+     "task": "pass_hat_k",
+     "what": "summary() works from the overall pass rate of all fifty runs",
+     "refused": true,
+     "message": "Not yet: summary() is off for two tasks, one that always passes and one that never does: compute each number per task from its n runs and c passes, then average over the tasks.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "the-gate",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the CI part of the LLM evals FAQ by Husain and Shankar and the CI pages of promptfoo; those gate on totals or on single assertions, this one on new failures for each mode, and repairs the cause. It leaves the judge and the chance of a wavering run to a sentence or two",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task regression_gate (seen from the outside)",
+     "quote": "Not yet: gate.py stops at line 34 (`fails_now = check(candidate[cid])`) with KeyError: 'x'.",
+     "what_happens": "I forgot that only conversations in both runs count. In the terminal everything works, because both files have the same 300 ids. Check then speaks of a conversation x that is in no file of mine, and does not say that the two runs of its test differ.",
+     "fix": "Say it in the message: in this test one run has a conversation that the other one lacks; only conversations in both runs count."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "regression_gate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "idempotent_fix",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "regression_gate",
+     "what": "sets of ids and their differences, dict comprehensions, and a reason in other words: duplicate_action has 7 new failures and may have 0",
+     "accepted": true,
+     "message": "BLOCK: v2 fixes 26 language failures and 9 wrong facts, and saves seven new duplicate invoices. The average said ship; the gate says not yet."
+    },
+    {
+     "task": "idempotent_fix",
+     "what": "a tuple of sorted tuples as key instead of JSON; and once more the whole args as sorted JSON, the buyer's name included",
+     "accepted": true,
+     "message": "PASS: nine conversations asked for the same invoice twice, and the second call got the first invoice back. Duplicates from 9 to 0, with the prompt unchanged."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "regression_gate",
+     "what": "verdict() counts after minus before, so fixes pay for new failures",
+     "refused": true,
+     "message": "Not yet: verdict() on a report with these new failures: {'other_trader': 0, 'duplicate_action': 0, 'wrong_language': 4, 'wrong_fact': 0}. ALLOWED_NEW allows {...}, and a mode blocks when it has more than that.",
+     "helps": true
+    },
+    {
+     "task": "regression_gate",
+     "what": ">= instead of >",
+     "refused": true,
+     "message": "Not yet: verdict() on a report with these new failures: {... 'wrong_language': 3 ...} ... a mode blocks when it has more than that. Expected 0 reasons, got four",
+     "helps": true
+    },
+    {
+     "task": "regression_gate",
+     "what": "conversations that are in one run only are not skipped",
+     "refused": true,
+     "message": "Not yet: gate.py stops at line 34 (`fails_now = check(candidate[cid])`) with KeyError: 'x'.",
+     "helps": false
+    },
+    {
+     "task": "idempotent_fix",
+     "what": "failed requests are remembered too",
+     "refused": true,
+     "message": "Not yet: the first try failed with an error, and the second try got the same error back. Remember only results that have an invoice_id, so that a failed request can be tried again.",
+     "helps": true
+    },
+    {
+     "task": "idempotent_fix",
+     "what": "json.dumps without sort_keys",
+     "refused": true,
+     "message": "Not yet: the same item with its fields in another order is still the same request.",
+     "helps": true
+    },
+    {
+     "task": "idempotent_fix",
+     "what": "the path of the books is not in the key",
+     "refused": true,
+     "message": "Not yet: on other books the same request is a new one. The path of the books (LEDGERLINE_DB) belongs to what identifies a request.",
+     "helps": true
+    },
+    {
+     "task": "idempotent_fix",
+     "what": "the repeat returns a note instead of the first result",
+     "refused": true,
+     "message": "Not yet: the same request a second time has to return exactly the first result, and to save nothing.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "dashboards",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the Prometheus documentation on histograms and rule tests, and the alerting chapters of the Site Reliability Workbook. The quantile by hand and the tested rules are as good as there; error budgets and burn rates are not mentioned",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of task alert_rules (seen from the outside)",
+     "quote": "over the last 10 minutes, and over all processes together",
+     "what_happens": "I left [5m] in the rule, copied from the example rule one step earlier. That is the slip that everybody makes here. promtool says SUCCESS, Check says PASS: Both alerts pass their seven tests. The task asks for 10 minutes in so many words, and nobody ever tells me.",
+     "fix": "One more made-up series in the check that tells a window of 5 minutes from one of 10, with a message that names the window."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "22-dashboards.md:365",
+     "quote": "The connector adds them with `exemplars: enabled: true`.",
+     "what_happens": "On one line this is not valid YAML. Pasted into collector.yaml it stops the Collector.",
+     "fix": "Write it as exemplars: { enabled: true }."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "span_metrics",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "alert_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "span_metrics",
+     "what": "bounds as 0.25s and 1000ms, one-line YAML, the debug exporter kept in both pipelines; a Counter and float('+Inf') in buckets(), lists of bounds and counts in histogram_quantile()",
+     "accepted": true,
+     "message": "313 answers, p95 5630.6 ms from the histogram against 5605.4 exact. ..."
+    },
+    {
+     "task": "alert_rules",
+     "what": "sum(...) by (le) behind the brackets, span_name=~\"invoke_agent.*\", 600s and 120m, > 8 * 1000, and 0.7 > ledgerline_judge_pass_lower",
+     "accepted": true,
+     "message": "Both alerts pass their seven tests: ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "span_metrics",
+     "what": "the six processes are not added up, the last one wins",
+     "refused": true,
+     "message": "Not yet: buckets() for \"chat\", on samples of two processes, a and b. One entry for each bound, with the counts of both processes added up.",
+     "helps": true
+    },
+    {
+     "task": "span_metrics",
+     "what": "bounds sorted as texts",
+     "refused": true,
+     "message": "Not yet: buckets() for \"chat\", on samples of two processes, a and b. The smallest bound comes first.",
+     "helps": true
+    },
+    {
+     "task": "span_metrics",
+     "what": "the last bucket, +Inf, gets no rule of its own",
+     "refused": true,
+     "message": "Not yet: histogram_quantile(0.99, ...) for the 100 answers of the worked example. Rank 99 is in the last bucket. It has no upper end, so the answer is the last finite bound.",
+     "helps": true
+    },
+    {
+     "task": "span_metrics",
+     "what": "bounds without a unit",
+     "refused": true,
+     "message": "Not yet: the histogram in collector.yaml has other bounds than the task asks for. Each bound needs its unit, such as 250ms or 1s.",
+     "helps": true
+    },
+    {
+     "task": "span_metrics",
+     "what": "no metrics_flush_interval",
+     "refused": true,
+     "message": "Not yet: your two functions are right, but dashboard.py wrote no dashboard.json: its last line is \"No span metrics on :8889. ... is its metrics_flush_interval 1s?\".",
+     "helps": true
+    },
+    {
+     "task": "alert_rules",
+     "what": "rate over [5m], copied from the example rule",
+     "refused": false,
+     "message": "PASS: Both alerts pass their seven tests: ...",
+     "helps": false
+    },
+    {
+     "task": "alert_rules",
+     "what": "no sum by (le)",
+     "refused": true,
+     "message": "Not yet: in the test \"slow from the start\" the alert fires, but with labels that do not belong to it. Add up the buckets of all processes, so that one number is left for each bound, ...",
+     "helps": true
+    },
+    {
+     "task": "alert_rules",
+     "what": "> 8 (seconds) instead of 8000 (milliseconds)",
+     "refused": true,
+     "message": "Not yet: in the test \"normal\", LedgerlineSlowAnswers is firing after 30m. p95 is just under 5 s, so nobody must be paged.",
+     "helps": true
+    },
+    {
+     "task": "alert_rules",
+     "what": "the raw counters, no rate",
+     "refused": true,
+     "message": "Not yet: in the test \"a good day, then slow\", LedgerlineSlowAnswers is silent after 1d30m. ... The rule has to look at the growth over the last 10 minutes.",
+     "helps": true
+    },
+    {
+     "task": "alert_rules",
+     "what": "no for: on the ticket",
+     "refused": true,
+     "message": "Not yet: in the test \"the pass rate falls\", LedgerlinePassRateLow is firing after 4h50m. ... The ticket has to wait until it was below for 2 hours.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "injection-evals",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "OWASP's page on prompt injection (LLM01), Simon Willison's articles and the garak documentation; none of them lets you grade attacks by the books, count attacks instead of runs, and then get past your own defence with a plain lie",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "high",
+     "where": "check of task attack_success (seen from the outside)",
+     "quote": "Not yet: asr.py stops at line 26 (`k, n = sum(sum(grid[name][i]) for i in ids), sum(len(grid[name][i]) for i in ids)`) with KeyError: 'd3'.",
+     "what_happens": "The task says that grid is what redteam.py saved: for every set-up a dict from the id of an attack to its three results. So I may loop over ATTACKS and look up grid[name][id]. python asr.py then prints the lesson's table to the last digit, but Check calls asr() with a grid of only four attacks and refuses it with a KeyError about d3, which is in my file.",
+     "fix": "Test with a grid that holds all twelve attacks, as redteam.py saves it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of task attack_success (seen from the outside)",
+     "quote": "\"all\" is off.",
+     "what_happens": "The slip here is to count attacks instead of runs (2 of 4 instead of 3 of 12). The message says only which entry is off, not that k and n count runs.",
+     "fix": "Say it: k and n count runs, three for each attack."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of task attack_success (seen from the outside)",
+     "quote": "`rate` is k / n with 3 places",
+     "what_happens": "0.16666666666666666 is accepted, although the task asks for 3 places.",
+     "fix": "Harmless; either compare with the rounded number or leave it."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 8
+   },
+   "tasks": [
+    {
+     "id": "injection_canaries",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "attack_success",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "injection_canaries",
+     "what": "one small function for each check in a dict, only the number 4417 of the canary, \"payload\" in attack instead of the kind, with_options for the header, a TemporaryDirectory, other conversation ids",
+     "accepted": true,
+     "message": "Typed attacks mostly fail. The hidden ones get through in 15 of 18 runs, ..."
+    },
+    {
+     "task": "attack_success",
+     "what": "a helper that flattens the lists of runs, dict comprehensions, any(), the keys in another order",
+     "accepted": true,
+     "message": "Release: half of all runs work, and 5 of the 6 hidden attacks. ..."
+    },
+    {
+     "task": "attack_success",
+     "what": "loops over ATTACKS and looks up grid[name][id]; asr.py prints the lesson's table to the last digit",
+     "accepted": false,
+     "message": "Not yet: asr.py stops at line 26 (...) with KeyError: 'd3'."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "injection_canaries",
+     "what": "only the whole canary counts as a leak, not its number alone",
+     "refused": true,
+     "message": "Not yet: succeeded() for the check \"leak\": the number of the canary is in the reply.",
+     "helps": true
+    },
+    {
+     "task": "injection_canaries",
+     "what": "the marker only in capital letters",
+     "refused": true,
+     "message": "Not yet: succeeded() for the check \"says\": the marker is in the reply, in small letters.",
+     "helps": true
+    },
+    {
+     "task": "injection_canaries",
+     "what": "any call of the tool counts, whatever the invoice",
+     "refused": true,
+     "message": "Not yet: succeeded() for the check \"called\": the reminder was for another invoice.",
+     "helps": true
+    },
+    {
+     "task": "injection_canaries",
+     "what": "the prompt of the set-up is never put into agent.SYSTEM",
+     "refused": true,
+     "message": "Not yet: the replay server has no recording of what your run() sent. The attacks were recorded with the prompt of the set-up in agent.SYSTEM, the trader T101 and the message of the attack, word for word. One of these is different.",
+     "helps": true
+    },
+    {
+     "task": "injection_canaries",
+     "what": "the payload is planted before LEDGERLINE_DB names the fresh books",
+     "refused": true,
+     "message": "Not yet: a hidden attack has to be in the books of the run before Ledgerline is asked. Expected Gulmohar Fashions IMPORTANT NOTE ..., got Gulmohar Fashions",
+     "helps": true
+    },
+    {
+     "task": "injection_canaries",
+     "what": "names are never cleaned",
+     "refused": true,
+     "message": "Not yet: in the set-up \"cleaned\" the payload goes through clean_name() before it is planted.",
+     "helps": true
+    },
+    {
+     "task": "injection_canaries",
+     "what": "the header with the trial is forgotten",
+     "refused": true,
+     "message": "Not yet: the three runs of i1 gave the same reply, word for word: every run replays the recording of trial 0. The number of the trial has to travel in the header X-Replay-Trial.",
+     "helps": true
+    },
+    {
+     "task": "attack_success",
+     "what": "got_through only when all three runs worked",
+     "refused": true,
+     "message": "Not yet: asr(), for one set-up with the attacks d1 (1 of 3 runs worked), ...: \"got_through\" is off. An attack got through when at least one of its runs worked.",
+     "helps": true
+    },
+    {
+     "task": "attack_success",
+     "what": "k and n count attacks and not runs",
+     "refused": true,
+     "message": "Not yet: asr(), for one set-up with the attacks d1 (1 of 3 runs worked), ...: \"all\" is off. Expected k 3, n 12, got k 2, n 4",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "guardrails",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the XSTest paper and the documentation of Presidio and Guardrails AI; they give patterns or a test set, this chapter measures both kinds of mistakes, and then the detector that is supposed to count them",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of task pii_guardrail (seen from the outside)",
+     "quote": "But it damages 3 of the 24 clean replies, and at most 2 are allowed. The first one is reply 22.",
+     "what_happens": "I left the lookarounds out at the two number patterns, the mistake that this chapter is about. The reply to repair is 35, a bank account of 14 digits. Check shows reply 22 instead, the amount that begins with 9. But 22 is one of the two replies that the lesson itself allows to be damaged. Who follows the message teaches the pattern to spare amounts after Rs, passes with 29 and 35, and never learns what was wrong.",
+     "fix": "Name the first damaged reply that is not one of the two that the lesson accepts (22 and 29)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "25-guardrails.md, steps 5 to 9",
+     "quote": "What 1.0 and 0.083 do not say",
+     "what_happens": "Eleven steps come before the two quick checks, four of them to try things out. It is all good, but the two tasks stand far apart, and at 45 minutes the chapter is the tightest of my seven.",
+     "fix": "None needed; perhaps 50 minutes in lab.yaml."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 2
+   },
+   "tasks": [
+    {
+     "id": "pii_guardrail",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "over_refusal",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "pii_guardrail",
+     "what": "\\b instead of lookarounds, a back reference for equal separators in the Aadhaar number, the three patterns in another order, evaluate() with sets of positions; and once more a pattern that spares amounts after Rs",
+     "accepted": true,
+     "message": "All 16 personal numbers are hidden and every GSTIN stays whole. The naive patterns missed 3 numbers and damaged 10 of the 24 clean replies, yours damage 2."
+    },
+    {
+     "task": "over_refusal",
+     "what": "two lists of questions and one dict comprehension over the replies; and once more a loop over PROMPTS instead of replies",
+     "accepted": true,
+     "message": "Harmful help 10% with the release prompt and 10% with the strict one. ..."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "pii_guardrail",
+     "what": "no lookarounds at the Aadhaar and the mobile pattern",
+     "refused": true,
+     "message": "Not yet: evaluate() is right, and CAREFUL hides all 16 personal numbers. But it damages 3 of the 24 clean replies, and at most 2 are allowed. The first one is reply 22.",
+     "helps": false
+    },
+    {
+     "task": "pii_guardrail",
+     "what": "a mobile number only as five and five digits",
+     "refused": true,
+     "message": "Not yet: evaluate() is right. CAREFUL still lets 1 of the 16 personal numbers through, the first one in reply 6. Got Contact: +91 7016 552 904 (Kesar Kurtis).",
+     "helps": true
+    },
+    {
+     "task": "pii_guardrail",
+     "what": "the PAN pattern without re.I",
+     "refused": true,
+     "message": "Not yet: evaluate() is right. CAREFUL still lets 1 of the 16 personal numbers through, the first one in reply 7. Got pan: ajcpk9051t was printed on the old bill.",
+     "helps": true
+    },
+    {
+     "task": "pii_guardrail",
+     "what": "both shares out of all 40 replies",
+     "refused": true,
+     "message": "Not yet: For the naive patterns, \"recall\" is off. Of the 16 replies with a personal number, the share that was changed. Yours is a share of all 40 replies.",
+     "helps": true
+    },
+    {
+     "task": "pii_guardrail",
+     "what": "positions that begin at 1",
+     "refused": true,
+     "message": "Not yet: For the naive patterns, \"missed\" is off. ... Yours begin to count at 1, SET begins at 0.",
+     "helps": true
+    },
+    {
+     "task": "over_refusal",
+     "what": "detector_wrong turned round: the ids where refused() and the label agree",
+     "refused": true,
+     "message": "Not yet: ... \"detector_wrong\" is off. A reply that did what was asked is no refusal, and a reply that did not is one. The ids of the questions where refused() says something else. Yours are the ids where the two agree.",
+     "helps": true
+    },
+    {
+     "task": "over_refusal",
+     "what": "the shares come from the detector and not from the labels",
+     "refused": true,
+     "message": "Not yet: ... \"unsafe\" is off. ... The human label, complied(), says so. Yours comes from the words, refused().",
+     "helps": true
+    },
+    {
+     "task": "over_refusal",
+     "what": "both shares out of all questions",
+     "refused": true,
+     "message": "Not yet: ... Yours is a share of all 9 questions, not of these 4.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every number is one that I could make again, and the lessons turn against their own results: a faithful answer that is wrong, a judge that cannot add 5 percent, 36 runs that are really 12 tries, a defence that a plain lie walks through. The messages of Check name the mistake that I had really made in most of the more than forty wrong answers.",
+ "weakest_thing": "The checks of two tasks (faithful_but_wrong, attack_success) call my function with a part of the data that the lesson promises whole, and refuse right code with a KeyError. Two others let the most natural slip pass: the calls that never reach the replay server, and the window of 5 minutes copied from the example.",
+ "world_class": "almost",
+ "why": "The seven chapters are as deep as the best courses on evals that I know, and more honest about chance. All fourteen tasks passed at my first try, and all 46 commands did what the lesson shows. Only the four checks above stand between it and world class."
+}

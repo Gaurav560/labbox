@@ -17,7 +17,7 @@ track: ai
 listed: true
 tags: [python, ai, evals, observability, opentelemetry]
 level: advanced
-estimated_minutes: 1310
+estimated_minutes: 1320
 before_you_start:
   summary: Python, and how an AI assistant calls a model and its tools. This is an advanced course about measuring and
     watching AI applications; every evaluation, statistics and tracing idea is taught from the beginning, and no
@@ -692,7 +692,7 @@ chapters:
 - id: guardrails
   title: Guardrails, and the cost of being careful
   file: chapters/25-guardrails.md
-  minutes: 45
+  minutes: 55
   folder: 25-guardrails
   tasks:
   - id: pii_guardrail
