@@ -465,7 +465,8 @@ Every evening, Parcel's office calls the vans that are still out: is everything 
 call takes a while, and at some moment the office closes, whether everybody was called or not. Write `AskAll` in `phones.go`:
 
 ```go
-func AskAll(ctx context.Context, vans []string, phones int, ask func(van string) string) []string
+func AskAll(ctx context.Context, vans []string, phones int,
+	ask func(van string) string) []string
 ```
 
 `ask(van)` is one call. It comes back with the van's answer when the call is over. And this has to be true, whatever happens:
