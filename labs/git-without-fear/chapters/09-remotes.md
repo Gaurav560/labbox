@@ -432,6 +432,8 @@ The usual slips:
 
 - **Committing but not pushing.** Check says `Visapur is committed but not pushed yet`. The clue is in `git status`: `Your
   branch is ahead of 'origin/main' by 1 commit`.
+- **A single `>`.** `>>` adds to the end of a file, and `>` replaces all of it. Then Visapur is the only trail that is left, and the push
+  sends that to everybody. `git diff` before the commit shows it: only lines with a `+` in front should be there.
 - **Pushing but not committing.** Git answers `Everything up-to-date`, although you have written the section: a push sends
   commits, and your lines are not in one yet. Commit `trails.md`, then push.
 - **Adding Visapur before you have Ravi's commit.** The push is refused, as in the worked example, and the pull stops with a

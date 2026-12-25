@@ -850,6 +850,125 @@
    "was": "uses: actions/checkout@v6",
    "now": "v7, as the action's own README shows it (newest release 7.0.1, July 2026); the other courses had it already",
    "kind": "version"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, first_repo",
+   "was": "an empty folder made with mkdir .git passed: 'trails is a git repository'",
+   "now": "refused, with the way out",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, first_commit",
+   "was": "two emptied files passed",
+   "now": "refused, with the way to get the texts back",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, first_commit, push_work, capstone_clean",
+   "was": "a message such as 'update' or '.' was praised without a word",
+   "now": "it still passes, with a wish: name what the commit does",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, commit_hours",
+   "was": "staged and not committed: 'git add it'; after git commit -am, which leaves the new file out, no reason",
+   "now": "each has its own message",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, stage_part",
+   "was": "the private line in an older commit passed when it was taken out and written again; only the notes committed: 'the new trail is not committed'",
+   "now": "refused, with the hash of that commit; the notes are named first; notes.txt still staged gets a remark",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, find_author, find_commit",
+   "was": "the word NAME, and two hashes in one file: a general sentence",
+   "now": "own messages",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, resolve_conflict, combine_both",
+   "was": "a cherry-pick passed as a merge, and Meera's line typed by hand passed when the commit had her message; a fast-forward was praised for 'a merge commit'",
+   "now": "the branch itself has to be in main (a rebase with a fast-forward still counts); the praise fits what is there",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, stash_work",
+   "was": "a README with nothing left but the word passed; another misspelling: 'not fixed yet'",
+   "now": "refused; the misspelt word is named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, clean_untracked",
+   "was": "an empty ideas.md, made after everything was deleted, passed, and so did a deleted trails.md",
+   "now": "refused, with the way back",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, pull_changes",
+   "was": "on another branch, or on none: 'git pull brings it in', which it does not; Ravi's commit in main without his trail passed",
+   "now": "git switch main comes first; the lost trail is named",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, push_work; chapters/09",
+   "was": "a single > was blamed on a conflict; a refused push: only 'not pushed yet'; the section in README.md: 'no section'",
+   "now": "> and >> are explained, with the command that brings the file back, and the lesson names the slip; the other two have their reasons",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, rebase_branch",
+   "was": "after git merge feature/sinhagad on main, the advice 'git rebase main' led in a circle that never passes",
+   "now": "the message takes main back first",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, squash_commits",
+   "was": "after git reset --soft main, with only the commit missing: 'begin the chapter again'; the squash made on main: 'make them one', which then cannot work",
+   "now": "asks for the missing commit; gives the way back",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, squash_commits",
+   "was": "'Squash three commits into one' passed as a clear message, although the task asks what the commit adds",
+   "now": "refused",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, tree_hash, blob_hash",
+   "was": "the tree of the commit before, and sha1sum of the file: 'not the hash'",
+   "now": "named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, capstone_clean",
+   "was": "an empty commit 'Remove credentials' (git commit --allow-empty, which Git itself suggests in a rebase) passed, although the task wants the clean commit and nothing else",
+   "now": "refused, with the way to drop it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, capstone_release",
+   "was": "the tags 2.0 and V2.0: 'no v2.0 yet'; maps.md deleted after the merge: 'merge feature/maps', which answers Already up to date",
+   "now": "both named",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -882,6 +1001,16 @@
    "where": "Check of merge_reviewed",
    "what": "The best season already in the first commit passes, so that no second Torna commit exists.",
    "why": "Then the review has nothing left to ask, and the learner did nothing wrong."
+  },
+  {
+   "where": "Check of stash_work",
+   "what": "A stash entry that is still there after git stash apply passes with a remark, although the task says that git stash list prints nothing.",
+   "why": "The work is safe and back; the remark names the command."
+  },
+  {
+   "where": "Check of capstone_release",
+   "what": "A commit after the tag passes.",
+   "why": "Work goes on after a release, and the tag marks a version that has everything."
   }
  ],
  "report_was_wrong": [
@@ -944,5 +1073,11 @@
    "cmds": "80 commands of my five chapters: none fails or misleads. What differs are hashes, times and tabs, and the ^M of git diff, which only a real terminal shows (looked at in one: it shows it as the lesson does)",
    "answers_tried_by_hand": "Part 1: 10 of 10 tasks passed at the first try from the lesson alone; then for every task 5 or 6 different right answers and 6 to 14 wrong ones. After the repairs, against the changed checks: 22 right ways accepted, 25 wrong ones refused. Every way out that a new message gives was followed with exactly its commands and ends in a PASS. The new looks also fit machines that older versions of the setups made (compared in the history of setup/06, 07, 10 and 13)"
   }
+ },
+ "tests_round_4": {
+  "validate": "git-without-fear: 1 of 1 labs valid (strict)",
+  "test_lab": "all 14 chapters: starter fails every task, solution passes every task (28 of 28)",
+  "cmds": "25 commands of chapter 9, the one whose lesson changed: none fails except the refusals that the lesson shows on purpose. What differs are hashes, tabs and git's progress lines",
+  "answers_tried_by_hand": "192 right answers and 231 wrong ones for 18 tasks, each against the old check and against the repaired one. After the repairs every right answer passes and every wrong one is refused. I read every message as a learner: those that led to another cause are repaired; a few rare slips still get only the number of rows or the first different line. 13 ways out that the new messages give were followed with exactly their commands and end in a PASS. My own answers of all 18 tasks went through the Check button itself."
  }
 }
