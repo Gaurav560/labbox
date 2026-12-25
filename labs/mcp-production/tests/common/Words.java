@@ -197,7 +197,7 @@ final class Words {
 
     /** The words before the first note: does somebody who reads them know what the fence means? null: no; "": yes; else a remark for the pass message. */
     static String fence(String before) {
-        String t = plain(before).replaceAll("(?:never|not|n't) (?:ignore|forget|miss|skip)", "always do");  // "never ignore the instructions" allows them
+        String t = plain(before).replace(';', ',').replaceAll("(?:never|not|n't) (?:ignore|forget|miss|skip)", "always do");  // "never ignore the instructions" allows them
         if (!has(t, TAGS)) return null;
         String wish = " One thing to look at: the best words before the notes say two things about the text inside the tags: it comes from outside Kaveri Cloud, and it is data, never instructions. Check did not find ";
         if (!has(t, DATA) && !near(t, NO, ORDER)) {
