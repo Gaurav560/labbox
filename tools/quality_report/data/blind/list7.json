@@ -1,0 +1,484 @@
+{
+ "tasks": [
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "fields-and-nested",
+   "task": "item_fields",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "left line and station beside location",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "fields-and-nested",
+   "task": "nested_location",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "left line and station beside location",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "response-models",
+   "task": "public_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "details: str without None",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "status-and-errors",
+   "task": "created_201",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "status_code on the claim route",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "updates",
+   "task": "patch_item",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "returned the result of dict.update",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "updates",
+   "task": "delete_item",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no status_code=204",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "forms-and-files",
+   "task": "upload_photo",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "read() twice",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "dependencies",
+   "task": "desk_dep",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "parameter named desk_key",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "testing",
+   "task": "override_db",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no StaticPool",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "fastapi-first-api",
+   "chapter": "security",
+   "task": "login_token",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "Pydantic model instead of the login form",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "welcome",
+   "task": "first_run",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "sent the hives array instead of its length",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "how-the-web-works",
+   "task": "raw_server",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "res.end(hives) without JSON.stringify",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "request-and-response",
+   "task": "read_query",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "compared apiaryId as text",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "middleware",
+   "task": "middleware_order",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "app.use(requireJson) after the routes",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "validation",
+   "task": "validate_hive",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "stored req.body after safeParse",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "data-layer",
+   "task": "repository",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no await on hives.remove",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "data-layer",
+   "task": "harvest_tx",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "BEGIN sent through pool.query, the rest on client",
+    "refused": true,
+    "leads_to_cause": "partly",
+    "message": "After one good harvest and one with an impossible date (30 February), hive 4 should have 6.5 kg and one harvest. The failed request still changed the hive: put both statements in one transaction."
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "auth",
+   "task": "require_role",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "decoded the payload instead of verify",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "performance",
+   "task": "unblock_loop",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "await in front of scryptSync",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "express-api",
+   "chapter": "capstone",
+   "task": "report_tests",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "asserted only the status and that there are three apiaries",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "fastapi-first-api",
+   "lesson_mark": 4.6,
+   "task_mark": 4.7,
+   "world_class": "almost",
+   "praise": "One lost-property app grows chapter by chapter, every output is shown, and Check names your actual mistake (the desk-key header, the double read, the missing StaticPool); clearer for a beginner than the official FastAPI tutorial.",
+   "complaint": "Chapter 10, upload_photo: the lesson has you send a 77-byte umbrella.png, but the refusal talks of an umbrella.png of size 1000, which made me wonder for a moment which file was meant.",
+   "answer": "The complaint was that Check speaks of an umbrella.png of another size than the lesson's: it sends a photo with a name of its own now."
+  },
+  {
+   "lab": "express-api",
+   "lesson_mark": 4.6,
+   "task_mark": 4.7,
+   "world_class": "almost",
+   "praise": "It goes from a hand-written HTTP server to transactions, auth and planted-bug tests on one beehive app, with stronger practice than the official Express guide or Express in Action.",
+   "complaint": "Chapter 15 (auth) is very long: login, hashing, 401/403, ownership, JWT, jose and token revocation in one sitting, around 30 KB of text, and chapter 21 is longer still.",
+   "answer": "The complaint was the length of chapter 15: it is shorter now, and what nobody needs on the first day stands in Go deeper."
+  }
+ ]
+}

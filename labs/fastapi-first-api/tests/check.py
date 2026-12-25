@@ -1407,7 +1407,7 @@ def ch10_upload_photo():
         with open(path, "rb") as f:
             return f.read()
 
-    r = send(1, "umbrella.png", _png(1000), "image/png")
+    r = send(1, "scarf.png", _png(1000), "image/png")  # not the lesson's umbrella.png: a learner compared this size with that file
     if r.status_code == 404 and isinstance(body(r), dict) and body(r).get("detail") == "Not Found":
         raise Fail(f"there is no POST /items/{{item_id}}/photo route yet.{_its_paths(r)}", "200", "404")
     if r.status_code == 415:
@@ -1415,20 +1415,20 @@ def ch10_upload_photo():
     if r.status_code == 413:
         raise Fail("a small PNG was refused with 413. It has 1000 bytes, and only more than MAX_PHOTO_BYTES is too large.", "200", f"413 {show(body(r))}")
     expect(r, (200, 201), "POST /items/1/photo with a small PNG")
-    want, got = {"item_id": 1, "filename": "umbrella.png", "saved_as": "photos/1.png", "size": 1000}, body(r)
+    want, got = {"item_id": 1, "filename": "scarf.png", "saved_as": "photos/1.png", "size": 1000}, body(r)
     read_twice = ("Is the file read twice? The first read() goes on to the end of the file, and a second one finds nothing there. Read once, and keep the "
                   "bytes in a variable.")
     place = got.get("saved_as") if isinstance(got, dict) else None
     if isinstance(place, str) and place != want["saved_as"]:
         why = (" That is the client's name for the file, and a client can send any name, also ../main.py. Make the name yourself, from the item's id and "
-               "the ending in PHOTO_TYPES." if "umbrella" in place else
+               "the ending in PHOTO_TYPES." if "scarf" in place else
                " Give back the path as it starts in this chapter's folder, without the folders above it." if os.path.isabs(place) else
                " The folder is PHOTOS, the name is the item's id, and PHOTO_TYPES has the ending.")
         raise Fail(f'"saved_as" should be "photos/1.png", and yours is "{place}".{why}', show(want), show(got))
     if isinstance(got, dict) and got.get("size") == 0 and on_disk("photos/1.png") != _png(1000):
         raise Fail(f'"size" should be 1000, and yours is 0. {read_twice}', show(want), show(got))
     if enough(want, got) != want:  # more keys, like the type, are welcome
-        raise Fail("the answer to an upload should say which item, the uploaded name, where it was saved and its size in bytes. "
+        raise Fail("the answer to an upload should say which item, the uploaded name, where it was saved and its size in bytes (Check sends scarf.png, 1000 bytes). "
                    + differs(want, enough(want, got)), show(want), show(got))
     if on_disk("photos/1.png") == b"":
         raise Fail(f"photos/1.png is there, but it is empty. {read_twice}", "a file of 1000 bytes", "a file of 0 bytes")

@@ -1521,7 +1521,8 @@ chapter("data-layer", "12-data-layer", {
       fail("POST /harvests answered 201 for the good harvest, and the database has nothing of it: neither the honey nor the harvest. The changes of a transaction count only after its COMMIT.", "6.5 kg, 1 harvest", `${honey} kg, ${count} harvest(s)`);
     }
     if (honey !== 6.5 || count !== 1) {
-      fail("After one good harvest and one with an impossible date (30 February), hive 4 should have 6.5 kg and one harvest. The failed request still changed the hive: put both statements in one transaction.", "6.5 kg, 1 harvest", `${honey} kg, ${count} harvest(s)`);
+      const loose = /\bpool\s*\.\s*query\(\s*["'`]\s*(BEGIN|START TRANSACTION|COMMIT|ROLLBACK)\b/i.exec(codeOf(f, "routes/harvests.js"));
+      fail(`After one good harvest and one with an impossible date (30 February), hive 4 should have 6.5 kg and one harvest. The failed request still changed the hive: ${loose ? `${loose[1].toUpperCase()} went through the pool, and the pool sends every statement over whatever connection is free. A transaction lives on one connection. Send BEGIN, the statements, COMMIT and ROLLBACK all through the same client.` : "put both statements in one transaction."}`, "6.5 kg, 1 harvest", `${honey} kg, ${count} harvest(s)`);
     }
     expectStatus(bad, 400, "POST /harvests with the date 2026-02-30 (Postgres says 22008)");
     if (bad.body?.error !== "invalid harvest" || paths(bad) !== "date") {
