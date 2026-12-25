@@ -110,6 +110,10 @@ def test_resume_decision(fake):
                     why = "The decision went to another thread. The config must name the thread_id that your function gets."
                 elif result is None:
                     why = "manager_decides gives back None, and does nothing with this decision."
+                elif isinstance(result, dict) and result.get("__interrupt__"):
+                    why = "Your call reached the right thread, but without the decision. A Command with resume brings it along."
+                elif isinstance(result, dict) and "messages" in result:
+                    why = f"Another thread went on, and it had nothing to decide. The config must name the thread_id that your function gets, here {member}."
                 else:
                     why = f"manager_decides gives back a {type(result).__name__}, and the agent was never started again. Its method invoke does that."
                 return r.failed("resume_decision", f"{case} After that the booking still waits. {why}")

@@ -96,6 +96,9 @@ def test_judge_answer(fake):
                     if "{" + name + "}" in sent:
                         return r.failed("judge_answer", f"the judge read {{{name}}}, and not the {name} itself. The places in JUDGE are still empty: format fills them.")
                     return r.failed("judge_answer", f"the judge did not get the {name}. It needs all three: the rule, the question and the answer.")
+            if f"Question: {answer}" in sent or f"Answer: {question}" in sent:
+                return r.failed("judge_answer", "the question and the answer are exchanged: the judge marks the member's question now. In format each name gets the variable with the same name.",
+                                f"Question: {question} Answer: {answer}", f"Question: {answer} Answer: {question}")
             if got.correct is not grade["correct"] or got.reason != grade["reason"]:
                 return r.failed("judge_answer", "judge changed the grade. Give it back as the model gave it.", grade, got)
         r.passed("judge_answer", "A second model reads each answer next to the rule, and says why it is right or wrong.")

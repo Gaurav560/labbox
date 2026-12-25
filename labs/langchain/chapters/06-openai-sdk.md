@@ -55,7 +55,7 @@ once for a 401. A bad key stays bad, however often you try.
 :::step{type=history title="SDKs generated from the API"}
 :::before{title="Hand-written clients"}
 OpenAI's first Python library (2020) was written by hand, so every new API feature had to be added to it by hand too,
-and responses came back as plain dictionaries with no types.
+and responses came back as loose, dictionary-like objects with no types.
 :::
 
 In **November 2023** OpenAI released version 1.0 of `openai-python`, rewritten so that most of it is **generated** from

@@ -99,10 +99,8 @@ cd /workspace/12-tools && python -c 'from member_tools import crop_loan_limit as
 ```
 
 ```text
-crop_loan_limit | The most crop loan in rupees a member can get for some acres (Rs 50,000 per acre). | 125000
+crop_loan_limit | (your own docstring) | 125000
 ```
-
-(The words in the middle are your own docstring.)
 
 Press **Check**.
 :::

@@ -38,6 +38,8 @@ def test_honest_prompt(fake):
 
 def test_answer_cost(fake):
     def check():
+        from decimal import Decimal
+
         import honest
         from langchain.messages import AIMessage
 
@@ -48,7 +50,15 @@ def test_answer_cost(fake):
             total = tokens_in + tokens_out  # a real reply holds the counts twice: as LangChain names them, and as OpenAI does
             reply = AIMessage("x", usage_metadata={"input_tokens": tokens_in, "output_tokens": tokens_out, "total_tokens": total},
                               response_metadata={"token_usage": {"prompt_tokens": tokens_in, "completion_tokens": tokens_out, "total_tokens": total}})
-            got = honest.answer_cost(reply)
+            try:
+                got = honest.answer_cost(reply)
+            except KeyError as e:
+                if e.args[0] not in ("prompt_tokens", "completion_tokens"):
+                    raise
+                return r.failed("answer_cost", f"usage_metadata has no {e.args[0]}. That is the name in chapters 5 and 6. LangChain calls the two counts input_tokens and output_tokens, for every provider.",
+                                "input_tokens, output_tokens", e.args[0])
+            if isinstance(got, Decimal):  # Python's own type for money
+                got = float(got)
             if isinstance(got, bool) or not isinstance(got, (int, float)):
                 return r.failed("answer_cost", "answer_cost must return a number." + (" None means that the return is missing." if got is None else " Leave the dollar sign to main.py."), "a number", repr(got))
             pi, po = honest.INPUT_PER_MILLION, honest.OUTPUT_PER_MILLION

@@ -159,7 +159,8 @@ splitter = RecursiveCharacterTextSplitter(chunk_size=60, chunk_overlap=20, add_s
 pieces = splitter.split_documents([timetable])     # a list of Documents goes in, a longer list comes out
 ```
 
-- `chunk_size` is the longest a piece may be, and `chunk_overlap` the most that two neighbours may share.
+- `chunk_size` is the longest a piece may be, and `chunk_overlap` the most that two neighbours may share. Both count characters,
+  not the tokens of chapter 2. (In our rule book a token is about 4 characters, so a piece of 300 characters has about 75 tokens.)
 - `add_start_index=True` writes the start of each piece into its metadata, under the name `start_index`.
 - `split_documents` keeps the metadata of each Document, so every piece still knows its `source`.
 :::
@@ -428,6 +429,10 @@ by force, and keeping headings with their paragraphs, often matters more than th
 
 **Splitting by structure.** Markdown and HTML splitters cut at headings, and code splitters at functions, so each chunk is a
 meaningful unit.
+
+**Counting tokens.** A model counts tokens, for its limits and for the bill.
+`RecursiveCharacterTextSplitter.from_tiktoken_encoder("cl100k_base", chunk_size=60, chunk_overlap=0)` makes a splitter that counts
+them too, with the vocabulary of our embedding model. We tried it on the rule book: 19 pieces, the longest with 58 tokens.
 :::
 
 :::step{type=recap}

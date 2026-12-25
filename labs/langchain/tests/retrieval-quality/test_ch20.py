@@ -52,7 +52,12 @@ def test_titled_chunks():
         texts = ["Cold storage\n\nThe charge is Rs 2.", "Bookings of more than 50 crates need approval.", "The rules of Cold storage change in May."]
         chunks = [Document(t, metadata={"source": "storage.txt", "start_index": i}) for i, t in enumerate(texts)] + [Document("Bring two photographs.", metadata={"source": "membership.txt", "start_index": 9})]
         before = [c.page_content for c in chunks]
-        got = titled_chunks(chunks, {"storage.txt": "Cold storage", "membership.txt": "Membership"})
+        try:
+            got = titled_chunks(chunks, {"storage.txt": "Cold storage", "membership.txt": "Membership"})
+        except KeyError as e:
+            if e.args == ("source",):
+                return r.failed("titled_chunks", "titles was asked for the word source. Take the name of the file out of the chunk's metadata first, and ask titles for that name.", "titles for storage.txt", "titles for source")
+            raise
         if got is None:
             return r.failed("titled_chunks", "titled_chunks gives back None: the return is missing.")
         if not isinstance(got, list) or any(not isinstance(c, Document) for c in got):
@@ -69,7 +74,8 @@ def test_titled_chunks():
             return r.failed("titled_chunks", f"four chunks went in, and {len(new)} came back.{why}", len(want), len(new))
         for mine, right, old in zip(new, want, before):
             if mine != right:
-                why = ("the title is not the name of the file. Look the name up in titles." if mine.startswith(("storage.txt", "membership.txt")) else
+                why = (r.NO_F if r.without_f(mine) else
+                       "the title is not the name of the file. Look the name up in titles." if mine.startswith(("storage.txt", "membership.txt")) else
                        "this chunk begins with its title already, so its text stays as it is." if right == old else
                        "this chunk has the title in the middle, but it does not begin with it. It needs the title in front too." if "Cold storage" in old and mine == old else
                        "in front of the text belong the title of its own file, a colon and a space.")

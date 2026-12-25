@@ -75,8 +75,8 @@ environment by itself.
 `chat_model()` returns `None`. Make it return Navin's chat model:
 
 - The provider is `openai`, and the model has the same name as in chapters 5 and 6: `ai-chat`.
-- A help desk should answer the same question in nearly the same way every time. Choose the temperature for that
-  (chapter 4 had a table).
+- A help desk should answer the same question in the same way every time, as far as a model can do that. Choose the
+  temperature that gives the steadiest answers (chapter 4 had a table).
 
 You do not have to pass the address and the key. They are found in the environment.
 
@@ -303,7 +303,7 @@ The co-op switches to a model from another provider. What has to change in this 
 - [ ] Every place in the program that calls `invoke`
 - [ ] The message classes, because each provider has its own
 :::explain
-You write another provider and model in front of and behind the colon, and install that provider's integration package.
+You change the provider before the colon and the model after it, and you install that provider's integration package.
 The rest of the program only knows the chat model interface. That is the whole point of LangChain's model layer.
 :::
 :::

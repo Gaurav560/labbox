@@ -609,9 +609,9 @@ chapters:
     - Work in rag.py, in search_rules. board.py searches a store and makes a text from the pairs. Here the store is what rule_store() gives you.
     - Keep the result of the search in a variable. If the list is empty, give back the sentence from the task. If not, write each piece behind its source in square brackets, and join the pieces with an empty line between them.
     examples:
-    - call: search_rules("Can I store 80 crates of onions?")
+    - call: 'search_rules.invoke({"query": "Can I store 80 crates of onions?"})'
       gives: '[storage.txt] Crates must be clean ... (three pieces)'
-    - call: search_rules("What is the capital of France?")
+    - call: 'search_rules.invoke({"query": "What is the capital of France?"})'
       gives: No rule found for that question.
   - id: rag_agent
     title: Navin as a RAG agent

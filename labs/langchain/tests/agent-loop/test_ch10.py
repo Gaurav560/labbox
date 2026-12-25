@@ -15,9 +15,12 @@ def test_run_tool_call():
             raise ConnectionError("the rate board does not answer")
 
         tools = {"mandi_price": mandi_price, "storage_cost": storage_cost, "rate_board": rate_board}
-        for call, want in (({"name": "storage_cost", "args": {"crates": 60, "days": 10}, "id": "call_7"}, "1200"),
-                           ({"name": "mandi_price", "args": {"crop": "tomato"}, "id": "call_9"}, "1200"),
-                           ({"name": "storage_cost", "args": {"crates": 5, "days": 3}, "id": "call_2"}, "30")):
+        def ask_for(name, args, call_id):  # a real call has a type too, and tool.invoke(call), LangChain's short way, needs it
+            return {"name": name, "args": args, "id": call_id, "type": "tool_call"}
+
+        for call, want in ((ask_for("storage_cost", {"crates": 60, "days": 10}, "call_7"), "1200"),
+                           (ask_for("mandi_price", {"crop": "tomato"}, "call_9"), "1200"),
+                           (ask_for("storage_cost", {"crates": 5, "days": 3}, "call_2"), "30")):
             shown = f"{call['name']}({', '.join(f'{k}={v}' for k, v in call['args'].items())})"
             try:
                 m = run_tool_call(call, tools)
@@ -33,8 +36,8 @@ def test_run_tool_call():
                 return r.failed("run_tool_call", f"the call was {shown}. Run the tool that the call names, with the call's args, and put its result into the content.", want, m.content)
             if m.tool_call_id != call["id"]:
                 return r.failed("run_tool_call", "keep the call's id in tool_call_id: it tells the model which request this result answers.", call["id"], m.tool_call_id)
-        for call, want in (({"name": "mandi_price", "args": {"crop": "garlic"}, "id": "call_8"}, "The co-op has no rate for garlic: it trades onion, tomato and grapes."),
-                           ({"name": "rate_board", "args": {"day": "today"}, "id": "call_5"}, "the rate board does not answer")):
+        for call, want in ((ask_for("mandi_price", {"crop": "garlic"}, "call_8"), "The co-op has no rate for garlic: it trades onion, tomato and grapes."),
+                           (ask_for("rate_board", {"day": "today"}, "call_5"), "the rate board does not answer")):
             try:
                 bad = run_tool_call(call, tools)
             except Exception as e:  # noqa: BLE001
@@ -70,7 +73,7 @@ def test_agent_loop(fake):
         try:
             answer = loop.agent_loop(model, messages, [mandi_price, storage_cost], max_steps=2)
         except RuntimeError as e:
-            return r.failed("agent_loop", "the model answered in its second reply, and max_steps was 2, but the loop gave up. A reply without tool calls is the answer, also in the last step.", final[:40] + "...", f"RuntimeError: {e}")
+            return r.failed("agent_loop", "the model answered in its second reply, and max_steps was 2, but the loop gave up. A reply without tool calls is the answer, also in the last step. (Its tool_calls is then an empty list, not None.)", final[:40] + "...", f"RuntimeError: {e}")
         if fake.chat_requests and not fake.tool_names(fake.chat_requests[0]):
             return r.failed("agent_loop", "the model was asked without its tools, so it cannot know that they exist. Call model_with_tools, not model.", "mandi_price, storage_cost", "no tools")
         if len(fake.chat_requests) < 2:

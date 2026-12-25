@@ -73,6 +73,8 @@ asks the same question twice, without the middleware and with it:
 cd /workspace/22-middleware && python bus_errors.py
 ```
 
+A real run (the model's words will differ):
+
 ```text
 Without middleware:
   the run stopped with TimeoutError: timetable-db.internal:5432 did not answer
@@ -143,37 +145,41 @@ so that you see them work at once:
 cd /workspace/22-middleware && python bus_limits.py
 ```
 
+A real run (the model's words will differ):
+
 ```text
 A run that may ask the model once:
   HumanMessage: When does the next bus leave Pimpalgaon?
-  AIMessage: [{'name': 'next_bus', 'args': {'stop': 'Pimpalgaon'}, 'id': 'call_vDqzneZviyrQW71Oh65pCRrx', 'type': 'tool_call'}]
+  AIMessage: [{'name': 'next_bus', 'args': {'stop': 'Pimpalgaon'}, 'id': 'call_WzjJM9wE6muOQW2tfme3sZPO', 'type': 'tool_call'}]
   ToolMessage: 14:20
   AIMessage: Model call limits exceeded: run limit (1/1)
 A conversation that is summarised from 4 messages on, and keeps the newest one:
   > I am Meera. I wait in Pimpalgaon with 12 crates of tomatoes.
-    Meera, take the bus from Pimpalgaon with your 12 crates of tomatoes to the nearest market.
+    Meera, take your 12 crates of tomatoes from Pimpalgaon to the market by bus.
     (2 messages in the thread)
   > My brother Anil waits in Ozar.
-    Anil can board in Ozar and meet you at the market with your tomatoes.
+    Meera, you can pick up Anil in Ozar on the way to the market with your 12 crates of tomatoes.
     (4 messages in the thread)
-  > Where does Anil wait?
-    Anil waits in Ozar.
+  > In which village is my brother?
+    Your brother Anil is waiting in Ozar.
     (3 messages in the thread)
 The thread begins with this message now:
 
 Here is a summary of the conversation to date:
 
 ## SESSION INTENT
-Retain context about Meera, her tomatoes, and her brother Anil’s locations and travel plan.
+Help Meera transport 12 crates of tomatoes from Pimpalgaon to the market, potentially picking up her brother Anil in Ozar.
 
 ## SUMMARY
-Meera is in Pimpalgaon with 12 crates of tomatoes. Her brother Anil is in Ozar. The prior assistant suggested Meera take a bus to the nearest market and Anil board in Ozar to meet her there.
+- Meera is in Pimpalgaon with 12 crates of tomatoes.
+- Anil is waiting in Ozar.
+- The prior suggestion was to take the tomatoes by bus and pick up Anil in Ozar along the way. No route or transport feasibility was established.
 
 ## ARTIFACTS
 None.
 
 ## NEXT STEPS
-None specified.
+Clarify the destination market and whether a bus can accommodate the crates and stop in Ozar; then suggest a practical route and transport plan.
 ```
 
 **The first part** has `ModelCallLimitMiddleware(run_limit=1, exit_behavior="end")`. The model asked for the bus, the tool
@@ -182,8 +188,8 @@ you would replace it with a friendlier sentence.)
 
 **The second part** has `SummarizationMiddleware("openai:ai-chat", trigger=("messages", 4), keep=("messages", 1))`. The thread
 grew to 2 and then to 4 messages. With the third question there were 5. So a model was asked first to write a summary of the
-older 4, and the summary took their place. Meera's words about Anil are gone from the thread, and the answer still comes
-right, because the summary has them.
+older 4, and the summary took their place. Meera's own words about her brother are gone from the thread, and the answer is
+still right, because the summary has them.
 
 | Middleware | Setting | What it means |
 |---|---|---|
@@ -328,8 +334,20 @@ The first summary took the place of the oldest messages, and the second was writ
 :::
 
 :::step{type=deep-dive title="Go deeper: more built-in middleware"}
-**Retries and fallbacks.** `ModelRetryMiddleware` and `ToolRetryMiddleware` retry with growing waits;
-`ModelFallbackMiddleware("openai:...", "anthropic:...")` switches to another model when the first fails.
+**Retries.** A timetable that does not answer now may answer in two seconds. `ToolRetryMiddleware(max_retries=2)` runs a failed
+tool again, after about one second, and then once more after about two. We tried it with the bus stand's timetable. Two things need
+care:
+
+- When the last try fails too, it gives the error's own text to the model. The model read "TimeoutError: timetable-db.internal:5432 did
+  not answer", the address that nobody should see. With `on_failure="error"` the error goes on instead. Put `ToolErrorMiddleware` in
+  front of it in the list, and your function has the last word again.
+- A second try of a booking can be a second booking. So name the tools that may be repeated: `tools=["next_bus"]`.
+
+`ModelRetryMiddleware` does the same for the calls of the model. It writes the error into the answer, unless you give it
+`on_failure="error"` too.
+
+**A second model.** `ModelFallbackMiddleware("openai:...", "anthropic:...")` asks these models, one after the other, when the agent's own
+model fails.
 
 **Per-tool limits.** `ToolCallLimitMiddleware(tool_name="book_storage", run_limit=1)` allows one booking per run.
 

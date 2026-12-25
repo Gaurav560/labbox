@@ -3,7 +3,7 @@ from langchain_core.documents import Document
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_openai import OpenAIEmbeddings
 
-MIN_SCORE = 0.3  # cosine similarity; chosen from real scores in this chapter
+MIN_SCORE = 0.3  # cosine similarity; chosen from real scores in chapter 18
 
 
 def build_store(chunks: list[Document]) -> InMemoryVectorStore:

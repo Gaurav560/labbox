@@ -23,6 +23,8 @@ def test_member_prompt(fake):
             tail = lambda text: "... " + text[-75:]  # noqa: E731
             if got == SYSTEM:
                 return r.failed("member_prompt", f"{who} The prompt is still the same for every member.", tail(want), tail(got))
+            if r.without_f(got):
+                return r.failed("member_prompt", f"{who} {r.NO_F.capitalize()}", tail(want), tail(got))
             if SYSTEM not in got:
                 return r.failed("member_prompt", f"{who} The prompt should begin with SYSTEM, the rules that hold for every member.", want[:75] + " ...", got[:75] + " ...")
             if "Member(" in got:
@@ -80,6 +82,8 @@ def test_audit_tools(fake, monkeypatch):
             return r.failed("audit_tools", "Asha's question used two tools, so AUDIT needs two new lines.", 2, len(got))
         if sorted(got) != sorted(want):
             line = got[0] if "storage_cost" in got[0] or "storage_cost" not in got[1] else got[1]
+            if r.without_f(line):
+                return r.failed("audit_tools", r.NO_F, want[0], line)
             if "Member(" in line:
                 return r.failed("audit_tools", "the whole member stands in the line. The auditor needs only the id, member_id.", want[0], line)
             if "M-221" not in line:

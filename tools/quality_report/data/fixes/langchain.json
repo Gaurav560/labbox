@@ -853,6 +853,279 @@
    "now": "65 minutes more: 1,230 in all; the description names traces, PDF and web pages, and prompt injection.",
    "kind": "other",
    "round": 2
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/14-images.md, a question",
+   "was": "The factor depends on the model.",
+   "now": "You send the lab's model the same photo at 2,000 pixels wide instead of 500."
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-embeddings.md, step Cosine similarity",
+   "was": "Real embeddings rarely reach 0 or -1 (the next sentence and the picture show scores around 0)",
+   "now": "Real texts rarely come near 1 or -1",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-embeddings.md, history",
+   "was": "Search by meaning in any language",
+   "now": "also across languages (some work better than others): the chapter's own Marathi match is weak",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/embeddings/test_ch03.py, task closest_question",
+   "was": "a loop whose best score starts at 0 passed, although it returns '' when every cosine is negative",
+   "now": "one small example with two negative cosines; the message names the slip; the lesson lists it too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-transformers.md, steps Attention and task attention_weights; tests/transformers/test_ch04.py",
+   "was": "'the square root of the vector length': one chapter earlier 'length' was the root of the sum of the squares; whoever used that was told that the scores 'are not divided yet'",
+   "now": "'the square root of how many numbers the query has', a sentence that this is not chapter 3's length, a third slip, and messages with the numbers (The query has 2 numbers, so divide ... by the square root of 2)",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/transformers/test_ch04.py, task softmax_temperature",
+   "was": "large scores were tried at temperature 1 only: exp(s / T - max) passed; a wrong answer for large scores made the check itself stop with an OverflowError",
+   "now": "large scores at temperature 0.5 too; the message says 'before you divide by the temperature'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-transformers.md, softmax",
+   "was": "'the same factor cancels out above and below the line' (there is no line to see)",
+   "now": "every exp is smaller by the same factor, and so is their sum",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/05-raw-http.md, task send_request",
+   "was": "'no request arrived, and the last line of the error says why' (the last line is a link; with a 400 the request did arrive)",
+   "now": "look for the line with HTTPStatusError; what 401 and 400 mean here (both tried at the gateway)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-openai-sdk.md, history",
+   "was": "responses came back as plain dictionaries",
+   "now": "loose, dictionary-like objects (openai_object.py of version 0.28.1: a dict subclass that also takes dots)",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-first-app.md, task chat_model",
+   "was": "'in nearly the same way every time ... chapter 4 had a table': 0.2 fits that table and chapter 4's quiz, and Check refuses it",
+   "now": "the task asks for the steadiest answers, which is 0 only",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "chapters/07-first-app.md, quiz 1",
+   "was": "'another provider and model in front of and behind the colon'",
+   "now": "the provider before the colon and the model after it",
+   "kind": "quiz"
+  },
+  {
+   "round": 3,
+   "where": "tests/hallucinations/test_ch09.py, task answer_cost",
+   "was": "KeyError: 'prompt_tokens' without a word of help; decimal.Decimal refused with a message about a dollar sign",
+   "now": "the message says that LangChain calls the counts input_tokens and output_tokens; a Decimal is a number",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/agent-loop/test_ch10.py and chapters/10-agent-loop.md, task run_tool_call",
+   "was": "tool.invoke(call), LangChain's documented short way, worked in main.py but was refused by Check, and the lesson's own command printed validation errors: the calls made by hand had no type",
+   "now": "the calls have 'type': 'tool_call' like real ones, in the check, the example and the command; the lesson says what type is, and Go deeper names the short way",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/agent-loop/test_ch10.py, task agent_loop",
+   "was": "whoever waits for tool_calls to be None was only told that the loop gave up",
+   "now": "the message adds that tool_calls is then an empty list, not None",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/tools/test_ch12.py, task loan_tool",
+   "was": "a description with 'borrow' instead of 'loan' was refused; a description without a unit passed, although the task asks for the unit",
+   "now": "borrow, lend and credit are accepted; rupees, Rs, INR or the sign is asked for, with a message",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-tools.md, task loan_tool",
+   "was": "the output shown before Check held the finished docstring",
+   "now": "(your own docstring)",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "tests/structured/test_ch13.py, task extract_booking",
+   "was": "method='function_calling' and an agent with response_format inside the function were refused ('the model did not get the Booking schema', 'asked 80 times'), because the check's model could not answer with a tool call",
+   "now": "the check's model fills in the form the way it was asked to: a tool call or JSON",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/structured/test_ch13.py, both tasks",
+   "was": "with_structured_output returned instead of an agent: 'the check could not go on: ValueError: Invalid input type'; .invoke forgotten: twelve lines of internals; a model that the lab does not have passed",
+   "now": "'this is a model, not an agent ...'; 'You give back the reader itself. Ask it first ...'; the model's name is checked",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/common/r.py (shared, small inserts only)",
+   "was": "eleven natural slips came back as Python's words alone; two full stops after an error text that ends with one",
+   "now": "a plain sentence for each: 'ChatCompletion' not subscriptable, [0] or [-1] forgotten before message or content, create forgotten, a Choice without message, square brackets on an AIMessage, math.exp of a whole list, arithmetic with a whole list, one number where a list belongs, names on a tuple, a dictionary's key where its value belongs; one full stop",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/documents/test_ch17.py, load_rules",
+   "was": "Each hidden rule file had one line, so a Document with only the first line of its file passed, and split_rules praised 12 pieces while main.py showed five headings.",
+   "now": "Each hidden file has a title, an empty line and two rules, and the whole text of every Document is compared. Message: 'page_content should be the whole text of the file, with all its lines. Only the beginning of it is in your Document.'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/documents/test_ch17.py, load_rules",
+   "was": "path.stem as the source got 'one Document for each .txt file of the folder, in the order of their names', which was all right in the answer; the starter's message spoke of six files while the learner has five.",
+   "now": "A message of its own for a name without .txt, which points to the table in the lesson; the empty list says that Check uses a folder of its own.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/chapters/17-documents.md, step 'Splitting text' and 'Go deeper'",
+   "was": "Nobody said that chunk_size counts characters and not the tokens of chapter 2.",
+   "now": "One sentence in the list (300 characters of our rule book are about 75 tokens; measured: 4.1 characters for a token), and in 'Go deeper' the splitter that counts tokens, with the numbers of a run on the rule book (19 pieces, the longest with 58 tokens).",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/chapters/19-rag.md:127-136, task rag_agent",
+   "was": "'Three of its sentences are new': the three demands stand in one sentence, and a fourth new one (say that you don't know) was not named. The name of the model stood only in chapter 11.",
+   "now": "'It asks for four new things', all four named; the task says that the model is still openai:ai-chat, as chapter 21 does.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/rag/test_ch19.py, rules_tool",
+   "was": "The hidden question found three pieces of ONE file, so '[storage.txt]' written down as a fixed text passed.",
+   "now": "Its question now finds pieces of three files, so each piece needs its own name in front.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/rag/test_ch19.py, rules_tool",
+   "was": "A return inside the loop and a text cut short got the same sentence; a forgotten f was not named.",
+   "now": "Three different messages.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/rag/test_ch19.py, rag_agent; tests/mcp/test_ch21.py, mcp_agent",
+   "was": "SYSTEM with one more sentence behind it was refused with 'Navin does not get its instructions' (Expected and Got looked the same).",
+   "now": "A system prompt that holds the whole of SYSTEM is accepted. Without SYSTEM, or with another text, it is still refused.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/lab.yaml, examples of rules_tool",
+   "was": "search_rules(\"...\") stops with TypeError: 'StructuredTool' object is not callable.",
+   "now": "search_rules.invoke({\"query\": \"...\"}), as in the lesson.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/starter and solution: 19-rag, 20-retrieval-quality, 26-evals, store.py:6",
+   "was": "Comment: 'chosen from real scores in this chapter'.",
+   "now": "'chosen from real scores in chapter 18'.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/chapters/20-retrieval-quality.md, 'Go deeper'",
+   "was": "hit@k was the only number; the place of the right file was never mentioned.",
+   "now": "A short paragraph about the mean reciprocal rank, with the numbers of our own eight questions, measured: 0.81 with the plain chunks, 0.92 with the titled ones.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/retrieval-quality/test_ch20.py, titled_chunks",
+   "was": "A forgotten f and titles[\"source\"] got messages that did not name the mistake (the second a bare KeyError).",
+   "now": "A message for each.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/chapters/21-mcp.md:172-182",
+   "was": "'We put a plain print into a tool, and it was sent to standard error for us ... at the top of the file ... the client complained'. True only with flush=True. With a plain print nothing appears anywhere (tried with MCPAdapter and with fastmcp call), so a learner who looks for a mistake believes that his tool was not called.",
+   "now": "Says that a plain print shows nothing and why, what flush=True does, and keeps the advice file=sys.stderr (all four cases tried in the machine).",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/chapters/22-middleware.md, 'Go deeper'",
+   "was": "ToolRetryMiddleware and ModelRetryMiddleware were recommended in half a sentence. By default both hand the error's own text on after the last try: the model read 'TimeoutError: timetable-db.internal:5432 did not answer', the very thing that this chapter teaches to keep private. And 'switches to another model when the first fails' could be read as if the first argument of ModelFallbackMiddleware were the agent's model.",
+   "now": "What a retry does (three runs, waits of about 1 and 2 seconds, measured), on_failure=\"error\" with ToolErrorMiddleware in front of it (tried in both orders; LangChain's own source says the same), tools=[...] so that no booking is repeated, and the fallback models explained.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/middleware/test_ch22.py, limits_and_summaries",
+   "was": "The model that writes the summary was not looked at (seen while reading the check), so a model that the lab does not have would pass here and fail in main.py. The message for on_tool_error() showed the name of a function inside the check.",
+   "now": "Another model than openai:ai-chat is refused with a message; the error names on_tool_error alone.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/middleware/test_ch22.py, tool_errors; tests/custom-middleware/test_ch23.py, member_prompt and audit_tools",
+   "was": "A text whose f was forgotten got a message about something else ('The prompt should begin with SYSTEM', 'the line does not say for whom the tool ran').",
+   "now": "'The places in curly brackets were not filled: an f is missing in front of the first quote of the text.' (helper without_f and text NO_F in tests/common/r.py)",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/human-in-the-loop/test_ch25.py, resume_decision",
+   "was": "With the thread id M-104 written down (copied from one_booking.py) Check said 'the agent was never started again. Its method invoke does that', though invoke was used.",
+   "now": "'Another thread went on, and it had nothing to decide. The config must name the thread_id that your function gets, here M-221.' And a call without the Command gets a message of its own.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/evals/test_ch26.py, judge_answer",
+   "was": "JUDGE with the question in the place of the answer, and the other way round, passed.",
+   "now": "Refused: 'the question and the answer are exchanged'. A prompt in the learner's own words still passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/starter and solution 22-middleware/bus_limits.py, and chapters/22-middleware.md (its output)",
+   "was": "The question 'Where does Anil wait?' was open to the plans that the model had made before: in one of three runs the answer after the summary was 'Anil should wait in Pimpalgaon to meet Meera', while the lesson says that the answer still comes right.",
+   "now": "'In which village is my brother?': right in three runs out of three. The whole output of one new run is in the lesson, with the note that the model's words differ.",
+   "kind": "model"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/middleware/test_ch22.py",
+   "was": "trigger={...} and keep={...} as dictionaries, and request.name, got messages that did not help ('as many names as there are parts').",
+   "now": "A message for each; the stand-in for the request has the name that LangChain's own class has.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "labs/langchain/tests/common/r.py",
+   "was": "titles[chunk.metadata] stopped with 'unhashable type: dict' and no word of help.",
+   "now": "One more plain sentence for this error.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -880,6 +1153,21 @@
    "where": "chapters/27-capstone.md, take Navin home",
    "what": "The settings for a learner's own OpenAI key were not run against OpenAI directly.",
    "why": "There is no own key in this work. Checked instead: OpenAI's model page, the two error texts through our gateway with reasoning switched on, and the finished capstone with these settings against a stand-in server (it sends what our gateway sends)."
+  },
+  {
+   "where": "tests/first-app/test_ch07.py, task system_message",
+   "what": "two dictionaries pass, although the task says 'as objects'",
+   "why": "LangChain turns them into the same two messages and the program works; refusing it would only punish"
+  },
+  {
+   "where": "tests/hallucinations/test_ch09.py, task honest_prompt",
+   "what": "the instruction in one's own words needs the words I don't know",
+   "why": "the task asks for 'both sentences from the step before', and the message says so"
+  },
+  {
+   "where": "chapters/21-mcp.md, step 'A client, and the words async and await'",
+   "what": "Seven new things in one step (async def, coroutine, await, async with, asyncio.run, ainvoke, a Path as address). I read it twice.",
+   "why": "The finished bus_client.py carries it, I and every variant got through, and dividing it would need a new step."
   }
  ],
  "report_was_wrong": [],
@@ -901,5 +1189,19 @@
    27
   ]
  },
- "model_spend_note": "Both rounds together: 8,327 calls, $0.338 on this lab's test account, below the 40 cents. Round 2 alone: 1,633 calls, $0.046, the final command runs included. Checks never call a real model."
+ "model_spend_note": "Both rounds together: 8,327 calls, $0.338 on this lab's test account, below the 40 cents. Round 2 alone: 1,633 calls, $0.046, the final command runs included. Checks never call a real model.",
+ "tests_round_3": {
+  "langchain-a": {
+   "validate": "1 of 1 labs valid (strict)",
+   "test_lab": "langchain: starter fails every task, solution passes every task (embeddings, transformers, raw-http, openai-sdk, first-app, hallucinations, agent-loop, tools, structured, memory; after the last change)",
+   "cmds": "langchain: 53 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 120/148 = 81% (I read all 23 that differ: only times, ids and the model's wording, and the line in chapter 12 that now says (your own docstring))",
+   "answers_tried_by_hand": "Part 1: 20 of 20 tasks passed at the first try; then 53 other answers meant to be right and 131 typical mistakes. After the repairs, for each changed check: the starter fails, the given solution, my own answer and at least one more right answer pass, and each typical mistake is refused with a message that names it (104 runs of Check on real machines). LangChain's short way tool.invoke(call) also ran in main.py and garlic.py with the real model."
+  },
+  "langchain-b": {
+   "validate": "langchain: 1 of 1 labs valid (strict); no em dash in the lab",
+   "test_lab": "documents, rag, retrieval-quality, mcp, middleware, custom-middleware, human-in-the-loop, evals: starter 0/2 and solution 2/2 in each; 'starter fails every task, solution passes every task'. The nine chapters that nobody owned this round (ai-basics, tokens, create-agent, parameters, images, streaming, vector-stores, guardrails, capstone) were run too, because the shared helper r.py changed: the same result.",
+   "cmds": "58 commands in the eight chapters: all ended with exit 0, none lost its folder, 278 of 309 shown lines matched; the rest are ids, port numbers and the model's words. Middleware once more after the change to bus_limits.py: 7 commands, all exit 0.",
+   "answers_tried_by_hand": "91 answers against the changed checks: for each changed check the learner's own answer and a second right one pass, the starter fails, and the typical slips are refused with a message that names the slip."
+  }
+ }
 }

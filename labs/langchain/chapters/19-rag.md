@@ -125,12 +125,13 @@ Press **Check**.
 :::
 
 :::step{type=task task=rag_agent title="Your turn: Navin as a RAG agent" file="19-rag/rag.py" line="29-31"}
-`rag_agent()` gives back nothing. Make it build Navin and return it: the agent of chapter 11, with your `search_rules` as a
-**third** tool beside `mandi_price` and `storage_cost`, and with `SYSTEM` as its instructions.
+`rag_agent()` gives back nothing. Make it build Navin and return it: the agent of chapter 11, still with the model
+`openai:ai-chat`, with your `search_rules` as a **third** tool beside `mandi_price` and `storage_cost`, and with `SYSTEM` as
+its instructions.
 
-Read `SYSTEM` at the top of the file first. Three of its sentences are new: always search before you answer a question about
-the rules, answer only from what the search returns, and name the file in brackets. The step after this one shows what
-they do.
+Read `SYSTEM` at the top of the file first. It asks for four new things: always search before you answer a question about
+the rules, answer only from what the search returns, name the file in brackets, and say that you don't know if the search
+finds nothing. The step after this one shows what they do.
 
 The usual slip: leaving out `search_rules`. The model cannot call a tool that it was not given, and it answers from what
 it learned about co-ops somewhere else.

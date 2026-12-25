@@ -56,8 +56,8 @@ replied:
 [{'name': 'storage_cost', 'args': {'crates': 60, 'days': 10}, 'id': 'call_ZuI5iUGKlGv9kAjbYupDRg9R', 'type': 'tool_call'}]
 ```
 
-A call is a dictionary: the tool's name, the arguments (`args`) that the model took from the question, and an id of its
-own. Nothing has been calculated yet. The model has only asked.
+A call is a dictionary: the tool's name, the arguments (`args`) that the model took from the question, an id of its own,
+and a `type` that is the same in every call. Nothing has been calculated yet. The model has only asked.
 :::
 
 :::step{type=history title="From Toolformer to function calling"}
@@ -94,7 +94,7 @@ def quintals(kilos: int) -> float:
     return kilos / 100
 
 tools_by_name = {"quintals": quintals}                                 # a name leads to its tool
-call = {"name": "quintals", "args": {"kilos": 250}, "id": "call_7Rb2"}
+call = {"name": "quintals", "args": {"kilos": 250}, "id": "call_7Rb2", "type": "tool_call"}
 
 found = tools_by_name["quintals"]                                      # the tool object
 answer = found.invoke({"kilos": 250})                                  # 2.5
@@ -146,7 +146,7 @@ The usual slips:
 See it work before you press Check. The first call goes well, the second one fails inside the tool:
 
 ```bash run
-cd /workspace/10-agent-loop && python -c 'from coop_tools import mandi_price; from loop import run_tool_call; [print(run_tool_call({"name": "mandi_price", "args": {"crop": crop}, "id": "call_1"}, {"mandi_price": mandi_price}).content) for crop in ("onion", "garlic")]'
+cd /workspace/10-agent-loop && python -c 'from coop_tools import mandi_price; from loop import run_tool_call; [print(run_tool_call({"name": "mandi_price", "args": {"crop": crop}, "id": "call_1", "type": "tool_call"}, {"mandi_price": mandi_price}).content) for crop in ("onion", "garlic")]'
 ```
 
 ```text
@@ -310,6 +310,10 @@ A ceiling on steps is a ceiling on cost and time.
 :::step{type=deep-dive title="Go deeper: tools in practice"}
 **Parallel calls.** Asking for two tools in one reply saves a round trip. Your loop runs them one after the other;
 agents in production can run them at the same time.
+
+**The short way.** A LangChain tool also takes the whole call, not only its `args`: `storage_cost.invoke(call)` gives back the
+finished `ToolMessage`, with the id in it. (The tool knows a call by its `type`.) It does not catch errors, so the `try`
+stays your job.
 
 **Errors as messages.** Turning exceptions into tool results is a deliberate choice: the model can retry with better
 arguments, or explain. LangChain's `create_agent` does not do this by default (chapter 11 shows what happens instead);

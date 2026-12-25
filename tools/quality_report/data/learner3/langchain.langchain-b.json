@@ -1,0 +1,1036 @@
+{
+ "lab": "langchain",
+ "job": "langchain-b",
+ "chapters": [
+  {
+   "id": "documents",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "LangChain's own tutorial 'Build a semantic search engine' (load a PDF, split 1000/200, no look inside) and the loading and splitting lessons of DeepLearning.AI's 'Chat with Your Data'. This chapter shows what is inside a PDF and a crawler with an empty JavaScript page, which neither does. One step short of 5: chunk_size counts characters, and nobody says how that relates to the tokens of chapter 2.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of load_rules and split_rules (task text: 17-documents.md:65)",
+     "quote": "the text of the Document is the whole text of the file",
+     "what_happens": "With page_content=path.read_text().splitlines()[0] (the expression that the lesson's own try-out line shows, line 48) both tasks say PASS, and split_rules even praises '12 pieces of at most 300 characters', while main.py prints 5 chunks that are only headings.",
+     "fix": "Give the hidden .txt files more than one line and compare the whole text."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of load_rules, message for a source without .txt",
+     "quote": "Not yet: one Document for each .txt file of the folder, in the order of their names.",
+     "what_happens": "With path.stem as the source the Documents and their order are right, only the name lacks .txt. The sentence names two things that are right and not the one that is wrong; the learner has to find the difference himself in the two lists under it (Expected and Got).",
+     "fix": "Say what source holds and what it should hold."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of load_rules, message for the untouched starter",
+     "quote": "Not yet: load_rules gives back an empty list for a folder with six .txt files.",
+     "what_happens": "The learner's folder has five rule files, and the PASS message says 'Five files'. He looks for a sixth file.",
+     "fix": "Leave the number out, or say that Check uses a folder of its own."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "load_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "split_rules",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "load_rules",
+     "what": "folder.iterdir() filtered by suffix, sorted with a key, open() and read(), Document(text, metadata=dict(...))",
+     "accepted": true,
+     "message": "Five files, five Documents: text plus metadata, the shape that LangChain's splitters and stores expect."
+    },
+    {
+     "task": "split_rules",
+     "what": "two ways: create_documents(texts, metadatas=...) with the separators written out; and split_text for each file with start_index found by hand",
+     "accepted": true,
+     "message": "12 pieces of at most 300 characters, and each knows its file and where it starts."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "load_rules",
+     "what": "the whole path as the source",
+     "refused": true,
+     "message": "Not yet: source holds the whole path of the file. Members should read only the name of the file.",
+     "helps": true
+    },
+    {
+     "task": "load_rules",
+     "what": "glob without sorted",
+     "refused": true,
+     "message": "Not yet: all files are there, but not in the order of their names.",
+     "helps": true
+    },
+    {
+     "task": "load_rules",
+     "what": "every file, not only .txt",
+     "refused": true,
+     "message": "Not yet: only the .txt files belong to the rule book. This folder also has a readme.md, and it was loaded.",
+     "helps": true
+    },
+    {
+     "task": "load_rules",
+     "what": "only the first line of each file",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "split_rules",
+     "what": "300 and 30 written into the splitter",
+     "refused": true,
+     "message": "Not yet: split(docs, size=60, overlap=0) made a piece that is too long. Use the arguments size and overlap, not fixed numbers.",
+     "helps": true
+    },
+    {
+     "task": "split_rules",
+     "what": "split_text instead of split_documents",
+     "refused": true,
+     "message": "Not yet: every item of the list should be a Document. split_text makes plain texts, which have lost their metadata. split_documents keeps it.",
+     "helps": true
+    },
+    {
+     "task": "split_rules",
+     "what": "add_start_index forgotten",
+     "refused": true,
+     "message": "Not yet: the pieces do not know where in the file they start. The splitter has a setting for that, add_start_index.",
+     "helps": true
+    },
+    {
+     "task": "split_rules",
+     "what": "result of split_documents not returned",
+     "refused": true,
+     "message": "Not yet: split gives back the documents uncut. Five files should become more than five pieces.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "rag",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain's own tutorial 'Build a RAG agent with LangChain' and the RAG course of DeepLearning.AI. Both stop at an answer that looks good. This chapter asks the same question in a shorter way, gets a wrong answer with a right source, and shows piece by piece why; and it counts how often the agent does not search.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of rules_tool (found later, while repairing)",
+     "quote": "each behind its source: `[storage.txt] Crates must be clean ...`",
+     "what_happens": "The hidden question finds three pieces of one file, storage.txt. A learner who copies '[storage.txt]' from the table as a fixed text passes, and Navin names storage.txt for a loan.",
+     "fix": "Let the hidden question find pieces of several files."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "19-rag.md:131",
+     "quote": "Three of its sentences are new: always search before you answer a question about the rules, answer only from what the search returns, and name the file in brackets.",
+     "what_happens": "I counted the sentences of SYSTEM and compared them with chapter 11: these three demands stand in ONE sentence. A second new sentence (say you don't know, if nothing is found) is not named, though the third question of main.py is about it.",
+     "fix": "Say 'three demands are new', and name the sentence for the empty search too."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of rag_agent, SYSTEM with one more sentence behind it",
+     "quote": "Expected You are Navin, the help desk assistant of the Pimpalgaon Far... | Got You are Navin, the help desk assistant of the Pimpalgaon Far",
+     "what_happens": "system_prompt=SYSTEM + ' Always be kind.' is refused with 'Navin does not get its instructions', and Expected and Got look the same. The learner sees no difference.",
+     "fix": "Accept a system prompt that contains SYSTEM, or say that something was added."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "19-rag.md:128",
+     "quote": "the agent of chapter 11, with your `search_rules` as a **third** tool beside `mandi_price` and `storage_cost`, and with `SYSTEM` as its instructions.",
+     "what_happens": "Everything the agent needs is in the file except the name of the model. I had to open chapter 11 again for openai:ai-chat. Chapter 21 names it in the same place.",
+     "fix": "Name the model in the task: 'the model is still openai:ai-chat'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "lab.yaml, first example of rules_tool",
+     "quote": "call: search_rules(\"Can I store 80 crates of onions?\")",
+     "what_happens": "A tool cannot be called like this: TypeError: 'StructuredTool' object is not callable. The lesson's own line uses search_rules.invoke({\"query\": ...}).",
+     "fix": "Write the call with invoke."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "19-rag/store.py:6",
+     "quote": "chosen from real scores in this chapter",
+     "what_happens": "The comment came along from chapter 18; the scores of this chapter did not choose 0.3.",
+     "fix": "'chosen from real scores in chapter 18'"
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 5
+   },
+   "tasks": [
+    {
+     "id": "rules_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "rag_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "rules_tool",
+     "what": "three ways: a loop that adds text, with an empty line after every piece; %-formatting in a list with 'or' for the empty case; a loop with + and a test for the empty text at the end",
+     "accepted": true,
+     "message": "The model asks for rules, and gets a text with the pieces that match, each behind the name of its file."
+    },
+    {
+     "task": "rag_agent",
+     "what": "init_chat_model('ai-chat', model_provider='openai') with the tools in another order; ChatOpenAI(model='ai-chat') with SystemMessage(SYSTEM)",
+     "accepted": true,
+     "message": "The rule book is one of Navin's tools now: the model decides when to look, and answers from what it found."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "rules_tool",
+     "what": "the list of results given back",
+     "refused": true,
+     "message": "Not yet: search_rules gives back the search results themselves. A model reads text, so build one text from the pieces.",
+     "helps": true
+    },
+    {
+     "task": "rules_tool",
+     "what": "the second row of the table forgotten",
+     "refused": true,
+     "message": "Not yet: when search finds nothing, the model gets an empty text, and cannot know what that means. Look first whether the list is empty, and say so.",
+     "helps": true
+    },
+    {
+     "task": "rules_tool",
+     "what": "no file name in front of the pieces",
+     "refused": true,
+     "message": "Not yet: in front of every piece stands the name of its file, in square brackets, then a space.",
+     "helps": true
+    },
+    {
+     "task": "rules_tool",
+     "what": "return inside the loop, so only the first piece",
+     "refused": true,
+     "message": "Not yet: search finds 3 pieces for 'onion storage crates', and one of them is not in your text.",
+     "helps": true
+    },
+    {
+     "task": "rules_tool",
+     "what": "the pair of document and score not taken apart",
+     "refused": true,
+     "message": "Not yet: your code stopped with AttributeError: 'tuple' object has no attribute 'metadata' (rag.py, line 28). This is a tuple: several things in one, such as a document and its score ... Take the part you want out of it first.",
+     "helps": true
+    },
+    {
+     "task": "rag_agent",
+     "what": "search_rules left out",
+     "refused": true,
+     "message": "Not yet: Navin cannot look into the rule book: search_rules is not among its tools.",
+     "helps": true
+    },
+    {
+     "task": "rag_agent",
+     "what": "SYSTEM left out",
+     "refused": true,
+     "message": "Not yet: Navin does not get its instructions. Give SYSTEM to the agent as its system prompt: it says to search first, and to name the file.",
+     "helps": true
+    },
+    {
+     "task": "rag_agent",
+     "what": "no return",
+     "refused": true,
+     "message": "Not yet: rag_agent() gives back None. Build the agent with create_agent, and do not forget return.",
+     "helps": true
+    },
+    {
+     "task": "rag_agent",
+     "what": "only the new tool",
+     "refused": true,
+     "message": "Not yet: Navin still needs both tools of the co-op beside the new one, for rates and charges.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "retrieval-quality",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Anthropic's article 'Contextual Retrieval' and the evaluation chapter of Pinecone's RAG guide. Both show the idea with big numbers; this chapter lets the learner write the number himself, shows a repair that the number does not see, and a rewrite that makes things worse. Not 5 for depth: hit@k is the only measure (rank, MRR and recall over several right documents are not even named).",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "20-retrieval-quality/store.py:6",
+     "quote": "chosen from real scores in this chapter",
+     "what_happens": "The comment came along from chapter 18. In this chapter nothing chose 0.3, and main.py does not even use the threshold.",
+     "fix": "'chosen from real scores in chapter 18'"
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 5
+   },
+   "tasks": [
+    {
+     "id": "hit_rate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "titled_chunks",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "hit_rate",
+     "what": "one line with sum(... in ...[:k]) and len; and a long way with enumerate, break and a list of 1 and 0",
+     "accepted": true,
+     "message": "One number for the quality of a search: change something, measure again, and see whether it went up."
+    },
+    {
+     "task": "titled_chunks",
+     "what": "three ways: a comprehension with a helper that shares the metadata; model_copy(update=...); deepcopy and then page_content of the copies",
+     "accepted": true,
+     "message": "A piece cut from the middle of a file now says what it is about, and is found for more questions."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "hit_rate",
+     "what": "found[k] in place of the slice",
+     "refused": true,
+     "message": "Not yet: your code stopped with IndexError: list index out of range (quality.py, line 21). One item at place k can be missing. A slice up to k takes the first k items, or fewer if there are not so many.",
+     "helps": true
+    },
+    {
+     "task": "hit_rate",
+     "what": "the count, not the share",
+     "refused": true,
+     "message": "... These are the numbers of hits. A rate is the share: divide by the number of questions.",
+     "helps": true
+    },
+    {
+     "task": "hit_rate",
+     "what": "k ignored",
+     "refused": true,
+     "message": "... The first number is too high. With k=1 only the first file counts, so take a slice up to k.",
+     "helps": true
+    },
+    {
+     "task": "hit_rate",
+     "what": "return inside the loop",
+     "refused": true,
+     "message": "Not yet: only some of the questions were asked. A return inside the loop ends it too early.",
+     "helps": true
+    },
+    {
+     "task": "titled_chunks",
+     "what": "the old chunks changed",
+     "refused": true,
+     "message": "Not yet: the chunks you were given have changed. Make new Documents, and leave the old ones as they are: the plain store is built from them.",
+     "helps": true
+    },
+    {
+     "task": "titled_chunks",
+     "what": "the title in front of every chunk, also of those that begin with it",
+     "refused": true,
+     "message": "Not yet: this chunk begins with its title already, so its text stays as it is.",
+     "helps": true
+    },
+    {
+     "task": "titled_chunks",
+     "what": "metadata not given to the new Document",
+     "refused": true,
+     "message": "Not yet: the new chunks have lost some of their metadata, and with it their file.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "mcp",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The quickstart of modelcontextprotocol.io (server and client) and the MCP page of LangChain's documentation. This chapter shows the real JSON lines, says what may be written to standard output, and teaches async and await for people who never saw them; the quickstarts take both for granted. Clarity 4: the step with async def, await, async with, asyncio.run, Path, ainvoke and content blocks brings seven new things at once and needs a second reading.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "21-mcp.md:174-175",
+     "quote": "We put a plain `print` into a tool, and it was sent to standard error for us. We put one at the top of the file, before the server runs, and the client complained about a line that it could not read.",
+     "what_happens": "I did exactly that, with bus_client's adapter and with 'fastmcp call'. With a plain print nothing appears at all, neither on standard error nor as a complaint: Python keeps the text in the buffer of the server, and it is lost when the client ends the server. Only with print(..., flush=True) both sentences are true. A learner who looks for a mistake with print sees nothing and believes that his tool was not called.",
+     "fix": "Say that flush=True was used, and that without it nothing is seen; keep the advice print(..., file=sys.stderr)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "21-mcp.md:198-216",
+     "quote": "Two words are new, `async` and `await`.",
+     "what_happens": "Seven new things in one step (async def, coroutine, await, async with, asyncio.run, ainvoke, a Path as address). The learner can do it, because the snippet has the whole shape, but I read it twice.",
+     "fix": "None needed; the snippet carries it."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 1
+   },
+   "tasks": [
+    {
+     "id": "mcp_server",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "mcp_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "mcp_server",
+     "what": "four ways: @mcp.tool() with brackets; mcp.tool(f) and mcp.add_tool(f) below the functions; a loop over both functions; @mcp.tool(name=...)",
+     "accepted": true,
+     "message": "The co-op's tools as an MCP server: any MCP client, in any language, can use them now."
+    },
+    {
+     "task": "mcp_agent",
+     "what": "three ways: names in a loop, a model object and the text built after the block; no 'async with' but an adapter object; a list of two in place of a tuple",
+     "accepted": true,
+     "message": "Navin used tools from another program that it had never seen, through one protocol."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "mcp_server",
+     "what": "@tool of LangChain",
+     "refused": true,
+     "message": "Not yet: mandi_price is a LangChain tool now, and the server knows nothing about it. It offers only what its own decorator marks, and that belongs to the mcp object.",
+     "helps": true
+    },
+    {
+     "task": "mcp_server",
+     "what": "only one of the two functions",
+     "refused": true,
+     "message": "Not yet: the server does not offer storage_cost yet.",
+     "helps": true
+    },
+    {
+     "task": "mcp_agent",
+     "what": "invoke in place of await ainvoke",
+     "refused": true,
+     "message": "Not yet: your code stopped with NotImplementedError: StructuredTool does not support sync invocation. (client.py, line 16). This tool waits for another program. An agent with such tools is run with await and ainvoke, not with invoke.",
+     "helps": true
+    },
+    {
+     "task": "mcp_agent",
+     "what": "await forgotten at list_tools",
+     "refused": true,
+     "message": "Not yet: your code stopped with TypeError: 'coroutine' object is not iterable (client.py, line 15). An await is missing in front of a call that has to wait. Without it you hold the call itself, not its result.",
+     "helps": true
+    },
+    {
+     "task": "mcp_agent",
+     "what": "the tools, not their names",
+     "refused": true,
+     "message": "Not yet: the list holds the tools themselves. Give back their names.",
+     "helps": true
+    },
+    {
+     "task": "mcp_agent",
+     "what": "the message in place of its text",
+     "refused": true,
+     "message": "Not yet: the answer is the text of the last message, not the message or the whole result.",
+     "helps": true
+    },
+    {
+     "task": "mcp_agent",
+     "what": "with in place of async with",
+     "refused": true,
+     "message": "Not yet: your code stopped with TypeError: 'MCPAdapter' object does not support the context manager protocol (client.py, line 13). To open this connection the program has to wait. Write async with, not with.",
+     "helps": true
+    },
+    {
+     "task": "mcp_agent",
+     "what": "the file coop_server.py written down in place of SERVER",
+     "refused": true,
+     "message": "Not yet: these names belong to coop_server.py, but this check put another server into SERVER. Take the server from SERVER and the names from the tools it lists.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "middleware",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The pages 'Middleware: overview' and 'Built-in middleware' of LangChain's documentation. They list more middleware, but they never show a run before and after, nor count the messages turn by turn, nor say what a summary silently leaves out. Depth 4: retries and a fallback model, which every production agent needs first, get two lines at the end and are never run.",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "22-middleware.md, 'Go deeper: more built-in middleware' (found later, while repairing)",
+     "quote": "`ModelRetryMiddleware` and `ToolRetryMiddleware` retry with growing waits",
+     "what_happens": "I added ToolRetryMiddleware(max_retries=2) to the bus stand's broken timetable, as this line suggests. After the third try the model read \"Tool 'next_bus' failed after 3 attempts with TimeoutError: timetable-db.internal:5432 did not answer. Please try again.\" That is the address which this very chapter teaches to keep away from the model. ModelRetryMiddleware writes the error into the member's answer in the same way.",
+     "fix": "Say what happens after the last try, name on_failure='error' and the place of ToolErrorMiddleware in the list, and warn of repeating a booking."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "22-middleware/bus_limits.py:26 (found later, while repairing)",
+     "quote": "Where does Anil wait?",
+     "what_happens": "In a second run the answer after the summary was 'Anil should wait in Pimpalgaon to meet Meera.' The lesson says that the answer still comes right. The question is open to the plan that the model had made before.",
+     "fix": "Ask for a fact that only Meera's words hold, for example the village of her brother."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of limits_and_summaries, message for ToolErrorMiddleware(on_tool_error())",
+     "quote": "TypeError: test_limits_and_summaries.<locals>.check.<locals>.on_tool_error() missing 2 required positional arguments",
+     "what_happens": "The name of a function inside the check stands in the learner's error. The sentence behind it explains the mistake well, so nobody is stuck.",
+     "fix": "Name the stand-in on_tool_error only."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 5
+   },
+   "tasks": [
+    {
+     "id": "tool_errors",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "limits_and_summaries",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "tool_errors",
+     "what": "three ways: 'if not isinstance ... return None' first and text with +; one line with type(error) is ValueError and %; match with case ValueError()",
+     "accepted": true,
+     "message": "A member's mistake becomes a message that the model can explain. An internal error stops the run and stays private."
+    },
+    {
+     "task": "limits_and_summaries",
+     "what": "three ways: the other order with keyword arguments and the default exit_behavior; a list built before, with a model object and a list as trigger; a lambda around on_tool_error",
+     "accepted": true,
+     "message": "An error explained, a runaway stopped after 5 calls, a long conversation summarised: three lines of middleware."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "tool_errors",
+     "what": "a text for every error",
+     "refused": true,
+     "message": "Not yet: a KeyError is an internal error, and the model and the member can read its details now. Give back None for it.",
+     "helps": true
+    },
+    {
+     "task": "tool_errors",
+     "what": "mandi_price written into the text",
+     "refused": true,
+     "message": "Not yet: book_storage stopped with a ValueError, a member's mistake. The text should begin with the name of the tool that failed. It is in request.tool_call.",
+     "helps": true
+    },
+    {
+     "task": "tool_errors",
+     "what": "request.tool_call.name",
+     "refused": true,
+     "message": "Not yet: your code stopped with AttributeError: 'dict' object has no attribute 'name' (agent.py, line 14). This is a dictionary. Read a value with square brackets and its name in quotes.",
+     "helps": true
+    },
+    {
+     "task": "tool_errors",
+     "what": "print in place of return",
+     "refused": true,
+     "message": "Not yet: mandi_price stopped with a ValueError, a member's mistake. The model should read about it, but your function gives back None.",
+     "helps": true
+    },
+    {
+     "task": "limits_and_summaries",
+     "what": "thread_limit=5 in place of run_limit=5",
+     "refused": true,
+     "message": "Not yet: question 6 of a normal conversation was refused, because all calls of the conversation were counted. run_limit counts the calls for one question, and thread_limit counts them for ever.",
+     "helps": true
+    },
+    {
+     "task": "limits_and_summaries",
+     "what": "on_tool_error() with brackets",
+     "refused": true,
+     "message": "Not yet: your code stopped with TypeError: ... missing 2 required positional arguments: 'error' and 'request' (agent.py, line 25). Give the function itself to the middleware: its name, without brackets behind it.",
+     "helps": true
+    },
+    {
+     "task": "limits_and_summaries",
+     "what": "keep forgotten",
+     "refused": true,
+     "message": "Not yet: a member asked 8 questions, the thread holds 16 messages, and nothing was summarised. The list has no middleware for summaries, or its trigger or its keep is missing. (Without keep, the newest 20 messages stay, so there is nothing to summarise yet.)",
+     "helps": true
+    },
+    {
+     "task": "limits_and_summaries",
+     "what": "exit_behavior='error'",
+     "refused": true,
+     "message": "Not yet: at the limit the run stopped with an error. The member should get a message instead. exit_behavior decides that.",
+     "helps": true
+    },
+    {
+     "task": "limits_and_summaries",
+     "what": "numbers in place of pairs",
+     "refused": true,
+     "message": "Not yet: your code stopped with TypeError: Unsupported trigger type: <class 'int'> (agent.py, line 27). trigger and keep are pairs in round brackets: a word and a number.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "custom-middleware",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The page 'Custom middleware' of LangChain's documentation. It shows the same hooks as isolated snippets. Here each hook first runs in a small finished program with a visible effect (two times of day, a strike, a ticket), the audit has a reason, and the part about tools that appear with a state field goes further than the documentation's example.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check of member_prompt, message for a missing f",
+     "quote": "The prompt should begin with SYSTEM, the rules that hold for every member. | Got {SYSTEM} You are talking to {member.name}. Answer in {member.language}. ...",
+     "what_happens": "With the f in front of the text forgotten (a very common slip) the sentence speaks of SYSTEM, though the learner wrote SYSTEM at the beginning. Only the 'Got' part gives it away.",
+     "fix": "If the prompt still has {member or {SYSTEM in it, say that the f in front of the text is missing."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 5
+   },
+   "tasks": [
+    {
+     "id": "member_prompt",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "audit_tools",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "member_prompt",
+     "what": "three ways: text with + in two steps; format and join; a line break after SYSTEM in place of the space",
+     "accepted": true,
+     "message": "One agent, and a prompt made for each member: Ravi gets Marathi, Asha gets English."
+    },
+    {
+     "task": "audit_tools",
+     "what": "join with str(args) and the result in a variable; try and finally, with the line written in finally",
+     "accepted": true,
+     "message": "Every tool call is on record, with who asked, also when the tool fails. And no tool was changed for it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "member_prompt",
+     "what": "no space behind SYSTEM",
+     "refused": true,
+     "message": "Not yet: Ravi asks, and Ravi's language is Marathi. A space is missing between two sentences.",
+     "helps": true
+    },
+    {
+     "task": "member_prompt",
+     "what": "Marathi written into the text",
+     "refused": true,
+     "message": "Not yet: Asha asks, and Asha's language is English. The language is not in the prompt. If it stands there as a fixed word, every member gets the same one.",
+     "helps": true
+    },
+    {
+     "task": "member_prompt",
+     "what": "member['name'] in place of member.name",
+     "refused": true,
+     "message": "Not yet: your code stopped with TypeError: 'Member' object is not subscriptable (agent.py, line 24). The member is an object, not a dictionary. Read what you need with a dot, for example its member_id.",
+     "helps": true
+    },
+    {
+     "task": "member_prompt",
+     "what": "the f in front of the text forgotten",
+     "refused": true,
+     "message": "Not yet: Ravi asks, and Ravi's language is Marathi. The prompt should begin with SYSTEM, the rules that hold for every member.",
+     "helps": false
+    },
+    {
+     "task": "audit_tools",
+     "what": "the line written after the tool",
+     "refused": true,
+     "message": "Not yet: Ravi asked for garlic, the tool failed, and AUDIT has no line about it. Write the line before the tool runs: the auditor wants to see attempts too.",
+     "helps": true
+    },
+    {
+     "task": "audit_tools",
+     "what": "a tuple in place of one text",
+     "refused": true,
+     "message": "Not yet: each line of the audit log is one text. Put the three parts into one f-string.",
+     "helps": true
+    },
+    {
+     "task": "audit_tools",
+     "what": "return forgotten",
+     "refused": true,
+     "message": "Not yet: the tool ran, but audit_tools gave back nothing, and the run stopped. The return in front of handler(request) is missing.",
+     "helps": true
+    },
+    {
+     "task": "audit_tools",
+     "what": "AUDIT += [...]",
+     "refused": true,
+     "message": "Not yet: your code stopped with UnboundLocalError: ... (agent.py, line 32). An equals sign inside a function makes a new variable of that name. To add something to a list from outside, use the list's append.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "human-in-the-loop",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The page 'Human-in-the-loop' of LangChain's documentation and the interrupt lesson of LangChain Academy. Both show approve, edit and reject; neither shows what the model can and cannot see of a pause, nor that a wrong decision is saved and spoils the thread. I checked eleven statements of this chapter with a fake model of my own, and all eleven were true.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check of resume_decision, message for a thread id that is written down",
+     "quote": "After that the booking still waits. manager_decides gives back a dict, and the agent was never started again. Its method invoke does that.",
+     "what_happens": "I copied {\"configurable\": {\"thread_id\": \"M-104\"}} from one_booking.py, the only complete config line of this chapter with that name in it, and passed the Command with invoke. Check says that the agent was never started again and that I should use invoke. I did use invoke; the thread was wrong. (With a thread name that no booking uses, the message is the right one: 'The decision went to another thread.')",
+     "fix": "Look at the thread id that the call was given, not only at whether the model was asked again."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 6
+   },
+   "tasks": [
+    {
+     "id": "approval_middleware",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "resume_decision",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "approval_middleware",
+     "what": "False for the two other tools, the decisions in another order, a description; the name taken from book_storage.name in a middleware built above the function",
+     "accepted": true,
+     "message": "Every booking stops before it is made, and waits for the manager. A question about a rate goes on as before."
+    },
+    {
+     "task": "resume_decision",
+     "what": "built in steps with config=...; agent.stream(..., stream_mode='values') to the end and the last state given back",
+     "accepted": true,
+     "message": "Approved: booked as asked. Edited: booked with the manager's numbers. Rejected: nothing booked, and Navin knows why."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "approval_middleware",
+     "what": "book-storage with a dash",
+     "refused": true,
+     "message": "Not yet: the model asked for 80 crates, the booking was made, and nobody asked the manager. Your middleware waits at another name, and no error warns you about that.",
+     "helps": true
+    },
+    {
+     "task": "approval_middleware",
+     "what": "edit missing in the list",
+     "refused": true,
+     "message": "Not yet: the booking waits, but the manager gets the wrong choice. The manager needs all three.",
+     "helps": true
+    },
+    {
+     "task": "approval_middleware",
+     "what": "only bookings above 50 crates wait",
+     "refused": true,
+     "message": "Not yet: the model asked for 20 crates, the booking was made, and nobody asked the manager. Every booking should wait, a small one too.",
+     "helps": true
+    },
+    {
+     "task": "approval_middleware",
+     "what": "True in place of the three decisions",
+     "refused": true,
+     "message": "Not yet: the booking waits, but the manager gets the wrong choice. True allows a fourth decision too: with respond the manager would answer in the place of the tool.",
+     "helps": true
+    },
+    {
+     "task": "approval_middleware",
+     "what": "a list in place of the dictionary",
+     "refused": true,
+     "message": "Not yet: interrupt_on has the wrong form. It is a dictionary: the tool's name, a colon, and then the settings for this tool.",
+     "helps": true
+    },
+    {
+     "task": "resume_decision",
+     "what": "resume=decision",
+     "refused": true,
+     "message": "Not yet: your code stopped with KeyError: 'decisions' (agent.py, line 26). The paused run looks for the name decisions in what resume gives it, and under that name for a list.",
+     "helps": true
+    },
+    {
+     "task": "resume_decision",
+     "what": "the decision without a list",
+     "refused": true,
+     "message": "Not yet: the booking of M-104 waits, and the manager decides approve. The run stopped with KeyError: 0, because it looked for the first decision in a list. Put square brackets around the decision.",
+     "helps": true
+    },
+    {
+     "task": "resume_decision",
+     "what": "return forgotten",
+     "refused": true,
+     "message": "Not yet: the booking of M-104 waits, and the manager decides approve. The run went on, but your function gives back None: the return is missing.",
+     "helps": true
+    },
+    {
+     "task": "resume_decision",
+     "what": "a new message 'approve' in place of a Command",
+     "refused": true,
+     "message": "Not yet: the booking of M-104 waits, and the manager decides approve. Your call began a new turn and did not go on with the paused one. Only a Command with resume goes on.",
+     "helps": true
+    },
+    {
+     "task": "resume_decision",
+     "what": "the thread id M-104 written down",
+     "refused": true,
+     "message": "Not yet: the booking of M-221 waits, and the manager decides edit. After that the booking still waits. manager_decides gives back a dict, and the agent was never started again. Its method invoke does that.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "evals",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The evaluation pages of LangSmith's documentation and the first lessons of DeepLearning.AI's course on evaluating agents. Those measure a finished example; here two of six answers fail for two different reasons (a mistake in the program, a mistake in the test), the learner repairs both, and sees 67% become 100%. My numbers were the same: 67% before, 100% after.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of judge_answer",
+     "quote": "The model has to read all three: the rule, the question and the answer. The text `JUDGE` has a place for each of them.",
+     "what_happens": "JUDGE.format(rule=rule, question=answer, answer=question) passes: the judge then marks the member's question as if it were the answer. Names make this slip rare, but Check says that everything is right.",
+     "fix": "If the text that was sent has the answer behind 'Question:' or the question behind 'Answer:', say that the two are exchanged. A text of the learner's own must still pass."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "26-evals/store.py:6",
+     "quote": "chosen from real scores in this chapter",
+     "what_happens": "The comment came along from chapter 18.",
+     "fix": "'chosen from real scores in chapter 18'"
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 5
+   },
+   "tasks": [
+    {
+     "id": "golden_eval",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "judge_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "golden_eval",
+     "what": "one line with sum, zip and entry[1]; range(len(golden)) with casefold and count",
+     "accepted": true,
+     "message": "\"Rs 1000\" failed the phrase \"1,000\", although it is right. A phrase check costs nothing, and it is strict in its own way."
+    },
+    {
+     "task": "judge_answer",
+     "what": "three ways: messages of my own (system and user) in place of JUDGE; an agent with response_format=Grade; replace in place of format",
+     "accepted": true,
+     "message": "A second model reads each answer next to the rule, and says why it is right or wrong."
+    },
+    {
+     "task": "golden_eval",
+     "what": "the repair of the last step (k = 4 in store.py, 'co-op office' in GOLDEN) and then Check once more",
+     "accepted": true,
+     "message": "\"Rs 1000\" failed the phrase \"1,000\", although it is right. A phrase check costs nothing, and it is strict in its own way."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "golden_eval",
+     "what": "the number of right answers, not the share",
+     "refused": true,
+     "message": "Not yet: 4 answers, and 3 of them contain their phrase. You give back how many there are. The share is that number divided by the number of questions.",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "a percentage",
+     "refused": true,
+     "message": "Not yet: One answer, and it contains its phrase. That is a percentage. Give back the share: 1 for all, 0.5 for the half. main.py makes a percentage of it.",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "return inside the loop",
+     "refused": true,
+     "message": "Not yet: 4 answers, and 3 of them contain their phrase. Your function stops after the first answer. The return belongs behind the loop, not inside it.",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "capital letters count",
+     "refused": true,
+     "message": "Not yet: The answer is 'Wait 10 DAYS.' and the phrase is '10 days'. Capital letters should not count, neither in the answer nor in the phrase.",
+     "helps": true
+    },
+    {
+     "task": "golden_eval",
+     "what": "two names for the three parts of an entry",
+     "refused": true,
+     "message": "Not yet: your code stopped with ValueError: too many values to unpack (expected 2) (evals.py, line 18). There must be as many names as there are parts. Print one item to see its parts.",
+     "helps": true
+    },
+    {
+     "task": "judge_answer",
+     "what": "the model asked without the form",
+     "refused": true,
+     "message": "Not yet: judge gives back an AIMessage, a free text. main.py needs a Grade, with correct and reason. Tell the model which form its answer must have, as in chapter 13.",
+     "helps": true
+    },
+    {
+     "task": "judge_answer",
+     "what": "JUDGE given as it is",
+     "refused": true,
+     "message": "Not yet: the judge read {rule}, and not the rule itself. The places in JUDGE are still empty: format fills them.",
+     "helps": true
+    },
+    {
+     "task": "judge_answer",
+     "what": "format without the names",
+     "refused": true,
+     "message": "Not yet: JUDGE has a place with the name rule, and format got nothing for this name. Give it all three by name: rule=, question= and answer=.",
+     "helps": true
+    },
+    {
+     "task": "judge_answer",
+     "what": "question and answer exchanged",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every failure is found with a number and then explained piece by piece: chapter 19 gives a wrong answer with a right source, chapter 20 shows the missing half of the rule at place 4, chapter 26 splits two failed questions into a mistake of the program and a mistake of the test. And Check: 16 tasks, about 180 answers tried, and all but a handful of messages named the real mistake.",
+ "weakest_thing": "Two messages of Check point at the wrong place (a thread id that is written down, a missing f), one check accepts a rule book of headings only, and the MCP chapter says something about print that is true only with flush=True. In depth: retries, a fallback model and other measures than hit@k are named or missing, never run.",
+ "world_class": "yes",
+ "why": "I wrote all 16 tasks from the lesson alone, at the first try and without a hint, and every command printed what the lesson shows. The statements that I doubted I tried in the machine, and all but one were true. What is left are small repairs."
+}

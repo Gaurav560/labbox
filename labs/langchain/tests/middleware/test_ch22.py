@@ -2,7 +2,7 @@ import r
 from fake_openai import Reply
 
 
-class Request:
+class ToolCallRequest:  # a stand-in with the name that LangChain's own one has
     def __init__(self, name, args):
         self.tool_call = {"name": name, "args": args, "id": "call_1", "type": "tool_call"}
 
@@ -10,8 +10,8 @@ class Request:
 def test_tool_errors(fake):
     def check():
         from agent import on_tool_error
-        for error, request in [(ValueError("The co-op has no rate for garlic."), Request("mandi_price", {"crop": "garlic"})),
-                               (ValueError("A booking needs at least 1 crate."), Request("book_storage", {"crates": 0}))]:
+        for error, request in [(ValueError("The co-op has no rate for garlic."), ToolCallRequest("mandi_price", {"crop": "garlic"})),
+                               (ValueError("A booking needs at least 1 crate."), ToolCallRequest("book_storage", {"crates": 0}))]:
             name = request.tool_call["name"]
             want, got = f"{name} failed: {error}", on_tool_error(error, request)
             if got == want:
@@ -21,6 +21,8 @@ def test_tool_errors(fake):
                 return r.failed("tool_errors", f"{case} The model should read about it, but your function gives back None.", want, got)
             if not isinstance(got, str):
                 return r.failed("tool_errors", f"{case} Give back a text for the model.", want, type(got).__name__)
+            if r.without_f(got):
+                return r.failed("tool_errors", f"{case} {r.NO_F.capitalize()}", want, got)
             if str(error) not in got:
                 return r.failed("tool_errors", f"{case} The error's own text says what is wrong, and it is missing in yours.", want, got)
             if name not in got:
@@ -29,7 +31,7 @@ def test_tool_errors(fake):
         for error in (KeyError("db_password"), ConnectionError("db.internal:5432 refused the connection"), RuntimeError("no space left in /srv/coop")):
             kind = type(error).__name__
             try:
-                got = on_tool_error(error, Request("mandi_price", {"crop": "onion"}))
+                got = on_tool_error(error, ToolCallRequest("mandi_price", {"crop": "onion"}))
             except type(error):
                 return r.failed("tool_errors", f"for a {kind} your function itself stops with an error. Give back None: then the middleware lets the {kind} stop the run.")
             if got is None:
@@ -55,8 +57,14 @@ def test_limits_and_summaries(fake, monkeypatch):
 
         def on_tool_error(error, request):
             return "no rate for this crop"
+        on_tool_error.__qualname__ = "on_tool_error"  # the name a learner reads when the function is called too early
         monkeypatch.setattr(own, "on_tool_error", on_tool_error)  # a finished one: this task does not depend on the other
-        agent = own.navin_agent()
+        try:
+            agent = own.navin_agent()
+        except ValueError as e:
+            if "values to unpack" in str(e):
+                return r.failed("limits_and_summaries", "trigger and keep are pairs in round brackets: the word messages, a comma and a number. One of them has another form now.")
+            raise
         if agent is None:
             return r.failed("limits_and_summaries", "navin_agent gives back None: the return is missing.")
 
@@ -101,6 +109,9 @@ def test_limits_and_summaries(fake, monkeypatch):
                 return r.failed("limits_and_summaries", f"question {question} of a normal conversation was refused, because all calls of the conversation were counted. run_limit counts the calls for one question, and thread_limit counts them for ever.", "run_limit=5", answer)
         if not summarised:
             return r.failed("limits_and_summaries", "a member asked 8 questions, the thread holds 16 messages, and nothing was summarised. The list has no middleware for summaries, or its trigger or its keep is missing. (Without keep, the newest 20 messages stay, so there is nothing to summarise yet.)")
+        other = next((b.get("model") for b in fake.chat_requests if b.get("model") != "ai-chat"), None)
+        if other:
+            return r.failed("limits_and_summaries", "the summary should come from the model of the lab. The first argument of SummarizationMiddleware is openai:ai-chat.", "ai-chat", other)
         held = 2 * summarised[0] - 1
         if held < 8:
             return r.failed("limits_and_summaries", "the first summary came too early. trigger says from how many messages on.", "from 8 messages on", f"at {held} messages")

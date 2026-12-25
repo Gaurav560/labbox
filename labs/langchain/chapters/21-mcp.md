@@ -171,9 +171,12 @@ messages, with a number for every question and the same number in its answer, ar
 
 One rule follows from this. On stdio, the server's **standard output is the line to the client**. Nothing else may be written
 there. Everything for people goes to **standard error**, the second output that every program has: the banner, the INFO line, and
-your own messages when you look for a mistake (`print("here", file=sys.stderr)`). FastMCP is careful here. We put a plain `print`
-into a tool, and it was sent to standard error for us. We put one at the top of the file, before the server runs, and the
-client complained about a line that it could not read. Do not count on such help: other servers and clients can stop there.
+your own messages when you look for a mistake (`print("here", file=sys.stderr)`).
+
+A plain `print("here")` is a trap. We put one into a tool, and saw nothing at all: Python collects such a text first, and the
+server was ended before it was sent. With `print("here", flush=True)` it is sent at once. Then FastMCP moved it to standard error
+for us. But the same line at the top of the file, before the server runs, went to the client, and the client complained about a line
+that it could not read. Do not count on such help: other servers and clients can stop there.
 :::
 
 :::step{type=concept title="A client, and the words async and await" file="21-mcp/bus_client.py" line="7-19"}

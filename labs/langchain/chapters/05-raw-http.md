@@ -141,7 +141,8 @@ cd /workspace/05-raw-http && python -c 'from http_call import ask; ask("When is 
 ```
 
 You should see your own request with its two messages, and below it a response with the model's answer inside. If the
-program stops with an error instead, no request arrived, and the last line of the error says why.
+program stops with an error instead, look for the line with `HTTPStatusError`. `401 Unauthorized` means that something is
+wrong with the `Authorization` header. `400 Bad Request` means that the gateway cannot use the JSON body.
 
 Press **Check**.
 :::

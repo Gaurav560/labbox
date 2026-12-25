@@ -303,6 +303,10 @@ so the same mistake cannot return unnoticed.
 **The answer, not only the search.** A hit rate checks that the right rule was found. Chapter 26 checks that the answer
 built from it is right.
 
+**A number for the place.** hit@3 does not say whether the right file came first or third. The **mean reciprocal rank** (MRR)
+does. A question gets 1 if the right file is in place 1, 1/2 for place 2, 1/3 for place 3, and 0 if it is missing. Then you take
+the average. For our eight questions it is 0.81 with the plain chunks, and 0.92 with the titled ones.
+
 **More techniques.** Hybrid search (keywords plus vectors), re-ranking the top results with a second model, and
 searching smaller chunks but sending their larger parent section. The course **RAG and vector databases** builds the first two.
 Add each one only when the numbers say it helps.

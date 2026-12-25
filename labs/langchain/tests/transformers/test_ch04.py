@@ -19,7 +19,11 @@ def right_softmax(scores, temperature=1.0):
     return shares([math.exp((s - max(scores)) / temperature) for s in scores])
 
 
-CASES = [([2.0, 1.0, 0.0], 1.0), ([2.0, 1.0], 0.5), ([2.0, 1.0], 2.0), ([-3.0, -1.0], 1.0), ([1000.0, 999.0], 1.0)]
+def powers(scores, temperature):  # math.exp of the scores as they are; 700 is about as far as it goes
+    return [math.exp(min(s / temperature, 700)) for s in scores]
+
+
+CASES = [([2.0, 1.0, 0.0], 1.0), ([2.0, 1.0], 0.5), ([2.0, 1.0], 2.0), ([-3.0, -1.0], 1.0), ([1000.0, 999.0], 1.0), ([1000.0, 999.0], 0.5)]
 
 
 def softmax_works() -> bool:
@@ -40,7 +44,7 @@ def test_softmax_temperature():
                 got = softmax(list(scores), t)
             except OverflowError:
                 return r.failed("softmax_temperature", f"{call} stopped with an OverflowError: the numbers grow too large for math.exp. Subtract the largest score "
-                                "from every score first; the result stays the same.")
+                                "from every score first, before you divide by the temperature; the result stays the same.")
             if near(got, want):
                 continue
             why = f"{call} should give {show(want)}, and your function returned {show(got)}."
@@ -54,8 +58,10 @@ def test_softmax_temperature():
                 why += " That is the result without a temperature. Divide by the temperature before math.exp, not after it."
             elif near(got, right_softmax(scores, 1 / t)) and t != 1.0:
                 why += " Divide by the temperature. You multiply by it."
-            elif near(got, [math.exp((s - max(scores)) / t) for s in scores]) or near(got, [math.exp(s / t) for s in scores]):
+            elif near(got, [math.exp((s - max(scores)) / t) for s in scores]) or near(got, powers(scores, t)):
                 why += " Those numbers do not add up to 1 yet: divide each one by their sum."
+            elif max(scores) / t > 700:
+                why += " These scores are too large for math.exp. Subtract the largest score from every score first, before you divide by the temperature."
             else:
                 why += " Take math.exp of each score divided by the temperature, and divide each result by the sum of all."
             return r.failed("softmax_temperature", why, show(want), show(got))
@@ -83,19 +89,19 @@ def test_attention_weights():
             if got is None:
                 why += " None means that the return is missing."
             elif near(got, [0.0] * len(keys)):
-                why += " Give each key a score first: its dot product with the query, divided by the square root of the vector length."
+                why += " Give each key a score first: its dot product with the query, divided by the square root of how many numbers the query has."
             elif near(got, scores):
                 why += " Those are the scores. Turn them into weights with softmax."
             elif near(got, right_softmax(dots)):
-                why += " The dot products are not divided by the square root of the vector length yet."
+                why += f" The query has {len(query)} numbers, so divide each dot product by the square root of {len(query)}. (Chapter 3's length of the query is something else.)"
             elif near(got, right_softmax([d / len(query) for d in dots])):
-                why += " Divide by the square root of the length, not by the length itself."
+                why += f" The query has {len(query)} numbers. Divide by the square root of {len(query)}, not by {len(query)} itself."
             elif near(got, right_softmax([d / math.sqrt(len(keys)) for d in dots])):
-                why += " The vector length is how many numbers the query has, not how many keys there are."
+                why += f" That divides by the square root of {len(keys)}, the number of keys. The query has {len(query)} numbers, so divide by the square root of {len(query)}."
             elif not softmax_works():
                 why += " attention ends with softmax, and softmax is not right yet. Finish that task first."
             else:
-                why += " Score each key with its dot product with the query, divided by the square root of the vector length, then use softmax."
+                why += " Score each key: its dot product with the query, divided by the square root of how many numbers the query has. Then use softmax."
             return r.failed("attention_weights", why, show(want), show(got))
         r.passed("attention_weights", "Each word decides how much to look at every other word: the heart of a transformer, in a few lines.")
     r.task("attention_weights", check)

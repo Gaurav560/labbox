@@ -10,7 +10,7 @@ def test_rules_tool(fake):
         from store import search
         fake.reset()
         rag.rule_store.cache_clear()
-        query = "onion storage crates"
+        query = "a member sells grapes"  # finds three pieces from three files, so each needs its own name in front
         got = rag.search_rules.invoke({"query": query})
         pieces = [(d.metadata["source"], d.page_content) for d, _ in search(rag.rule_store(), query)]
         if got is None:
@@ -23,9 +23,13 @@ def test_rules_tool(fake):
             return r.failed("rules_tool", f"search_rules says that there is no rule for {query!r}, but search finds {len(pieces)} pieces.", f"{len(pieces)} pieces", got)
         if "Document(" in got:
             return r.failed("rules_tool", "this is how Python prints the list of results, with ids and brackets. Build a text from the pieces: the name of the file and the rule.", f"[{pieces[0][0]}] {pieces[0][1][:40]}...", got[:80])
+        if r.without_f(got):
+            return r.failed("rules_tool", r.NO_F, f"[{pieces[0][0]}] {pieces[0][1][:40]}...", got[:80])
         missing = [text for _, text in pieces if text not in got]
         if missing:
-            return r.failed("rules_tool", f"search finds {len(pieces)} pieces for {query!r}, and one of them is not in your text.", repr(missing[0][:80]), got[:200])
+            what = ("only one of them is in your text. (A return inside a loop ends it after the first piece.)" if len(missing) == len(pieces) - 1 else
+                    "your text does not hold all of them as they are.")
+            return r.failed("rules_tool", f"search finds {len(pieces)} pieces for {query!r}, and {what}", repr(missing[0][:80]), got[:200])
         for source, text in pieces:
             if f"[{source}] {text}" not in got:
                 before = got[:got.index(text)][-30:]
@@ -61,7 +65,7 @@ def test_rag_agent(fake):
             return r.failed("rag_agent", "Navin still needs both tools of the co-op beside the new one, for rates and charges.", "['mandi_price', 'search_rules', 'storage_cost']", names)
         if first.get("model") != "ai-chat":
             return r.failed("rag_agent", "the request asks for a model the lab does not have. The name is openai:ai-chat.", "ai-chat", first.get("model"))
-        if fake.texts(first, "system") != [rag.SYSTEM]:
+        if not any(rag.SYSTEM in text for text in fake.texts(first, "system")):
             return r.failed("rag_agent", "Navin does not get its instructions. Give SYSTEM to the agent as its system prompt: it says to search first, and to name the file.",
                             rag.SYSTEM[:60] + "...", (fake.texts(first, "system") or ["no system message"])[0][:60])
         r.passed("rag_agent", "The rule book is one of Navin's tools now: the model decides when to look, and answers from what it found.")

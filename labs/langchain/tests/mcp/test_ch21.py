@@ -92,7 +92,7 @@ def test_mcp_agent(fake, tmp_path, monkeypatch):
         first = fake.chat_requests[0]
         if sorted(fake.tool_names(first)) != ["cart_fee", "gate_hours"]:
             return r.failed("mcp_agent", "the model did not get the server's tools. Give them to the agent.", "cart_fee, gate_hours", ", ".join(fake.tool_names(first)) or "no tools")
-        if client.SYSTEM not in fake.texts(first, "system"):
+        if not any(client.SYSTEM in text for text in fake.texts(first, "system")):
             return r.failed("mcp_agent", "the agent does not have the system prompt in SYSTEM.")
         if question not in fake.texts(first, "user"):
             return r.failed("mcp_agent", "the model did not get the member's question.", question, fake.texts(first, "user") or "nothing")

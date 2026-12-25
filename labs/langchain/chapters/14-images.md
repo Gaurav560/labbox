@@ -228,7 +228,7 @@ smaller for you. With it, even the largest copy cost 230 tokens.
 
 :::step{type=predict title="Guess first"}
 :::question
-You send the same photo at 2,000 pixels wide instead of 500. What happens to the photo's share of the cost?
+You send the lab's model the same photo at 2,000 pixels wide instead of 500. What happens to the photo's share of the cost?
 :::
 - [ ] Nothing: one photo costs the same at every size
 - [x] It rises to about fifteen times as much

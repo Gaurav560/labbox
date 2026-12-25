@@ -4,6 +4,7 @@ from pathlib import Path
 import r
 
 RULES = ["loans.txt", "market.txt", "membership.txt", "spraying.txt", "storage.txt"]
+TEXT = "The rules of {0}\n\nThe first rule of {0}.\nThe last rule of {0}."  # several lines, like a real rule file
 
 
 def documents(task, got, name):
@@ -29,12 +30,12 @@ def test_load_rules():
         with tempfile.TemporaryDirectory() as t:
             folder = Path(t)
             for name in ["m.txt", "b.txt", "z.txt", "a.txt", "k.txt", "readme.md", "c.txt"]:
-                (folder / name).write_text(f"The text of {name}.")
+                (folder / name).write_text(TEXT.format(name))
             got = load_rules(folder)
             if not documents("load_rules", got, "load_rules"):
                 return
             if not got:
-                return r.failed("load_rules", "load_rules gives back an empty list for a folder with six .txt files.", 6, 0)
+                return r.failed("load_rules", "load_rules gives back an empty list. (Check gives it a folder of its own, with six .txt files in it.)", 6, 0)
             sources = [d.metadata.get("source") for d in got]
             want = ["a.txt", "b.txt", "c.txt", "k.txt", "m.txt", "z.txt"]
             if sources[0] is None:
@@ -43,6 +44,8 @@ def test_load_rules():
                 return r.failed("load_rules", "source holds the whole path of the file. Members should read only the name of the file.", "a.txt", str(sources[0]))
             if [str(s) for s in sources] == RULES:
                 return r.failed("load_rules", "load_rules always reads the folder rules. Read the folder that the function is given.")
+            if [f"{s}.txt" for s in sources] == want:
+                return r.failed("load_rules", "source should be the whole name of the file, with the .txt at its end. The table with the four tools in the lesson has the right one.", "a.txt", str(sources[0]))
             if "readme.md" in sources:
                 return r.failed("load_rules", "only the .txt files belong to the rule book. This folder also has a readme.md, and it was loaded.", want, sources)
             if len(sources) == 1:
@@ -51,8 +54,11 @@ def test_load_rules():
                 return r.failed("load_rules", "all files are there, but not in the order of their names.", want, sources)
             if sources != want:
                 return r.failed("load_rules", "one Document for each .txt file of the folder, in the order of their names.", want, sources)
-            if got[0].page_content != "The text of a.txt.":
-                return r.failed("load_rules", "page_content should be the whole text of the file.", "The text of a.txt.", got[0].page_content[:80])
+            for d in got:
+                text, right = d.page_content.strip(), TEXT.format(d.metadata["source"])
+                if text != right:
+                    short = " Only the beginning of it is in your Document." if text and right.startswith(text) else ""
+                    return r.failed("load_rules", f"page_content should be the whole text of the file, with all its lines.{short}", repr(right), repr(d.page_content[:120]))
         got = load_rules(Path("rules"))
         if [d.metadata.get("source") for d in got] != RULES:
             return r.failed("load_rules", "the rule book has five files.", RULES, [d.metadata.get("source") for d in got])

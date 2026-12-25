@@ -52,7 +52,7 @@ total = sum(crates)
 One practical detail. `exp` grows so fast that Python gives up on large scores: `math.exp(1000)` stops with
 `OverflowError: math range error`. The repair is to subtract the largest score from every score first. For our three
 scores that gives 0, -1 and -2, then `exp` gives 1.000, 0.368 and 0.135, and the shares are 0.665, 0.245 and 0.090
-again. Nothing changes in the result, because the same factor cancels out above and below the line, and no number is
+again. Nothing changes in the result: every `exp` is smaller by the same factor, and so is their sum. And no number is
 ever larger than 1.
 
 Temperature 0 cannot go into this formula, because it would divide by zero. Programs treat it as a special case: take the
@@ -127,9 +127,11 @@ Take "The farmer sprayed the vines because it rained". Which other words matter 
 word (every token, really) gets three vectors: a **query** (what am I looking for?), a **key** (what do I offer?) and a
 **value** (what I pass on). The attention of one word on the others is:
 
-1. score each key: the dot product of the query with that key, divided by the square root of the vector length
-   (so long vectors do not make the scores huge);
+1. score each key: the dot product of the query with that key, divided by the square root of **how many numbers** the
+   query has (so that vectors with many numbers do not make the scores huge);
 2. softmax the scores into weights that add up to 1.
+
+"How many numbers" in step 1 is a plain count. It is not the length of chapter 3, for which you added up squares.
 
 By hand, for the query `[2, 0]` and two keys. The vectors have 2 numbers, and the square root of 2 is 1.414:
 
@@ -164,7 +166,9 @@ You wrote a dot product in chapter 3. Here you need one for every key.
 
 The usual slips:
 
-- Dividing by the length of the vector instead of its square root.
+- Dividing by how many numbers the query has, and forgetting the square root.
+- Using chapter 3's length of the query. For `[1, 0]` that length is 1. But the query has 2 numbers, so divide by the square
+  root of 2.
 - Counting the keys instead of the numbers in the query. In the second example the query has 4 numbers and there are 3
   keys, so the square root of 4 is the right one.
 

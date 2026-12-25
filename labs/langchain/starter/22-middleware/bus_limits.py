@@ -23,7 +23,7 @@ print("A conversation that is summarised from 4 messages on, and keeps the newes
 agent = create_agent("openai:ai-chat", tools=[], system_prompt=PROMPT, checkpointer=InMemorySaver(),
                      middleware=[SummarizationMiddleware("openai:ai-chat", trigger=("messages", 4), keep=("messages", 1))])
 thread = {"configurable": {"thread_id": "meera"}}
-for text in ["I am Meera. I wait in Pimpalgaon with 12 crates of tomatoes.", "My brother Anil waits in Ozar.", "Where does Anil wait?"]:
+for text in ["I am Meera. I wait in Pimpalgaon with 12 crates of tomatoes.", "My brother Anil waits in Ozar.", "In which village is my brother?"]:
     messages = agent.invoke({"messages": [{"role": "user", "content": text}]}, thread)["messages"]
     print(f"  > {text}\n    {messages[-1].content}\n    ({len(messages)} messages in the thread)")
 print("The thread begins with this message now:\n")

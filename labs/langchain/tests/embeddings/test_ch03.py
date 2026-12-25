@@ -50,7 +50,8 @@ def test_closest_question():
                 "Is the office open on Sunday?": "When is the co-op office open?"}
         small = {"a": [1.0, 0.0], "b": [0.6, 0.8], "c": [0.0, 1.0]}
         cases = [("the small example {'a': [1, 0], 'b': [0.6, 0.8], 'c': [0, 1]} and the query [0.5, 0.9]", [0.5, 0.9], small, "b"),
-                 ("the example {'long': [10, 10], 'near': [1, 0.1]} and the query [1, 0]", [1.0, 0.0], {"long": [10.0, 10.0], "near": [1.0, 0.1]}, "near")]
+                 ("the example {'long': [10, 10], 'near': [1, 0.1]} and the query [1, 0]", [1.0, 0.0], {"long": [10.0, 10.0], "near": [1.0, 0.1]}, "near"),
+                 ("the example {'back': [-1, 0.2], 'up': [-0.2, 1]} and the query [1, 0]", [1.0, 0.0], {"back": [-1.0, 0.2], "up": [-0.2, 1.0]}, "up")]
         cases += [(f"the question {question!r}", VECTORS["queries"][question], VECTORS["faq"], want) for question, want in real.items()]
         for what, query, faq, want in cases:
             try:
@@ -62,7 +63,9 @@ def test_closest_question():
             if got == want:
                 continue
             why = f"for {what} the closest one is {want!r}, and your function returned {got!r}."
-            if got is None:
+            if want == "up" and not got:
+                why += " Both cosines are negative here. A best score that starts at 0 is higher than both, so nothing replaces it. Start it below -1, or with the first question."
+            elif got is None:
                 why += " None means that the return is missing."
             elif got == "":
                 why += " Compare the cosine of the query with every vector and keep the question with the highest."

@@ -44,7 +44,8 @@ the first numbers of a vector carry the most meaning: you can ask for fewer dime
 most of the quality.
 
 :::solved
-**Similar meaning, nearby numbers.** Search by meaning in any language, and the foundation of retrieval in chapter 19.
+**Similar meaning, nearby numbers.** Search by meaning, also across languages (some work better than others), and the
+foundation of retrieval in chapter 19.
 :::
 
 :::timeline
@@ -90,7 +91,7 @@ math.sqrt(49)                                  # 7.0, the square root
 - `sum(... for ...)` adds up one result for each pair.
 - `math.sqrt` gives the square root, which a length needs.
 
-Real embeddings rarely reach 0 or -1. With this model, in this chapter, the best match scores 0.63, and pairs that are
+Real texts rarely come near 1 or -1. With this model, in this chapter, the best match scores 0.63, and pairs that are
 not matches land between -0.05 and 0.34 (the picture in "Five questions" shows them all). So there is no fixed number
 that means "related": a non-match (tomatoes against grapes, 0.34) can score higher than a real match (kanda bhav, 0.155).
 :::
@@ -149,7 +150,11 @@ max(prices, key=lambda market: prices[market])      # 'Vashi'
 `max` goes through the keys of the dictionary, asks the `lambda` for a number for each one, and gives back the key with
 the highest number.
 
-The usual slip: returning the highest cosine (a number) instead of the question it belongs to.
+The usual slips:
+
+- Returning the highest cosine (a number) instead of the question it belongs to.
+- Starting a loop with a best score of 0. A cosine can be negative. When all of them are, no question beats the 0, and the
+  loop finds none.
 
 When your function returns a question, run it on five real ones. (With the empty text it returns at the start, `main.py`
 stops with `KeyError: ''`: there is no FAQ question with that name.)

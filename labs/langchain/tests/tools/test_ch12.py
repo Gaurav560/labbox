@@ -1,3 +1,5 @@
+import re
+
 import r
 from fake_openai import Reply
 
@@ -11,8 +13,10 @@ def test_loan_tool():
         about = crop_loan_limit.description or ""
         if not any(rate in about for rate in ("50,000", "50000", "50 000")):
             return r.failed("loan_tool", "the docstring must tell the model the co-op's rule: Rs 50,000 per acre.", "...(Rs 50,000 per acre).", about)
-        if "loan" not in about.lower():
+        if not any(word in about.lower() for word in ("loan", "borrow", "lend", "credit")):
             return r.failed("loan_tool", "the docstring must say what the tool gives back: the most crop loan a member can get.", "a sentence about the crop loan", about)
+        if not re.search(r"rupee|\brs(?![a-z])|\binr\b|\u20b9", about.lower()):
+            return r.failed("loan_tool", "the docstring must say in which unit the number comes back: rupees. Without the unit the model has to guess it.", "a sentence with the word rupees", about)
         if crop_loan_limit.args.get("acres", {}).get("type") != "number":
             return r.failed("loan_tool", "keep the type hint acres: float, so that the model is told to send a number.", "acres: number", crop_loan_limit.args)
         for acres, want in ((2.5, 125000), (3, 150000), (0.75, 37500)):

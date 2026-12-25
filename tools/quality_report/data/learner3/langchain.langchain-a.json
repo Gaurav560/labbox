@@ -1,0 +1,1005 @@
+{
+ "lab": "langchain",
+ "chapters": [
+  {
+   "id": "embeddings",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "OpenAI's embeddings guide and chapter 2 of Hands-On Large Language Models (Alammar, Grootendorst)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/03-embeddings.md:93",
+     "quote": "Real embeddings rarely reach 0 or -1.",
+     "what_happens": "The next sentence says that pairs that are not matches land between -0.05 and 0.34, and the picture shows 0.006 and -0.046. So 0 is the normal value for unrelated texts here; the two sentences contradict each other and I read them three times.",
+     "fix": "Say that real pairs rarely reach 1 or come near -1, and that unrelated texts land around 0."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "starter/03-embeddings/embeddings.py:15 (task closest_question)",
+     "quote": "It works for any dictionary of this shape",
+     "what_happens": "The loop with best_score = 0 at the start (the way most beginners write 'keep the best so far') passes, but it returns '' when every cosine is negative.",
+     "fix": "Check one small dictionary in which every cosine is negative; name the slip in the lesson."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/03-embeddings.md:47",
+     "quote": "Search by meaning in any language",
+     "what_happens": "The chapter itself shows that Marathi in English letters is found only by luck (0.155 against 0.112), so 'in any language' promises too much.",
+     "fix": "Say 'across many languages, some better than others'."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cosine",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false,
+     "note": "I had seen the hints of this task by accident, before the lesson, while reading lab.yaml."
+    },
+    {
+     "id": "closest_question",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cosine",
+     "what": "an index loop with ** 0.5; NumPy (np.dot and np.linalg.norm, gives np.float64); math.hypot with round(…, 6)",
+     "accepted": true,
+     "message": "PASS for all three"
+    },
+    {
+     "task": "closest_question",
+     "what": "a loop with best = None; a sorted list of (score, question) pairs",
+     "accepted": true,
+     "message": "PASS for both"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cosine",
+     "what": "brackets missing: top / length_a * length_b",
+     "refused": true,
+     "message": "cosine([3, 4], [6, 8]) should be 1, and your function returned 100.0. It divides by one length and multiplies by the other. Put brackets around the product of the two lengths.",
+     "helps": true
+    },
+    {
+     "task": "cosine",
+     "what": "square root forgotten; the dot product alone; lengths added",
+     "refused": true,
+     "message": "each one named exactly (for example 'The square root is missing.')",
+     "helps": true
+    },
+    {
+     "task": "closest_question",
+     "what": "returns the highest score instead of the question",
+     "refused": true,
+     "message": "your function returned 0.9907115796044095. That is a score. Return the question that reached it.",
+     "helps": true
+    },
+    {
+     "task": "closest_question",
+     "what": "a loop that starts with best_score = 0",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "transformers",
+   "clarity": 4,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The Illustrated Transformer (Jay Alammar) and the attention lecture of Stanford CS224N; this one is smaller, but the learner computes both pieces by hand and in code",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/04-transformers.md:130 and :167, and the check's messages",
+     "quote": "divided by the square root of the vector length",
+     "what_happens": "One chapter ago 'length of a' was the square root of the sum of the squares, and I had just written length_a = math.sqrt(sum(...)). Here 'vector length' means how many numbers the vector has. A learner who takes chapter 3's length gets [0.731, 0.269], and Check answers 'The dot products are not divided by the square root of the vector length yet', which they think they have done.",
+     "fix": "Say 'the square root of how many numbers the query has' in the step, the slip and the messages, and say once that this is not chapter 3's length."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "task softmax_temperature",
+     "quote": "It must also work for large scores such as 1000",
+     "what_happens": "math.exp(s / temperature - max(scores)) passes, but softmax([1000.0, 999.0], 0.5) stops with an OverflowError: large scores are only tried at temperature 1.",
+     "fix": "Check the large scores once more at temperature 0.5."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/04-transformers.md:55",
+     "quote": "the same factor cancels out above and below the line",
+     "what_happens": "Read twice: the formula is written on one line, so 'the line' is not visible. ",
+     "fix": "Say that every exp becomes smaller by the same factor, so the shares stay the same."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "frontend/src/lesson/Diagrams.tsx:2982 (picture lc-next-token)",
+     "quote": "\"1,850\" alone is 4 tokens.",
+     "what_happens": "The number is three tokens (1 , 850); the fourth in the picture is the space before it.",
+     "fix": "The space and 1,850 are 4 tokens."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "softmax_temperature",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "attention_weights",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "softmax_temperature",
+     "what": "loops, scores scaled first, math.e ** x and math.fsum",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "softmax_temperature",
+     "what": "a NumPy array instead of a list",
+     "accepted": false,
+     "message": "That is not a list yet: use square brackets around the calculation, or list(...). (fair: the task asks for a list)"
+    },
+    {
+     "task": "attention_weights",
+     "what": "nested index loops with ** 0.5 over len(key); a NumPy matrix product given to softmax",
+     "accepted": true,
+     "message": "PASS for both"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "softmax_temperature",
+     "what": "temperature after exp; exp of the raw scores; temperature forgotten; multiplied by the temperature; plain shares of the scores",
+     "refused": true,
+     "message": "each named exactly, for example 'Divide by the temperature before math.exp, not after it.' and 'Subtract the largest score from every score first; the result stays the same.'",
+     "helps": true
+    },
+    {
+     "task": "softmax_temperature",
+     "what": "subtracts the largest score after dividing: exp(s / T - max(scores))",
+     "refused": false,
+     "message": "PASS",
+     "helps": false
+    },
+    {
+     "task": "attention_weights",
+     "what": "divides by chapter 3's length of the query (root of the sum of the squares)",
+     "refused": true,
+     "message": "The dot products are not divided by the square root of the vector length yet.",
+     "helps": false
+    },
+    {
+     "task": "attention_weights",
+     "what": "divides by the length instead of its root; counts the keys; no division; no softmax",
+     "refused": true,
+     "message": "each named exactly, for example 'The vector length is how many numbers the query has, not how many keys there are.'",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "raw-http",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "OpenAI's quickstart with curl and the httpx documentation; neither shows the logged request, the hidden 10 tokens or a guessed list that costs a member a second trip",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/05-raw-http.md:143",
+     "quote": "If the program stops with an error instead, no request arrived, and the last line of the error says why.",
+     "what_happens": "With a wrong Authorization header the last line of httpx's error is 'For more information check: https://developer.mozilla.org/...'; the reason ('401 Unauthorized') is one line higher. And with a 400 the request did arrive.",
+     "fix": "Say 'the last lines of the error say why' and name 401 (the key line) and 400 (the body)."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "frontend picture lc-next-token of chapter 4",
+     "quote": "\"1,850\" alone is 4 tokens.",
+     "what_happens": "Counted here with tiktoken: '1,850' is 3 tokens, ' 1,850' with the space is 4.",
+     "fix": "see chapter transformers"
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 3
+   },
+   "tasks": [
+    {
+     "id": "send_request",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "read_answer",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "send_request",
+     "what": "httpx.Client with an f-string header and my own test of status_code; content=json.dumps(...) with a Content-Type header and one long chain; urllib from the standard library",
+     "accepted": true,
+     "message": "PASS for all three"
+    },
+    {
+     "task": "read_answer",
+     "what": "one variable for each step and .strip(); .get('choices')[0].get('message').get('content')",
+     "accepted": true,
+     "message": "PASS for both"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "send_request",
+     "what": "'Bearer' without the space",
+     "refused": true,
+     "message": "there must be one space between the word Bearer and the key.",
+     "helps": true
+    },
+    {
+     "task": "send_request",
+     "what": "no header; data= instead of json=; no raise_for_status; user message first; the real model name gpt-6-luna",
+     "refused": true,
+     "message": "each named exactly, for example 'the gateway answered with an error (429, too many requests), and your code went on until it stopped with KeyError: 'choices'. ... Call raise_for_status()'",
+     "helps": true
+    },
+    {
+     "task": "read_answer",
+     "what": "returns the whole reply, the first choice or the message",
+     "refused": true,
+     "message": "This is the whole reply. The answer is deeper inside: go into its choices.",
+     "helps": true
+    },
+    {
+     "task": "read_answer",
+     "what": "[0] forgotten; print instead of return; .json() forgotten",
+     "refused": true,
+     "message": "each named, for example 'None means that the return is missing.'",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "openai-sdk",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "the README of openai-python and OpenAI's quickstart",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/06-openai-sdk.md:58",
+     "quote": "responses came back as plain dictionaries with no types",
+     "what_happens": "Before version 1.0 a reply was an OpenAIObject: a dictionary that also allowed completion.choices[0].message.content. 'Plain dictionaries' is not right.",
+     "fix": "Say 'as loose, dictionary-like objects without types'."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the check of task sdk_ask",
+     "quote": "your code stopped with TypeError: 'ChatCompletion' object is not subscriptable (sdk.py, line 15).",
+     "what_happens": "This is the slip the lesson names, but the message only repeats Python's words. Chapter 5's check adds a sentence of help for the same kind of slip.",
+     "fix": "Add: names take a dot, only the position in a list stays in square brackets."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 6
+   },
+   "tasks": [
+    {
+     "id": "sdk_client",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sdk_ask",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "sdk_client",
+     "what": "OpenAI(timeout=60.0, max_retries=2), address and key from the environment by themselves; os.getenv with openai.Timeout(60)",
+     "accepted": true,
+     "message": "PASS for both"
+    },
+    {
+     "task": "sdk_ask",
+     "what": "messages built with append and dict(...), a list returned instead of a tuple; with_options(...).chat.completions and [choice] = completion.choices",
+     "accepted": true,
+     "message": "PASS for both"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "sdk_client",
+     "what": "timeout=\"60\"",
+     "refused": true,
+     "message": "your code stopped with TypeError: Invalid timeout: expected a number, ... got <class 'str'>.",
+     "helps": true
+    },
+    {
+     "task": "sdk_client",
+     "what": "address copied into the code; no timeout; 60000 as if milliseconds; variable names as text; return forgotten; three retries",
+     "refused": true,
+     "message": "each named, for example 'the client must give up on a call after 60 seconds: that is the argument timeout.'",
+     "helps": true
+    },
+    {
+     "task": "sdk_ask",
+     "what": "completion[\"choices\"] with square brackets",
+     "refused": true,
+     "message": "your code stopped with TypeError: 'ChatCompletion' object is not subscriptable (sdk.py, line 15).",
+     "helps": false
+    },
+    {
+     "task": "sdk_ask",
+     "what": "only the text; no system message; the message object; total_tokens; the two values swapped",
+     "refused": true,
+     "message": "each named, for example 'the second value must be the whole usage object of the completion, so that main.py can read prompt_tokens from it.'",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "first-app",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "LangChain's own quickstart and its pages on models and messages",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "chapters/07-first-app.md:78 (task chat_model)",
+     "quote": "A help desk should answer the same question in nearly the same way every time. Choose the temperature for that (chapter 4 had a table).",
+     "what_happens": "Chapter 4's table gives 0.2 for 'Answers that should vary only a little', and its quiz calls '0, or close to it' right. So a learner who follows the pointer may write temperature=0.2 or 0.1, and Check refuses both. Only the TODO in the file says 'as steady as possible'.",
+     "fix": "Let the lesson ask for the steadiest answers a model can give (then only 0 fits), or accept small values."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/07-first-app.md:306",
+     "quote": "You write another provider and model in front of and behind the colon",
+     "what_happens": "Had to read it twice.",
+     "fix": "You change the provider before the colon and the model after it."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 12
+   },
+   "tasks": [
+    {
+     "id": "chat_model",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "system_message",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "chat_model",
+     "what": "init_chat_model(\"ai-chat\", model_provider=\"openai\", temperature=0.0); ChatOpenAI(model=\"ai-chat\", temperature=0) directly",
+     "accepted": true,
+     "message": "PASS for both"
+    },
+    {
+     "task": "chat_model",
+     "what": "temperature=0.2 and temperature=0.1, chosen from chapter 4's table and quiz",
+     "accepted": false,
+     "message": "the temperature is not set to the steadiest value. Give init_chat_model temperature=0."
+    },
+    {
+     "task": "system_message",
+     "what": "content= names, append and .text; model | StrOutputParser(); model.stream(...) joined; two dictionaries",
+     "accepted": true,
+     "message": "PASS for all four (dictionaries too, although the task says 'as objects'; LangChain turns them into objects)"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "chat_model",
+     "what": "\"openai/ai-chat\" with a slash",
+     "refused": true,
+     "message": "ValueError: Unable to infer model provider ... Write the provider in front of the model's name: openai:ai-chat.",
+     "helps": true
+    },
+    {
+     "task": "chat_model",
+     "what": "return forgotten; no temperature; the real model name; no provider",
+     "refused": true,
+     "message": "each named, for example 'chat_model() returned None. Build the model with init_chat_model(...) and return it.'",
+     "helps": true
+    },
+    {
+     "task": "system_message",
+     "what": "the whole AIMessage returned",
+     "refused": true,
+     "message": "ask returned the whole AIMessage. Return only its text, the content.",
+     "helps": true
+    },
+    {
+     "task": "system_message",
+     "what": "no square brackets; only the question; everything in one HumanMessage; wrong order; str(reply)",
+     "refused": true,
+     "message": "each named, for example 'The messages belong together in one list: put square brackets around them.'",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "hallucinations",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "Anthropic's and OpenAI's pages on reducing hallucinations; neither shows a measured table with and without facts and permission, nor the share of the bill that the facts take",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the check of task answer_cost",
+     "quote": "your code stopped with KeyError: 'prompt_tokens' (honest.py, line 31).",
+     "what_happens": "One chapter part earlier the SDK called the counts prompt_tokens and completion_tokens, so this slip is natural. The message repeats Python's words and does not say that LangChain has other names.",
+     "fix": "Add: LangChain calls them input_tokens and output_tokens."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "the check of task answer_cost",
+     "quote": "answer_cost must return a number. Leave the dollar sign to main.py.",
+     "what_happens": "decimal.Decimal, the usual type for money in Python, is refused with a message about a dollar sign that is not there (Got Decimal('0.0002')).",
+     "fix": "Accept a Decimal as a number."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 8
+   },
+   "tasks": [
+    {
+     "id": "honest_prompt",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "answer_cost",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "honest_prompt",
+     "what": "an f-string in triple quotes with a new line after SYSTEM; join of parts with single quotes; curly quotes in I don’t know",
+     "accepted": true,
+     "message": "PASS for all three"
+    },
+    {
+     "task": "honest_prompt",
+     "what": "the instruction in my own words ('say that you do not know and ask the member to ring the office')",
+     "accepted": false,
+     "message": "the instruction must contain the words I don't know. (fair: the task asks for 'both sentences from the step before')"
+    },
+    {
+     "task": "answer_cost",
+     "what": "each part divided on its own; the price of one token first, with .get",
+     "accepted": true,
+     "message": "PASS for both"
+    },
+    {
+     "task": "answer_cost",
+     "what": "decimal.Decimal",
+     "accepted": false,
+     "message": "answer_cost must return a number. Leave the dollar sign to main.py."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "honest_prompt",
+     "what": "FACTS inside the quote marks; no space after SYSTEM; facts without permission; no Facts: line; facts before the instruction; only the first sentence",
+     "refused": true,
+     "message": "each named, for example 'a space is missing between SYSTEM and the instruction, so two sentences run together.'",
+     "helps": true
+    },
+    {
+     "task": "answer_cost",
+     "what": "only the output part divided by a million",
+     "refused": true,
+     "message": "only the output part was divided by a million. Division goes before addition, so put brackets around the sum.",
+     "helps": true
+    },
+    {
+     "task": "answer_cost",
+     "what": "rounded to cents; prices swapped; divided by 1,000; attributes instead of keys",
+     "refused": true,
+     "message": "each named or shown with Expected and Got",
+     "helps": true
+    },
+    {
+     "task": "answer_cost",
+     "what": "the SDK's names prompt_tokens and completion_tokens",
+     "refused": true,
+     "message": "your code stopped with KeyError: 'prompt_tokens' (honest.py, line 31).",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "agent-loop",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain's documentation on tool calling and Anthropic's guide Building effective agents; here the learner writes the loop and sees every message of a real run",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "the check of task run_tool_call, and chapters/10-agent-loop.md:97 and :149",
+     "quote": "Expected 1200 | Got Error: 2 validation errors for storage_cost",
+     "what_happens": "LangChain's own documentation runs a tool with the whole call: tools_by_name[call['name']].invoke(call), which returns the finished ToolMessage. That answer works in python main.py and python garlic.py (tried with the real model), but Check refuses it, and the lesson's own command prints validation errors. The reason: the calls that Check and the lesson's command make by hand have no 'type': 'tool_call', which every real call has (the lesson prints one in line 56).",
+     "fix": "Give the hand-made calls their type, as in a real one."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 9
+   },
+   "tasks": [
+    {
+     "id": "run_tool_call",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "agent_loop",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "run_tool_call",
+     "what": "the whole call given to the tool: tools_by_name[call['name']].invoke(call), with except for the errors",
+     "accepted": false,
+     "message": "the call was storage_cost(crates=60, days=10). Run the tool that the call names, with the call's args ... Got Error: 2 validation errors for storage_cost"
+    },
+    {
+     "task": "run_tool_call",
+     "what": "two returns with try, except and else, tool.run(...) and positional content",
+     "accepted": true,
+     "message": "PASS"
+    },
+    {
+     "task": "agent_loop",
+     "what": "while with a counter and extend; recursion with max_steps - 1; for ... else with break",
+     "accepted": true,
+     "message": "PASS for all three"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "run_tool_call",
+     "what": "one tool's name written into the function; error text swallowed; only ValueError caught; no try",
+     "refused": true,
+     "message": "each named, for example 'You catch only some kinds of errors. A tool can fail in many ways, so catch Exception.'",
+     "helps": true
+    },
+    {
+     "task": "run_tool_call",
+     "what": "the tool called like a function: tool(**call['args'])",
+     "refused": true,
+     "message": "Run the tool that the call names, with the call's args ... Got Error: 'StructuredTool' object is not callable",
+     "helps": true
+    },
+    {
+     "task": "agent_loop",
+     "what": "stops at the first text",
+     "refused": true,
+     "message": "one reply of the model held a few words and a tool call, and your loop took the words for the answer. The tool calls decide",
+     "helps": true
+    },
+    {
+     "task": "agent_loop",
+     "what": "the model's reply not added; only the first tool call run; a new list; raise inside the loop; last reply not in the list; no limit; text returned; raise forgotten; one step too many; model without tools",
+     "refused": true,
+     "message": "all ten named exactly, with Expected and Got",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "tools",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LangChain's documentation page on tools (ToolRuntime, context) and Anthropic's article Writing effective tools for agents; the 45 kilos of onion seed teach the point better than either",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-tools.md:102",
+     "quote": "crop_loan_limit | The most crop loan in rupees a member can get for some acres (Rs 50,000 per acre). | 125000",
+     "what_happens": "The output that the task shows before Check contains the finished docstring, which is the main thing the learner has to write. Copying it passes.",
+     "fix": "Show (your own docstring) in its place."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "the check of task loan_tool",
+     "quote": "the docstring must say what the tool gives back: the most crop loan a member can get. ... Got Tells how many rupees a member may borrow for the crop. Rule: 50,000 rupees per acre.",
+     "what_happens": "A description that says 'may borrow' instead of 'loan' is refused, although it says what comes back, the unit and the rule.",
+     "fix": "Accept borrow, lend and credit as well as loan."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "the message for a file that stops while it is read",
+     "quote": "ValueError: Function must have a docstring if description not provided.. The text in triple quotes",
+     "what_happens": "Two full stops after Python's own sentence.",
+     "fix": "Leave out the second one when Python's text ends with a full stop."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "the check of task loan_tool",
+     "quote": "Its description tells the model what comes back, in which unit, and the co-op's rule.",
+     "what_happens": "A description without any unit ('The most crop loan a member can get for some acres (50,000 per acre).') passes, although the task asks for the unit and the lesson shows what happens without one ('225 of what?'). Found when I looked at the check in part 2.",
+     "fix": "Ask for rupees, Rs, INR or the sign."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 15
+   },
+   "tasks": [
+    {
+     "id": "loan_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "member_tool",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "loan_tool",
+     "what": "round(50000 * acres) with 'in INR ... ₹50,000 for each acre'; a docstring of several lines with 50000 without a comma; the text given as @tool(description=...)",
+     "accepted": true,
+     "message": "PASS for all three"
+    },
+    {
+     "task": "loan_tool",
+     "what": "@tool(description=\"Tells how many rupees a member may borrow for the crop. Rule: 50,000 rupees per acre. ...\")",
+     "accepted": false,
+     "message": "the docstring must say what the tool gives back: the most crop loan a member can get."
+    },
+    {
+     "task": "member_tool",
+     "what": "fields by position with .get and .format; plain ToolRuntime with a loop over MEMBERS",
+     "accepted": true,
+     "message": "PASS for both"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "loan_tool",
+     "what": "@tool forgotten; int(acres) before the sum; a float comes back; a vague docstring; the rule missing; no docstring; a comment instead of a docstring; acres: int",
+     "refused": true,
+     "message": "each named, for example 'the docstring must tell the model the co-op's rule: Rs 50,000 per acre.'",
+     "helps": true
+    },
+    {
+     "task": "member_tool",
+     "what": "member_id as a parameter (alone, and beside the runtime)",
+     "refused": true,
+     "message": "the model would fill in member_id from the conversation, so a member could ask for somebody else's crates. my_storage takes the runtime and nothing else.",
+     "helps": true
+    },
+    {
+     "task": "member_tool",
+     "what": "the acres instead of the crates; context read like a dictionary; the whole context as the key; runtime.member_id; only the number",
+     "refused": true,
+     "message": "each named, for example 'The id is one step further: it belongs to the runtime's context.'",
+     "helps": true
+    },
+    {
+     "task": "member_tool",
+     "what": "one id typed into the code: MEMBERS[\"M-104\"] (tried again at the start of part 2, because my first run of it was overlapped by my own next command)",
+     "refused": true,
+     "message": "M-221 is logged in, but the answer is about Ravi. The id must come from runtime.context, not from an id typed into the code.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "structured",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "LangChain's documentation page on structured output and OpenAI's guide to Structured Outputs; the garlic that becomes onion and the wrong Monday teach more than both",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "the check of task extract_booking",
+     "quote": "the model did not get the Booking schema. Make a second runnable from the model with with_structured_output ... Got None",
+     "what_happens": "with_structured_output(Booking, method=\"function_calling\"), a documented way that the chapter's history step describes ('describe the output as a tool's parameters'), is refused, and the message is not true: the model did get the schema, as a tool. The same happens to create_agent(model, tools=[], response_format=Booking) used inside extract_booking: 'the model was asked 80 times, and it did not stop'. The check's fake model cannot answer with a tool call here.",
+     "fix": "Let the fake model answer in the way it was asked: a tool call when Booking came as a tool."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "the check of task booking_agent",
+     "quote": "the check could not go on: ValueError: Invalid input type <class 'dict'>. Must be a PromptValue, str, BaseMessage, or list of BaseMessages..",
+     "what_happens": "The most natural mistake after the first task is to return model.with_structured_output(Booking) here too. The message says nothing about it (and ends with two full stops).",
+     "fix": "Say: this is a model that fills in a form, not an agent; build it with create_agent."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "the check of task extract_booking",
+     "quote": "the model was never asked. ... Got first=_ChatModelBinding(bound=ChatOpenAI(metadata=...",
+     "what_happens": "Whoever forgets .invoke gets twelve lines of internals.",
+     "fix": "Say: with_structured_output only makes the reader; ask it with invoke. Show no dump."
+    }
+   ],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 7
+   },
+   "tasks": [
+    {
+     "id": "extract_booking",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "booking_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "extract_booking",
+     "what": "include_raw=True and [\"parsed\"]; strict=True with a new Booking made from the fields",
+     "accepted": true,
+     "message": "PASS for both"
+    },
+    {
+     "task": "extract_booking",
+     "what": "method=\"function_calling\" with a system message; an agent with response_format inside the function",
+     "accepted": false,
+     "message": "the model did not get the Booking schema ... / the model was asked 80 times, and it did not stop"
+    },
+    {
+     "task": "booking_agent",
+     "what": "ToolStrategy(Booking) with a model object and a system prompt; ProviderStrategy(Booking)",
+     "accepted": true,
+     "message": "PASS for both"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "extract_booking",
+     "what": "the plain model asked; Booking() with brackets; text or a dictionary instead of the object; the message forgotten",
+     "refused": true,
+     "message": "each named, for example 'Booking() with brackets tries to make a booking without its fields. Hand over the class itself, Booking.'",
+     "helps": true
+    },
+    {
+     "task": "extract_booking",
+     "what": ".invoke forgotten",
+     "refused": true,
+     "message": "the model was never asked. (and twelve lines of internals)",
+     "helps": true
+    },
+    {
+     "task": "booking_agent",
+     "what": "model.with_structured_output(Booking) returned instead of an agent",
+     "refused": true,
+     "message": "the check could not go on: ValueError: Invalid input type <class 'dict'>. ...",
+     "helps": false
+    },
+    {
+     "task": "booking_agent",
+     "what": "response_format forgotten; Booking() with brackets; return forgotten; Booking as a tool; the format described in the prompt",
+     "refused": true,
+     "message": "each named, for example 'Booking is not one of the tools: it is the form of the answer, so it belongs into response_format.'",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "memory",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "LangChain's documentation page on short-term memory; the same question answered differently for two members, and the growing 'in' column, are better than its examples",
+   "problems": [],
+   "commands": {
+    "ran": 5,
+    "worked": 5,
+    "model_calls": 21
+   },
+   "tasks": [
+    {
+     "id": "memory_agent",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "thread_per_member",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "memory_agent",
+     "what": "a saver in a variable, a model object at temperature 0, named arguments in another order; the older name MemorySaver",
+     "accepted": true,
+     "message": "PASS for both"
+    },
+    {
+     "task": "thread_per_member",
+     "what": "a HumanMessage object with a prefix in the thread id; the bare text as message and get_state afterwards; stream with stream_mode values",
+     "accepted": true,
+     "message": "PASS for all three"
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "memory_agent",
+     "what": "InMemorySaver without round brackets",
+     "refused": true,
+     "message": "the checkpointer has to be a saver that exists. InMemorySaver is only the kind of saver; with round brackets behind the name you make one.",
+     "helps": true
+    },
+    {
+     "task": "memory_agent",
+     "what": "no checkpointer; no tools (copied from the bus example); no SYSTEM; return forgotten",
+     "refused": true,
+     "message": "each named exactly",
+     "helps": true
+    },
+    {
+     "task": "thread_per_member",
+     "what": "a fixed word as the thread id",
+     "refused": true,
+     "message": "Asha (M-221) wrote her first message, and the model also got Ravi's words. Both members share one thread. The thread id has to be the member's id.",
+     "helps": true
+    },
+    {
+     "task": "thread_per_member",
+     "what": "no config; the config inside the first argument; a new agent each time; the whole result; the first message instead of the last; a random thread each time",
+     "refused": true,
+     "message": "each named, for example 'The thread id goes into the config, the second argument of invoke or stream.'",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every lesson measures instead of claiming: ten loan-paper lists out of ten with a PAN card, 45 kilos of onion seed from a vague tool in five runs of five, garlic that becomes onion in ten of ten, and the same question answered differently for two members. The tasks are small, real and refused with messages that name the slip.",
+ "weakest_thing": "Four checks refuse an answer that works in the real program (a temperature of 0.2 after a lesson that says 'nearly the same', a tool run with the whole call, structured output by function calling, a 'borrow' without the word 'loan'), and one word, 'vector length', changes its meaning between chapters 3 and 4.",
+ "world_class": "almost",
+ "why": "As clear and as deep as LangChain's and OpenAI's own documentation, and more honest, because each claim was tried with the real model. All 20 tasks passed at the first try from the lesson alone. A few checks still refuse right answers of a learner who already knows LangChain, and a few messages repeat Python's error without a word of help."
+}
