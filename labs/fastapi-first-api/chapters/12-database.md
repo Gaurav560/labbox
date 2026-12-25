@@ -316,55 +316,8 @@ ALTER TABLE item ADD COLUMN shelf VARCHAR
 
 A change like this is called a **migration**. You could type it by hand, once. But your colleagues have databases too, and so
 have the test server and the real one. Each of them needs every change, in the right order, and only once. So projects keep
-their migrations as small files, next to the code. For SQLModel, the tool is **Alembic**. It compares your classes with the
-database, and writes the file for you.
-
-Alembic is not installed in this course's machine. This is for **your own computer**, in the folder of your project (the "Go
-deeper" of chapter 1 makes one):
-
-```bash
-pip install alembic
-alembic init migrations
-```
-
-The second command makes the file `alembic.ini` and the folder `migrations`. Tell them three things, once:
-
-- In `alembic.ini`, where the database is: `sqlalchemy.url = sqlite:///lostdesk.db`
-- In `migrations/env.py`, which classes are yours. In place of the line `target_metadata = None`, write:
-
-  ```python
-  import main
-  from sqlmodel import SQLModel
-  target_metadata = SQLModel.metadata
-  ```
-
-- In `migrations/script.py.mako`, the pattern for new files, add `import sqlmodel` below `import sqlalchemy as sa`.
-
-From then on, every change of a class is followed by two commands. The first writes the migration, the second runs all those
-that this database has not seen yet:
-
-```bash
-alembic revision --autogenerate -m "add shelf"
-alembic upgrade head
-```
-
-We did this with the finished Lostdesk of this chapter and Alembic 1.20.1. The first command said `Detected added column
-'item.shelf'`, and this is the heart of the file that it wrote:
-
-```python
-def upgrade() -> None:
-    op.add_column('item', sa.Column('shelf', sqlmodel.sql.sqltypes.AutoString(), nullable=True))
-
-
-def downgrade() -> None:
-    op.drop_column('item', 'shelf')
-```
-
-- **Read the file before you run it.** When you rename a column, Alembic sees one column gone and another one new. It would
-  drop the old one, with everything in it.
-- **Alembic remembers.** A small table in your database, `alembic_version`, holds the number of its last migration. So
-  nothing runs twice.
-- **Begin early.** With a new, empty database, the first migration creates all your tables. Then `create_all` can go.
+their migrations as small files, next to the code, and a tool runs them. For SQLModel, the tool is **Alembic**. In chapter 14
+Lostdesk becomes a real project, and there you change one of its tables with Alembic, without losing a row.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}
@@ -408,7 +361,7 @@ Until the commit, nothing is written to the file. `refresh` reads back; the end 
 **A new column that must not be empty.** `shelf: str | None` was the easy case. With `shelf: str`, the old rows are a
 problem: what stands in their new column? SQLite refuses the change, `Cannot add a NOT NULL column with default value NULL`.
 Give the database a value for them, and it works: `ALTER TABLE item ADD COLUMN shelf VARCHAR NOT NULL DEFAULT 'unsorted'`. In
-an Alembic migration, this is `server_default="unsorted"` in the `sa.Column(...)`.
+an Alembic migration (chapter 14), this is `server_default="unsorted"` in the `sa.Column(...)`.
 
 **Other databases.** The engine's URL decides the database. `postgresql://user:password@host/lostdesk` points the same
 models and the same queries at PostgreSQL, the usual choice when many servers share one database. Two more things have

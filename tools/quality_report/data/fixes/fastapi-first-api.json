@@ -1034,6 +1034,20 @@
    "was": "The debugger's output came from the old example.",
    "now": "Captured again with the new one; accounts in a table moved there, so the chapter still takes an hour.",
    "round": 4
+  },
+  {
+   "round": 4,
+   "where": "14-bigger-app, new task change_table",
+   "was": "Alembic was shown in chapter 12 as something for the learner's own computer, because it was not installed; nobody ever changed a table that holds data",
+   "now": "Alembic is in the lab. Chapter 14 shows a migration on a copy of the project, and then the learner adds a colour to every item, on last month's database, without losing a row",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "12-database, 'When the table has to change'",
+   "was": "half a page of set-up for another computer",
+   "now": "the trap and the idea of a migration; the tool itself comes in chapter 14, where it is used",
+   "kind": "other"
   }
  ],
  "lines": "Entries without a round are of round 1: their line numbers are those of commit 20538726. Entries of round 2 name the step or the function, because its texts moved the lines.",
@@ -1169,5 +1183,8 @@
  },
  "tests_round_4-7": {
   "last": "starter fails every task, solution passes every task (chapters 17, 19, 20); lesson commands; validate strict; 60 answers for own_desk; by hand on a learner's machine"
+ },
+ "tests_round_4-8": {
+  "answers_tried_by_hand": "39 answers, each in a copy of the project against the real check, and the whole way once on a learner's machine"
  }
 }

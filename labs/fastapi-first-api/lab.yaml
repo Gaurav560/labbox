@@ -10,7 +10,7 @@ language: python
 track: frameworks
 tags: [python, fastapi]
 level: beginner
-estimated_minutes: 1085
+estimated_minutes: 1095
 story:
   company: Lostdesk
   character: { name: Lostdesk, role: "The lost-property API of a city metro" }
@@ -402,7 +402,7 @@ chapters:
   - id: bigger-apps
     title: Bigger applications
     file: chapters/14-bigger-app.md
-    minutes: 50
+    minutes: 60
     folder: 14-bigger-app
     tasks:
       - id: reports_router
@@ -423,6 +423,18 @@ chapters:
         examples:
           - call: "GET /openapi.json"
             gives: '"info": {"title": "Lostdesk", "version": "1.0.0", ...}'
+      - id: change_table
+        title: "a colour for every item, and no row lost"
+        xp: 25
+        hints:
+          - "Two things have to know the colour: the class, and the table of everybody who uses Lostdesk already. What did the step before do for the seat, and in which order?"
+          - "Let Alembic write the file. When it runs, SQLite may refuse it and say why: the column may not be empty, and there are rows already. What should stand in those rows, and who can put it there?"
+          - "In the new file, the column in upgrade() can carry a value for the rows that are there. sa.Column calls it the default of the server, and SQLite writes it into every old row. (Or allow the column to be empty, and fill it with an UPDATE in the same file.)"
+        examples:
+          - call: "GET /items/1, on last month's database after alembic upgrade head"
+            gives: '{"title": "red scarf", ..., "colour": "not noted"}'
+          - call: "alembic upgrade head, on an empty database"
+            gives: "all tables, with the colour"
   - id: testing
     title: Testing your API
     file: chapters/15-testing.md

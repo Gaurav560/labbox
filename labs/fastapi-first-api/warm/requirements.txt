@@ -1,5 +1,6 @@
 # The packages the FastAPI course uses, pinned (24 December 2026): fastapi[standard-no-fastapi-cloud-cli] 0.168.4, plus
-# SQLModel, PyJWT, pwdlib (argon2), pydantic-settings and pytest.
+# SQLModel, Alembic, PyJWT, pwdlib (argon2), pydantic-settings and pytest.
+alembic==1.20.1
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
@@ -23,6 +24,7 @@ httpx==0.29.0
 idna==3.22
 iniconfig==2.3.1
 Jinja2==3.1.6
+Mako==1.4.3
 markdown-it-py==4.4.0
 MarkupSafe==3.0.4
 mdurl==0.1.2

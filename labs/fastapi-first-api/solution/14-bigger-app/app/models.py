@@ -6,6 +6,7 @@ class ItemBase(SQLModel):
     title: str = Field(min_length=3, max_length=60, index=True)
     category: str
     station: str = Field(index=True)
+    colour: str = "not noted"
 
 
 class Item(ItemBase, table=True):

@@ -12,6 +12,8 @@ import json
 import os
 import re
 import shutil
+import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -2028,6 +2030,146 @@ def ch14_app_metadata():
     return "Metadata for the people who read /docs: a name, a version, and one line on what Lostdesk is."
 
 
+# What a database looks like that has run the first migration, 0001_first_tables.py, and nothing else.
+_AT_0001 = """
+CREATE TABLE item (title VARCHAR(60) NOT NULL, category VARCHAR NOT NULL, station VARCHAR NOT NULL, id INTEGER NOT NULL, status VARCHAR NOT NULL, PRIMARY KEY (id));
+CREATE INDEX ix_item_station ON item (station);
+CREATE INDEX ix_item_title ON item (title);
+CREATE TABLE report (title VARCHAR(60) NOT NULL, station VARCHAR NOT NULL, id INTEGER NOT NULL, contact VARCHAR NOT NULL, status VARCHAR NOT NULL, PRIMARY KEY (id));
+CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL, CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num));
+INSERT INTO alembic_version VALUES ('0001');
+"""
+
+
+def _columns():
+    """{table: [its columns]} of the lostdesk.db in this folder."""
+    with contextlib.closing(sqlite3.connect("lostdesk.db")) as db:
+        tables = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+        return {t: [c[1] for c in db.execute(f'PRAGMA table_info("{t}")')] for t in tables}
+
+
+def _upgrade(which):
+    """Types `alembic upgrade head` in this folder, as everybody who gets the project would. An error becomes the last line that it printed."""
+    try:
+        out = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise Fail(f"`alembic upgrade head` on {which} was not done after a minute, so Check stopped it. Does a migration of yours wait for something, or repeat for ever?")
+    print(out.stdout + out.stderr)
+    if out.returncode == 0:
+        return
+    said = [x.strip() for x in out.stderr.splitlines() if re.match(r"\s*(FAILED: |[\w.]*(Error|Exception|Exit)\b)", x)]
+    why = re.sub(r"^\s*(FAILED: |ERROR +\[[\w.]+\] )", "", said[-1] if said else (out.stderr.strip().splitlines() or ["it ended with an error"])[-1])
+    why = re.sub(r"^[\w.]+Error: \((\w+\.)?(\w+)\) ", r"\2: ", why).split("; please specify")[0][:260].rstrip(".")
+    place = re.findall(r'File "[^"]*/(migrations/versions/[^"]+)", line (\d+)', out.stderr)
+    if place and "Multiple head" not in why:
+        why += f" (line {place[-1][1]} of {place[-1][0]})"
+    hint = (" The rows that are there already need a value for the new column. What should the database write into them?" if "NOT NULL column" in why else
+            " Two files in migrations/versions say that they come after the same one (down_revision), so Alembic does not know which is the last. Keep one of them." if "Multiple head" in why else
+            " A file in migrations/versions names a migration in its down_revision that is not there." if "Can't locate revision" in why or "KeyError" in why else
+            " Two migrations make the same column. A new database runs them all, one after the other. Is 0001_first_tables.py still as it was?" if "duplicate column" in why else
+            " Two migrations make the same table. A new database runs them all, one after the other." if "already exists" in why else
+            " A migration needs the import that the others have in their first lines." if re.search(r"name '(sa|op|sqlmodel)' is not defined", why) else "")
+    raise Fail(f"`alembic upgrade head` on {which} ended with an error. It says: {why}.{hint}", "the database is changed", why)
+
+
+def ch14_change_table():
+    load("14-bigger-app", "app.main")  # a file that cannot be read says so first
+    versions = "migrations/versions"
+    if not os.path.isfile("alembic.ini") or not os.path.isdir(versions):
+        raise Fail("alembic.ini or the folder migrations/versions is missing in 14-bigger-app. Both came with this chapter, and Alembic needs them.")
+    files = sorted(f for f in os.listdir(versions) if f.endswith(".py") and not f.startswith("__"))
+
+    # 1. Last month's database, with rows of Check's own.
+    items = [(4, "green raincoat", "clothing", "Old Market", "held"), (7, "silver laptop", "laptop", "Tech Park", "returned"), (31, "brown wallet", "wallet", "Airport", "held")]
+    reports = [(2, "black gloves", "University", "98200 33333", "open"), (9, "metro card", "Riverside", "98200 44444", "closed")]
+    with contextlib.closing(sqlite3.connect("lostdesk.db")) as db, db:
+        db.executescript(_AT_0001)
+        db.executemany("INSERT INTO item (id, title, category, station, status) VALUES (?, ?, ?, ?, ?)", items)
+        db.executemany("INSERT INTO report (id, title, station, contact, status) VALUES (?, ?, ?, ?, ?)", reports)
+    _upgrade("last month's database")
+    here = _columns()
+    if "item" not in here:
+        raise Fail("after `alembic upgrade head`, last month's database has no table item any more. A migration changes a table and leaves its rows where they are.", "the table item, with one more column",
+                   f"tables: {', '.join(sorted(here))}")
+    if "colour" not in here["item"]:
+        first = open(f"{versions}/0001_first_tables.py", encoding="utf-8").read() if "0001_first_tables.py" in files else ""
+        elsewhere = [t for t, columns in here.items() if "colour" in columns]
+        near = [c for c in here["item"] if c.lower() in ("color", "colours", "colors", "item_colour", "farbe") or c.lower() == "colour"]
+        raise Fail("after `alembic upgrade head`, last month's table item still has no column colour. " + (
+            "0001_first_tables.py knows a colour now, but last month's database has run that file already, and Alembic runs nothing twice. A change is a new file." if "colour" in first else
+            f"The column went into the table {elsewhere[0]}." if elsewhere else
+            f"It has a column {near[0]}: the task calls it colour." if near else
+            "There is no new file in migrations/versions, so nobody who gets your project can make the change." if len(files) < 2 else
+            "Your new migration changes nothing: open the file, and look into its upgrade()." if any(re.search(r"def upgrade\(\)[^:]*:\s*(#[^\n]*\s*|\"\"\"[^\"]*\"\"\"\s*)*pass\b", open(f"{versions}/{f}", encoding="utf-8").read()) for f in files) else
+            "Your files in migrations/versions ran, and none of them adds it."),
+            "item: title, category, station, id, status, colour", f"item: {', '.join(here['item'])}")
+    with contextlib.closing(sqlite3.connect("lostdesk.db")) as db:
+        now = db.execute("SELECT id, title, category, station, status FROM item ORDER BY id").fetchall()
+        kept = db.execute("SELECT id, title, station, contact, status FROM report ORDER BY id").fetchall() if "report" in here else []
+        colours = dict(db.execute("SELECT id, colour FROM item").fetchall())
+    if now != items:
+        raise Fail(f"last month's database had {len(items)} items, and after `alembic upgrade head` " + (f"it has {len(now)}. The migration must not lose a row." if len(now) != len(items) else
+                   "they are not the same any more: a number or a field has changed."), show([list(i) for i in items]), show([list(i) for i in now]))
+    if kept != reports:
+        raise Fail(f"the items are all there, but the reports are not: last month's database had {len(reports)}, and after `alembic upgrade head` they are not what they were.", show([list(r) for r in reports]),
+                   show([list(r) for r in kept]))
+
+    # 2. The app on it: what do people see?
+    c = client_for(sys.modules["app.main"])
+    try:
+        r = c.get("/items/31")
+    except Crash as crash:
+        text = str(inner(crash.error))
+        raise Crash("GET /items/31, an item of last month,", crash.error, " The old rows have no colour, and your model says that there is always one." if "colour" in text and not colours[31] else
+                    " Your model and the table do not fit: does the class Item have the colour, too?" if "no such column" in text else "")
+    expect(r, 200, "GET /items/31, an item of last month,")
+    if "colour" not in body(r):
+        raise Fail("the table has the colour now, but GET /items/31 does not show it. What the API gives away stands in ItemPublic.", '"colour" in the answer', show(body(r)))
+    if body(r)["colour"] != "not noted":
+        got = body(r)["colour"]
+        raise Fail("an item of last month should have the colour `not noted`, in exactly these words." + (
+            " Nobody has filled the new column of the old rows yet." if got in (None, "") else ""), "not noted", show(got))
+    try:
+        r = c.get("/items")
+    except Crash as crash:
+        raise Crash("GET /items", crash.error, " Item 31 of last month has its colour, and another one has none: the migration has to reach every row." if "colour" in str(inner(crash.error)) else "")
+    expect(r, 200, "GET /items")
+    wrong = [i for i in body(r) if i.get("colour") != "not noted"]
+    if wrong:
+        raise Fail(f"item 31 has its colour, but item {wrong[0].get('id')} of last month has not. The migration has to reach every row, however many there are.", "not noted", show(wrong[0].get("colour")))
+
+    # 3. New items, and 4. a database that nobody has used yet.
+    def new_ones(c, where):
+        for sent, want in (({"title": "small rucksack", "category": "bag", "station": "Airport", "colour": "dark red"}, "dark red"),
+                           ({"title": "reading glasses", "category": "glasses", "station": "Airport"}, "not noted")):
+            what = f"POST /items {'with' if 'colour' in sent else 'without'} a colour{where}"
+            r = c.post("/items", json=sent)
+            if r.status_code == 422 and "colour" not in sent:
+                raise Fail(f"{what} was refused. Nobody has to know the colour: then it is `not noted`.", "201", f"422 {show(body(r))}"[:300])
+            expect(r, 201, what)
+            if body(r).get("colour") != want:
+                raise Fail(f"{what} gave another colour." + (" Does ItemCreate, the model for what comes in, have the colour?" if "colour" in sent and body(r).get("colour") == "not noted" else ""), want,
+                           show(body(r).get("colour", "no colour in the answer")))
+            again = c.get(f"/items/{body(r)['id']}")
+            expect(again, 200, f"GET /items/{body(r)['id']}, the item just made{where},")
+            if body(again).get("colour") != want:
+                raise Fail(f"{what} answered with the right colour, but it was not saved: GET /items/{body(r)['id']} gives another one.", want, show(body(again).get("colour")))
+
+    new_ones(c, "")
+    r = c.get("/reports/9")
+    if r.status_code != 404 or has_route(r):
+        expect(r, 200, "GET /reports/9, a report of last month,")
+    mod = load("14-bigger-app", "app.main")
+    _upgrade("a new, empty database")
+    fresh = _columns()
+    for table in ("item", "report"):
+        if table not in fresh:
+            raise Fail(f"after `alembic upgrade head`, a new database has no table {table}. A new computer has nothing but your migrations: run one after the other, they have to make all of it.", "item and report",
+                       ", ".join(sorted(fresh)) or "no table")
+    new_ones(client_for(mod), " on a new database")
+    return "A table with a month of work in it has one more column, and not a row is lost. Whoever gets your project types one command: alembic upgrade head."
+
+
 _REAL_ROWS = {}  # variant: how many items the learner's tests left in the copy's lostdesk.db
 
 
@@ -3492,7 +3634,7 @@ CHAPTERS = {
     "dependencies": [("pagination_dep", ch11_pagination_dep), ("desk_dep", ch11_desk_dep)],
     "databases": [("create_found", ch12_create_found), ("read_found", ch12_read_found)],
     "crud": [("filter_db", ch13_filter_db), ("update_db", ch13_update_db)],
-    "bigger-apps": [("reports_router", ch14_reports_router), ("app_metadata", ch14_app_metadata)],
+    "bigger-apps": [("reports_router", ch14_reports_router), ("app_metadata", ch14_app_metadata), ("change_table", ch14_change_table)],
     "testing": [("override_db", ch15_override_db), ("write_tests", ch15_write_tests)],
     "security": [("hash_passwords", ch16_hash_passwords), ("login_token", ch16_login_token)],
     "current-user": [("current_user", ch17_current_user), ("supervisor_only", ch17_supervisor_only), ("own_desk", ch17_own_desk)],

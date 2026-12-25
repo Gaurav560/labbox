@@ -387,7 +387,7 @@ fastapi run main.py --port 8000 --workers 2
 ```
 
 We did that 12 times with an empty database, and all 12 starts went well. Real projects run their migrations at this point
-(`alembic upgrade head`, chapter 12), because those can also change tables that hold data already.
+(`alembic upgrade head`, chapter 14), because those can also change tables that hold data already.
 :::
 
 :::step{type=concept title="The same app on PostgreSQL" file="21-capstone/main.py" line="56-57"}

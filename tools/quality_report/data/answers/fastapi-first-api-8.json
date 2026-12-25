@@ -1,0 +1,16 @@
+{
+ "lab": "fastapi-first-api",
+ "tasks": [
+  {
+   "chapter": "bigger-apps",
+   "task": "change_table",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "new task: a table with rows in it gets a column that may never be empty (Alembic). A tester asked for it: changing a table that holds data was shown, and never practised."
+  }
+ ]
+}
