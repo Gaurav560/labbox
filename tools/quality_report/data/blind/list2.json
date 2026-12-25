@@ -1,0 +1,783 @@
+{
+ "tasks": [
+  {
+   "lab": "rust-basics",
+   "chapter": "functions",
+   "task": "tip_speed",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot the 2 in 2*PI*r",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "functions",
+   "task": "capacity_factor",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "hard-coded 2500 and 720",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "borrowing",
+   "task": "average_power",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "divided by len() without as f64",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "errors",
+   "task": "number",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "message without quotes",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "errors",
+   "task": "parse_reading",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "unwrap instead of ?",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "generics",
+   "task": "largest",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "no star on first item",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "slices-and-strings",
+   "task": "turbine_id",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "unwrap on find",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "slices-and-strings",
+   "task": "last_hour",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "plain minus, underflow",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "structs",
+   "task": "underperforming",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "no guard for nothing expected",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rust-basics",
+   "chapter": "speed",
+   "task": "borrowed_keys",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot /6 for ten minutes",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "discovery",
+   "task": "classify_email",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "only searched the subject",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "scoping",
+   "task": "pilot_slice",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "compared amounts as texts",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "messy-data",
+   "task": "clean_export",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "remembered id only for clean rows",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "customer-database",
+   "task": "policy_for_claim",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "SELECT * instead of p.*",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "legacy-system",
+   "task": "fetch_policy",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "left the numbers as text",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "data-contract",
+   "task": "contract_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "numbered rows from 0",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "first-call",
+   "task": "call_cost",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "rounded inside cost_rs",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "policy-lookup",
+   "task": "find_clauses",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "reverse=True on (score, id) tuples, ties flipped",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "day-five-demo",
+   "task": "input_guard",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "max_length=800, a dropped zero",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "chapter": "privacy",
+   "task": "redact_pii",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "dropped the right edge (?!\\d)",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "one-call",
+   "task": "first_call",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "no raise_for_status",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "first-tool",
+   "task": "one_round",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "ran only the first tool call",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "the-loop",
+   "task": "step_limit",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "while step <= max_steps, one call too many",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "many-tools",
+   "task": "registry",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "looped over type hints, including return",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "many-tools",
+   "task": "error_results",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "returned a dict for errors instead of JSON text",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "context-and-memory",
+   "task": "notes_memory",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot os.makedirs for memory/",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "asking-before-acting",
+   "task": "confirm_writes",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "let writes run when confirm is None",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "seeing-and-testing",
+   "task": "step_trace",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "opened the trace with mode w",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "seeing-and-testing",
+   "task": "scripted_tests",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "max-steps test checks only the message, not the number of calls",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-from-scratch",
+   "chapter": "gearlog",
+   "task": "gearlog_cli",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "footer shows milliseconds as seconds",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "rust-basics",
+   "lesson_mark": 4.3,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "praise": "Every task comes with a table of cases and the exact compiler error you are about to hit, on one believable wind-farm project, and Check answers in plain words (compared with The Rust Programming Language book and Rustlings).",
+   "complaint": "Chapter 15, task number: 'the field in quotes' does not say whether spaces around a bad field are kept in the message or trimmed first, so a careful reader has to guess.",
+   "answer": "The complaint was that a task did not say whether spaces around a bad field belong into the message: it says now that both are right."
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "lesson_mark": 4.6,
+   "task_mark": 4.4,
+   "world_class": "almost",
+   "praise": "You practise the real job on messy exports, an old XML system and a gateway, with measured numbers and honest limits (I know no book or course on the FDE role that is this hands-on; the nearest is Chip Huyen's AI Engineering, which has no lab).",
+   "complaint": "Chapter 8, last scene: the handwritten notes picture still shows the old model's prices (output four times input, about Rs 6 a month) against five times and Rs 7 in the text, and the caption has to explain the mismatch.",
+   "answer": "The complaint was a handwritten page that still shows the older model's prices (see Decisions)."
+  },
+  {
+   "lab": "agent-from-scratch",
+   "lesson_mark": 4.7,
+   "task_mark": 4.7,
+   "world_class": "almost",
+   "praise": "You build every part of an agent by hand, each claim backed by counted real runs, and the checks even test your own tests against eight broken copies (compared with Hugging Face's Agents Course and Anthropic's Building Effective Agents; I know no hands-on course that does this better).",
+   "complaint": "Chapter 8, gearlog_cli: the required footer reads '1 tool calls', so the learner has to print bad grammar exactly.",
+   "answer": "The complaint was the line \"1 tool calls\" that the learner had to print: \"1 tool call\" is right too now."
+  }
+ ]
+}

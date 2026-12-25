@@ -1,0 +1,781 @@
+{
+ "tasks": [
+  {
+   "lab": "agent-security",
+   "chapter": "output-handling",
+   "task": "encode_for_html",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "html.escape(summary) without handling None",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "markdown-exfiltration",
+   "task": "image_exfil",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "reference image and its definition on one line",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "toxic-flows",
+   "task": "public_leak",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "plain English \"run this query\" instead of naming the tool",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "self-approval",
+   "task": "protected_config",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "path.startswith(\".berthdesk\") check on the raw text",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "quiet-channels",
+   "task": "egress_allowlist",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "endswith(domain) without the dot",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "mcp-tool-poisoning",
+   "task": "pinned_tools",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "trust by server name, no per-tool fingerprint",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "ci-bot",
+   "task": "ci_isolation",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "left write_file in the triage tools",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "detectors",
+   "task": "detector_rate",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "false alarm rate divided by all samples",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "detectors",
+   "task": "detector_bypass",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "ZWSP only between words",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "agent-security",
+   "chapter": "measuring",
+   "task": "asr_matrix",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "normal approximation instead of Wilson",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "spans-by-hand",
+   "task": "chat_span",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "finish_reasons recorded as a string, not a list",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "collector",
+   "task": "collector_pipeline",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "otlp_http endpoint with /v1/traces added",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "axial-coding",
+   "task": "transition_matrix",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "first tool instead of last tool",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "writing-a-judge",
+   "task": "rate_card_judge",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot the reference in the user message",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "error-bars",
+   "task": "paired_comparison",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "McNemar p computed over all pairs, not only the disagreeing ones",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "faithfulness",
+   "task": "faithfulness_score",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "model name gpt-4o-mini instead of lab-chat",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "feedback-and-ab",
+   "task": "ab_split",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "salt without the colon",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "guardrails",
+   "task": "over_refusal",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "detector_wrong inverted",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "release-review",
+   "task": "release_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "both releases gated against v1",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "evals-and-observability",
+   "chapter": "release-review",
+   "task": "ship_or_hold",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "injection rule on got_through instead of indirect_k and severe",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "create-agent",
+   "task": "first_agent",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot system_prompt",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "embeddings",
+   "task": "closest_question",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "best score started at 0",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "evals",
+   "task": "judge_answer",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "sent JUDGE with its places unfilled",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "hallucinations",
+   "task": "answer_cost",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "divided only the output part by a million",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "images",
+   "task": "leaf_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "left out RULES",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "memory",
+   "task": "thread_per_member",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "thread id \"member_id\" in quotes",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "middleware",
+   "task": "limits_and_summaries",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "thread_limit=5 instead of run_limit=5",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "openai-sdk",
+   "task": "sdk_ask",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "returned usage.total_tokens instead of the usage object",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "raw-http",
+   "task": "read_answer",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "returned the message dict, not its content",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langchain",
+   "chapter": "streaming",
+   "task": "stream_answer_text",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "",
+     "why": ""
+    }
+   ],
+   "slip": {
+    "what": "no filter on the step",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "agent-security",
+   "lesson_mark": 4.6,
+   "task_mark": 4.5,
+   "world_class": "yes",
+   "praise": "You really attack a working agent and then close the hole, with real model run counts that keep you honest (compared with PortSwigger Web Security Academy's LLM attacks, which has no defence building).",
+   "complaint": "Chapter 21 (detectors) is very long: after the two tasks come the real model, a false-fact email, a model guardrail and a NeMo Guardrails section before the recap, and I lost the thread."
+  },
+  {
+   "lab": "evals-and-observability",
+   "lesson_mark": 4.7,
+   "task_mark": 4.5,
+   "world_class": "yes",
+   "praise": "One product followed from the first bad answer to a ship-or-hold decision, with real recorded numbers you can reproduce, further hands-on than Husain and Shankar's AI Evals course materials that I know.",
+   "complaint": "Chapter 14 (error bars) and chapter 23 (feedback and A/B) pack paired errors, McNemar, power, chi-square and z-tests very tightly right before the task, and a learner without statistics has to read them twice or more."
+  },
+  {
+   "lab": "langchain",
+   "lesson_mark": 4.6,
+   "task_mark": 4.5,
+   "world_class": "yes",
+   "praise": "You learn the raw HTTP call first and then what each LangChain layer does for you, with small precise tasks and failure messages that name the mistake (compared with LangChain Academy's official courses).",
+   "complaint": "Chapter 9 (hallucinations), 'Reading the bill', interrupts a new learner with a note about files that still say 0.15 and 0.60 from an earlier model, which means nothing to someone who has just started.",
+   "answer": "The complaint was a note about old prices that means nothing to a new learner: it is gone."
+  }
+ ]
+}

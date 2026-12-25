@@ -1,0 +1,962 @@
+{
+ "tasks": [
+  {
+   "lab": "python-basics",
+   "chapter": "03-decisions",
+   "task": "grade",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "invalid marks tested last",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "03-decisions",
+   "task": "leap_year",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot the 400 rule",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "05-strings",
+   "task": "clean_name",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "strip().title() only",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "05-strings",
+   "task": "count_words",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "counted spaces",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "06-lists",
+   "task": "top_n",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "numbers.sort() changes caller list",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "07-dictionaries",
+   "task": "total_by_category",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "replaced instead of added",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "08-tuples-and-sets",
+   "task": "common_items",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "list(set&set) without sorted",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "09-functions-in-depth",
+   "task": "add_item",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "basket = basket or []",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "first-program",
+   "task": "fix_first_errors",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "fixed only the quote",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "python-basics",
+   "chapter": "testing",
+   "task": "first_tests",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "only small amounts, no thousands",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "hello-js",
+   "task": "hello_mixtape",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "missing full stop",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "01-first-program",
+   "task": "greet",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "quotes instead of backticks",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "04-loops",
+   "task": "count_vowels",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no toLowerCase",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "05-strings",
+   "task": "count_words",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no empty-text check",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "06-arrays",
+   "task": "unique",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "Set then sort()",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "09-array-methods",
+   "task": "passing",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "> 40 instead of >= 40",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "09-array-methods",
+   "task": "sort_by_length",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no tie-break",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "closures",
+   "task": "id_maker",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "counter outside the maker",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "files-and-cli",
+   "task": "playlist_cli",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "console.log for File not found",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "javascript-basics",
+   "chapter": "modules-and-json",
+   "task": "save_playlist",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "returned the object, no JSON.stringify",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "why-databases",
+   "task": "first_trips",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no ORDER BY",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "types-and-null",
+   "task": "night_trips",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "<= 16 November",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "joins",
+   "task": "never_booked",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "JOIN instead of LEFT JOIN",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "02-group-by",
+   "task": "q_revenue_by_outlet",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "cancelled bookings counted",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "subqueries-and-ctes",
+   "task": "above_average",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "typed 485 instead of subquery",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "subqueries-and-ctes",
+   "task": "almost_full",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "integer division",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "window-functions",
+   "task": "rank_operators",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no DESC inside OVER",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "designing-tables",
+   "task": "operators_table",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot UNIQUE",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "capstone",
+   "task": "monthly_report",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "one big join with COUNT(*) for trips",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "sql-from-zero",
+   "chapter": "capstone",
+   "task": "top_passengers",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "grouped by name only",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "why-version-control",
+   "task": "first_commit",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "added only README.md",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "01-commit-branch-merge",
+   "task": "commit_hours",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "git add .",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "01-commit-branch-merge",
+   "task": "stage_part",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "git commit -am",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "history",
+   "task": "find_author",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "answer file written inside trails",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "branches",
+   "task": "merge_combo",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "git merge main on the feature branch",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "merge-conflicts",
+   "task": "combine_both",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "kept only one side",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "stash-and-clean",
+   "task": "stash_work",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "skipped the stash, commit -am took Lohagad to main",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "pull-request",
+   "task": "push_branch",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "pushed without -u",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "pull-request",
+   "task": "merge_reviewed",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "merged but did not push main",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "inside-git",
+   "task": "tree_hash",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "wrote the commit hash",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "python-basics",
+   "lesson_mark": 4.4,
+   "task_mark": 4.3,
+   "world_class": "almost",
+   "praise": "Every trap it warns about is real and was tried, and when Check says no it names the exact input and what to change (compared with Python Crash Course by Eric Matthes).",
+   "complaint": "Chapter 09 dictionaries, the total_by_category task card: the example reads 'total_by_category(the three expenses in the lesson)', so the card alone does not show what the function is given.",
+   "answer": "The complaint was that one task card did not show what the function is given: repaired."
+  },
+  {
+   "lab": "javascript-basics",
+   "lesson_mark": 4.4,
+   "task_mark": 4.5,
+   "world_class": "almost",
+   "praise": "The slips listed under each task are the ones you would really make, and the messy CSV tool at the end feels like a real program (compared with javascript.info, which is deeper on the language but checks nothing).",
+   "complaint": "Chapter 13 (modules and JSON) lives in folder 12-modules-and-json and the lesson has to explain that every later folder number is one lower than its chapter, which is confusing.",
+   "answer": "The complaint was that chapter 13 stood in a folder numbered 12, and so on to the end: the folders have the chapters' numbers now, and a learner's own folder is renamed with its work."
+  },
+  {
+   "lab": "sql-from-zero",
+   "lesson_mark": 4.6,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "praise": "Check adds a midnight bus or a very long route for a moment and tells you why your right-looking query would fail tomorrow (compared with Practical SQL by Anthony DeBarros, which cannot do that).",
+   "complaint": "Chapter 14 capstone, the route report: the task lays out the three stages, the joins to use and all 16 result rows, so as a final project it leaves too little to work out alone.",
+   "answer": "The complaint was that the last report was laid out stage by stage: the learner chooses the stages now."
+  },
+  {
+   "lab": "git-without-fear",
+   "lesson_mark": 4.5,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "praise": "You practise on real repositories with a real server copy, Check accepts any sensible route to the same history, and after a mistake it tells you how to start the chapter again (compared with Pro Git by Chacon and Straub, which has no checked practice).",
+   "complaint": "Chapter 3 history (and again chapter 12): the answer must go into a file beside the trails folder, so a learner standing in the repository who types the obvious echo NAME > answer-author.txt is refused for a path, not for Git.",
+   "answer": "The complaint was that an answer was refused because its file lay inside the repository: it counts now, with a remark."
+  }
+ ]
+}
