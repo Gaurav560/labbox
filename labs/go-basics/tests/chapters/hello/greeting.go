@@ -14,8 +14,13 @@ func greeting() {
 			continue
 		}
 		why := kit.Differ(want, got)
-		if name == "" {
+		switch {
+		case name == "":
 			why = " With an empty name the comma, the space and the exclamation mark are still there."
+		case got == "Hello, name!":
+			why = " There name stands inside the quotes, so it is only a word. Take it out of them, and join the pieces with +."
+		case got == "Hello, Asha!":
+			why = " Asha was only the example. The name that comes in is in the parameter, name."
 		}
 		kit.Fail(want, got, "%s gave %q, but it should be %q.%s", call, got, want, why)
 	}

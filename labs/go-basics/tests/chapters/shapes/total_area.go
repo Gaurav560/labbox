@@ -30,16 +30,27 @@ func total_area() {
 		if got == c.want {
 			continue
 		}
-		why := ""
+		why := kit.Remembers(func() any { return shapes.TotalArea(c.in) })
 		switch {
+		case why != "":
+		case !same(shapes.Shape(shapes.Rect{W: 3, H: 4}).Area(), 12), !same(shapes.Shape(shapes.Rect{W: 2.5, H: 2}).Area(), 5):
+			why = "TotalArea builds on the Area() of Rect, and that is not right yet: finish that task first."
+		case !same(shapes.Shape(shapes.Circle{R: 3}).Area(), 9*math.Pi):
+			why = "TotalArea builds on the Area() of Circle, and that is not right yet: finish that task first."
 		case len(c.in) > 0 && c.exact != c.want && same(got, c.exact):
 			why = "The sum is right. Now round it to 2 decimals."
 		case c.want == 25.13 && same(got, 25.14):
 			why = "Add the areas first, and round once at the end."
 		case c.want == 12.57 && got == 12.56:
 			why = "The exact sum is 12.566..., and the rest was cut off there: int(...) does that. math.Round goes to the nearest number, and that is up."
-		case c.want == 25.13 && same(got, 25.12):
-			why = "That is the sum with 3.14 for pi. The Area() of Circle needs math.Pi: finish that task first."
+		case len(c.in) == 2 && same(got, math.Round(c.in[1].Area()*100)/100):
+			why = "That is only the last shape: = puts an area in the place of the old total, and += adds to it."
+		case len(c.in) == 2 && same(got, math.Round(c.in[0].Area()*100)/100):
+			why = "That is only the first shape. Does the function return inside the loop?"
+		case c.want == 15.14 && (got == 15 || got == 15.1):
+			why = "The task wants two decimals: times 100, then math.Round, then divided by 100. (And the total has to be a float64 all the way.)"
+		case same(got, math.Round(c.exact*100)):
+			why = "After math.Round the number still has to be divided by 100."
 		}
 		kit.Fail(c.want, got, "%s gave %v, but it should be %v. %s", call, got, c.want, why)
 	}

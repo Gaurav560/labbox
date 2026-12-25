@@ -15,9 +15,28 @@ func fix_total_weight() {
 		if got == c.want {
 			continue
 		}
-		why := ""
-		if len(c.weights) > 0 && got == c.want-c.weights[0] {
+		why := kit.Remembers(func() any { return van.TotalWeight(c.weights) })
+		n := len(c.weights)
+		switch {
+		case why != "":
+		case n == 0:
+			why = "An empty van weighs nothing."
+		case got == c.want-c.weights[0]:
 			why = "The first parcel is missing. Which positions does the loop visit?"
+		case n == 1:
+			why = "There is only this one parcel, so nothing else belongs in the total."
+		case got == 0:
+			why = kit.Hidden(kit.Body("06-finding-bugs/van.go", "TotalWeight"))
+		case got == c.weights[0]:
+			why = "That is only the first parcel. Does the function return inside the loop?"
+		case got == c.weights[n-1]:
+			why = "That is only the last parcel. = puts a weight in the place of the old total, and += adds to it."
+		case got == c.want-c.weights[n-1]:
+			why = "The last parcel is missing. Which positions does the loop visit?"
+		case got == n*(n-1)/2:
+			why = "Those are the positions, added up: 0, 1 and 2. Add the weight that stands at each position. (With only one name, range gives the positions.)"
+		default:
+			why = "Print i inside the loop: which positions does it visit?"
 		}
 		kit.Fail(c.want, got, "%s gave %d, but it should be %d. %s", call, got, c.want, why)
 	}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	eta "labbox/lab/17-testing"
 	"labbox/lab/check/kit"
 )
@@ -14,7 +16,12 @@ func fix_next_stop() {
 			continue
 		}
 		why := ""
+		body := strings.ReplaceAll(kit.Body("17-testing/stops.go", "NextStop"), " ", "")
 		switch {
+		case index == count-1 && strings.Contains(body, "index+1%count"):
+			why = "% works before +, the way * does, so Go takes 1 % count first. Put brackets around index + 1."
+		case index == 4 && count == 5:
+			why = "This route has 5 stops. A 2 or a 3 that stands in the code fits only a route with 3: use count."
 		case index == count-1:
 			why = "That was the last stop, so the van goes back to the depot at 0."
 		case got == 0:

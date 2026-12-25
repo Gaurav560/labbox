@@ -50,6 +50,8 @@ func checkProgram(c chapter, t task, want, empty, praise string) (*result, []rem
 		return fail("%s", explainCrash(c.dir, t.file, p)), remarks
 	case problem == "":
 		return &result{passed: true, message: praise}, remarks
+	case strings.TrimSpace(p.stdout) == "" && strings.TrimSpace(p.stderr) != "" && usesStderr(from):
+		return fail("%s writes to os.Stderr, the way for messages about errors. Write to the normal output: fmt.Println.", t.file), remarks
 	case strings.TrimSpace(p.stdout) == "" && strings.TrimSpace(p.stderr) != "":
 		return fail("%s prints with println, a small tool of Go for quick tries. It writes to the error output, not to the normal one. Write fmt.Println instead (and import \"fmt\").", t.file), remarks
 	case strings.TrimSpace(p.stdout) == "":
@@ -57,6 +59,11 @@ func checkProgram(c chapter, t task, want, empty, praise string) (*result, []rem
 	default:
 		return fail("%s runs, but %s", t.file, problem).boxes(onScreen(want), onScreen(p.stdout)), remarks
 	}
+}
+
+func usesStderr(path string) bool {
+	src, _ := os.ReadFile(path)
+	return strings.Contains(string(src), "os.Stderr")
 }
 
 // onScreen is a program's output as the learner sees it: spaces at the end of a line and empty lines at the end of the
@@ -74,7 +81,22 @@ func difference(want, got string) string {
 	w, g := strings.Split(onScreen(want), "\n"), strings.Split(onScreen(got), "\n")
 	for i := range g {
 		if len(g) > len(w) && slices.Equal(slices.Delete(slices.Clone(g), i, i+1), w) {
+			if g[i] == "" {
+				return fmt.Sprintf("line %d is empty, and that is a line too many.", i+1)
+			}
 			return fmt.Sprintf("it prints a line too many: %s If that line is left from trying things out, delete it.", quoted(g[i]))
+		}
+	}
+	if len(g) < len(w) && withoutSpaces(g) == withoutSpaces(w) {
+		came := "one line"
+		if len(g) > 1 {
+			came = fmt.Sprintf("%d lines", len(g))
+		}
+		return fmt.Sprintf("all the words come out on %s, and there should be %d. fmt.Println ends its line by itself. fmt.Print and fmt.Printf need a \\n for that.", came, len(w))
+	}
+	for i := range w {
+		if len(g) == len(w)-1 && slices.Equal(slices.Delete(slices.Clone(w), i, i+1), g) {
+			return fmt.Sprintf("line %d is missing. It should be %s", i+1, quoted(w[i]))
 		}
 	}
 	for i, line := range w {
@@ -89,6 +111,10 @@ func difference(want, got string) string {
 		return fmt.Sprintf("after line %d it prints more: %s", len(w), quoted(g[len(w)]))
 	}
 	return ""
+}
+
+func withoutSpaces(lines []string) string {
+	return strings.Join(strings.Fields(strings.Join(lines, " ")), "")
 }
 
 // quoted ends a sentence with a text in quotes, and with one full stop, not two.

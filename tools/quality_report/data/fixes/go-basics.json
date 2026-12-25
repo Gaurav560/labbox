@@ -587,6 +587,132 @@
    "was": "No reason for words that come back as typed, for the right numbers in the wrong order, for the JSON {}.",
    "now": "One sentence for each: the loop variable is a copy; biggest first; json sees only fields with a capital letter.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/gotests.go, test_eta",
+   "was": "Right answers were refused: tests that also try the Promise function, which the lesson itself writes in Go deeper, got undefined: Promise, though go test is green in the terminal",
+   "now": "When a name is missing, the learner's other code of the folder comes along (FormatETA and NextStop stay ours)",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/eta/eta.go, test_eta",
+   "was": "A test for negative minutes that never looks at the error passed, because the broken copy gave back 0 min",
+   "now": "The broken copy gives back an empty text and no error, so only a test that looks at err notices",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/till/parse_amount.go; chapters/07-slices-and-errors.md",
+   "was": "\"12.\" as 12 rupees, \"1.20.30\" with the third part ignored, and int(f * 100), which makes 28 of 0.29, passed",
+   "now": "All three are tried; the lesson names them with 120.00",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/wallet/swap.go, swap",
+   "was": "Answers that fit only 1 and 2 passed (*a, *b = 2, 1, or an exchange only when a is smaller)",
+   "now": "30 and -4 are tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/report/depot_report.go, depot_report",
+   "was": "Passed: = for += in PerDepot, a map outside of the function, one line noted twice in BadLines (two ways)",
+   "now": "PerDepot is compared for a depot with two rows, and two rows with two faults each are tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/report/depot_report.go, depot_report",
+   "was": "An answer that throws the error of os.Open away passed: the scanner says invalid argument for a file that is not open",
+   "now": "The error has to say that the file is not there; own words with the file name, %v and %w all pass",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/gotests.go, test_eta",
+   "was": "Tests with the right row that do not compare (t.Log, && for ||, no loop, t.Skip) were told to add the row they have; == for != and err != nil were told to work the answer out again",
+   "now": "You do ask for 60 minutes. Does the test compare ...; and a sentence each for the turned-round comparison and the turned-round error",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/explain.go, every chapter",
+   "was": "No sentence, or the general one about a bracket, a brace, a quote or a comma: curly quotes, no quotes, import below main, a missing }, { on the next line, result types without brackets, a parameter without a type, for ( ) and commas in a for, ^ and **, text.ToLower(), len as a method, sum(...), * and & in a parameter list, a field without its receiver, int total += float64, a map with one name in range",
+   "now": "One plain sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/slips.go (new), called by tests/driver/explain.go; every chapter",
+   "was": "Habits from other languages and single typing slips got the general sentence about a bracket, a brace, a quote or a comma, or one that leads away: def and public static int (move the line into main, or delete it), <> (each side of && and ||), a forgotten range (to compare, write ==), int total = 0, if n < 0 return 0, i = i++, then, a colon, a misspelt name, class, implements, this, R: float64, throw, try",
+   "now": "One plain sentence for each: what Go writes there, or the name that was probably meant (Did you mean total?)",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/explain.go, every chapter",
+   "was": "Fmt.Println, Println or System.out.println with fmt imported: Check only said that fmt is not used and has to be deleted from the imports",
+   "now": "The unknown name comes first: what is left over is often left over because of it",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/gotests.go and explain.go, test_eta",
+   "was": "Check never found the learner's line in a test file, so every sentence that needs it was missing; package main ended in FAIL labbox/lab/17-testing [setup failed]; the test tool words its errors in another way (expected ';', found t), and none had a sentence",
+   "now": "The file is found, package main is named, and those errors have sentences too",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/explain.go, total_minutes",
+   "was": "Wrong result types of HoursAndMinutes were blamed on TotalMinutes",
+   "now": "The right function is named, with its first line",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/main.go, every chapter",
+   "was": "A printed answer was only recognised when the function gave back 0 or nothing",
+   "now": "Also when it gives back another value",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/programs.go, hello_parcel and fix_first_errors",
+   "was": "Both sentences on one line, an empty line and a missing line were shown as a wrong line; os.Stderr was called println",
+   "now": "Each is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/kit/kit.go and the checks of sum_to, count_vowels, fix_total_weight, total, total_area",
+   "was": "total++ was told that the total starts again at 0; a missing vowel that capital letters count; 2000 of 1500 and 2000 always that the last price is left; a variable outside of the function and a second := got no word",
+   "now": "Each has its own sentence; a second question tells apart what looks the same",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/wallet/deposit.go, deposit",
+   "was": "= for += and -= both leave 25 and got no word",
+   "now": "Each is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/shapes/total_area.go",
+   "was": "TotalArea was refused without a word when only Area() was wrong",
+   "now": "TotalArea builds on the Area() of Circle, and that is not right yet: finish that task first",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/report/depot_report.go, tests/chapters/eta/fix_next_stop.go, tests/chapters/hello",
+   "was": "A row without minutes was explained with the blank line; index + 1 % count, a fixed 3, name in quotes and minutes * 60 got no word",
+   "now": "A sentence for each",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -678,5 +804,11 @@
    "cmds": "59 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 110/116 = 95%. The rest: the download of rsc.io/quote, which prints only after the learner has added its two lines (done by hand, the output is as shown), and goroutine numbers and the order of workers, which change by chance.",
    "answers_tried_by_hand": "Part 1: my own answers for all 18 tasks, more than 40 other right answers (all accepted) and about 200 beginners' mistakes. Part 2, every changed check with the real Check button: the given solution, my own answer and a second right answer pass, the typical wrong ones are refused with a message that helps. The new test for goroutines that run side by side: 400 runs each, 199 at the same moment for right answers, 0 or 1 for Wait inside the loop; 60 full checks of five right answers of chapter 16, all passed. No machine of mine is left."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ go-basics, 1 of 1 labs valid",
+  "test_lab": "✓ go-basics: starter fails every task, solution passes every task (whole lab, 18 chapters)",
+  "cmds": "01-slices-and-errors: 6 commands; to look at 0; lost folder 0; shown output lines matched 9/9 = 100%",
+  "answers_tried_by_hand": 957
  }
 }

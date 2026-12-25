@@ -285,7 +285,7 @@ cd /workspace/07-slices-and-errors && go run run.go
 The last two lines should read `1250 <nil>`, and then `0` followed by your own message. (Before you start, both show
 `0 <nil>`.) Now give the five amounts of the table to `run.go` as well, one line for each, such as
 `fmt.Println(till.ParseAmount("1.5"))`. All five should come back as `0` with your message. Then press **Check**. It tries
-every amount named here, and `"120.00"`.
+every amount named here, and a few more, such as `"120.00"`, `"0.29"`, `"12."` and `"1.20.30"`.
 
 (`Atoi` reads a plus sign too, as in `"+3"`. Refuse that as well if you like; Check does not ask for it.)
 :::

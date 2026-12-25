@@ -53,10 +53,20 @@ var meanings = []struct {
 	{regexp.MustCompile(`^declared and not used: (\w+)`), "You made $1, but no line uses it. Use it, or delete the line that makes it."},
 	{regexp.MustCompile(`^"([^"]+)" imported and not used`), "Nothing in this file uses the package $1. Delete it from the imports."},
 	{regexp.MustCompile(`^undefined: (\w+)\.(\w+)`), "The package $1 has nothing with the name $2. Look at the spelling and at the capital letters."},
+	{regexp.MustCompile(`^([\w.\[\]]+)\.(?i:length|size|len) undefined \(type (?:string|\[\]\w+) has no field or method`), "Go has a function for that: len($1)."},
+	{regexp.MustCompile(`^([\w.]+)\.(?i:count) undefined \(type \[\]\w+ has no field or method`), "Go has a function for that: len($1)."},
+	{regexp.MustCompile(`^([\w.]+)\.(?i:append|push|add) undefined \(type \[\]\w+ has no field or method`), "append is a function that gives the longer slice back: $1 = append($1, ...)."},
+	{regexp.MustCompile(`^\S+\.(?i:equals) undefined \(type string has no field or method`), "Go compares two texts with ==."},
+	{regexp.MustCompile(`^\S+ undefined \(type string has no field or method`), "A text has no methods in Go. Its tools are functions of the package strings."},
+	{regexp.MustCompile(`^(?:undefined: sum$|\w+\.(?i:sum) undefined \(type \[\]\w+ has no field or method)`), "Go has no function for a sum. Walk through the slice with a loop, and add up."},
+	{regexp.MustCompile(`cannot use "(true|false)" \(untyped string constant\) as bool value`), "$1 is no text: write it without quotes."},
+	{regexp.MustCompile(`cannot use .* as bool value in return statement`), "This function answers true or false. A comparison gives such an answer."},
+	{regexp.MustCompile(`of type (\w+)\) as (\w+) value in return statement$`), "The first line of the function promises the type $2, and this has the type $1."},
 	{regexp.MustCompile(`^undefined: (?:True|False)$`), "Go writes true and false with a small letter at the start."},
 	{regexp.MustCompile(`^undefined: (?:None|null|NULL)$`), "The word for nothing is nil in Go."},
 	{regexp.MustCompile(`^undefined: (\w+)`), "Go does not know the name $1 on that line. Look at the spelling. A name made inside { } is only known inside them."},
 	{regexp.MustCompile(`^missing return`), "The function promises a value, but one way through it ends without a return."},
+	{regexp.MustCompile(`^method (\w+)\.(\w+) already declared at`), "$1 has its method $2 already. The receiver, in the brackets behind func, says to which type a method belongs."},
 	{regexp.MustCompile(`redeclared in this block|already declared at`), "Two things have the same name. Keep one of them. (A copy of the file in the same folder counts too.)"},
 	{regexp.MustCompile(`^no new variables on left side of :=`), "That name exists already, so write = instead of :=."},
 	{regexp.MustCompile(`^(?:cannot use )?(\S+) \((?:value|variable) of type func\(`), "$1 is the function itself. To get its answer, call it: write round brackets behind the name, with what it needs between them."},
@@ -65,11 +75,41 @@ var meanings = []struct {
 	{regexp.MustCompile(`mismatched types untyped bool and`), "Go compares only two values at a time. Write two whole questions and join them: && is and, || is or. A range is n >= 1 && n <= 5."},
 	{regexp.MustCompile(`mismatched types .*\*\w+`), "One side is a pointer, an address. With * in front of its name you get the value that lies there."},
 	{regexp.MustCompile(`(\w+) \(variable of type \*\w+\) (?:cannot be ordered|must be integer|as (?:int|string|bool|float64) value)`), "$1 is a pointer, an address. *$1 is the value that lies there."},
+	{regexp.MustCompile(`has no field or method \w+, but does have (?:field|method) (\w+)`), "Go cares about capital letters: it is called $1."},
+	{regexp.MustCompile(`^\S+\.(?i:sort) undefined \(type \[\]`), "Go sorts with a function: sort.Strings( ) for texts, slices.Sort( ) for any slice."},
+	{regexp.MustCompile(`undefined \(type map\[`), "A map has no methods in Go: m[key] = value puts something in, m[key] reads it, and for key := range m walks through the keys."},
+	{regexp.MustCompile(`cannot range over .+ \(value of type bool\)`), "That is only true or false, so there is nothing to walk through. A for takes such a question alone, without range."},
+	{regexp.MustCompile(`^append\((\S+), .*is not used$`), "append gives the longer slice back, and nobody keeps it here: $1 = append($1, ...)."},
+	{regexp.MustCompile(`\(value of type int\) as float64 value|mismatched types float64 and int\)`), "An int does not become a float64 by itself: write float64( ) around it. (Around each number, before a division: two ints divide without a fraction.)"},
+	{regexp.MustCompile(`cannot use nil as ([A-Z]\w*) value`), "A struct is always there, it is never nil. An empty one is $1{}."},
+	{regexp.MustCompile(`^invalid argument: .* \(variable of type (?:map|\[\]).*cannot be ordered`), "max and min compare single values. Walk through the others with a loop, and keep the biggest that you have seen."},
+	{regexp.MustCompile(`of type (\w+)\) as (\w+) value in assignment$`), "The variable on the left has the type $2, and this has the type $1."},
+	{regexp.MustCompile(`^use of package (\w+) without selector`), "$1 is a package. Behind it come a dot and the name of one of its functions."},
+	{regexp.MustCompile(`^(\w+)\.\w+ undefined \(type \[\]\S+ has no field or method`), "$1 is the whole slice. Walk through it with a loop, and ask each item."},
+	{regexp.MustCompile(`^(\w+) \(type\) is not an expression`), "$1 is the name of a type. Here belongs a value, by the name of its variable."},
+	{regexp.MustCompile(`mismatched types \w+ and \[\]\w+|mismatched types \[\]\w+ and`), "One side is a whole slice. Take one item after the other, with a loop."},
+	{regexp.MustCompile(`cannot use (\S+) \(variable of type \[\]\S+\) as (?:int|string|float64|bool) value`), "$1 is the whole slice, and one single value belongs here."},
+	{regexp.MustCompile(`cannot convert \S+ \(variable of type string\) to type (?:int|float64)`), "strconv.Atoi reads a whole number out of a text, and strconv.ParseFloat one with decimals."},
+	{regexp.MustCompile(`\(untyped string constant\) to type error$`), "errors.New makes an error out of a text."},
+	{regexp.MustCompile(`mismatched types string and untyped nil`), "A text is always there, so it is never nil. An empty one is \"\"."},
+	{regexp.MustCompile(`mismatched types (?:float64|int) and ([A-Z]\w*)\)`), "$1 is no number. Ask the value for the number that you need."},
+	{regexp.MustCompile(`cannot call (\S+) \(variable of type (?:int|float64|string|bool)\)`), "$1 is a value and no function: leave the round brackets out."},
+	{regexp.MustCompile(`cannot index (\w+) \(variable of type \*?[A-Z]\w*\)`), "Square brackets are for slices and maps. What a struct holds stands behind a dot."},
+	{regexp.MustCompile(`^too many return values, have \(.*\), want \(\)`), "The first line of this function names no type for a result. Either it gets one, behind the round brackets, or nothing stands behind return."},
+	{regexp.MustCompile(`cannot call (\w+) \(variable of type \[\]\w+\)`), "$1 is a slice. The item at a position stands in square brackets: $1[0]."},
+	{regexp.MustCompile(`to type interface\{Error\(\) string\}|operator ! not defined on \w+ \(variable of interface type error\)`), "An error is no text, and it is not true or false either. Ask whether it is nil: err == nil says that all went well."},
+	{regexp.MustCompile(`invalid argument: index (\w+) \(variable of type .+\) must be integer`), "$1 is the item itself and not its position. Leave the slice and the square brackets out."},
+	{regexp.MustCompile(`cannot use nil as (?:int|float64|string|bool) value`), "nil is for things that can be missing, like an error. A number, a text, and true or false are always there."},
+	{regexp.MustCompile(`mismatched types int and float64`), "A whole number has no room for decimals. If it is a total, let it start as a float64: 0.0 and not 0. If not, convert it with float64( )."},
+	{regexp.MustCompile(`mismatched types (?:string and (?:untyped )?int|(?:untyped )?int and string)`), "One side is a text, and the other one a number. (A number in quotes is a text too.)"},
 	{regexp.MustCompile(`mismatched types`), "Both sides must have the same type. Convert one of them."},
 	{regexp.MustCompile(`operator [&|] not defined on .*bool`), "Between two questions, and is && and or is ||, each with two signs."},
 	{regexp.MustCompile(`operator ! not defined on`), "! needs something behind it that is true or false. Put the whole comparison in brackets, !(n%3 == 0), or ask the opposite, n%3 != 0."},
 	{regexp.MustCompile(`^non-boolean condition`), "An if needs something that is true or false, like count > 0."},
-	{regexp.MustCompile(`^assignment mismatch`), "There must be one name on the left for every value on the right."},
+	{regexp.MustCompile(`^assignment mismatch`), "There must be one name on the left for every value on the right. Write _ for one that you do not need."},
+	{regexp.MustCompile(`cannot use "[^"]*" \(untyped string constant\) as int value in struct literal`), "A text stands where a whole number belongs. Take the quotes away, or put the values into the order of the fields."},
+	{regexp.MustCompile(`cannot use "[^"]*" \(untyped string constant\) as int value`), "That is a text, because it stands in quotes, and a whole number belongs there."},
+	{regexp.MustCompile(`cannot use \S+ \(untyped int constant\) as string value`), "That is a number, and a text belongs there: put it in double quotes."},
 	{regexp.MustCompile(`^(not enough|too many) return values`), "The first line of the function says how many values it gives back, and of which type."},
 	{regexp.MustCompile(`string (literal )?not terminated|newline in string`), "A text starts and ends with a double quote, on one line."},
 	{regexp.MustCompile(`more than one character in rune literal`), "Text goes in double quotes. Single quotes hold one single character."},
@@ -80,6 +120,23 @@ var meanings = []struct {
 	{regexp.MustCompile(`^expression in (go|defer) must be function call`), "The word $1 needs a call, with round brackets at the end. A function without a name gets them behind its last brace: }()."},
 	{regexp.MustCompile(`^syntax error: cannot use .*(=|assignment).* as value`), "One = puts a value into a variable. To ask whether two things are equal, write ==."},
 	{regexp.MustCompile(`^missing ',' before newline`), "In a list that goes over several lines, every line ends with a comma, the last one too."},
+	{regexp.MustCompile(`^invalid character U\+201[89CDcd]`), "These are the curly quotes of a document or a web page. Go wants the straight ones: type them on your keyboard."},
+	{regexp.MustCompile(`^missing import path`), "The name of a package stands in double quotes: import \"fmt\"."},
+	{regexp.MustCompile(`^expected 'package', found 'EOF'`), "The file is empty. Every Go file begins with a package line."},
+	{regexp.MustCompile(`^syntax error: imports must appear before other declarations`), "import stands at the top, between the package line and the first func."},
+	{regexp.MustCompile(`^syntax error: unexpected EOF, expected }`), "The file ends, and a { is still open: a } is missing."},
+	{regexp.MustCompile(`^syntax error: unexpected semicolon or newline before {`), "The { stands at the end of the line before, not on a line of its own."},
+	{regexp.MustCompile(`^syntax error: unexpected comma after top level declaration`), "Two result types stand in round brackets: (int, int)."},
+	{regexp.MustCompile(`^syntax error: unexpected \* in parameter list`), "In Go the star stands in front of the type's name, not behind it."},
+	{regexp.MustCompile(`^syntax error: unexpected & in parameter list`), "& takes the address of a value. The type of an address is written with a star in front of the type's name."},
+	{regexp.MustCompile(`^too many arguments in call to math.Round`), "math.Round takes one number and gives a whole one. To keep decimals, multiply before it, and divide after it."},
+	{regexp.MustCompile(`^(?:too many|not enough) arguments in call to (\S+),`), "Compare the values in the brackets with the first line of $1: as many of them, and in the same order."},
+	{regexp.MustCompile(`cannot indirect \d+ \(untyped`), "Go has no sign for \"to the power of\". Multiply: x * x, or use math.Pow(x, 2)."},
+	{regexp.MustCompile(`operator \^ not defined on`), "^ does not mean \"to the power of\" in Go. Multiply: x * x, or use math.Pow(x, 2)."},
+	{regexp.MustCompile(`^cannot assign to &(\w+)`), "&$1 is the address of $1 itself, and that cannot change. *$1 is the value that lies at the address in $1."},
+	{regexp.MustCompile(`^non-name \*(\w+) on left side of :=`), "*$1 is there already, so write = and not :=."},
+	{regexp.MustCompile(`cannot indirect (\S+) \(variable of type (\w+)\)`), "A star follows an address, and $1 is no address: it is a plain $2."},
+	{regexp.MustCompile(`^operand for field selector (\w+) must be value of type (\w+)`), "$2 is the name of a type, not of a value. $1 belongs to one single value: write the name of its variable in front, or in a method the name of the receiver."},
 	{regexp.MustCompile(`^syntax error: unexpected keyword else`), "else stands on the same line as the closing brace before it: } else {."},
 	{regexp.MustCompile(`^syntax error: unexpected name (?:and|or)\b`), "Go has signs for these words: && means and, || means or, ! means not."},
 	{regexp.MustCompile(`^syntax error: unexpected name elif\b`), "Go has no elif. Write else if."},
@@ -92,7 +149,51 @@ var meanings = []struct {
 	{regexp.MustCompile(`is not used$`), "That line works out a value and then drops it. Give it back, or keep it in a variable."},
 }
 
+// What other languages write behind the dot of a text, in small letters, and what Go has in its place.
+var onText = map[string]string{
+	"tolower": "strings.ToLower(%s)", "tolowercase": "strings.ToLower(%s)", "lower": "strings.ToLower(%s)", "lowercase": "strings.ToLower(%s)",
+	"toupper": "strings.ToUpper(%s)", "touppercase": "strings.ToUpper(%s)", "upper": "strings.ToUpper(%s)", "uppercase": "strings.ToUpper(%s)",
+	"contains": "strings.Contains(%s, ...)", "includes": "strings.Contains(%s, ...)", "count": "strings.Count(%s, ...)",
+	"split": "strings.Split(%s, ...)", "replace": "strings.ReplaceAll(%s, ..., ...)", "replaceall": "strings.ReplaceAll(%s, ..., ...)",
+	"trim": "strings.TrimSpace(%s)", "strip": "strings.TrimSpace(%s)", "trimspace": "strings.TrimSpace(%s)",
+	"startswith": "strings.HasPrefix(%s, ...)", "hasprefix": "strings.HasPrefix(%s, ...)", "endswith": "strings.HasSuffix(%s, ...)",
+	"hassuffix": "strings.HasSuffix(%s, ...)", "indexof": "strings.Index(%s, ...)", "index": "strings.Index(%s, ...)", "find": "strings.Index(%s, ...)",
+	"charat": "%s[i]",
+}
+
+// The names of a few packages that beginners write often, to find the one that was meant.
+var exported = map[string][]string{
+	"fmt":     {"Println", "Printf", "Print", "Sprintf", "Sprint", "Errorf", "Fprintln"},
+	"math":    {"Round", "Floor", "Ceil", "Abs", "Sqrt", "Pow", "Max", "Min", "Pi"},
+	"strconv": {"Atoi", "Itoa", "ParseFloat", "ParseInt", "FormatInt", "Quote"},
+	"errors":  {"New", "Is", "As", "Join"},
+	"strings": {"ToLower", "ToUpper", "Contains", "ContainsRune", "Fields", "Split", "SplitN", "Join", "TrimSpace", "Trim", "HasPrefix", "HasSuffix", "Index", "IndexRune", "Replace", "ReplaceAll", "Repeat", "Count", "Cut", "Title"},
+	"unicode": {"ToLower", "ToUpper", "IsLetter", "IsDigit", "IsUpper", "IsLower", "IsSpace"},
+	"sort":    {"Strings", "Ints", "Slice"},
+	"os":      {"Open", "ReadFile", "Create", "Args", "Exit", "Stdin", "Stdout", "Stderr"},
+	"bufio":   {"NewScanner", "NewReader"},
+	"slices":  {"Sort", "SortFunc", "Contains", "Reverse", "Max", "Min", "Index"},
+}
+
+var (
+	inPackage  = regexp.MustCompile(`^undefined: (\w+)\.(\w+)`)
+	textMethod = regexp.MustCompile(`^([\w.\[\]]+)\.(\w+) undefined \(type string has no field or method`)
+)
+
 func meaning(text string) string {
+	if m := inPackage.FindStringSubmatch(text); m != nil {
+		if known, _, _ := strings.Cut(onText[strings.ToLower(m[2])], "("); m[1] == "strings" && strings.HasPrefix(known, "strings.") && known != "strings."+m[2] {
+			return "Go calls it " + known + "."
+		}
+		for _, name := range exported[m[1]] {
+			if near(name, m[2]) || strings.EqualFold(name, m[2]) {
+				return fmt.Sprintf("The package %s has nothing with the name %s. Did you mean %s.%s?", m[1], m[2], m[1], name)
+			}
+		}
+	}
+	if m := textMethod.FindStringSubmatch(text); m != nil && onText[strings.ToLower(m[2])] != "" {
+		return "A text has no methods in Go. For this one you write " + fmt.Sprintf(onText[strings.ToLower(m[2])], m[1]) + "."
+	}
 	if m := regexp.MustCompile(`^undefined: (\w+)$`).FindStringSubmatch(text); m != nil && packages[m[1]] != "" {
 		return fmt.Sprintf("%s is a package. Add %q to the imports at the top of the file.", m[1], packages[m[1]])
 	}
@@ -110,18 +211,23 @@ var goPath = regexp.MustCompile(` \(/opt/go/[^)]*\)`)
 func explainCompile(dir, out string) string {
 	problems := parse(out)
 	if strings.Contains(out, "function main is undeclared") {
-		return "your program has no func main() yet. Go starts every program there."
+		return "your program has no func main() yet, with a small m. Go starts every program there."
 	}
 	if len(problems) == 0 {
 		return "Go could not compile your code. It said: " + firstLine(out)
 	}
-	p := problems[0]
+	p := mainProblem(problems)
 	text, _, _ := strings.Cut(goPath.ReplaceAllString(p.text, ""), "; to add it:")
 	text = strings.TrimSuffix(strings.ReplaceAll(text, dir+"/", ""), ".")
 	message := fmt.Sprintf("%s does not compile yet. Line %d: %s.", short(dir, p.file), p.line, text)
+	slip := habit(dir, p, text)
 	switch {
+	case slip != "":
+		message += " " + slip
 	case strings.HasPrefix(sourceLine(dir, p), "while"):
 		message += " Go has no while. Its only loop word is for."
+	case strings.HasSuffix(text, "outside function body") && slipInLine(sourceLine(dir, p), text) != "":
+		message += " " + slipInLine(sourceLine(dir, p), text)
 	case strings.HasSuffix(text, "outside function body"), strings.HasPrefix(text, "expected declaration, found "): // go build, go test
 		message += " This line stands outside of every function, and Go runs lines only inside one. Move it into " + tryPlace(dir, p) +
 			", or delete it. (Or a } above it closes its function too early.)"
@@ -145,7 +251,18 @@ func explainCompile(dir, out string) string {
 	return message
 }
 
+// mainProblem is the first problem that is more than a name left over: a name is often left over because of the other one.
+func mainProblem(problems []problem) problem {
+	for _, p := range problems {
+		if !leftOver.MatchString(p.text) {
+			return p
+		}
+	}
+	return problems[0]
+}
+
 var (
+	leftOver      = regexp.MustCompile(`imported and not used|^declared and not used`)
 	undefinedName = regexp.MustCompile(`^undefined: (\w+)$`)
 	unusedName    = regexp.MustCompile(`^declared and not used: (\w+)$`)
 	inTag         = regexp.MustCompile(`rune literal|in struct type`)
@@ -156,6 +273,9 @@ var (
 // lineMeaning explains a message for which one has to look at the learner's line too. "" when it has nothing to add.
 func lineMeaning(dir string, p problem, text string) string {
 	line := sourceLine(dir, p)
+	if m := slipInLine(line, text); m != "" {
+		return m
+	}
 	switch {
 	case strings.Contains(line, "json:") && !strings.Contains(line, "`") && inTag.MatchString(text):
 		return "A tag stands between backticks (`). On most keyboards this key is at the top left."
@@ -167,6 +287,9 @@ func lineMeaning(dir string, p problem, text string) string {
 		return "fmt.Printf prints a text. fmt.Sprintf gives the finished text back."
 	}
 	if m := undefinedName.FindStringSubmatch(text); m != nil {
+		if isField(source(dir, p), m[1]) {
+			return fmt.Sprintf("%s is a field, so it belongs to one value. In a method that value is the receiver: write its name and a dot in front, like r.%s.", m[1], m[1])
+		}
 		if left := assignment.FindStringSubmatch(line); left != nil && hasWord(left[1], m[1]) {
 			return fmt.Sprintf("Nobody has made %s yet. A new variable needs := the first time. A plain = only changes one that is there.", m[1])
 		}
@@ -180,6 +303,42 @@ func lineMeaning(dir string, p problem, text string) string {
 		return fmt.Sprintf("You made %s, but no line uses it. Use it, or write _ in its place.", m[1])
 	}
 	return ""
+}
+
+var (
+	forBrackets = regexp.MustCompile(`^for\s*\(`)
+	forCommas   = regexp.MustCompile(`^for\s+\w+\s*:=\s*[^,;{]+,[^;]*\{$`)
+	printNoText = regexp.MustCompile(`fmt\.Print(?:ln|f)?\([^"` + "`" + `']*$`)
+	aFunction   = regexp.MustCompile(`^\w+\([^()]*\)[^=]*\{$`)
+	bareName    = regexp.MustCompile(`^func\s+(?:\([^)]*\)\s*)?\w+\((?:[^)]*,\s*)?(\w+)\)`)
+	manyTexts   = regexp.MustCompile(`^too many return values, have \(string(?:, string)+\), want \(string\)`)
+)
+
+// slipInLine knows what beginners write when the compiler's words lead somewhere else. "" when the line is none of these.
+func slipInLine(line, text string) string {
+	isSyntax := strings.HasPrefix(text, "syntax error")
+	switch m := bareName.FindStringSubmatch(line); {
+	case isSyntax && forBrackets.MatchString(line):
+		return "Go has no round brackets around the parts of a for. It looks like this: for i := 0; i < 3; i++ {"
+	case isSyntax && forCommas.MatchString(line) && !strings.Contains(line, "range"):
+		return "The three parts of a for are kept apart by semicolons, not by commas."
+	case isSyntax && printNoText.MatchString(line) && strings.Contains(line, " "):
+		return "A text stands in double quotes, from its first letter to its last sign."
+	case strings.HasSuffix(text, "outside function body") && aFunction.MatchString(line):
+		return "A function begins with the word func, in front of its name."
+	case m != nil && text == "undefined: "+m[1]:
+		return fmt.Sprintf("Every parameter needs its type behind its name, like %s int.", m[1])
+	case manyTexts.MatchString(text):
+		return "Go puts pieces of text together with +. A comma makes several results out of them."
+	case strings.Contains(text, "mismatched types") && strings.Contains(text, "string") && strings.Contains(line, "fmt.Println(") && strings.Contains(line, "+"):
+		return "+ joins only text with text. In fmt.Println you can write a comma in its place."
+	}
+	return ""
+}
+
+// isField says whether a struct type of the file has a field of that name.
+func isField(lines []string, name string) bool {
+	return regexp.MustCompile(`\bstruct\s*\{[^}]*\b` + name + `\b[^}]*\}`).MatchString(strings.Join(lines, "\n"))
 }
 
 func hasWord(text, word string) bool {
@@ -222,6 +381,9 @@ func rangeOne(dir string, p problem) string {
 		if counts(lines[:i], m[2]) {
 			return ""
 		}
+		if strings.Contains(p.text, "types string and int") || strings.Contains(p.text, "types int and string") { // a map, or a text in it
+			return fmt.Sprintf("With only one name, range over a map gives its keys, and %s is one of them. Write two names: for key, %s := range %s.", m[1], m[1], m[2])
+		}
 		return fmt.Sprintf("With only one name, range gives the positions 0, 1, 2 and so on, and not the items. Write two names: for _, %s := range %s.", m[1], m[2])
 	}
 	return ""
@@ -257,8 +419,10 @@ func tryPlace(dir string, p problem) string {
 
 // path is where the file of a problem is. go build names a file from the module's folder, or from the chapter's own.
 func path(dir string, p problem) string {
-	if full := filepath.Join(root, p.file); exists(full) {
-		return full
+	for _, module := range []string{root, filepath.Join(root, dir), filepath.Join(root, "eta")} { // chapter 17 has a module of its own
+		if full := filepath.Join(module, p.file); exists(full) {
+			return full
+		}
 	}
 	return filepath.Join(root, dir, p.file)
 }
@@ -311,13 +475,22 @@ func explainNames(c chapter, t task, out string) string {
 	if m := regexp.MustCompile(`(\w+) does not implement .*method (\w+) has pointer receiver`).FindStringSubmatch(text); m != nil {
 		return fmt.Sprintf("%s has the receiver *%s, so a plain %s does not have the method, and it is not a Shape. Write the receiver without the star.", m[2], m[1], m[1])
 	}
-	if receiver, name := t.own.parts(); name != "" && receiver == "" && strings.Contains(text, name) {
+	if receiver, name := t.own.parts(); name != "" && receiver == "" && (strings.Contains(text, name) || strings.Contains(text, "function result")) {
 		return fmt.Sprintf("your code compiles, but Check cannot use %s: %s. The first line of the function should be: func %s.", name, text, t.own.decl)
 	}
-	return fmt.Sprintf("your code compiles, but Check cannot use it: %s. Check calls %s. Keep that name and those types, as the starter has them.", text, t.calls)
+	if m := regexp.MustCompile(`(\w+) does not implement .*wrong type for method (\w+)\), have (.+), want (.+)$`).FindStringSubmatch(text); m != nil {
+		return fmt.Sprintf("%s has a method %s, but its first line says %s, and it should say %s. (What the method has to know about its own value is in the receiver.)", m[1], m[2], m[3], m[4])
+	}
+	wanted := own{decl: t.calls}
+	if m := regexp.MustCompile(`type \w+\.(\w+) has no field or method \w+`).FindStringSubmatch(text); m != nil {
+		wanted.decl = fmt.Sprintf("(x %s) %s", m[1], t.calls)
+	}
+	return fmt.Sprintf("your code compiles, but Check cannot use it: %s. Check calls %s. Keep that name and those types, as the starter has them.%s", text, t.calls, c.nearly(wanted))
 }
 
-func short(dir, file string) string { return strings.TrimPrefix(file, dir+"/") }
+func short(dir, file string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(file, "eta/"), dir+"/") // eta: chapter 17 has a module of its own
+}
 
 func firstLine(out string) string {
 	for _, line := range strings.Split(out, "\n") {
@@ -353,6 +526,8 @@ func vet(dir string, what ...string) []remark {
 var (
 	directive = regexp.MustCompile(`(\S+) call has possible Printf formatting directive (\S+)`)
 	newline   = regexp.MustCompile(`(\S+) arg list ends with redundant newline`)
+	wrongVerb = regexp.MustCompile(`(\S+) format (%\S*\w) has arg (.+) of wrong type (\S+)$`)
+	noValue   = regexp.MustCompile(`(\S+) format (%\S*\w) reads arg #\d+, but call has \d+ arg`)
 	copied    = regexp.MustCompile(`(?:copies lock value|passes lock by value)[^:]*: .*?sync\.(WaitGroup|Mutex|RWMutex)`)
 )
 
@@ -364,6 +539,12 @@ func (r remark) text() (text string, harmless bool) {
 	at := fmt.Sprintf("line %d of %s", r.line, filepath.Base(r.file))
 	if m := directive.FindStringSubmatch(r.problem.text); m != nil {
 		return fmt.Sprintf("One more thing: in %s, %s prints %s just as it is written. Only Printf puts a value in its place.", at, m[1], m[2]), true
+	}
+	if m := wrongVerb.FindStringSubmatch(r.problem.text); m != nil {
+		return fmt.Sprintf("Look at %s: %s does not fit %s, which is a %s. %%d is for whole numbers, %%s for text, %%.2f for a float64, and %%v fits everything.", at, m[2], m[3], m[4]), false
+	}
+	if m := noValue.FindStringSubmatch(r.problem.text); m != nil {
+		return fmt.Sprintf("Look at %s: the text in %s has a %s, and no value stands behind the text to fill it.", at, m[1], m[2]), false
 	}
 	if m := newline.FindStringSubmatch(r.problem.text); m != nil {
 		return fmt.Sprintf("One more thing: %s ends the line by itself, so the \\n in %s adds an empty line.", m[1], at), true
@@ -498,7 +679,7 @@ func explainCrash(dir, call string, p process) string {
 		if g.line != 0 && !busy(g.state) {
 			return fmt.Sprintf("%s was still waiting after 10 seconds%s, so Check stopped it. %s", call, g.where(), waiting(g.state))
 		}
-		return fmt.Sprintf("%s was still running after 10 seconds%s, so Check stopped it. Look at the loop there: what makes it end?", call, g.where())
+		return fmt.Sprintf("%s was still running after 10 seconds%s, so Check stopped it. Look at the loop there: what makes it end?%s", call, g.where(), plusBehind(dir, g))
 	case p.code == exitTooMuch:
 		return fmt.Sprintf("%s had already filled 100 MB of memory%s, so Check stopped it. Something grows there in a loop that does not end.", call, blamed(all).where())
 	case p.tooLong:
@@ -608,6 +789,8 @@ func panicMeaning(text string) string {
 		return "A pointer there is nil: it points to nothing."
 	case strings.Contains(text, "divide by zero"):
 		return "Look at the number you divide by before you divide."
+	case strings.HasPrefix(text, "interface conversion"):
+		return "The brackets behind the dot name one type, and another one was in there. What the interface promises, you can ask every item for, without naming its type."
 	}
 	return ""
 }

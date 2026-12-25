@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	report "labbox/lab/18-capstone"
 	"labbox/lab/check/kit"
 )
@@ -19,6 +21,9 @@ func busiest_depot() {
 		call := kit.Call("BusiestDepot with %v", c.kg)
 		for range 100 { // map order is random, so a missing tie rule shows only now and then
 			if got := report.BusiestDepot(report.Report{PerDepot: c.kg}); got != c.want {
+				if got != "" && strings.Trim(got, "0123456789") == "" {
+					c.why = "That is a number of kilograms, and the question is which depot."
+				}
 				kit.Fail(c.want, got, "%s gave %q, but it should be %q. %s", call, got, c.want, c.why)
 			}
 		}

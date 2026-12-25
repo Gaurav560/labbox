@@ -21,6 +21,8 @@ func areas() {
 			why = "That is the way round the rectangle. The area is width times height."
 		case r.W + r.H:
 			why = "That is width plus height. The area is width times height."
+		case math.Floor(r.W) * math.Floor(r.H):
+			why = "The decimals are lost. A width can be 2.5, so do not make an int of it."
 		}
 		kit.Fail(want, got, "%s gave %v, but it should be %v. %s", call, got, want, why)
 	}
@@ -35,6 +37,8 @@ func areas() {
 		switch {
 		case near(got, 2*math.Pi*r):
 			why = "That is 2 times pi times the radius, the way round the circle. The area is pi times the radius times the radius."
+		case near(got, math.Pi*r):
+			why = "That is pi times the radius. The radius counts twice: times the radius, and times the radius again."
 		case near(got, 3.14*r*r):
 			why = "Very near. Use math.Pi for pi: 3.14 is too short."
 		case near(got, math.Round(want)), near(got, math.Round(want*10)/10), near(got, math.Round(want*100)/100):

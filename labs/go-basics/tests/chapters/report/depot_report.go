@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"slices"
@@ -42,7 +44,11 @@ func depot_report() {
 
 	blank := read("a file with a blank line before a bad row", "\nP-1,Pune,2,10\nP-2,Pune,2,\n")
 	if !slices.Equal(blank.BadLines, []int{4}) {
-		kit.Fail("[4]", blank.BadLines, "for a file with a blank line before a bad row, BadLines is %v, but it should be [4]. A blank line is not a bad line, but it still counts as a line.", blank.BadLines)
+		why := "A blank line is not a bad line, but it still counts as a line."
+		if len(blank.BadLines) == 0 {
+			why = "The row on line 4 has nothing behind its last comma. So its minutes are no number, and that makes it a bad line."
+		}
+		kit.Fail("[4]", blank.BadLines, "for a file with a blank line before a bad row, BadLines is %v, but it should be [4]. %s", blank.BadLines, why)
 	}
 
 	// 10.666... has to go up: here a cut-off number, an int division and a whole number all look different
@@ -60,6 +66,18 @@ func depot_report() {
 			why = "The exact average is 10.666..., and the rest was cut off there. math.Round goes to the nearest number, and that is up."
 		}
 		kit.Fail(10.7, average.AvgMins, "for three rows of 10, 11 and 11 minutes, AvgMins is %v, but it should be 10.7. %s", average.AvgMins, why)
+	}
+	if want := map[string]int{"Pune": 5, "Goa": 4}; !maps.Equal(average.PerDepot, want) {
+		why := "A depot gets the kilograms of all its rows: += adds to what is there, and = puts the new number in its place."
+		if average.PerDepot["Pune"] > 5 {
+			why = "Something is left in it from the file before. Make a new map in every call, inside the function."
+		}
+		kit.Fail(want, average.PerDepot, "for the rows Pune 2 kg, Pune 3 kg and Goa 4 kg, PerDepot is %v, but it should be %v. %s", average.PerDepot, want, why)
+	}
+
+	both := read("two rows with two faults each", "P-1,,x,10\nP-2,Goa,x,y\nP-3,Pune,2,10\n")
+	if !slices.Equal(both.BadLines, []int{2, 3}) {
+		kit.Fail("[2 3]", both.BadLines, "for a file where line 2 has no depot and the weight x, and line 3 has the weight x and the minutes y, BadLines is %v, but it should be [2 3]. Two things are wrong in each line, but a line is noted once. Then the loop goes on with the next one.", both.BadLines)
 	}
 
 	parts := read("a row with three values and a row with five", "P-1,Pune,2\nP-2,Pune,2,10,late\nP-3,Pune,2,10\n")
@@ -84,8 +102,12 @@ func depot_report() {
 	}
 
 	call := kit.Call("DepotReport(\"missing.csv\")")
-	if _, err := report.DepotReport("missing.csv"); err == nil {
+	_, err := report.DepotReport("missing.csv")
+	if err == nil {
 		kit.Fail("an error", "nil", "%s gave no error, but there is no such file. Give back the error from opening it.", call)
+	}
+	if said := err.Error(); !errors.Is(err, fs.ErrNotExist) && !strings.Contains(said, "no such file") && !strings.Contains(said, "missing.csv") {
+		kit.Fail("open missing.csv: no such file or directory", said, "%s gave the error %q, and nobody can guess from it that the file is not there. os.Open says so in its error: look at that one right after opening, and give it back.", call, said)
 	}
 	kit.Pass("A true report from a messy file: the right totals and line numbers, nothing nil, and no problem hidden from the caller.")
 }

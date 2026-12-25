@@ -21,6 +21,10 @@ func total_minutes() {
 			why = "The minutes were multiplied by 60 as well. Only the hours need that."
 		case got == hours+minutes:
 			why = "An hour counts as 60 minutes, not as 1."
+		case got == hours+minutes*60:
+			why = "The 60 belongs to the hours. The minutes are minutes already."
+		case got == hours*100+minutes:
+			why = "An hour has 60 minutes, not 100."
 		case got == hours*60:
 			why = "The hours are right. The extra minutes are still missing."
 		}
@@ -38,6 +42,8 @@ func total_minutes() {
 		switch {
 		case hours == wantMinutes && minutes == wantHours:
 			why = "Both numbers are right, but they stand the wrong way round. The hours come first."
+		case minutes >= 60:
+			why = fmt.Sprintf("%d minutes are at least one more full hour: only what is left over stays with the minutes.", minutes)
 		case hours == wantHours && minutes == total:
 			why = "The hours are right. The minutes should be only what is left over after the full hours."
 		case hours == wantHours:
