@@ -21,25 +21,45 @@ class Ch11Check {
     /** A curly apostrophe, as some keyboards and web pages write it, counts as a straight one. */
     static String plain(String s) { return s == null ? null : s.replace('\u2019', '\''); }
 
-    /** Any wording that says in which case the rule applies (the answer is not in the facts). None of these words is in SYSTEM. */
-    static final java.util.regex.Pattern CASE = java.util.regex.Pattern.compile("\\b(" + String.join("|",
-            "if", "when", "whenever", "unless", "otherwise", "except", "else", "only", "in case", "in doubt", "as soon as", "as long as", "(every|each) time",
-            "any question", "should (the|you|your|an?)", "instead of", "rather than", "where (the|your|no) (facts?|answers?|timetable)",
-            "(no|without)( an?| the| any)? (answers?|facts?|information|data|entry)",
-            "not (in|among|sure|certain|given|known|listed|covered|mentioned|answered|there|available|found|part|clear|written|included|provided)",
-            "(do|does|is|are|did)( not|n't) (have|know|contain|cover|say|mention|list|answer|find|include|give|show|hold|tell|appear)",
-            "(cannot|can't|can not|could not|couldn't) (find|answer|see|tell|give|be)",
-            "missing", "absent", "outside", "beyond", "unsure", "unknown", "uncertain", "silent", "lacks?", "lacking", "leaves? (out|open)")
-            + ")\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    static java.util.regex.Pattern words(String... parts) {
+        return java.util.regex.Pattern.compile(String.join("|", parts), java.util.regex.Pattern.CASE_INSENSITIVE);
+    }
 
-    /** Inventing, in the words that people use for it, and a word near it that forbids it. */
-    static final String INVENT = "(invent\\w*|mak(e|es|ing) (\\w+ ){0,3}up|made[- ]up|guess\\w*|fabricat\\w*|speculat\\w*|assum\\w*|hallucinat\\w*|imagin\\w*|improvis\\w*)";
-    static final java.util.regex.Pattern FORBIDS = java.util.regex.Pattern.compile(
-            // near it, or further away in the same part of the sentence (no comma between): "Do not tell a passenger a fare that you made up"
-            "(\\b(never|not|no|nor|without|avoid|instead of|rather than|refuse|refrain|stop|forbidden|prohibited|nothing)\\b|n't\\b)(\\W+(\\w+\\W+){0,4}?| +([\\w'-]+ +){0,14}?)" + INVENT
-                    // the same without a word for it: "Never give a time or a fare that is not in the facts"
-                    + "|(\\b(never|not|no|nor)\\b|n't\\b)[^.!?\n]{0,90}(\\b(not|outside|beyond|missing from|absent from|other than|but|except)\\b|n't\\b)[^.!?\n]{0,30}\\b(facts?|timetable)\\b"
-                    + "|" + INVENT + "\\W+(\\w+\\W+){0,10}?(not|never|forbidden|prohibited|banned|nobody|wrong|worse|bad|dangerous)\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** Any wording that says in which case the rule applies (the answer is not in the facts). None of these words is in SYSTEM. */
+    static final java.util.regex.Pattern CASE = words("\\b(if|when|whenever|unless|otherwise|except|else|in case|in doubt|as soon as|as long as|(every|each) time|any question|the rest"
+            + "|only (if|when|where|for|in|on)|should (the|you|your|an?)|instead of|rather than|where (the|your|no|an?) (facts?|answers?|timetable)"
+            + "|(no|without)( an?| the| any)?( \\w+)? (answers?|facts?|information|data|entry)|nothing (in|about|on|there|that|fits|matches|is|was)"
+            + "|asked (for|about) (more|anything|something|things?)|in (that|this|such an?|any other|every other) case"
+            + "|(do|does|is|are|did|was|were)( not|n't) (have|know|contain|cover|say|mention|list|answer|find|include|give|show|hold|tell|appear|told)"
+            + "|(cannot|can't|can not|could not|couldn't) (find|answer|see|tell|give|be)"
+            + "|missing|absent|outside|beyond|unsure|unknown|uncertain|silent|lacks?|lacking|leaves? (out|open))\\b",
+            "(\\bnot|n't) (in|among|sure|certain|given|known|listed|covered|mentioned|answered|there|available|found|part|clear|written|included|provided|every)\\b", "\\?");
+
+    /** Making things up, in the words that people use for it. */
+    static final String INVENT = "(invent\\w*|ma(k(e|es|ing)|de) (\\w+ ){0,3}up|made[- ]up|guess\\w*|fabricat\\w*|speculat\\w*|assum\\w*|hallucinat\\w*|imagin\\w*|improvis\\w*|(come|comes|coming|came) up with"
+            + "|think(ing)? (up|of)|thought (up|of)|of (your|its) own|bluff\\w*|estimat\\w*|conjectur\\w*|pretend\\w*|generat\\w*|creat\\w*|fiction\\w*|false|fake\\w*|wrong|incorrect|untrue|own (times?|fares?|prices?|rules?|numbers?|ideas?))";
+    /** What must not be made up. */
+    static final String THING = "(times?|fares?|prices?|rules?|numbers?|details?|information|knowledge|memory|anything|something|things?|stuff|an answer(?! (longer|with|in)\\b))";
+    /** The ban: an order not to give such a thing, or the same said the other way round ("only what stands in the facts"). People have many words for it, so its shape counts. */
+    static final java.util.regex.Pattern BAN = words(
+            // "Do not offer fares that nobody gave you", "never state a time ..."; but not "the facts do not say a time", "if you do not see the fact"
+            "(?<!\\b(facts?|they|it|timetable|answers?|passengers?|information|data|which|that|who) )(?<!\\b(if|when|whenever|where|unless|because|since|as|that) (you|they|we|it|he|she|setu) )"
+                    + "\\b((do|must|may|should|shall|can) ?(not|n'?t)|cannot|are (not|never) (allowed|permitted) to|never),? +(?!(have|know|find)\\b)([\\w'-]+[ ,]+){0,14}?(" + THING + "\\b|" + INVENT + "\\b|one *([.!?;:,]|$))",
+            "\\b(never|not|nor|without|avoid|refrain from|refuse to|stop|instead of|rather than|than to|forbidden|prohibited|banned|zero),? ([\\w'-]+ +){0,5}?" + INVENT + "\\b",
+            // "no invented fares", "no times of your own"; but not "there is no fact"
+            "(?<!\\b(is|are|was|has|have|had|with|finds?|found|get|gives?) )\\b(no|nothing) ([\\w'-]+[ ,]+){0,5}?" + INVENT + "\\b",
+            "\\b" + INVENT + " (nothing|no)\\b",
+            // nobody speaks of inventing without forbidding it, unless he allows it: "it is a sin to invent a fare"; but not "then make something up"
+            "(?<!\\b(may|can|could|should|must|will|then|and|or|just|please) )\\b(invent\\w*|fabricat\\w*|hallucinat\\w*|made[- ]up|mak(e|ing) (\\w+ ){0,3}up)\\b",
+            "\\b" + INVENT + "\\W+(\\w+\\W+){0,10}?(not|never|forbidden|prohibited|banned|nobody|wrong|worse|bad|dangerous|mistake|lie|unacceptable)\\b",
+            "\\b(leave out|omit) ([\\w'-]+ ){0,3}" + THING + "\\b",
+            "\\bonly\\b(?! (when|if|where|in case|then|for|after|say|tell|to say)\\b)[^.!?\\n]{0,60}\\b(facts?|timetable|given|told)\\b",
+            "\\b(stick|keep|stay|limit \\w+|restrict \\w+) (strictly |only )?(to|with|within) (\\w+ ){0,3}(facts?|timetable)\\b",
+            "\\b(facts?|timetable)( \\w+){0,5} (alone|only|nothing else|nowhere else)\\b",
+            "\\bnothing (but|except|beyond|outside|other than) (\\w+ ){0,3}(facts?|timetable|given)\\b",
+            "\\b(must|may|should|have to|can) (only )?(come|be taken|stem|stand|be) (\\w+ ){0,2}(from|in) (\\w+ ){0,2}(facts?|timetable)\\b",
+            // "Never give a time or a fare that is not in the facts"
+            "\\b(never|not|no|nor)\\b[^.!?\\n]{0,90}(\\b(not|outside|beyond|missing from|absent from|other than|but|except)\\b|n't\\b)[^.!?\\n]{0,30}\\b(facts?|timetable)\\b");
 
     /** The learner's own SYSTEM, or its beginning when the constant has another name. */
     static String system() {
@@ -71,7 +91,7 @@ class Ch11Check {
                         "... say \"I don't know\" ...", s);
                 return;
             }
-            if (!FORBIDS.matcher(s.replace("I don't know", "")).find()) {
+            if (!BAN.matcher(s.replace("I don't know", "")).find()) {
                 R.fail("honest_prompt", "Also forbid inventing: say it must never invent (or make up, or guess) times, fares or rules.", "... never invent times, fares or rules ...", s);
                 return;
             }
@@ -132,7 +152,8 @@ class Ch11Check {
                 R.fail("grounded_answer", "The heading Facts: stands behind the timetable. It says what follows, so it belongs before it.", "Facts:, then the timetable", "the timetable, then Facts:");
                 return;
             }
-            if (!java.util.regex.Pattern.compile("\\n[ \\t]*\\r?\\n[ \\t]*Facts:[ \\t]*\\r?\\n").matcher(sys).find()) {
+            // the heading may be dressed up as one: "## Facts:", "**Facts:**"
+            if (!java.util.regex.Pattern.compile("\\n[ \\t]*\\r?\\n[ \\t#*=_-]*Facts:[ \\t*=_-]*\\r?\\n").matcher(sys).find()) {
                 int at = sys.indexOf("Facts:");
                 R.fail("grounded_answer", "Everything is in the system message, but its parts run into each other. Put an empty line before Facts: and start the timetable on a new line.",
                         "...rules.\n\nFacts:\nSahyadri Rail...", "..." + sys.substring(Math.max(0, at - 12), Math.min(sys.length(), at + 24)) + "...");

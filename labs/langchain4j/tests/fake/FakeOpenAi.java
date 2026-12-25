@@ -84,6 +84,28 @@ public final class FakeOpenAi {
         return out;
     }
 
+    private static final java.util.regex.Pattern REWRITE = java.util.regex.Pattern.compile("retrie(?:ve|val).*User query: ([^\\n]+)", java.util.regex.Pattern.DOTALL);
+
+    /** The question that one of LangChain4j's query transformers asks the model to write out for the search ("Go deeper" of chapters 23 and 30), or null for every other request. */
+    public static String toRewrite(JsonNode request) {
+        List<String> users = texts(request, "user");
+        var m = REWRITE.matcher(users.isEmpty() ? "" : users.get(users.size() - 1));
+        return m.find() ? m.group(1).strip() : null;
+    }
+
+    /** Every question gets this answer. A question to write out for the search comes back as it is. */
+    public void answer(String text) {
+        script = body -> {
+            String question = toRewrite(JSON.readTree(body));
+            return Reply.text(question == null ? text : question);
+        };
+    }
+
+    /** How many requests asked for an answer, without those that only write a question out. */
+    public long answers() {
+        return chatRequests.stream().filter(r -> toRewrite(JSON.readTree(r)) == null).count();
+    }
+
     /** True when a request begins with its system message. */
     public static boolean systemFirst(JsonNode request) {
         return "system".equals(request.path("messages").path(0).path("role").asString());

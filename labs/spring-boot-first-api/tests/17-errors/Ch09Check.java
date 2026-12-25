@@ -1,11 +1,13 @@
 package com.shop.check;
 
+import java.util.List;
 import java.util.Map;
 
 import com.shop.product.NewProduct;
 import com.shop.product.ProductNotFoundException;
 import jakarta.servlet.ServletException;
 import jakarta.validation.Valid;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -103,11 +105,26 @@ class Ch09Check {
         });
     }
 
+    @Autowired
+    Validator validator;
+
+    /** What the rules on NewProduct say about the field of this product. The learner may have given a rule words of its own, as chapter 16 shows. */
+    private List<String> said(String field, String name, int pricePaise) {
+        List<String> all = validator.validate(new NewProduct(name, pricePaise)).stream().filter(v -> v.getPropertyPath().toString().equals(field)).map(v -> v.getMessage()).sorted().toList();
+        return all.isEmpty() ? List.of("the message of the rule on " + field) : all;
+    }
+
     /** The errors map for a product with a good price and a name of 41 letters. */
     private String longName() throws Exception {
         String body = mvc.perform(post("/products").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"" + "x".repeat(41) + "\", \"pricePaise\": 2000}")).andReturn().getResponse().getContentAsString();
         return body.startsWith("{") ? json.writeValueAsString(json.readValue(body, Map.class).get("errors")) : body;
+    }
+
+    /** Does that map hold the name alone, with the message of the rule about its length? */
+    private boolean rightLongName() throws Exception {
+        String got = longName();
+        return said("name", "x".repeat(41), 2000).stream().anyMatch(text -> got.equals(json.writeValueAsString(Map.of("name", text))));
     }
 
     /** The answer to a product whose name breaks two rules. */
@@ -140,12 +157,12 @@ class Ch09Check {
                 R.fail("validation_problem", "The problem needs a property with the name errors, and its value is a map: each field, and the message for it.", "\"errors\":{\"name\":...,\"pricePaise\":...}", body);
             } else if (!m.containsKey("name") || !m.containsKey("pricePaise")) {
                 R.fail("validation_problem", "Two fields are wrong in this product, the name and the price. The errors map should have both, under the names name and pricePaise.", "{\"name\":...,\"pricePaise\":...}", json.writeValueAsString(m));
-            } else if (!"must not be blank".equals(m.get("name")) || !"must be greater than 0".equals(m.get("pricePaise"))) {
-                R.fail("validation_problem", "The errors map names the right fields. Next to each name should stand the message of its rule: getDefaultMessage().", "{\"name\":\"must not be blank\",\"pricePaise\":\"must be greater than 0\"}", json.writeValueAsString(m));
+            } else if (!said("name", "", -1).contains(m.get("name")) || !said("pricePaise", "", -1).contains(m.get("pricePaise"))) {
+                R.fail("validation_problem", "The errors map names the right fields. Next to each name should stand the message of its rule: getDefaultMessage().", "{\"name\":\"" + said("name", "", -1).get(0) + "\",\"pricePaise\":\"" + said("pricePaise", "", -1).get(0) + "\"}", json.writeValueAsString(m));
             } else if (!String.valueOf(r.getResponse().getContentType()).startsWith("application/problem+json")) {
                 R.fail("validation_problem", "The fields are right, but the answer is ordinary JSON. Return a ProblemDetail from the handler: then the answer gets the content type for errors.", "application/problem+json", String.valueOf(r.getResponse().getContentType()));
-            } else if (!longName().equals("{\"name\":\"size must be between 0 and 40\"}")) {
-                R.fail("validation_problem", "We sent another product: a good price and a name of 41 letters. Then errors should hold only the name, with the message of the rule that failed. Read the fields and the messages from the exception.", "{\"name\":\"size must be between 0 and 40\"}", longName());
+            } else if (!rightLongName()) {
+                R.fail("validation_problem", "We sent another product: a good price and a name of 41 letters. Then errors should hold only the name, with the message of the rule that failed. Read the fields and the messages from the exception.", "{\"name\":\"" + said("name", "x".repeat(41), 2000).get(0) + "\"}", longName());
             } else if (!wish().contains("Invalid request")) {
                 R.fail("validation_problem", "POST /products is right. But we added a second controller with a @Valid product, and its 400 has no errors in it. The handler belongs in ApiErrors, which covers every controller. A handler inside a controller covers only that one.", "the errors from both controllers", "the errors from ProductController only");
             } else if (!spaces().contains("\"name\":")) {

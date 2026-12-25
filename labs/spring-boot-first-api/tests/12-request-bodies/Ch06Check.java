@@ -46,6 +46,12 @@ class Ch06Check {
         return false;
     }
 
+    /** The cost in the answer. An answer may leave it out (@JsonIgnore, see "Go deeper"): then the cost of the stored product. */
+    private Object cost(Map<?, ?> made) {
+        return made.containsKey("costPaise") ? made.get("costPaise")
+                : repository.findAll().stream().filter(p -> p.id() == ((Number) made.get("id")).longValue()).map(p -> p.costPaise()).findFirst().orElse(null);
+    }
+
     /** What the shop answers to another product. */
     private String second() throws Exception {
         return mvc.perform(post("/products").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Kachori\", \"pricePaise\": 2200}")).andReturn().getResponse().getContentAsString();
@@ -94,8 +100,8 @@ class Ch06Check {
                 R.fail("create_product", "We sent one product, and GET /products now shows it more than once: repository.add(...) stores something at every call. Call it once, and keep what it gives back in a variable.", "1 Vada pav", (list.split("Vada pav", -1).length - 1) + " Vada pav");
             } else if (!(made.get("id") instanceof Number)) {
                 R.fail("create_product", "The product is stored now, but your method does not return the stored product: its answer has no id. Return what repository.add(...) gives back.", "{\"id\":4,\"name\":\"Vada pav\",\"pricePaise\":2500,\"costPaise\":0}", r.getResponse().getContentAsString());
-            } else if (!Integer.valueOf(0).equals(made.get("costPaise"))) {
-                R.fail("create_product", "A new product starts with the cost NEW_PRODUCT_COST_PAISE, which is 0; the back office fills it in later.", "\"costPaise\":0", "\"costPaise\":" + made.get("costPaise"));
+            } else if (!Integer.valueOf(0).equals(cost(made))) {
+                R.fail("create_product", "A new product starts with the cost NEW_PRODUCT_COST_PAISE, which is 0; the back office fills it in later.", "\"costPaise\":0", "\"costPaise\":" + cost(made));
             } else if (!second().contains("\"name\":\"Kachori\",\"pricePaise\":2200")) {
                 R.fail("create_product", "The Vada pav is right. Then we sent a second product, a Kachori for 2200 paise. The name and the price must come from the body of each request.", "{\"id\":5,\"name\":\"Kachori\",\"pricePaise\":2200,\"costPaise\":0}", second());
             } else {

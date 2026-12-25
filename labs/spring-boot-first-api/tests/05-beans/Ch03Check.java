@@ -34,6 +34,11 @@ class Ch03Check {
         return false;
     }
 
+    /** For the pass message: the constructor fills the field, and an annotation on the field lets Spring fill it once more. */
+    static String filledTwice(Object controller, String type) {
+        return injectedIntoField(controller, type) ? " One thing to tidy up: the field still has an annotation of its own, so Spring fills it a second time. The constructor is enough: take the annotation away, and the field can be final." : "";
+    }
+
     /** Does this class take a bean of this type, or a way to get it, in a constructor? */
     static boolean asksInConstructor(Object controller, Class<?> type) {
         return Arrays.stream(controller.getClass().getDeclaredConstructors()).flatMap(c -> Arrays.stream(c.getGenericParameterTypes()))
@@ -103,7 +108,7 @@ class Ch03Check {
             } else if (!withOurCalculator(controller, calc).equals("7")) {
                 R.fail(task, "The price is right, but it does not come from the calculator: we gave PriceController one that answers 7 for everything, and GET /kulfi/price did not say 7. Let kulfiPrice() ask the calculator in the field.", "7", withOurCalculator(controller, calc));
             } else {
-                R.pass(task, "Spring created one PriceCalculator and passed it to PriceController's constructor: dependency injection, with no new in sight.");
+                R.pass(task, "Spring created one PriceCalculator and passed it to PriceController's constructor: dependency injection, with no new in sight." + filledTwice(controller, "PriceCalculator"));
             }
         });
     }
@@ -122,12 +127,12 @@ class Ch03Check {
             mvc.perform(get("/"));
             mvc.perform(get("/"));
             int more = Integer.parseInt(mvc.perform(get("/stats")).andReturn().getResponse().getContentAsString()) - before;
-            if (more == 2 && injectedIntoField(home, "VisitCounter")) {
+            if (more == 2 && !asks && injectedIntoField(home, "VisitCounter")) {
                 R.fail(task, "The counting is right now, but Spring puts the VisitCounter straight into the field of HomeController, because of the annotation on it. This task asks for it in the constructor, the way StatsController does it.");
             } else if (more == 2 && !asks) {
                 R.fail(task, "The numbers are right, but HomeController does not ask for the VisitCounter in its constructor. This task is about that: Spring made one counter, and every class that needs it asks for it, the way StatsController does.");
             } else if (more == 2) {
-                R.pass(task, "Both controllers share the one VisitCounter Spring made: a bean is a single object, shared by everyone who asks for it.");
+                R.pass(task, "Both controllers share the one VisitCounter Spring made: a bean is a single object, shared by everyone who asks for it." + filledTwice(home, "VisitCounter"));
             } else if (!ctx.isSingleton(name)) {
                 R.fail(task, "Two visits to / did not show up in /stats: VisitCounter has another scope now, so Spring makes one for each class that asks. Leave VisitCounter as it was: one object for everybody.", "2 more visits", more + " more");
             } else if (asks && kept != null && kept != bean) {

@@ -108,8 +108,10 @@ class Ch19Check {
         } finally {
             root.detachAppender(lines);
         }
-        boolean printed = output.getAll().substring(before).lines()
-                .anyMatch(line -> line.toLowerCase().contains("stock") && line.contains(sku) && !line.contains(" --- ["));
+        // The console shows every log line once, in whatever form (as JSON, or in a pattern of the learner's own). One more: somebody printed it.
+        long shown = output.getAll().substring(before).lines().filter(line -> line.toLowerCase().contains("stock") && line.contains(sku)).count();
+        long logged = lines.list.stream().map(ILoggingEvent::getFormattedMessage).filter(text -> text.contains(sku)).count();
+        boolean printed = shown > logged;
         return new Written(taken, List.copyOf(lines.list), printed);
     }
 

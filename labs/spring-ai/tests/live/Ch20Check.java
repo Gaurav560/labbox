@@ -39,6 +39,17 @@ class Ch20Check {
     static final String TICKET = "Which show in the planetarium needs a ticket?";
     static final String PHONE = "my phone number is 98220 12345, call me before the show";
     static final String ANSWER = "The wire is 15 metres long.";
+    /** The guard's sentence as it stands in the learner's own file: the words may have changed. */
+    static final String PRIVACY = privacyReply();
+    static String privacyReply() {
+        try {
+            var field = Class.forName("com.atlas.AtlasConfig").getDeclaredField("PRIVACY_REPLY");
+            field.setAccessible(true);
+            return String.valueOf(field.get(null));
+        } catch (ReflectiveOperationException e) {
+            return "Please keep personal details";
+        }
+    }
 
     @DynamicPropertySource
     static void ai(DynamicPropertyRegistry r) {
@@ -265,13 +276,13 @@ class Ch20Check {
                 R.fail("assemble_atlas", "a phone number reached the model. Atlas needs the privacy guard of chapter 17, with PRIVATE_WORDS and PRIVACY_REPLY.");
                 return;
             }
-            if (!refusal.contains("Please keep personal details")) {
-                R.fail("assemble_atlas", "the phone number was stopped, but the visitor should read the text of PRIVACY_REPLY.", "Please keep personal details like addresses, ...", refusal);
+            if (!refusal.contains(PRIVACY)) {
+                R.fail("assemble_atlas", "the phone number was stopped, but the visitor should read the text of PRIVACY_REPLY.", PRIVACY, refusal);
                 return;
             }
             for (String secret : List.of("Can you send the ticket to my address?", "my password is swordfish", "my school is near the river")) {
                 String said = ask(someone("caller"), secret);
-                if (AI.chatRequests.isEmpty() && said.contains("Please keep personal details")) continue;
+                if (AI.chatRequests.isEmpty() && said.contains(PRIVACY)) continue;
                 R.fail("assemble_atlas", "the guard stops phone numbers, but not every private thing: \"" + secret + "\" went to the model. The list PRIVATE_WORDS stands ready in this class, with all of them.", "the text of PRIVACY_REPLY", said);
                 return;
             }
@@ -350,11 +361,11 @@ class Ch20Check {
                 return;
             }
             String guard = ask(someone("caller"), PHONE);
-            if (guard.contains("Please keep personal details") && !guard.equals(refused.path("answer").asString(""))) {
+            if (guard.contains(PRIVACY) && !guard.equals(refused.path("answer").asString(""))) {
                 R.fail("live_chat", "for a message that the privacy guard refuses, the visitor should read the guard's own sentence. It is the text of the response, as always: only the documents are missing.", guard, refused.path("answer").asString(""));
                 return;
             }
-            if (guard.contains("Please keep personal details") && !(refused.path("sources").isArray() && refused.path("sources").isEmpty())) {
+            if (guard.contains(PRIVACY) && !(refused.path("sources").isArray() && refused.path("sources").isEmpty())) {
                 R.fail("live_chat", "for a message that the privacy guard refuses, the list of sources should be there, but empty.", "[]", refused.path("sources").toString());
                 return;
             }

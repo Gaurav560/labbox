@@ -1,5 +1,8 @@
 package com.shop.check;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -13,8 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-/** validate-migration-naming: a file with a wrong name stops the start, and the message names the file. */
-@SpringBootTest(properties = "spring.flyway.validate-migration-naming=true")
+@SpringBootTest
 @AutoConfigureMockMvc
 class Ch16Check {
     @Autowired
@@ -24,6 +26,20 @@ class Ch16Check {
 
     List<String> versions() {
         return jdbc.queryForList("SELECT \"version\" FROM \"flyway_schema_history\" WHERE \"success\" = TRUE AND \"version\" IS NOT NULL ORDER BY \"installed_rank\"", String.class);
+    }
+
+    static final Path MIGRATIONS = Path.of("src/main/resources/db/migration");
+
+    /** A file for this version that Flyway does not run, because of its name (V2_add_category.sql, v2__x.sql, V2__x.txt); or null. */
+    static String notRun(String version) throws IOException {
+        try (var files = Files.list(MIGRATIONS)) {
+            return files.map(f -> f.getFileName().toString()).filter(n -> n.matches("(?i)v? ?" + version + "([^0-9].*)?") && !n.matches("V[0-9]+([._][0-9]+)*__.+\\.sql")).sorted().findFirst().orElse(null);
+        }
+    }
+
+    /** For the pass message: the right file has run, and a first try with a wrong name still lies beside it. */
+    static String leftOver(String version) throws IOException {
+        return notRun(version) == null ? "" : " One thing to tidy up: " + notRun(version) + " still lies in db/migration. Flyway does not run it, because of its name, and the next person may take it for a migration. Delete it.";
     }
 
     @Test
@@ -49,7 +65,7 @@ class Ch16Check {
             } else if (!standard.equals("'other'")) {
                 R.fail("add_category_column", "The column category is there, but its default should be 'other', so that every product has a category from the start.", "'other'", standard);
             } else {
-                R.pass("add_category_column", "Flyway ran V2 once and recorded it; Hibernate validated that the table now matches the entity.");
+                R.pass("add_category_column", "Flyway ran V2 once and recorded it; Hibernate validated that the table now matches the entity." + leftOver("2"));
             }
         });
     }
@@ -67,16 +83,17 @@ class Ch16Check {
             Map<String, String> cats = new TreeMap<>();
             jdbc.queryForList("SELECT sku, category FROM product").forEach(r -> cats.put(String.valueOf(r.get("SKU")), String.valueOf(r.get("CATEGORY"))));
             Map<String, String> right = new TreeMap<>(Map.of("CUS-1", "sweets", "KUL-1", "sweets", "SAM-1", "snacks"));
-            if (!v.equals(List.of("1", "2", "3"))) {
+            if (!v.containsAll(List.of("1", "2", "3"))) {   // a V4 beside them is fine: that is how a schema goes on
                 R.fail("set_categories", "Flyway should have applied versions 1, 2 and 3, in order."
-                        + (cats.equals(right) && !v.stream().anyMatch(n -> n != null && !List.of("1", "2").contains(n)) ? " The categories are right already, but no migration with the number 3 has set them. A change of the data is a migration too, in a file of its own: V2 has run somewhere by now, and a migration that has run is never changed."
+                        + (v.contains("3") ? "" : notRun("3") != null ? " It does not run your file " + notRun("3") + ", because of its name: a migration is called V<version>__<description>.sql, with a capital V, two underscores and .sql at the end."
+                        : cats.equals(right) && !v.stream().anyMatch(n -> n != null && !List.of("1", "2").contains(n)) ? " The categories are right already, but no migration with the number 3 has set them. A change of the data is a migration too, in a file of its own: V2 has run somewhere by now, and a migration that has run is never changed."
                         : cats.equals(right) ? " The categories are right, but your migration has another number. The version is what stands between the V and the two underscores: here it is 3." : ""), "[1, 2, 3]", v.toString());
             } else if (!cats.equals(right)) {
                 R.fail("set_categories", "After V3, KUL-1 and CUS-1 should be sweets and SAM-1 snacks.", right.toString(), cats.toString());
             } else if (!ids().equals(Map.of("KUL-1", 1L, "CUS-1", 2L, "SAM-1", 3L))) {
                 R.fail("set_categories", "The categories are right, but a product has another id now: its row was deleted and written again. Other tables find a product by its id, so they would lose it. UPDATE changes a value and leaves the row where it is.", "{CUS-1=2, KUL-1=1, SAM-1=3}", new TreeMap<>(ids()).toString());
             } else {
-                R.pass("set_categories", "Three versioned migrations, applied in order on every new database: the schema has a history, like your code.");
+                R.pass("set_categories", "Three versioned migrations, applied in order on every new database: the schema has a history, like your code." + leftOver("3"));
             }
         });
     }

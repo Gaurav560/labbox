@@ -23,27 +23,37 @@ class Ch24Check {
     @AfterAll
     static void stop() { FAKE.stop(); }
 
-    /** A tiny stand-in for Ollama's own API (/api/chat). */
+    /** A tiny stand-in for Ollama: its own API (/api/chat), and the copy of OpenAI's API that it offers under /v1. */
     static final class FakeOllama implements AutoCloseable {
         final List<String> bodies = new CopyOnWriteArrayList<>();
         final HttpServer server;
+        /** The lesson says it: OpenAiChatModel with the address of the copy works too. */
+        volatile boolean byTheCopy;
 
         FakeOllama() throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.createContext("/api/chat", ex -> {
-                if (!ex.getRequestURI().getPath().equals("/api/chat")) {   // Ollama has no such page either
+            page("/api/chat", "{\"model\":\"qwen2.5:0.5b\",\"created_at\":\"2026-11-23T10:00:00Z\",\"message\":{\"role\":\"assistant\","
+                    + "\"content\":\"A hill railway climbs mountains.\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":12,\"eval_count\":6}");
+            page("/v1/chat/completions", "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion\",\"created\":1795428000,\"model\":\"qwen2.5:0.5b\",\"choices\":[{\"index\":0,"
+                    + "\"message\":{\"role\":\"assistant\",\"content\":\"A hill railway climbs mountains.\"},\"finish_reason\":\"stop\"}],"
+                    + "\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":6,\"total_tokens\":18}}");
+            server.start();
+        }
+
+        void page(String path, String answer) {
+            server.createContext(path, ex -> {
+                if (!ex.getRequestURI().getPath().equals(path)) {   // Ollama has no such page either
                     ex.sendResponseHeaders(404, -1);
                     ex.close();
                     return;
                 }
+                byTheCopy = path.startsWith("/v1");
                 bodies.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                byte[] out = ("{\"model\":\"qwen2.5:0.5b\",\"created_at\":\"2026-11-23T10:00:00Z\",\"message\":{\"role\":\"assistant\","
-                        + "\"content\":\"A hill railway climbs mountains.\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":12,\"eval_count\":6}").getBytes(StandardCharsets.UTF_8);
+                byte[] out = answer.getBytes(StandardCharsets.UTF_8);
                 ex.getResponseHeaders().add("Content-Type", "application/json");
                 ex.sendResponseHeaders(200, out.length);
                 try (OutputStream o = ex.getResponseBody()) { o.write(out); }
             });
-            server.start();
         }
 
         String url() { return "http://127.0.0.1:" + server.getAddress().getPort(); }
@@ -55,6 +65,7 @@ class Ch24Check {
     @Test
     void ollamaModel() {
         R.task("ollama_model", () -> {
+            String remark;
             try (FakeOllama ollama = new FakeOllama()) {
                 // Not the model of the lesson's example, so a fixed name shows.
                 String name = "gemma3:1b";
@@ -85,8 +96,9 @@ class Ch24Check {
                     R.fail("ollama_model", "chat(...) should return Ollama's answer.", "A hill railway climbs mountains.", String.valueOf(got));
                     return;
                 }
+                remark = ollama.byTheCopy ? " One thing to know: your model uses the copy of OpenAI's API that Ollama offers under /v1. OllamaChatModel, the class of this chapter, speaks Ollama's own API and has Ollama's own options too." : "";
             }
-            R.pass("ollama_model", "Same ChatModel interface, different engine: an open model on your own machine, no key and no bill per token.");
+            R.pass("ollama_model", "Same ChatModel interface, different engine: an open model on your own machine, no key and no bill per token." + remark);
         });
     }
 

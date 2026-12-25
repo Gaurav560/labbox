@@ -89,7 +89,7 @@ class Ch18Check {
             JsonNode r = JSON.readTree(call("/ask/metered", "q", q));
             if (!AI.chatRequests.isEmpty()) {
                 String user = text(AI.chat(-1), "user").strip(), system = text(AI.chat(-1), "system");
-                if (!user.equals(q)) {
+                if (!user.contains(q)) {
                     R.fail("answer_cost", "the model was asked something else than the visitor's question. It is in the parameter q.", q, user);
                     return;
                 }

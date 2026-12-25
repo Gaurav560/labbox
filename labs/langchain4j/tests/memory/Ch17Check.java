@@ -63,12 +63,14 @@ class Ch17Check {
         R.task("memory_per_passenger", () -> {
             FAKE.reset();
             FAKE.script = b -> FakeOpenAi.Reply.text("Noted.");
+            // Three passengers whom nobody has met before: the memories may live in files, as the lesson shows, and Meera's file is full already.
+            String run = "-" + System.nanoTime(), ravi = "ravi" + run, asha = "asha" + run, meera = "meera" + run;
             PassengerDesk desk;
             try {
                 desk = Memories.desk(model());
-                desk.chat("ravi", "I lost my umbrella.");
-                desk.chat("asha", "I want two seats.");
-                desk.chat("ravi", "What did I lose?");
+                desk.chat(ravi, "I lost my umbrella.");
+                desk.chat(asha, "I want two seats.");
+                desk.chat(ravi, "What did I lose?");
             } catch (RuntimeException e) {
                 R.fail("memory_per_passenger", "The desk could not answer: " + R.firstLine(e)
                         + ". A method with @MemoryId needs a chatMemoryProvider on the builder: a function from a passenger's id to that passenger's memory.");
@@ -84,13 +86,13 @@ class Ch17Check {
                 return;
             }
             // A third passenger: not only Ravi has a memory of his own.
-            desk.chat("meera", "What did I lose?");
+            desk.chat(meera, "What did I lose?");
             users = FakeOpenAi.texts(FAKE.chat(-1), "user");
             if (!users.equals(List.of("What did I lose?"))) {
                 R.fail("memory_per_passenger", "Ravi has a memory of his own, but Meera's first question was sent together with another passenger's message. Every id needs a memory of its own, also one that you have never seen before.", "[What did I lose?]", users.toString());
                 return;
             }
-            for (int i = 0; i < 12; i++) desk.chat("ravi", "Message " + i);
+            for (int i = 0; i < 12; i++) desk.chat(ravi, "Message " + i);
             int sent = FAKE.chat(-1).path("messages").size();
             if (sent != 11) {
                 R.fail("memory_per_passenger", "Each passenger has a memory, but its size is not 10 messages: after 14 questions Ravi's request had " + sent

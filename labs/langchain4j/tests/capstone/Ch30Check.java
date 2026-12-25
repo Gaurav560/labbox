@@ -136,7 +136,7 @@ class Ch30Check {
     void answerWithSources() {
         R.task("answer_with_sources", () -> {
             FAKE.reset();
-            FAKE.script = b -> FakeOpenAi.Reply.text("Yes, bicycles travel in the guard's van for Rs 60.");
+            FAKE.answer("Yes, bicycles travel in the guard's van for Rs 60.");
             org.springframework.mock.web.MockHttpServletResponse res;
             try {
                 res = ask("meera", "Can I take my bicycle?");
@@ -181,9 +181,10 @@ class Ch30Check {
                         : "The endpoint should pass the passenger's message to Setu.", "Can I take my bicycle?", FakeOpenAi.texts(FAKE.chat(-1), "user").toString());
                 return;
             }
-            if (FAKE.chatRequests.size() != 1) {
-                R.fail("answer_with_sources", "One message of the passenger went to the model " + FAKE.chatRequests.size() + " times. Every call costs money, and the second answer can be another one than the first. Call setu.chat(...) once, keep its Result in a variable, and take the text and the sources from it.",
-                        "1 call", FAKE.chatRequests.size() + " calls");
+            // A question that a query transformer has written out first ("Go deeper") is one more call, but no second answer.
+            if (FAKE.answers() != 1) {
+                R.fail("answer_with_sources", "One message of the passenger went to the model " + FAKE.answers() + " times. Every call costs money, and the second answer can be another one than the first. Call setu.chat(...) once, keep its Result in a variable, and take the text and the sources from it.",
+                        "1 call", FAKE.answers() + " calls");
                 return;
             }
             List<String> sources = new java.util.ArrayList<>();
@@ -206,7 +207,7 @@ class Ch30Check {
                 return;
             }
             // Several pieces of refunds.txt answer this question: the file must still be listed once.
-            var refund = ask("ravi", "How do I get a refund?");
+            var refund = ask("ravi-" + System.nanoTime(), "How do I get a refund?");   // somebody new, also for an app whose conversations stay
             if (FAKE.lastChat().contains("Can I take my bicycle?")) {
                 R.fail("answer_with_sources", "Ravi's request carried Meera's message, so both share one conversation, and a passenger can read what another one asked. Give Setu the passenger from the request as the memory id.",
                         "a request with Ravi's message only", "Meera's question in Ravi's request");
@@ -227,7 +228,7 @@ class Ch30Check {
             // What the app does on a bad day must still work: the guardrail's 400 without a call, and ModelErrors' 503.
             FAKE.reset();
             var tooLong = ask("devi", "Tell me everything. ".repeat(20));
-            if (tooLong.getStatus() != 400 || !FAKE.chatRequests.isEmpty()) {
+            if (tooLong.getStatus() != 400 || FAKE.answers() > 0) {
                 R.fail("answer_with_sources", "The answers are right, but a message of 400 characters should get the status 400 and the text of `refused`. The guardrail throws an InputGuardrailException: let it out of your method, and `refused` answers.",
                         "400 " + "{\"error\":\"That question is too long for me. ...\"}", tooLong.getStatus() + " " + tooLong.getContentAsString());
                 return;

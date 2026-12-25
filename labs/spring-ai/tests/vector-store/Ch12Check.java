@@ -1,13 +1,27 @@
 package com.atlas.check;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.atlas.CardLoader;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -49,6 +63,42 @@ class Ch12Check {
     @Autowired
     VectorStore store;
 
+    @Autowired
+    ApplicationContext context;
+
+    /** The lines without the front part of a log line: its date has a 12 in it every December. */
+    static List<String> lines(String output) {
+        return output.lines().map(l -> l.replaceFirst("^.*? : ", "")).toList();
+    }
+
+    /**
+     * The museum adds a thirteenth card: the learner's loader runs once more, with a store that only counts. Gives back its line when that
+     * still says 12, so the number was typed in by hand; or null (also when this cannot be tried).
+     */
+    String stillTwelve(CapturedOutput output) throws Exception {
+        AtomicInteger stored = new AtomicInteger();
+        VectorStore counting = (VectorStore) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {VectorStore.class}, (proxy, method, args) -> {
+            if (method.getName().equals("add")) stored.addAndGet(((List<?>) args[0]).size());
+            else if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
+            return method.getReturnType() == List.class ? List.of() : null;
+        });
+        Path card = new ClassPathResource("exhibits").getFile().toPath().resolve("one-card-more.md");
+        int before = output.getAll().length();
+        try {
+            Files.writeString(card, "# One card more\n\nA card of the check.");
+            Constructor<?> c = CardLoader.class.getDeclaredConstructors()[0];
+            c.setAccessible(true);
+            Object loader = c.newInstance(Arrays.stream(c.getParameterTypes()).map(t -> t == VectorStore.class ? counting : context.getBean(t)).toArray());
+            ((ApplicationRunner) loader).run(new DefaultApplicationArguments());
+        } catch (Exception | LinkageError e) {
+            return null;
+        } finally {
+            Files.deleteIfExists(card);
+        }
+        List<String> said = lines(output.getAll().substring(before));
+        return stored.get() != 13 || said.stream().anyMatch(l -> l.matches(".*\\b13\\b.*")) ? null : said.stream().filter(l -> l.matches(".*\\b12\\b.*")).findFirst().orElse(null);
+    }
+
     @Test
     void addDocuments(CapturedOutput output) {
         R.task("add_documents", () -> {
@@ -67,7 +117,12 @@ class Ch12Check {
                 R.fail("add_documents", "the cards are in the store, but the pendulum card alone was embedded " + embedded + " times at the start, and every embedding costs time and money. Add the list once, after the loop that fills it.", "1 time", embedded + " times");
                 return;
             }
-            String quiet = output.getAll().lines().map(l -> l.replaceFirst("^.*? : ", "")).noneMatch(l -> l.matches(".*\\b12\\b.*"))
+            String typed = stillTwelve(output);
+            if (typed != null) {
+                R.fail("add_documents", "the 12 cards are in the store, and your line is there. But its number is typed in by hand: we gave the museum a thirteenth card, and the line still said 12. Take the number from the list, then it stays right.", "a line with 13", typed);
+                return;
+            }
+            String quiet = lines(output.getAll()).stream().noneMatch(l -> l.matches(".*\\b12\\b.*"))
                     ? " (One thing is missing: no line with the number of cards was printed at the start. It is for you: it tells you when a search makes sense.)" : "";
             R.pass("add_documents", "12 cards in the store, each embedded as it was added, each knowing its file." + quiet);
         });

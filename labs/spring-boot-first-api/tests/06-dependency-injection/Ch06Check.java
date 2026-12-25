@@ -83,7 +83,9 @@ class Ch06Check {
             if (!ClassUtils.getUserClass(main).getSimpleName().equals("UpiGateway")) {
                 R.fail(task, "The receipt says UPI, but the gateway that Spring chooses is " + ClassUtils.getUserClass(main).getSimpleName() + ". The mark belongs on UpiGateway, and the other classes stay as they were.");
             } else if (!((ConfigurableApplicationContext) ctx).getBeanFactory().getMergedBeanDefinition(upi.get(0)).isPrimary()) {
-                R.fail(task, "The app pays by UPI, because the other gateway steps back. With a third gateway Spring could not choose again. Mark UpiGateway itself as the main one: then it does not matter how many others there are.");
+                boolean stepsBack = beansOf("CardGateway").stream().allMatch(n -> ((ConfigurableApplicationContext) ctx).getBeanFactory().getMergedBeanDefinition(n).isFallback());
+                R.fail(task, stepsBack ? "The app pays by UPI, because the other gateway steps back. With a third gateway Spring could not choose again. Mark UpiGateway itself as the main one: then it does not matter how many others there are."
+                        : "The app pays by UPI, but UpiGateway does not carry the mark that the task asks for: the one whose import line stands in the text. It says to everybody who reads the class that this is the main gateway.");
             } else {
                 R.pass(task, "Two beans fit, and @Primary told Spring which one to inject by default: the app starts and pays by UPI.");
             }

@@ -60,11 +60,11 @@ class Ch14Check {
                 R.fail("paged_products", "The client chooses page, size and order. For ?page=0&size=3&sort=pricePaise,desc the page should hold the three most expensive products.", "[Bhel puri, Fruit custard, Vada pav] of 6", dearest);
             } else if (!firstPage(all)) {
                 R.fail("paged_products", "When the client sends no page and no size, the first page should come, in a size that you or Spring choose (Spring takes 20), and the total of all six products.", "[Bhel puri, Fruit custard, Kachori, Mango kulfi, Samosa, Vada pav] of 6", all);
-            } else if (readFor("/products?page=1&size=2&sort=name") > 2) {
-                long read = readFor("/products?page=1&size=2&sort=name");
+            } else if (readFor("/products?page=2&size=2&sort=name") >= 6) {   // the last page: only whoever reads the whole table reads six
+                long read = readFor("/products?page=2&size=2&sort=name");
                 R.fail("paged_products", "The page is right, but for its 2 products your code read " + read + " products from the database, and then Java cut the page out. With a hundred thousand products that would be slow. Give the Pageable to findAll: then only the products of the page leave the database.", "2 products read", read + " products read");
             } else {
-                R.pass("paged_products", "Pageable turned ?page=1&size=2&sort=name into LIMIT, OFFSET and ORDER BY, and the page reports the total for the client.");
+                R.pass("paged_products", "Pageable turned ?page=1&size=2&sort=name into LIMIT, OFFSET and ORDER BY, and the page reports the total for the client." + askedTwice("/products?page=1&size=2&sort=name"));
             }
         });
     }
@@ -85,10 +85,10 @@ class Ch14Check {
                 if (problem == null) {
                     problem = wrong(query, 1800, 2000, "[Samosa, Mango kulfi]");
                 }
-                if (problem == null && readFor("/products/price-range?min=1800&max=2000") > 2) {
+                if (problem == null && readFor("/products/price-range?min=1800&max=2000") >= 6) {
                     R.fail("price_range", "The answer is right, but the controller does not take it from your query: for these 2 products it read " + readFor("/products/price-range?min=1800&max=2000") + " from the database. Let priceRange return what inPriceRange gives back.", "2 products read", readFor("/products/price-range?min=1800&max=2000") + " products read");
                 } else if (problem == null) {
-                    R.pass("price_range", "A JPQL query with named parameters: both ends are included, and ORDER BY ran in the database.");
+                    R.pass("price_range", "A JPQL query with named parameters: both ends are included, and ORDER BY ran in the database." + askedTwice("/products/price-range?min=1800&max=2000"));
                 }
             }
         });
@@ -134,6 +134,11 @@ class Ch14Check {
         long read = stats.getEntityLoadCount();
         stats.setStatisticsEnabled(false);
         return read;
+    }
+
+    /** For the pass message: these two products left the database more than once, for one request. */
+    private String askedTwice(String url) throws Exception {
+        return readFor(url) <= 2 ? "" : " One thing to tidy up: for one request your code asks the database for the same products more than once. Keep the first answer in a variable.";
     }
 
     /** One page as a short text, such as "[Kachori, Mango kulfi] of 6". */

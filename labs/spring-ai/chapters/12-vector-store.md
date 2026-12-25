@@ -57,8 +57,9 @@ metadata. But then it stops, and the store stays empty. Finish it:
 - then the app prints one line with their number, such as `Loaded 12 exhibit cards into the vector store.` That line is for you: it
   tells you when the cards are ready. Take the number from the list, so that it stays right when the museum adds a card.
 
-You do not need a loop: `add` takes the whole list. (`SimpleVectorStore` still sends one request per document to the embedding
-model. We counted twelve in the gateway's log, about half a second apart.)
+You do not need a loop of your own: `add` takes the whole list. Call it once, after the loop that reads the cards. (Inside that
+loop, the first card would be embedded twelve times, and every embedding costs time and money. `SimpleVectorStore` sends one
+request per document to the embedding model anyway. We counted twelve in the gateway's log, about half a second apart.)
 
 Start the app in Terminal 1 (stop the app of the chapter before with **Ctrl+C**, if it still runs):
 

@@ -75,6 +75,7 @@ class Ch11Check {
     @Test
     void nearestExhibit() {
         R.task("nearest_exhibit", () -> {
+            String atStart = String.join(" ", AI.embeddingRequests);  // whoever embeds the exhibits once, when the app starts, has done it by now
             AI.reset();
             String dino = call("/nearest", "q", "Tell me about the dinosaur");
             int requests = AI.embeddingRequests.size();
@@ -95,7 +96,7 @@ class Ch11Check {
                 R.fail("nearest_exhibit", "the nearest exhibit was not the most similar one. Compare the question's vector with each description's using Similarity.cosine, and keep the highest.", "Rajasaurus, Planetarium dome", dino + ", " + dome);
                 return;
             }
-            String sent = String.join(" ", AI.embeddingRequests);
+            String sent = atStart + " " + String.join(" ", AI.embeddingRequests);
             if (!sent.contains("Rajasaurus") || !sent.contains("horned")) {
                 R.fail("nearest_exhibit", "the right exhibit, but the embedding model should read each exhibit's name together with its description.", "Rajasaurus: The skull of a horned ...", sent.contains("horned") ? "only the descriptions" : "only the names");
                 return;
@@ -104,7 +105,8 @@ class Ch11Check {
                 R.fail("nearest_exhibit", "the right exhibit, but one question took " + requests + " requests to the embedding model. embed(...) also takes a List of texts: send all six exhibits in one request.", "2 requests at most", requests + " requests");
                 return;
             }
-            R.pass("nearest_exhibit", "A dinosaur question found Rajasaurus, a show question found the planetarium: search by meaning, with numbers.");
+            R.pass("nearest_exhibit", "A dinosaur question found Rajasaurus, a show question found the planetarium: search by meaning, with numbers."
+                    + (atStart.contains("horned") ? " And your app embeds the exhibits only once, when it starts: a vector store, in the next chapter, works the same way." : ""));
         });
     }
 }

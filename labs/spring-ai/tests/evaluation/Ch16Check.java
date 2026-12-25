@@ -184,14 +184,19 @@ class Ch16Check {
         });
     }
 
+    /** Is this the judge's request? It has the evaluator's own words, or, with a prompt of the learner's own, at least Atlas's answer in it. */
+    static boolean judges(String request) {
+        return request.contains("Your task is to evaluate") || request.contains("The wire is 15 metres long.");
+    }
+
     @Test
     void judgeAnswer() {
         R.task("judge_answer", () -> {
             for (String verdict : List.of("YES", "NO")) {
                 AI.reset();
-                AI.script = b -> b.contains("Your task is to evaluate") ? FakeOpenAi.Reply.text(verdict) : FakeOpenAi.Reply.text("The wire is 15 metres long.");
+                AI.script = b -> judges(b) ? FakeOpenAi.Reply.text(verdict) : FakeOpenAi.Reply.text("The wire is 15 metres long.");
                 JsonNode r = JSON.readTree(call("/ask/judged", "q", "How long is the wire of the Foucault pendulum?"));
-                String judgeRequest = AI.chatRequests.stream().filter(b -> b.contains("Your task is to evaluate")).findFirst().orElse("");
+                String judgeRequest = AI.chatRequests.stream().filter(Ch16Check::judges).findFirst().orElse("");
                 if (judgeRequest.isEmpty()) {
                     R.fail("judge_answer", "no judge was asked. Evaluate the answer with a RelevancyEvaluator built on its own ChatClient.");
                     return;
@@ -200,7 +205,7 @@ class Ch16Check {
                     R.fail("judge_answer", "the judge should read three things: the question, the documents that were found, and Atlas's answer.");
                     return;
                 }
-                if (judgeRequest.indexOf("How long is the wire of the Foucault pendulum?") > judgeRequest.indexOf("The wire is 15 metres long.")) {
+                if (judgeRequest.contains("Your task is to evaluate") && judgeRequest.indexOf("How long is the wire of the Foucault pendulum?") > judgeRequest.indexOf("The wire is 15 metres long.")) {
                     R.fail("judge_answer", "the question and the answer are exchanged, so the judge grades the question. Both are Strings, and Java cannot warn you. An EvaluationRequest wants the question first and the answer last.", "question, documents, answer", "answer, documents, question");
                     return;
                 }

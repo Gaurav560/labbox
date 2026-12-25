@@ -3,6 +3,7 @@ package com.atlas.check;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.atlas.AskController;
 import com.atlas.QuestionLimitAdvisor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,17 @@ class Ch17Check {
         return s.length() > 160 ? s.substring(0, 160) + "..." : s;
     }
 
-    static final String PRIVACY = "Please keep personal details like addresses, phone numbers and passwords to yourself. I am the museum's guide: ask me about the exhibits!";
+    /** The sentence as it stands in the learner's own file: the words may have changed. */
+    static final String PRIVACY = privacyReply();
+    static String privacyReply() {
+        try {
+            var field = AskController.class.getDeclaredField("PRIVACY_REPLY");
+            field.setAccessible(true);
+            return String.valueOf(field.get(null));
+        } catch (ReflectiveOperationException e) {
+            return "Please keep personal details like addresses, phone numbers and passwords to yourself. I am the museum's guide: ask me about the exhibits!";
+        }
+    }
 
     @Test
     void questionLimit() {

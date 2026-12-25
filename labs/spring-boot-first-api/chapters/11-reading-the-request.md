@@ -198,7 +198,8 @@ Every combination now works: no parameters, one, or both.
 :::
 
 :::step{type=task task=search_products title="Your turn: GET /products/search"}
-At the second TODO, add **`GET /products/search`** with two optional query parameters:
+At the second TODO, add **`GET /products/search`**. It answers with a list of whole products, like `GET /products`, and it
+has two optional query parameters:
 
 - `maxPrice` (paise): only products with a price **less than or equal** to it; no limit when it is missing
   (missing is not the same as 0: `maxPrice=0` finds nothing);

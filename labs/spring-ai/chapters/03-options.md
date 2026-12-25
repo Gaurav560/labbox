@@ -162,8 +162,8 @@ Give the requests of `GET /ask` two options:
 - a **temperature of 0.2**, so that the answers get steadier;
 - **at most 300 tokens**, a ceiling that a normal answer of three short sentences never reaches.
 
-The question, the system prompt and the returned text stay as they are. The gallery example above shows where options go
-in the chain.
+The question, the system prompt and the returned text stay as they are, and one question stays one call: every call costs
+money. The gallery example above shows where options go in the chain.
 
 The usual slip: only one of the two. Check looks at the request that really leaves your app, and tells you which one is
 missing.

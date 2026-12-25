@@ -164,6 +164,9 @@ Usual slips: `@Primary` on `CardGateway` instead (then the answer says card), or
 on our lab machine: the second fails again, this time without the tidy "APPLICATION FAILED TO START" block, as a
 long error whose last `Caused by` line says `more than one 'primary' bean found among candidates: [cardGateway,
 upiGateway]`. With a long error, read the last `Caused by` line first.
+
+Spring also has a mark for the bean that steps back, `@Fallback`. On `CardGateway` it makes this app pay by UPI too, but only as
+long as there are two gateways: with a third one, Spring could not choose again. So the mark belongs on `UpiGateway`.
 :::
 
 :::step{type=concept title="Option 2: name the one you want with @Qualifier"}

@@ -52,9 +52,10 @@ class Ch07Check {
         };
     }
 
-    static String toolResult() {
+    /** What the tool gave back: in the last request to the model, or, with returnDirect = true, straight to the visitor (then there is no second request). */
+    static String toolResult(String answer) {
         var r = FakeOpenAi.texts(AI.chat(-1), "tool");
-        return r.isEmpty() ? "" : r.get(r.size() - 1);
+        return !r.isEmpty() ? r.get(r.size() - 1) : AI.chatRequests.size() == 1 && !answer.equals("I do not know.") ? answer : "";
     }
 
     static JsonNode tool(JsonNode req, String name) {
@@ -90,7 +91,7 @@ class Ch07Check {
         R.task("opening_hours_tool", () -> {
             AI.reset();
             callTool("openingHours", "{\"date\":\"2026-11-30\"}");
-            ask("Is the museum open on 30 November?");
+            String visitor = ask("Is the museum open on 30 November?");
             if (AI.chatRequests.isEmpty()) {
                 R.fail("opening_hours_tool", "GET /ask never called the model.");
                 return;
@@ -121,23 +122,24 @@ class Ch07Check {
                 return;
             }
             String asked = String.join(" / ", FakeOpenAi.texts(first, "user"));
-            if (!asked.equals("Is the museum open on 30 November?")) {
+            if (!asked.contains("Is the museum open on 30 November?")) {
                 R.fail("opening_hours_tool", "the model was asked something else than the visitor's question. Keep the starter's .user(q).", "Is the museum open on 30 November?", asked);
                 return;
             }
-            String monday = toolResult();
-            if (AI.chatRequests.size() > 1 && monday.replace("\"", "").strip().matches("Done|null|")) {
+            String added = asked.equals("Is the museum open on 30 November?") ? ""
+                    : " One remark: your app adds words of its own to the visitor's question. What the model should know every time stands better in the system message, and today's date comes from the tool today.";
+            String monday = toolResult(visitor);
+            if (monday.replace("\"", "").strip().matches("Done|null|")) {
                 R.fail("opening_hours_tool", "the model asked for openingHours(2026-11-30), a Monday, and your tool gave nothing back. Return the sentence: what a tool only prints stays in the terminal, and the model never reads it.", "Closed ...", monday);
                 return;
             }
-            if (AI.chatRequests.size() < 2 || !(monday.toLowerCase().contains("closed") || monday.replace(" ", "").contains("\"open\":false"))) {
+            if (!(monday.toLowerCase().contains("closed") || monday.replace(" ", "").contains("\"open\":false"))) {
                 R.fail("opening_hours_tool", "the model asked for openingHours(2026-11-30), a Monday; the answer sent back should say the museum is closed.", "Closed ...", monday);
                 return;
             }
             AI.reset();
             callTool("openingHours", "{\"date\":\"2026-12-01\"}");
-            ask("Is the museum open on 1 December?");
-            String tuesday = toolResult();
+            String tuesday = toolResult(ask("Is the museum open on 1 December?"));
             if (tuesday.equals(monday)) {
                 R.fail("opening_hours_tool", "your tool says the same for every date. It should look at the date it gets: closed on a Monday, the opening hours on any other day.", "two different answers", tuesday);
                 return;
@@ -149,14 +151,13 @@ class Ch07Check {
             for (String[] day : new String[][]{{"2026-12-06", "a Sunday", "open"}, {"2026-12-07", "a Monday", "closed"}, {"2026-12-09", "a Wednesday", "open"}}) {
                 AI.reset();
                 callTool("openingHours", "{\"date\":\"" + day[0] + "\"}");
-                ask("Is the museum open on " + day[0] + "?");
-                String said = toolResult();
+                String said = toolResult(ask("Is the museum open on " + day[0] + "?"));
                 boolean open = said.contains("10:00") && said.contains("18:00"), closed = said.toLowerCase().contains("closed") || said.replace(" ", "").contains("\"open\":false");
                 if (day[2].equals("open") ? open : closed) continue;
                 R.fail("opening_hours_tool", day[0] + " is " + day[1] + ", and the museum is " + day[2] + " then. Closed only on a Monday, and on every Monday: ask the date for its day of the week.", day[2].equals("open") ? "Open ... 10:00 to 18:00 ..." : "Closed ...", said);
                 return;
             }
-            R.pass("opening_hours_tool", "The model asked for openingHours, Spring AI ran your method, and the real hours went back to the model: no more invented hours.");
+            R.pass("opening_hours_tool", "The model asked for openingHours, Spring AI ran your method, and the real hours went back to the model: no more invented hours." + added);
         });
     }
 
@@ -165,7 +166,7 @@ class Ch07Check {
         R.task("show_times_tool", () -> {
             AI.reset();
             callTool("planetariumShows", "{\"date\":\"2026-11-28\"}");
-            ask("Are there seats for the planetarium on Saturday 28 November?");
+            String visitor = ask("Are there seats for the planetarium on Saturday 28 November?");
             if (AI.chatRequests.isEmpty() || !FakeOpenAi.tools(AI.chat(0)).contains("planetariumShows")) {
                 R.fail("show_times_tool", "the request does not offer a tool called planetariumShows yet.", "planetariumShows", AI.chatRequests.isEmpty() ? "no request" : FakeOpenAi.tools(AI.chat(0)).toString());
                 return;
@@ -183,7 +184,7 @@ class Ch07Check {
                 R.fail("show_times_tool", NO_FORM, "the date, as YYYY-MM-DD", shows.path("parameters").path("properties").path("date").path("description").asString("no description"));
                 return;
             }
-            String result = toolResult();
+            String result = toolResult(visitor);
             if (!result.contains("16:00") || !result.contains("Black Holes") || numbers(result).isEmpty()) {
                 R.fail("show_times_tool", "the tool's result should be the schedule's shows for that date, with times, titles and free seats.", "11:00 ..., 14:00 ..., 16:00 Black Holes, 11 seats", result);
                 return;
@@ -198,9 +199,9 @@ class Ch07Check {
             }
             AI.reset();
             callTool("planetariumShows", "{\"date\":\"2026-12-01\"}");
-            ask("Are there seats for the planetarium on Tuesday 1 December?");
-            if (!numbers(toolResult()).containsAll(List.of("37", "52", "60"))) {
-                R.fail("show_times_tool", "the shows of a Saturday are right, but for Tuesday 2026-12-01 the seats are not the schedule's. Pass the date that the model sends on to schedule.showsOn(...).", "16:00 Black Holes, 60 seats", toolResult());
+            String tuesday = toolResult(ask("Are there seats for the planetarium on Tuesday 1 December?"));
+            if (!numbers(tuesday).containsAll(List.of("37", "52", "60"))) {
+                R.fail("show_times_tool", "the shows of a Saturday are right, but for Tuesday 2026-12-01 the seats are not the schedule's. Pass the date that the model sends on to schedule.showsOn(...).", "16:00 Black Holes, 60 seats", tuesday);
                 return;
             }
             R.pass("show_times_tool", "Three shows, with their free seats, straight from the schedule: the model can now tell a visitor that the 14:00 show is full.");

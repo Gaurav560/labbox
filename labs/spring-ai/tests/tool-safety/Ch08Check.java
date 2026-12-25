@@ -84,6 +84,7 @@ class Ch08Check {
         var out = new java.util.ArrayList<String>();
         for (JsonNode t : request.path("tools")) {
             for (var p : t.path("function").path("parameters").path("properties").properties()) {
+                if (java.util.List.of("date", "time", "seats").contains(p.getKey())) continue;  // "how many seats the visitor wants" asks for no person
                 String all = (p.getKey() + " " + p.getValue().path("description").asString("")).toLowerCase();
                 if (java.util.regex.Pattern.compile("name|visitor|who\\b|guest|person|customer|user").matcher(all).find()) out.add(p.getKey());
             }

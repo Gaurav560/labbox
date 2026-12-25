@@ -44,7 +44,7 @@ class Ch12Check {
             try {
                 Mockito.clearInvocations(repository);
                 List<String> snacks = names("/products?category=snacks");
-                Invocation query = calledWith("snacks");
+                Invocation query = calledWith("snacks", Collection.class);
                 String called = Mockito.mockingDetails(repository).getInvocations().stream().map(i -> i.getMethod().getName() + "()").findFirst().orElse("nothing in the repository");
                 List<String> sweets = names("/products?category=sweets");
                 List<String> all = names("/products");
@@ -81,7 +81,7 @@ class Ch12Check {
             try {
                 Mockito.clearInvocations(repository);
                 int duplicate = create("Kulfi again", "KUL-1");
-                Invocation query = calledWith("KUL-1");
+                Invocation query = calledWith("KUL-1", boolean.class, Boolean.class);
                 boolean saved = Mockito.mockingDetails(repository).getInvocations().stream().anyMatch(i -> i.getMethod().getName().startsWith("save"));
                 int fresh = create("Rasmalai", "RAS-1");
                 int again = create("Rasmalai", "RAS-1");
@@ -109,10 +109,13 @@ class Ch12Check {
         });
     }
 
-    /** The first call of a repository method that was given this text (not save, which gets a Product). */
-    private Invocation calledWith(String text) {
-        return Mockito.mockingDetails(repository).getInvocations().stream()
-                .filter(i -> Arrays.asList(i.getArguments()).contains(text)).findFirst().orElse(null);
+    /**
+     * The call of a repository method that was given this text (not save, which gets a Product), and whose answer has one of these types.
+     * The learner may ask more than one question about it. When no call has such an answer: the first one, or null.
+     */
+    private Invocation calledWith(String text, Class<?>... answers) {
+        List<Invocation> all = Mockito.mockingDetails(repository).getInvocations().stream().filter(i -> Arrays.asList(i.getArguments()).contains(text)).toList();
+        return all.stream().filter(i -> Arrays.stream(answers).anyMatch(a -> a.isAssignableFrom(i.getMethod().getReturnType()))).findFirst().orElse(all.isEmpty() ? null : all.get(0));
     }
 
     /** What the learner's query gives by itself, without the controller. */

@@ -135,7 +135,7 @@ class Ch13Check {
             if (five == null || !(five.size() == 5 && five.containsAll(FIVE))) {
                 R.fail("fix_n_plus_one", "GET /orders should still list all five orders, each once, with the number of its items and its total.", FIVE.toString(), String.valueOf(five));
             } else if (queries > 1) {
-                R.fail("fix_n_plus_one", "GET /orders ran " + queries + " SQL queries" + (queries == 6 ? ": one for the orders, then one more per order for its items (N+1). " : ". ") + ownQuery(), "1 query", queries + " queries");
+                R.fail("fix_n_plus_one", "GET /orders ran " + queries + " SQL queries" + (queries == 6 ? ": one for the orders, then one more per order for its items (N+1). " : ". ") + ownQuery(queries), "1 query", queries + " queries");
             } else if (queries == 0 || again == 0) {
                 R.fail("fix_n_plus_one", "GET /orders ran no query through the repository, so it cannot know an order that came in a moment ago. Load the orders for each request, with one query in OrderRepository.", "1 query", "0 queries");
             } else if (six == null || six.size() != 6 || !six.contains("Farah 0 0")) {
@@ -147,11 +147,14 @@ class Ch13Check {
     }
 
     /** More than one query ran: is a query of the learner's own in OrderRepository, and what does it lack? */
-    private static String ownQuery() {
+    private static String ownQuery(long queries) {
         List<String> own = Arrays.stream(OrderRepository.class.getDeclaredMethods()).filter(m -> m.isAnnotationPresent(Query.class))
                 .map(m -> m.getName() + " " + m.getAnnotation(Query.class).value().toLowerCase()).toList();
         for (String q : own) {
             String name = q.substring(0, q.indexOf(' '));
+            if (q.contains("join fetch") && queries < 6) {
+                return "Your query " + name + "() in OrderRepository brings the orders and their items already, and something else asks the database as well. One query is enough for this list.";
+            }
             if (q.contains("join fetch")) {
                 return "Your query " + name + "() in OrderRepository fetches the items, but it does not run here. Does OrderService.summaries() call it, in place of findAll()?";
             }

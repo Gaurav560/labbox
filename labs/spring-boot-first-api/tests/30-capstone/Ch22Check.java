@@ -4,8 +4,10 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
+import com.shop.checkout.CheckoutRequest;
 import com.shop.checkout.OutOfStockException;
 import jakarta.servlet.ServletException;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +28,8 @@ class Ch22Check {
     MockMvc mvc;
     @Autowired
     JdbcTemplate db;
+    @Autowired
+    Validator validator;
     final JsonMapper json = new JsonMapper();
 
     /** One line of an order. */
@@ -209,8 +213,10 @@ class Ch22Check {
                 return;
             }
             Answer zero = checkout("asha@shop.in", new Line("KUL-1", 0));
-            if (!Map.of("items[0].quantity", "must be greater than 0").equals(zero.fields().get("errors"))) {
-                R.fail(task, "We ordered 0 kulfis with a good email. Then errors should hold this one field, with the message of its rule: getField() and getDefaultMessage().", "\"errors\":{\"items[0].quantity\":\"must be greater than 0\"}", zero.text());
+            // The message as the rule has it: the learner may have given the rule words of its own.
+            String rule = validator.validate(new CheckoutRequest("asha@shop.in", List.of(new CheckoutRequest.Line("KUL-1", 0)))).stream().map(v -> v.getMessage()).findFirst().orElse("must be greater than 0");
+            if (!Map.of("items[0].quantity", rule).equals(zero.fields().get("errors"))) {
+                R.fail(task, "We ordered 0 kulfis with a good email. Then errors should hold this one field, with the message of its rule: getField() and getDefaultMessage().", "\"errors\":{\"items[0].quantity\":\"" + rule + "\"}", zero.text());
                 return;
             }
             Answer spaces = checkout("   ", new Line("KUL-1", 1));

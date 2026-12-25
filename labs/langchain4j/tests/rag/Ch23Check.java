@@ -119,7 +119,7 @@ class Ch23Check {
             TextSegment own = TextSegment.from("A musical instrument longer than 1.5 metres needs a ticket of Rs 77.");
             store.add(model.embed(own).content(), own);
             FAKE.reset();
-            FAKE.script = b -> FakeOpenAi.Reply.text("Yes, instruments up to 1.5 metres travel free.");
+            FAKE.answer("Yes, instruments up to 1.5 metres travel free.");
             var chat = OpenAiChatModel.builder().baseUrl(FAKE.baseUrl()).apiKey("k").modelName("ai-chat").build();
             String got = Rag.assistant(chat, store, model).chat("Can I bring a musical instrument?");
             List<String> users = FakeOpenAi.texts(FAKE.chat(-1), "user");
@@ -139,15 +139,17 @@ class Ch23Check {
                         "the closest pieces", user.length() + " characters");
                 return;
             }
-            if (FAKE.chatRequests.size() > 1) {
-                R.fail("rag_answer", "For one question the model was called " + FAKE.chatRequests.size() + " times, and every call costs money. Ask the assistant once.", "1 call", FAKE.chatRequests.size() + " calls");
+            // A query transformer (the lesson's "Go deeper") lets the model reword the question for the search: one more call, but no second answer.
+            if (FAKE.answers() > 1) {
+                R.fail("rag_answer", "For one question the model was called " + FAKE.answers() + " times, and every call costs money. Ask the assistant once.", "1 call", FAKE.answers() + " calls");
                 return;
             }
             if (!"Yes, instruments up to 1.5 metres travel free.".equals(got)) {
                 R.fail("rag_answer", "chat(...) should return the model's answer.", "Yes, instruments up to 1.5 metres travel free.", String.valueOf(got));
                 return;
             }
-            R.pass("rag_answer", "Retrieval, then generation: the question went to the model with the railway's own rules attached.");
+            R.pass("rag_answer", "Retrieval, then generation: the question went to the model with the railway's own rules attached."
+                    + (FAKE.chatRequests.size() > 1 ? " One thing to keep an eye on: for each question the model is first asked to reword it for the search, and you pay for that call too. Keep it only if the right pieces are found more often." : ""));
         });
     }
 }

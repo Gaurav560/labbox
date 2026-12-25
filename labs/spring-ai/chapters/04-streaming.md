@@ -81,7 +81,7 @@ moment it arrives, and closes the response when the `Flux` is complete.
 In `04-streaming`, make `GET /stream?q=...` answer the visitor's question as a stream, instead of returning the
 placeholder.
 
-- The question from the parameter `q` goes to the model as the user message.
+- The question from the parameter `q` goes to the model as the user message, in one request: every request costs money.
 - The method already promises a `Flux<String>` and an event stream (`produces = TEXT_EVENT_STREAM_VALUE`). So give back
   the pieces exactly as the model sends them.
 

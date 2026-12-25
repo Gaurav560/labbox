@@ -4,8 +4,9 @@
 cd "$1/src/main/resources" || exit 0
 for f in db/migration/*; do
   n=$(basename "$f")
-  case "$n" in TODO.txt|"*") continue;; esac
-  if ! printf '%s' "$n" | grep -qE '^V[0-9]+__[^ ]+\.sql$'; then
+  case "$n" in [Vv]*|*.sql) ;; *) continue;; esac   # a note such as TODO.txt is no migration
+  ls db/migration | grep -qE "^V$(printf '%s' "$n" | tr -dc '0-9._' | sed -E 's/^([0-9]+).*/\1/')__.+\.sql$" && continue   # the right file is there as well, so this name is not the reason
+  if ! printf '%s' "$n" | grep -qE '^V[0-9]+([._][0-9]+)*__.+\.sql$'; then
     echo "Flyway does not run the file $n, because of its name: a migration is called V<version>__<description>.sql, with a capital V, two underscores and .sql at the end."
     exit 0
   fi

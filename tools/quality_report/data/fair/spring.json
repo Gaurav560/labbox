@@ -1,0 +1,223 @@
+{
+ "labs": [
+  {
+   "lab": "spring-boot-first-api",
+   "messages_read": 413,
+   "looked_at": 68,
+   "changed": [
+    {
+     "where": "tests/04-app-startup/Ch02Check.java",
+     "task": "greeting_property",
+     "what_was_refused": "The property is set and used, but its text also stands in the Java code: in a comment, or as the fallback of @Value",
+     "now": "passes with a remark",
+     "proof": "Check starts the app again with another greeting. Machine: fallback passes with a remark, comment passes; a fixed text beside the property, and only the fallback without a property, are refused"
+    },
+    {
+     "where": "tests/05-beans/Ch03Check.java",
+     "task": "one_counter, price_service",
+     "what_was_refused": "A constructor and an @Autowired field side by side: \"this task asks for it in the constructor\", where it is",
+     "now": "passes with a remark",
+     "proof": "Machine: both tasks pass with a remark; only an annotated field is refused in both"
+    },
+    {
+     "where": "chapters/06-dependency-injection.md; tests/06-dependency-injection/Ch06Check.java",
+     "task": "primary_gateway",
+     "what_was_refused": "@Fallback on CardGateway: the app pays by UPI (blind tester, finding 1)",
+     "now": "the text asks for it",
+     "proof": "The text asks to mark UpiGateway; it says now what @Fallback does, and the refusal says why. Machine: with a third gateway the app does not start (a single bean required, 3 found); @Priority gets a true message of its own"
+    },
+    {
+     "where": "tests/07-configuration-and-profiles/Ch10Check.java, Ch10ProdCheck.java",
+     "task": "shop_properties, prod_profile",
+     "what_was_refused": "A slip in a yml key: the message did not name the key (blind tester, finding 2)",
+     "now": "message reworded",
+     "proof": "Machine: free-delivery-above, shop-name and, in the prod file, free-delivery-from-paise are named; the key freeDeliveryAbovePaise binds and passes"
+    },
+    {
+     "where": "chapters/11-reading-the-request.md",
+     "task": "search_products",
+     "what_was_refused": "A list of names in place of products: the text did not say what the list holds",
+     "now": "the text asks for it",
+     "proof": "fix.sh test: starter fails, solution passes"
+    },
+    {
+     "where": "tests/12-request-bodies/Ch06Check.java",
+     "task": "create_product",
+     "what_was_refused": "@JsonIgnore on costPaise, which the lesson's own Go deeper shows: the check read the cost from the answer",
+     "now": "passes",
+     "proof": "The stored cost is judged now. Machine: passes; a cost of 999 for everybody, hidden the same way, is refused"
+    },
+    {
+     "where": "tests/17-errors/Ch09Check.java",
+     "task": "validation_problem",
+     "what_was_refused": "Own messages on the rules (message = ..., taught in chapter 16)",
+     "now": "passes",
+     "proof": "Compared with what the Validator says. Machine: passes; the same sentence for every field is refused"
+    },
+    {
+     "where": "tests/20-repositories/Ch12Check.java",
+     "task": "find_by_category, sku_conflict",
+     "what_was_refused": "One more question to the database before the right one: the message spoke of the wrong query",
+     "now": "passes",
+     "proof": "Machine: both pass; an unsorted query sorted in Java, and findBySku in place of a yes or no, are refused"
+    },
+    {
+     "where": "tests/21-relationships/Ch13Check.java",
+     "task": "fix_n_plus_one",
+     "what_was_refused": "One more query beside the right one: \"your query ... does not run here\", which was false (one query is asked, so the refusal stays)",
+     "now": "message reworded",
+     "proof": "Machine: with two queries it says now that the right one brings everything and something else asks as well; the six queries of a real N+1 get the old message; the solution passes"
+    },
+    {
+     "where": "tests/22-paging/Ch14Check.java",
+     "task": "paged_products, price_range",
+     "what_was_refused": "The page is asked for twice (once for a log line): \"Java cut the page out\", which was false",
+     "now": "passes with a remark",
+     "proof": "Machine: twice passes with a remark; the whole table read and cut in Java is refused, in both tasks"
+    },
+    {
+     "where": "tests/24-migrations/Ch16Check.java, explain.sh",
+     "task": "add_category_column, set_categories",
+     "what_was_refused": "A leftover file with one underscore beside the right one, a V4 for the last step, and a wrong V3 name that failed task 1 too",
+     "now": "passes with a remark",
+     "proof": "Machine: leftover passes with a remark, V4 passes; only the wrong name, everything in V2, V5, and delete with insert are refused"
+    },
+    {
+     "where": "tests/27-logging-and-health/Ch19Check.java",
+     "task": "log_warning",
+     "what_was_refused": "JSON logs (the lesson's own setting) or a shorter log pattern: the right log line was called a println",
+     "now": "passes",
+     "proof": "Shown lines are compared with logged lines. Machine: both pass; println beside the log and println alone are refused in both formats"
+    },
+    {
+     "where": "tests/30-capstone/Ch22Check.java",
+     "task": "checkout_errors",
+     "what_was_refused": "Own messages on the rules",
+     "now": "passes",
+     "proof": "Machine: passes, also with the lesson's extension (orders that can be taken back); the field's name as the message is refused"
+    }
+   ]
+  },
+  {
+   "lab": "spring-ai",
+   "messages_read": 270,
+   "looked_at": 47,
+   "changed": [
+    {
+     "where": "chapters/03-options.md, 04-streaming.md, 12-vector-store.md",
+     "task": "chat_options, stream_answer, add_documents",
+     "what_was_refused": "Two calls or requests where one is enough: the text did not say so",
+     "now": "the text asks for it",
+     "proof": "One short sentence in each task (every call costs money). fix.sh test: starter fails, solution passes"
+    },
+    {
+     "where": "tests/prompts/Ch02Check.java",
+     "task": "system_prompt",
+     "what_was_refused": "4 of 7 natural prompts with all five parts: their words were not in the check's lists",
+     "now": "passes with a remark",
+     "proof": "14 of 15 right wordings pass and 9 of 9 wrong ones are refused (offline). Machine: a part said in unusual words passes with a remark; identity only, and identity with style only, are refused"
+    },
+    {
+     "where": "tests/tools/Ch07Check.java",
+     "task": "opening_hours_tool, show_times_tool",
+     "what_was_refused": "Words around the visitor's question (today's date in front): \"asked something else\"; and returnDirect = true, which the lesson's Go deeper recommends",
+     "now": "passes with a remark",
+     "proof": "Machine: both pass; another question, a tool that says closed on Sundays, and a tool that only prints are refused"
+    },
+    {
+     "where": "tests/tool-safety/Ch08Check.java",
+     "task": "tool_context",
+     "what_was_refused": "A description such as \"how many seats the visitor wants\" was read as asking the model for the person",
+     "now": "passes",
+     "proof": "Machine: passes; a parameter booker or visitorName is refused"
+    },
+    {
+     "where": "tests/embeddings/Ch11Check.java",
+     "task": "nearest_exhibit",
+     "what_was_refused": "Exhibits embedded once at the start of the app: \"the embedding model should read each exhibit's name together with its description\", which it did",
+     "now": "passes",
+     "proof": "Machine: passes; only descriptions, and seven requests for each question, are refused"
+    },
+    {
+     "where": "tests/vector-store/Ch12Check.java",
+     "task": "add_documents",
+     "what_was_refused": "The other way round: the typed number 12 passed, although the text says to take it from the list (blind tester, finding 3)",
+     "now": "the text asks for it",
+     "proof": "Check runs the loader once more with a 13th card. Machine: typed 12 is refused; list size, a logger, accept(...) and one more constructor parameter pass; no line at all passes with a remark; add inside the loop is refused"
+    },
+    {
+     "where": "tests/evaluation/Ch16Check.java",
+     "task": "judge_answer",
+     "what_was_refused": "A judge with a prompt of its own (Go deeper): \"no judge was asked\"",
+     "now": "passes",
+     "proof": "Machine: passes; question and answer exchanged, and Atlas as his own judge, are refused"
+    },
+    {
+     "where": "tests/guardrails/Ch17Check.java, tests/live/Ch20Check.java",
+     "task": "private_words, assemble_atlas, live_chat",
+     "what_was_refused": "The guard's sentence in the learner's own words",
+     "now": "passes",
+     "proof": "Compared with the learner's own PRIVACY_REPLY. Machine: other words pass in both chapters, in chapter 20 also after the lesson's own repair of the search; \"No.\" past the constant, and a guard behind the session, are refused"
+    },
+    {
+     "where": "tests/production/Ch18Check.java",
+     "task": "answer_cost",
+     "what_was_refused": "Words around the visitor's question",
+     "now": "passes",
+     "proof": "Machine: passes; another question and two calls are refused"
+    }
+   ]
+  },
+  {
+   "lab": "langchain4j",
+   "messages_read": 389,
+   "looked_at": 58,
+   "changed": [
+    {
+     "where": "chapters/07-raw-http.md",
+     "task": "send_request",
+     "what_was_refused": "Two requests for one question: the text did not say so",
+     "now": "the text asks for it",
+     "proof": "One sentence, for this chapter and all that follow. fix.sh test: starter fails, solution passes"
+    },
+    {
+     "where": "tests/hallucinations/Ch11Check.java",
+     "task": "honest_prompt, grounded_answer",
+     "what_was_refused": "66 of 152 sensible wordings of \"never invent\" and \"say I don't know\"; a heading such as ## Facts:",
+     "now": "passes",
+     "proof": "1 of the 152 is still refused, and all 50 wrong ones are (offline, in Java). Machine: two right prompts and the heading pass; \"best guess\", no ban, no case and a missing empty line are refused"
+    },
+    {
+     "where": "tests/memory/Ch17Check.java",
+     "task": "memory_per_passenger",
+     "what_was_refused": "Memories in files (the lesson's FileChatMemoryStore) with an earlier talk in them: a false sentence",
+     "now": "passes",
+     "proof": "New passengers in every run. Machine: passes; one memory shared by all but one is refused"
+    },
+    {
+     "where": "tests/rag/Ch23Check.java, tests/fake/FakeOpenAi.java",
+     "task": "rag_answer",
+     "what_was_refused": "ExpandingQueryTransformer, which the lesson's Go deeper names: \"Ask the assistant once\", which the learner does",
+     "now": "passes with a remark",
+     "proof": "Machine: passes with a remark on the price, the compressing transformer passes; asked twice, asked bare first, a test call while building, and no retriever are refused"
+    },
+    {
+     "where": "tests/local-models/Ch24Check.java",
+     "task": "ollama_model",
+     "what_was_refused": "OpenAiChatModel at Ollama's /v1, of which the lesson says \"works too\": \"did not reach Ollama\"",
+     "now": "passes with a remark",
+     "proof": "Machine: passes with a remark; OllamaChatModel at /v1 (the usual slip), OpenAiChatModel at the root, a fixed name and no temperature are refused"
+    },
+    {
+     "where": "tests/capstone/Ch30Check.java",
+     "task": "answer_with_sources",
+     "what_was_refused": "The capstone's own two suggestions together, query rewriting and conversations in files: \"Call setu.chat(...) once\", which the learner does",
+     "now": "passes",
+     "proof": "Machine: both, each alone, and the lesson's ramp orders pass; asked twice (with and without rewriting), one conversation for all, and no length limit are refused"
+    }
+   ]
+  }
+ ],
+ "note": "Every place is below R/labs/<lab>/. (looked_at: the lines that admit that it works, or speak of where, how often, exact words or something left over, counted by such words; besides, the text, card and check of every task were read)",
+ "tests": "fix.sh test after the last change: spring-boot-first-api 13 changed chapters, spring-ai 11 changed chapters, langchain4j all 30 chapters: starter fails every task, solution passes every task. fix.sh validate: all three valid."
+}

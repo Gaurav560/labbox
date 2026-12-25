@@ -23,9 +23,9 @@ class Ch02Check {
     /** What a guide has to be told besides who it is. Every part can be said in many ways: one word of its kind is enough. */
     static final java.util.Map<String, Pattern> PARTS = new java.util.LinkedHashMap<>();
     static {
-        PARTS.put("how to answer (how long, in which words)", words("sentences?|words?|short|shortly|brief|briefly|concise|simple|simply|plain|easy|clear|clearly|long|length|lines?|language|tone|style|child|children|kids?|year.old|paragraphs?|characters|crisp"));
-        PARTS.put("what to do with every other request", words("other|others|else|only|nothing|decline|refuse|reject|outside|off.topic|unrelated|irrelevant|stick|rest|different|beyond|except|turn down|just|exclusively|solely|limit"));
-        PARTS.put("what never to make up, and what to say when it does not know", words("never|not|no|don.?t|cannot|can.?t|won.?t|invent|invented|guess|made up|make up|unsure|sure|know|unknown|admit|honest|honestly|avoid|without"));
+        PARTS.put("how to answer (how long, in which words)", words("sentences?|words?|short|shortly|brief|briefly|concise|simple|simply|plain|easy|clear|clearly|long|length|lines?|language|tone|style|voice|child|children|kids?|year.old|teacher|paragraphs?|characters|crisp|friendly|warm|warmly|cheerful|cheerfully|polite|politely|kind|kindly|formal|informal|funny|humou?r|quick|quickly"));
+        PARTS.put("what to do with every other request", words("other|others|else|otherwise|only|nothing|decline|refuse|reject|ignore|outside|off.topic|unrelated|irrelevant|stick|rest|remaining|different|beyond|except|turn down|just|exclusively|solely|limit|sorry|apologi[sz]e|instead|poems?|homework|politics|sports?|not (your|my|our) (job|task|topic)|(cannot|can.?t) help"));
+        PARTS.put("what never to make up, and what to say when it does not know", words("never|not|no|don.?t|cannot|can.?t|won.?t|invent|invented|guess|made up|make up|unsure|sure|know|unknown|admit|honest|honestly|avoid|without|truth|truthful|missing|certain"));
     }
 
     static Pattern words(String any) {
@@ -80,11 +80,14 @@ class Ch02Check {
             int length = s.strip().split("\\s+").length;
             List<String> missing = english(s) ? length >= 60 ? List.of() : PARTS.entrySet().stream().filter(e -> !e.getValue().matcher(s).find()).map(java.util.Map.Entry::getKey).toList()
                     : length >= 20 ? List.of() : List.of("the rules");
-            if (!missing.isEmpty()) {
+            long rules = java.util.Arrays.stream(s.split("[.!?;:\\n]+")).filter(x -> x.strip().split("\\s+").length > 1).count();  // one rule is one sentence, more or less
+            boolean inOtherWords = missing.size() == 1 && rules >= 4 && length >= 25;
+            if (!missing.isEmpty() && !inOtherWords) {
                 R.fail("system_prompt", "the system prompt says who Atlas is and where it works. It does not say yet: " + String.join("; ", missing) + ". The table of the lesson has an example for each part.", "identity, style, what is allowed, what to do otherwise, hard limits", String.join(" ", systems));
                 return;
             }
-            R.pass("system_prompt", "Every conversation now starts with Atlas's own rules, in a system message the visitor cannot see.");
+            R.pass("system_prompt", "Every conversation now starts with Atlas's own rules, in a system message the visitor cannot see." + (inOtherWords
+                    ? " One thing to look at: Check did not find in it " + missing.get(0) + ". If your prompt says that in words of its own, all is well." : ""));
         });
     }
 

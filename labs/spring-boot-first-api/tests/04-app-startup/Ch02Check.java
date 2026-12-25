@@ -8,11 +8,18 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.util.ClassUtils;
+import org.springframework.web.context.WebApplicationContext;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -23,6 +30,8 @@ class Ch02Check {
     MockMvc mvc;
     @Autowired
     Environment env;
+    @Autowired
+    ApplicationContext ctx;
 
     static final Path JAVA = Path.of("src/main/java");
     static final String GREETING = "Welcome to the Shop API";
@@ -48,15 +57,24 @@ class Ch02Check {
         return pkg.equals(top) || pkg.startsWith(top + ".");
     }
 
+    /** Does this text stand in the Java code? (In a comment it does no harm.) */
     static boolean inTheJavaCode(String text) throws Exception {
         try (var files = Files.walk(JAVA)) {
             for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                if (Files.readString(p).contains(text)) {
+                if (Files.readString(p).replaceAll("(?s)/\\*.*?\\*/|//[^\n]*", "").contains(text)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /** What GET /greeting answers in the same app when it is started with another shop.greeting. */
+    String greetingWith(String other) throws Exception {
+        Object app = ctx.getBeansWithAnnotation(SpringBootApplication.class).values().iterator().next();
+        try (ConfigurableApplicationContext again = new SpringApplicationBuilder(ClassUtils.getUserClass(app)).run("--shop.greeting=" + other, "--server.port=0")) {
+            return MockMvcBuilders.webAppContextSetup((WebApplicationContext) again).build().perform(get("/greeting")).andReturn().getResponse().getContentAsString();
+        }
     }
 
     @Test
@@ -93,10 +111,11 @@ class Ch02Check {
                 R.fail("greeting_property", inTheJavaCode(GREETING)
                         ? "GET /greeting gives the right text, but the text stands in the Java code. The task asks for it in application.properties: there it can change without touching the code. Put GreetingController back as it was, and add shop.greeting to the file."
                         : "GET /greeting gives the right text, but not from the property shop.greeting. Give the property exactly that name, and leave GreetingController as it was.");
-            } else if (got.equals(GREETING) && inTheJavaCode(GREETING)) {
-                R.fail("greeting_property", "shop.greeting is set, but the same text stands in the Java code too, so the answer would not change with the setting. Put GreetingController back as it was: it reads the property already.");
+            } else if (got.equals(GREETING) && inTheJavaCode(GREETING) && !greetingWith("Namaste").equals("Namaste")) {
+                R.fail("greeting_property", "shop.greeting is set, but the answer does not come from it: we started your app with shop.greeting=Namaste, and GET /greeting did not change. The text stands in the Java code. Put GreetingController back as it was: it reads the property already.", "Namaste", GREETING);
             } else if (got.equals(GREETING)) {
-                R.pass("greeting_property", "Spring read shop.greeting from application.properties and injected it with @Value: change the file, not the code.");
+                R.pass("greeting_property", "Spring read shop.greeting from application.properties and injected it with @Value: change the file, not the code." + (inTheJavaCode(GREETING)
+                        ? " One remark: the same text stands in the Java code too, so the answer stays right when the line in the file gets lost, and nobody notices. A default like \"not set\" shows it at once." : ""));
             } else if (got.equals("not set") && env.getProperty("shop.greeting") == null) {
                 R.fail("greeting_property", Props.slip("shop.greeting", GREETING), GREETING, got);
             } else {

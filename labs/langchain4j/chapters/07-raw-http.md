@@ -107,7 +107,8 @@ Read it in three parts:
 
 :::step{type=task task=send_request title="Your turn: send the request" file="07-raw-http/src/main/java/com/setu/Http.java" line="35-39"}
 Finish `Http.send(baseUrl, apiKey, question)`: send Setu's question to the model's server, and return what the server
-sends back. The feedback request above shows every tool you need. This is what your request must carry:
+sends back. Send it once: every call costs money, here and in all chapters that follow. The feedback request above shows every
+tool you need. This is what your request must carry:
 
 | Part | Value |
 |---|---|

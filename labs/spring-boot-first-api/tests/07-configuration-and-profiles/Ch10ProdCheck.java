@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.test.context.ActiveProfiles;
@@ -24,6 +25,8 @@ class Ch10ProdCheck {
     MockMvc mvc;
     @Autowired
     ConfigurableEnvironment env;
+    @Autowired
+    ApplicationContext ctx;
 
     /** Has Spring found this setting in the file for production, and not only in application.yml? */
     boolean prodFileSets(String name) {
@@ -93,7 +96,7 @@ class Ch10ProdCheck {
                 return;
             }
             if (!"Shop API (production)".equals(info.get("name")) || !Integer.valueOf(100000).equals(info.get("freeDeliveryAbovePaise"))) {
-                R.fail("prod_profile", "With the prod profile active, the shop settings should come from application-prod.yml.", want, body);
+                R.fail("prod_profile", "With the prod profile active, the shop settings should come from application-prod.yml." + Ch10Check.slipInTheKey(ctx), want, body);
             } else {
                 R.pass("prod_profile", "Same code, different settings: the prod profile layered application-prod.yml over application.yml.");
             }
