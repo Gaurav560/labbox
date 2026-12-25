@@ -1,0 +1,43 @@
+{
+ "tasks": [
+  {
+   "lab": "git-without-fear",
+   "chapter": "01-commit-branch-merge",
+   "task": "commit_hours",
+   "sensible_tried": 143,
+   "sensible_refused_before": 79,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 46,
+   "insufficient_accepted_before": 0,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Any words for the rules (safety guidelines, do's and don'ts, 'Tell trekkers how to stay safe', what the rules say), typing mistakes too. A message that says something in words nobody thought of passes with a remark; one that fits every commit ('Add a new file', 'Commit 3') or names another change is refused."
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "rebase",
+   "task": "squash_commits",
+   "sensible_tried": 117,
+   "sensible_refused_before": 7,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 43,
+   "insufficient_accepted_before": 16,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "'Done: Sinhagad trail with ...' and 'wip is over: ...' pass; 'done Sinhagad' and 'wip' do not. New: messages that speak only of the squash or of Meera ('One commit instead of three', 'Final version') are refused, because the text asks what the commit adds."
+  },
+  {
+   "lab": "git-without-fear",
+   "chapter": "undo-shared",
+   "task": "revert_bad",
+   "sensible_tried": 60,
+   "sensible_refused_before": 39,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 16,
+   "insufficient_accepted_before": 0,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "Only for a correction whose message is the learner's own (git revert --no-commit, then git commit -m): take back, roll back, back to hard, correct the mistake. The refusal no longer claims that there was no revert; it says that the history does not name the wrong commit."
+  }
+ ]
+}

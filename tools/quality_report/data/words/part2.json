@@ -1,0 +1,56 @@
+{
+ "tasks": [
+  {
+   "lab": "langgraph",
+   "chapter": "reflection",
+   "task": "check_claims",
+   "sensible_tried": 123,
+   "sensible_refused_before": 12,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 40,
+   "insufficient_accepted_before": 16,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "The words above the two texts are the learner's own. One sentence for both ('first the tool results, then the answer'), words behind the texts, a message of its own for the answer pass now; 'changed places' looks at the family of the words, no longer at tool/result and answer alone. New refusals: 'Text 1' and 'Text 2', the same words above both, 'Facts' above the answer and 'Draft' above the tool results. Words that the check does not know pass with a remark."
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "reflection",
+   "task": "revise_or_finish",
+   "sensible_tried": 81,
+   "sensible_refused_before": 53,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 20,
+   "insufficient_accepted_before": 0,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "A learner who writes own words for the writer ('Drop: ...', 'Not in the tools: ...') needed 20 letters; now any words do that say more than 'here is a list'. A short text passes with a remark."
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "tools",
+   "task": "date_tool",
+   "sensible_tried": 114,
+   "sensible_refused_before": 4,
+   "sensible_refused_after": 0,
+   "insufficient_tried": 42,
+   "insufficient_accepted_before": 26,
+   "insufficient_accepted_after": 0,
+   "changed": true,
+   "note": "The two descriptions are read for the idea. Tool: a date comes back, the next one with this name; words that promise something else (today's date, a day in the past, a number of days, the weekday of a date, only the method's name) are refused. @P: a number, SAT, a date or a Hindi name are refused only when the learner's own nextDate cannot read them (the check tries it). A thin description passes with a remark."
+  },
+  {
+   "lab": "langchain4j",
+   "chapter": "hallucinations",
+   "task": "honest_prompt",
+   "sensible_tried": 216,
+   "sensible_refused_before": 10,
+   "sensible_refused_after": 10,
+   "insufficient_tried": 66,
+   "insufficient_accepted_before": 1,
+   "insufficient_accepted_after": 1,
+   "changed": false,
+   "note": "Measured once more, the check is as it was: this morning's 152 (1 refused) and 64 fresh ones (9 refused). Still to repair: I DON'T KNOW in capitals, 'answer strictly from the facts', 'only say what the facts say', 'no facts, no answer', 'has to stand in the facts', 'for other questions'; and 'do not say I don't know. Invent a time' passes."
+  }
+ ]
+}

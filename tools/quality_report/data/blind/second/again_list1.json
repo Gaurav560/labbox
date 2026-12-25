@@ -1,0 +1,14 @@
+{"labs": [
+{"lab": "python-basics", "complaint_gone": true,
+ "own_scene": "A good end: a real wish (a page your friends can read) with fixed edge cases, an empty file to start from and an explained solution that even shows what goes wrong without the refund guard.",
+ "chapters_read": ["06-finding-bugs", "15-files"], "lesson_mark": 4.5, "task_mark": 4.4, "world_class": "almost",
+ "still_missing": "Checked practice where the learner finds the method alone (the University of Helsinki Python MOOC has far more of it): in 15-files both tasks, save_lines and read_totals, come with the tools, the steps and the slips spelled out, so later chapters need at least one more checked task that states only the wanted result."},
+{"lab": "javascript-basics", "complaint_gone": true,
+ "own_scene": "A very good end: the streak is a real problem with honest edge cases, and the table that reads your wrong number tells you what to look at without handing over the code.",
+ "chapters_read": ["09-objects", "16-async"], "lesson_mark": 4.5, "task_mark": 4.5, "world_class": "almost",
+ "still_missing": "The same gap in checked practice: in 09-objects, cart_total is the worked example totalSeconds with a multiplication added, so each later chapter needs one checked task that does not follow its worked example line by line."},
+{"lab": "sql-from-zero", "complaint_gone": true,
+ "own_scene": "An excellent end: an investor's question with a surprising answer (Monday, not the Tuesday somebody counted), totals you can check yourself, and a solution that explains why the obvious query misleads.",
+ "chapters_read": ["11-transactions", "12-indexes"], "lesson_mark": 4.7, "task_mark": 4.5, "world_class": "almost",
+ "still_missing": "Tasks that ask for more than the model: in 12-indexes, index_passenger is the lesson's CREATE INDEX statement with one column name changed; give a slow query the lesson has not shown (for example a filter with a sort and a LIMIT) and ask for the index that fixes it, judged by the plan."}
+]}

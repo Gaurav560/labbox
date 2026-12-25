@@ -102,6 +102,13 @@ def answers(lab: str) -> dict:
 def blind(lab: str = "") -> dict:
     """The last exam: people who had never seen the checks wrote two right answers and one slip for tasks drawn by lot, and gave their opinion."""
     files = [json.loads(f.read_text()) for f in sorted((DATA / "blind").glob("*.json"))]
+    # A second look after the repairs of what they had missed: the newest opinion of a lab counts, its first complaint and praise stay.
+    again = {x["lab"]: x for f in sorted((DATA / "blind" / "second").glob("*.json")) for x in json.loads(f.read_text())["labs"]}
+    for d in files:
+        for x in d.get("labs", []):
+            if x["lab"] in again:
+                x["first_answer"] = x["world_class"]
+                x.update({k: again[x["lab"]][k] for k in ("world_class", "lesson_mark", "task_mark")})
     tasks = [t for d in files for t in d["tasks"] if lab in ("", t["lab"])]
     right = [a for t in tasks for a in t["right"]]
     slips = [t["slip"] for t in tasks if t.get("slip")]

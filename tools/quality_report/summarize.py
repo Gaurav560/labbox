@@ -104,6 +104,7 @@ def numbers(tests: dict, size: dict, s: Path, state: dict) -> dict:
                          f"({tried['wrong_bad']} were accepted before the repairs).",
             "R_BLIND": blind_words(blind()),
             "R_FAIR": fair_words(),
+            "R_WORDS": sentence_words(),
             "R_RESET": f"{len(reset)} of {n} labs",
             "R_COVERAGE": f"{sum(first) / len(first):.0f}% of the core topics before, {sum(after) / len(after):.0f}% after ({len(after)} of {n} labs checked again)" if after
             else f"{sum(first) / len(first):.0f}% of the core topics",
@@ -117,6 +118,23 @@ def fair_words() -> str:
     now = Counter("text" if "text" in c["now"] else "message" if "message" in c["now"] else "pass" for x in labs for c in x["changed"])
     return (f"{sum(x['messages_read'] for x in labs):,} messages read in {len(labs)} labs. {now['pass']} kinds of answers that work, and were refused for a small thing, pass now, most of them with a remark. "
             f"{now['text']} demands stand in the task's text now, where the learner can read them first. {now['message']} messages were reworded.") if labs else "not run yet"
+
+
+def fresh_words() -> str:
+    """The checks were repaired with the same sentences, so new ones say more: data/words_fresh.json."""
+    if not (DATA / "words_fresh.json").is_file():
+        return ""
+    f = json.loads((DATA / "words_fresh.json").read_text())
+    return (f" These numbers flatter the checks a little, because the same sentences were used for the repair. Of {f['tried']} new sentences that no check had seen, "
+            f"{f['before']} were refused by the old checks and {f['after']} by the new ones. So now and then an unusual sentence is still refused; the message then says which idea is missing.")
+
+
+def sentence_words() -> str:
+    """Tasks in which the learner writes a sentence of their own (a prompt, a tool's description, a commit message): how many good wordings pass."""
+    tasks = [t for f in sorted((DATA / "words").glob("*.json")) for t in json.loads(f.read_text())["tasks"]]
+    n = lambda k: sum(t.get(k, 0) or 0 for t in tasks)
+    return (f"{len(tasks)} such tasks in {len({t['lab'] for t in tasks})} labs. {n('sensible_tried'):,} sensible sentences: {n('sensible_refused_before')} were refused before the repairs, {n('sensible_refused_after')} now. "
+            f"{n('insufficient_tried')} sentences that leave out what the task asks for: {n('insufficient_accepted_before')} passed before, {n('insufficient_accepted_after')} now." + fresh_words()) if tasks else "not run yet"
 
 
 def blind_words(b: dict) -> str:

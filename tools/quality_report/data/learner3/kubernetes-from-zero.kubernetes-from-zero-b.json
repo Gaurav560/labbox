@@ -1,0 +1,737 @@
+{
+ "lab": "kubernetes-from-zero",
+ "job": "kubernetes-from-zero-b",
+ "chapters": [
+  {
+   "id": "backups",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "Kubernetes in Action (2nd edition), the chapter on Jobs and CronJobs, and the CronJob pages of kubernetes.io",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "high",
+     "where": "starter/14-backups/k8s/db-backup.yaml:28-33 (and the lesson, lines 56, 181, 229, 247)",
+     "quote": "pg_dump -Fc -f \"$f\" postgres / ls -l \"$f\" / ls -1t /backups/*.dump | tail -n +8 | xargs -r rm -f",
+     "what_happens": "The given script goes on after a failed pg_dump. With a wrong host the log said 'pg_dump: error: could not translate host name', a file of 0 bytes was left, and the Job was Complete. So backoffLimit and the deadline that the task asks for never matter, the slip 'The backup fails with ...' cannot happen, and after seven bad nights the last line has deleted every good dump. This is the very story the chapter warns of.",
+     "fix": "set -e on the first line, write to a temporary name and rename it when pg_dump is done, and say why in the lesson."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "high",
+     "where": "Check of restore_drill",
+     "quote": "The backup is real: restored into busboard_restore, 6 stops, the same as the live database.",
+     "what_happens": "A script without dropdb, run a second time, printed 'createdb: error', five pg_restore errors and 'errors ignored on restore: 5'. It restored nothing, and Check said PASS, because it only counts rows that an earlier drill left behind. The task asks for an empty database also when an earlier drill left one.",
+     "fix": "Put something false into busboard_restore, run the learner's Job once more, and look at what comes out."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of restore_drill",
+     "quote": "finds the newest dump in /backups",
+     "what_happens": "ls -1 without -t takes the oldest dump, and Check accepted it.",
+     "fix": "Compare the name after 'restoring' with the newest dump."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/14-backups.md:55 and starter/14-backups/k8s/db-backup.yaml:21",
+     "quote": "how many finished Jobs, with their logs, to keep",
+     "what_happens": "With restartPolicy: OnFailure Kubernetes deletes the pod when the last try has failed, and its log with it: 'kubectl logs job/...' only says 'timed out waiting for the condition', and Check's own message ends with 'Its log ends:' and nothing. The one log that somebody needs in the morning is gone.",
+     "fix": "restartPolicy: Never in the backup, with one sentence that says why."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check of restore_drill, a failed Job",
+     "quote": "Expected Complete | Got {'conditions': [{'lastProbeTime': ...",
+     "what_happens": "The page shows a long piece of Python data in place of a word.",
+     "fix": "Show the condition and its reason, such as Failed (BackoffLimitExceeded)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/14-backups.md:227",
+     "quote": "a typo in the zone's name",
+     "what_happens": "Asia/Calcutta, the old name that many Indian computers and browsers still report, is refused too, and it is no typo.",
+     "fix": "Name it."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "Check of cron_backup",
+     "quote": "The schedule of db-backup does not mean \"every night at 02:00\".",
+     "what_happens": "30 20 * * * without a time zone also runs at 02:00 in India when the cluster's clock is UTC. It is refused, and the message does not say that 02:00 with timeZone is wanted.",
+     "fix": "Say in the task that the file shall say 02:00 and name the zone."
+    },
+    {
+     "kind": "typo",
+     "severity": "low",
+     "where": "Check of cron_backup",
+     "quote": "db-backup keeps 1 good Jobs",
+     "what_happens": "Wrong plural.",
+     "fix": "Reword."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "cron_backup",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "restore_drill",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "cron_backup",
+     "what": "schedule 00 02 * * * without quotes, the fields in another order, and no history limits, because 3 and 1 are the defaults",
+     "accepted": true,
+     "message": "Check ran the CronJob once: it wrote /backups/busboard-20261224-234630.dump (3270 bytes)."
+    },
+    {
+     "task": "restore_drill",
+     "what": "cd /backups, newest by sorted name, DROP DATABASE ... WITH (FORCE) and CREATE DATABASE through psql, pg_restore --exit-on-error, the count as a psql table",
+     "accepted": true,
+     "message": "The backup is real: restored into busboard_restore, 6 stops, the same as the live database."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "cron_backup",
+     "what": "minute and hour swapped (2 0 * * *); also no timeZone, Replace copied from the library, limits on the pod, limits on the CronJob, 5 in place of 300 seconds, history limits swapped",
+     "refused": true,
+     "message": "The schedule of db-backup does not mean \"every night at 02:00\". The five fields are minute, hour, day of the month, month and day of the week.",
+     "helps": true
+    },
+    {
+     "task": "restore_drill",
+     "what": "no dropdb, so the second drill fails on the old database",
+     "refused": false,
+     "message": "The backup is real: restored into busboard_restore, 6 stops, the same as the live database.",
+     "helps": false
+    },
+    {
+     "task": "restore_drill",
+     "what": "the oldest dump, because ls has no -t",
+     "refused": false,
+     "message": "The backup is real: restored into busboard_restore, 6 stops, the same as the live database.",
+     "helps": false
+    },
+    {
+     "task": "restore_drill",
+     "what": "pg_restore without -d",
+     "refused": true,
+     "message": "The restore job has not completed. `kubectl logs job/restore -n busboard` shows how far it got. (A job's command cannot be changed: delete it, then apply again.)",
+     "helps": true
+    },
+    {
+     "task": "restore_drill",
+     "what": "into the live database postgres",
+     "refused": true,
+     "message": "There is no readable stops table in the scratch database busboard_restore. Which database did the drill restore into?",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "gateway",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The guides of gateway-api.sigs.k8s.io and the Ingress chapter of Kubernetes in Action (2nd edition)",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/15-gateway.md:205",
+     "quote": "`/` answers and `/api/arrivals` is a page, not JSON: the rule for `/api` is missing or misspelt, so the request went to `web`.",
+     "what_happens": "I left the rule out, and misspelt it (/ap1). Both times /api/arrivals was JSON with 200, because nginx in web passes /api on to the API, as the Ingress step of the same chapter says (line 287). A learner who waits for this sign never sees it, while Check misses the rule.",
+     "fix": "Say that the board works all the same, and that the sender (server: nginx) and Check give the missing rule away."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/15-gateway.md:87 and 113",
+     "quote": "A Gateway describes ports of the gateway program. / A Gateway's ports are the gateway program's ports",
+     "what_happens": "This is Traefik's rule, not the Gateway API's. The same paragraph says that Envoy Gateway makes a Service with your ports, so there the listener says 80 and the program listens elsewhere. A learner who takes the general sentence to work writes 8000 with every controller.",
+     "fix": "Say that Traefik compares the listener with its own ports, and that with most other controllers the listener names the port that the outside uses."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/15-gateway.md:26",
+     "quote": "Since 1924, visitors who arrive in Mumbai by boat come ashore at one arch, the Gateway of India",
+     "what_happens": "The arch was the ceremonial entrance for viceroys and other important guests. Ordinary passengers landed elsewhere, and today the boats there go to Elephanta Island.",
+     "fix": "Say what the arch was built for."
+    },
+    {
+     "kind": "broken",
+     "severity": "low",
+     "where": "chapters/15-gateway.md:217",
+     "quote": "sed \"s/name: web$/name: webb/\"",
+     "what_happens": "Does nothing when the learner wrote the backend on one line ({name: web, port: 8080}): the route is 'unchanged' and nothing breaks.",
+     "fix": "Match the word web, not the end of the line."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "gateway_route",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "canary_split",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "gateway_route",
+     "what": "another name for the listener, a hostname *.varunpur.local and allowedRoutes on it; the rule for / first and without matches; /api without a type; backends on one line",
+     "accepted": true,
+     "message": "Busboard has a front door: one Gateway on port 80, one route by host name, / to web and /api to api."
+    },
+    {
+     "task": "canary_split",
+     "what": "weights 9 and 1, the canary first, everything on one line",
+     "accepted": true,
+     "message": "Of 200 requests through the Gateway, 20 reached the canary: 10%, from two numbers in the route."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "gateway_route",
+     "what": "the listener on port 80",
+     "refused": true,
+     "message": "Traefik cannot serve the Gateway busboard. It says: At least one Listener must be valid. Compare the port of its listener with the two practice Gateways of this chapter.",
+     "helps": true
+    },
+    {
+     "task": "gateway_route",
+     "what": "no rule for /api, and a misspelt one",
+     "refused": true,
+     "message": "The route board has no rule that sends the paths below /api to the Service api. Through the web front they would arrive, too, but by a longer way.",
+     "helps": true
+    },
+    {
+     "task": "gateway_route",
+     "what": "the container's port 8080 for api, and port 80 for web",
+     "refused": true,
+     "message": "The route board is not ResolvedRefs, so a backend of the route cannot be found. It says: Cannot load HTTPBackendRef busboard/web: service port 80 not found",
+     "helps": true
+    },
+    {
+     "task": "canary_split",
+     "what": "a weight on the canary only (10 beside the default 1), and the two weights swapped",
+     "refused": true,
+     "message": "With these weights the canary gets 91 of 100 requests. The task asks for ten of a hundred.",
+     "helps": true
+    },
+    {
+     "task": "canary_split",
+     "what": "a third rule of its own for the canary",
+     "refused": true,
+     "message": "The rule for /api sends nothing to the Service api-canary yet. A rule may have several backends.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "pod-security",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Container Security by Liz Rice, and the pages Pod Security Standards and Validating Admission Policy of kubernetes.io",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of guardrails",
+     "quote": "every container has a memory limit",
+     "what_happens": "has(c.resources.limits) alone passed Check. Such a rule lets a container with only a CPU limit through, and the task asks for a memory limit.",
+     "fix": "Offer a Deployment with a CPU limit only, and expect a refusal."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of guardrails",
+     "quote": "whether they are new or changed",
+     "what_happens": "operations: [\"*\"] passed Check. With it nobody can delete a Deployment in busboard any more ('resulted in error: no such key: spec'), because a DELETE has no new object. The learner meets this chapters later, when something has to be deleted, and does not know why.",
+     "fix": "Let Check ask for a dry-run delete, and explain it in the usual slips."
+    },
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "starter/17-pod-security/k8s/db-backup.yaml (the script)",
+     "quote": "pg_dump -Fc -f \"$f\" postgres",
+     "what_happens": "The same script as in chapter 14: a dump that fails is reported as a completed Job, and old good dumps are thrown away.",
+     "fix": "As in chapter 14."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/17-pod-security.md:299",
+     "quote": "every container's image has a tag, and the tag is not `latest`",
+     "what_happens": "c.image.contains(':'), the answer that the table leads to, is also true for registry:5000/api without a tag: that colon belongs to the port. Nobody tells the learner.",
+     "fix": "One sentence behind the output."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/17-pod-security.md:76-77 and 368",
+     "quote": "It would refuse the next pod, so the first restart of anything would fail.",
+     "what_happens": "A container that restarts inside its pod (chapter 2) is not checked again. Only a new pod is.",
+     "fix": "Say new pod: after a rollout, a deletion or a node that goes away."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "restricted_namespace",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "guardrails",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "restricted_namespace",
+     "what": "user, group, runAsNonRoot and seccomp in the container, only fsGroup in the pod, all on one line; the namespace with enforce-version v1.37 and a warn label as well",
+     "accepted": true,
+     "message": "Every Busboard pod runs as a non-root user with no extra rights, and the namespace refuses any pod that does not."
+    },
+    {
+     "task": "guardrails",
+     "what": "the binding first, matchExpressions, two resourceRules, a variable, !exists(...) with a regular expression, messageExpression, has(c.resources.limits.memory), Deny and Audit",
+     "accepted": true,
+     "message": "busboard-guardrails refuses missing or latest tags and missing memory limits before anything runs, and lets good manifests through."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "restricted_namespace",
+     "what": "the feed without runAsUser, without fsGroup, without readOnlyRootFilesystem; the label warn, and the level baseline",
+     "refused": true,
+     "message": "feed should run as the user and the group 10001, and its files should belong to that group: `runAsUser` is not set. Fill it in 17-pod-security/k8s/feed.yaml and apply the folder.",
+     "helps": true
+    },
+    {
+     "task": "guardrails",
+     "what": "no test for a missing tag; Deployments only; the namespace of the practice file; Warn; no has(...); only the first container; only CREATE",
+     "refused": true,
+     "message": "Check offered a Deployment with the image busybox, without a tag in busboard, and busboard-guardrails let it pass.",
+     "helps": true
+    },
+    {
+     "task": "guardrails",
+     "what": "any limit in place of a memory limit: has(c.resources.limits)",
+     "refused": false,
+     "message": "busboard-guardrails refuses missing or latest tags and missing memory limits before anything runs, and lets good manifests through.",
+     "helps": false
+    },
+    {
+     "task": "guardrails",
+     "what": "operations: [\"*\"], so nothing can be deleted any more",
+     "refused": false,
+     "message": "busboard-guardrails refuses missing or latest tags and missing memory limits before anything runs, and lets good manifests through.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "network-policy",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The network policy recipes by Ahmet Alp Balkan and the NetworkPolicy page of kubernetes.io",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "Check, the note behind a failed task",
+     "quote": "Check looks at the cluster, and there NetworkPolicy default-deny is not what k8s/00-default-deny.yaml says. Is the file saved and finished? Then apply it, and press Check again.",
+     "what_happens": "I wrote the empty lists out (ingress: [] and egress: []), as many guides do, and applied the file. The API server does not store empty lists, so the note is false: the file is saved, finished and applied. The learner looks for a mistake that is not there.",
+     "fix": "Compare without empty lists and maps."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/18-network-policy.md:281-284",
+     "quote": "try four connections that the board needs, and four that it does not",
+     "what_happens": "Eight tries took 102 seconds on a busy computer, and nothing says that it takes so long.",
+     "fix": "One sentence: each try takes some seconds."
+    }
+   ],
+   "commands": {
+    "ran": 6,
+    "worked": 6,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "policies_in_place",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "connection_matrix",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "policies_in_place",
+     "what": "default-deny with empty lists for ingress and egress; allow-dns with a rule for each protocol, one of them without the word TCP, and matchExpressions for the namespace",
+     "accepted": true,
+     "message": "Everything in busboard is denied by default, and the board still runs: every connection it needs is allowed by name."
+    },
+    {
+     "task": "connection_matrix",
+     "what": "db.yaml with one item for each component and the namespace busboard named, cache.yaml with one rule for each component",
+     "accepted": true,
+     "message": "14 connections tried: the 8 that the board needs are open, the 6 that it does not are blocked."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "policies_in_place",
+     "what": "two dashes in allow-dns; only UDP; no namespace; default-deny only for Ingress; an empty rule {} in each direction",
+     "refused": true,
+     "message": "The policy allow-dns does not send DNS to CoreDNS's pods only. Its namespace and its pods stand in two items (two dashes), so one of the two is enough. Put them into one item.",
+     "helps": true
+    },
+    {
+     "task": "connection_matrix",
+     "what": "migrate forgotten; a dash too many, so that everyone comes in; podSelector: {} under from",
+     "refused": true,
+     "message": "Check tried 14 connections, and 1 of them went the wrong way: migrate cannot reach db, and the board needs that (db.yaml).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "disruptions",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Production Kubernetes (Rosso and others) and the pages Disruptions, Taints and Tolerations, and Pod Priority of kubernetes.io",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "Check of scheduling",
+     "quote": "db-0 does not run with the priority of busboard-critical. Its StatefulSet asks for it, so wait for the new pod.",
+     "what_happens": "I gave the class a wrong value first (100000), as a beginner may, then deleted it and applied the right file. db-0 keeps the old number, and no new pod ever comes, because the StatefulSet has not changed. Check says 'wait', and waiting never helps.",
+     "fix": "Say that db-0 was made before the class got this value, and name kubectl rollout restart statefulset/db."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/19-disruptions.md:519-525",
+     "quote": "The usual slips:",
+     "what_happens": "Whoever copies preemptionPolicy: Never from the library, or mistypes the value, and corrects the file, gets 'value: Forbidden: may not be changed in an update'. The slips do not name it, nor that the database must be restarted afterwards.",
+     "fix": "One more slip: delete the class, apply again, restart the StatefulSet."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/19-disruptions.md:287, 304, 334, 390",
+     "quote": "sleep 6; kubectl get pods wants-ssd wants-tape",
+     "what_happens": "On a busy computer the pods were still ContainerCreating after the fixed pause, also at the step that says 'Both run'.",
+     "fix": "Wait for the pod with kubectl wait instead of a fixed number of seconds."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "Check of disruption_budgets",
+     "quote": "The budget api should say: at least 1 API pod stays available.",
+     "what_happens": "minAvailable: 50% also keeps at least one (the lesson's table allows a percentage). It is refused, and the message does not say why.",
+     "fix": "Say that a percentage grows with the number of copies."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "disruption_budgets",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "scheduling",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "disruption_budgets",
+     "what": "both budgets in one List, the database with minAvailable: 100%, the API's selector with matchExpressions",
+     "accepted": true,
+     "message": "An eviction of db-0 is refused by its budget, while the API may lose one pod at a time, each with 20 seconds to stop cleanly."
+    },
+    {
+     "task": "scheduling",
+     "what": "a PriorityClass with only name and value (the rest are the defaults), matchExpressions and namespaces in the wish, only the first half of the scheduler's message, in quotes",
+     "accepted": true,
+     "message": "The API prefers to spread across nodes but still runs on one, and the database runs with the highest priority in busboard."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "disruption_budgets",
+     "what": "maxUnavailable: 1 for the API, minAvailable: 2, a budget over all of Busboard, maxUnavailable: 1 for the database, the grace period on the probe",
+     "refused": true,
+     "message": "The budget api should say: at least 1 API pod stays available. It counts the pods that may be missing: with four copies, three would have to stay. The task counts what stays.",
+     "helps": true
+    },
+    {
+     "task": "scheduling",
+     "what": "podAffinity and the zone copied from the library; the taint's message; weight 50; preemptionPolicy Never; priority: 1000000 in the pod; the hard rule",
+     "refused": true,
+     "message": "The API does not ask the scheduler to keep its pods apart yet (k8s/api.yaml, the second TODO). Got podAffinity, which brings pods together. The word for apart is podAntiAffinity",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "kustomize",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "The Kustomize chapter of GitOps Cookbook (Vinto and Soto Bueno) and the guides of kubectl.docs.kubernetes.io",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "Check of overlays_build and starter/21-kustomize/base/api.yaml:12",
+     "quote": "with two copies of `api`",
+     "what_happens": "I left the block replicas out of the production overlay. Check said PASS ('two API copies'), because the base already says replicas: 2. So the learner never writes the field that the step teaches, and never finds out that it is missing.",
+     "fix": "Let the base say 1, so that the overlay decides, as with the image tags."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "Check of apply_prod",
+     "quote": "Change that one setting in the base.",
+     "what_happens": "I changed it in the production overlay, with behavior: merge. Check said PASS, although staging still asks every 5 seconds.",
+     "fix": "Look at the base as well."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/21-kustomize.md:197-203",
+     "quote": "The usual slips:",
+     "what_happens": "Settings written as a map (BOARD_CITY: Varunpur under literals), a likely mistake after five chapters of YAML, stop with 'cannot unmarshal object into Go struct field ... literals of type []string'. The slips explain only the tag.",
+     "fix": "One more slip."
+    }
+   ],
+   "commands": {
+    "ran": 4,
+    "worked": 4,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "overlays_build",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "apply_prod",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "overlays_build",
+     "what": "the settings from a file busboard.env, default.conf=./default.conf, newName as well as newTag, the copies through patches",
+     "accepted": true,
+     "message": "One base, two environments: production renders five workloads with fixed versions, two API copies and settings with a hash in their name."
+    },
+    {
+     "task": "apply_prod",
+     "what": "the setting changed in busboard.env, which the base reads",
+     "accepted": true,
+     "message": "One changed setting made a new ConfigMap, busboard-config-g97g2bb497, and the API rolled out by itself to use it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "overlays_build",
+     "what": "the Deployment's name under images; 2.2 without quotes; no generator for web-config; literals as a map",
+     "refused": true,
+     "message": "In production, web should run busboard-web:1.1.0. The overlay's list of images decides that (overlays/prod/kustomization.yaml).",
+     "helps": true
+    },
+    {
+     "task": "overlays_build",
+     "what": "no replicas in the overlay",
+     "refused": false,
+     "message": "One base, two environments: production renders five workloads with fixed versions, two API copies and settings with a hash in their name.",
+     "helps": false
+    },
+    {
+     "task": "apply_prod",
+     "what": "changed in the base, and not applied",
+     "refused": true,
+     "message": "The API still runs with the old refresh time. Your files say 3 already: apply the overlay prod again.",
+     "helps": true
+    },
+    {
+     "task": "apply_prod",
+     "what": "changed in the overlay prod and not in the base",
+     "refused": false,
+     "message": "One changed setting made a new ConfigMap, busboard-config-g97g2bb497, and the API rolled out by itself to use it.",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "operator",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Programming Kubernetes (Hausenblas and Schimanski) and the kopf documentation",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/23-operator.md:297-301",
+     "quote": "`PHASE` stays empty, and the log names `busroutes`",
+     "what_happens": "Only on the first run. The operator writes Synced into the route itself, so after a later mistake in the rights the column still says Synced while nothing is reconciled. I had this with five wrong versions in a row.",
+     "fix": "One sentence: the word stays from the last good run; the log and Check tell the truth."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "busroute_crd",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "route_operator",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "busroute_crd",
+     "what": "a CEL rule for the minutes, a pattern for the length of the name, \\d with minLength and maxLength for the number, minLength for each stop",
+     "accepted": true,
+     "message": "BusRoute is a kind of its own: Check offered 15 routes, and the API server took the 4 good ones and refused the 11 bad ones."
+    },
+    {
+     "task": "route_operator",
+     "what": "the rules in another order, one rule for both lists of the cluster, the binding before the role; also busroutes and busroutes/status in one rule",
+     "accepted": true,
+     "message": "The operator has the rights it needs and no more. It keeps one ConfigMap for each route, put busroute-7 back by itself, and made one for a new route."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "busroute_crd",
+     "what": "a pattern without ^ and $; minimum in place of minItems; number as an integer; no maximum; a list without items; the untouched starter",
+     "refused": true,
+     "message": "The schema in the cluster accepts the number \"A7\". A number is one to three digits, and nothing else. If k8s/crd.yaml forbids it already, apply the file again, and read what kubectl answers.",
+     "helps": true
+    },
+    {
+     "task": "route_operator",
+     "what": "no busroutes/status; busroutes in the core group; the two lists in the Role; cluster-admin; events in one group only; a missing line with ---",
+     "refused": true,
+     "message": "The operator may read Busboard's Secrets, and it never does that. Give it only the resources and verbs of the table and of the Forbidden messages.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Check. For nearly every mistake I could think of it says what is wrong in one plain sentence, and often why. The lessons quote real output, and mine was the same nearly everywhere, down to the hashes of Kustomize.",
+ "weakest_thing": "The backup of chapter 14: the script that the course gives reports a failed dump as a success and throws good dumps away, and Check calls a restore good that restored nothing. Exactly that is what the chapter warns of.",
+ "world_class": "almost",
+ "why": "All 14 tasks passed at the first try from the lesson alone, and every command of the seven chapters ran. Policies, admission rules, scheduling and the operator go deeper than most courses. With the backup repaired and five checks a little stricter, I would say yes."
+}

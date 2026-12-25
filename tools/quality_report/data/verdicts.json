@@ -1,0 +1,199 @@
+{
+ "agent-from-scratch": {
+  "text": "The path from one web request to a finished agent is better than in the courses it was compared with. Before the repairs its last check could pass a wrong answer, the tests deleted the learner's own records, and the new AI model asked for a weather bulletin that did not exist, which stopped the program. All of that is repaired and was tried with the real model.",
+  "left": [
+   "Memory across days, several agents working together and a web page for the agent stay out on purpose: this is the short course, and LangGraph and Agent security teach them."
+  ],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "httpx 0.29 (was 0.28); AI model gpt-6-luna (was gpt-4o-mini)"
+ },
+ "javascript-basics": {
+  "text": "This was the weakest language course: Check refused right answers when the properties of an object came in another order, even in the last task, and the first chapter never explained the terminal. Now all of that is repaired, and the topics that the best courses teach went from 67% to 91%.",
+  "left": [],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "Node 26 (was 22)"
+ },
+ "python-basics": {
+  "text": "A calm, clear beginner course with the fairest checks of all: 73 different right solutions were tried and accepted. The virtual environment step could break every later chapter, and that is repaired. Reading input from the keyboard, sets and error messages were missing or thin and are taught now.",
+  "left": [
+   "The course runs on Python 3.12, and 3.15 is the newest. All finished code was tried on 3.15.3 and works: 39 of 39 tasks."
+  ],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "Python 3.12 (kept, see below), pytest 9.2 (was 8.3)"
+ },
+ "java-basics": {
+  "text": "The explanations are at the level of the best books. Before the repairs one broken file, one crash or one endless loop turned both tasks of a chapter red, and a learner who named the first class differently was told that the program does not compile. Check now looks at every task alone and names the exact line. The course moved from Java 21 to Java 25.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "Java 25 (was 21), Maven 3.10, JUnit 6.1 (was 5.11)"
+ },
+ "go-basics": {
+  "text": "Among the best written Go courses. Its Check was the slowest of all (11 to 13 of its 30 seconds) and called every small remark of Go's own checker \"does not compile\", also for programs that ran and gave the right answer. Both are repaired: Check now needs about one to three seconds.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "Go 1.27.5 (was 1.27.4)"
+ },
+ "rust-basics": {
+  "text": "Accurate and friendly, but it was thinner than the Rust Book, and nowhere did it show how to start a project of one's own. Now the course teaches that, and also operators and conversions for your own types, data shared between threads, and waiting for several things at once. The tasks ask for more, and it runs on Rust 1.100.1. One of its libraries had been withdrawn by its author, and that is replaced.",
+  "left": [],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "Rust 1.100.1, serde 1.0.230 (1.0.229 was withdrawn by its author)"
+ },
+ "sql-from-zero": {
+  "text": "Clear, honest and well measured. Before the repairs, opening any chapter other than 1, 2 or 12 first, or pressing Reset lab there, left a database without tables, and long results locked beginners into a screen that nobody had explained. That is gone. Fourteen new steps were added (combining results, loading a file, dates and text, linking tables many to many, views). It runs on PostgreSQL 19 in place of 16.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "PostgreSQL 19 (was 16)"
+ },
+ "git-without-fear": {
+  "text": "The practice repositories and the checks are its strongest part. A beginner could get stuck in Git's page viewer in nine of the fourteen commands of one chapter, and no lesson said how to leave it. That is repaired, and Git is now the newest version, 2.98.",
+  "left": [],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "Git 2.98 (was 2.43)"
+ },
+ "linux-on-call": {
+  "text": "Plain, exact and tried on the machine itself; its chapter on disks is better than the books. The testers found that the platform itself lost some of Check's explanations, in this course and in others. That is repaired for all labs. New steps show how to edit a file in the terminal, sign in to a server with a key, install programs, manage accounts, add a disk and close a server's doors. In the chapter on services the learner's files never ran: now Linux's own tool reads them, and a timetable runs while the learner watches.",
+  "left": [],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "Ubuntu 24.04 (its versions are the ones on most servers); shellcheck, systemd-analyze and supercronic added"
+ },
+ "redis-in-practice": {
+  "text": "Very practical. Before the repairs one of the lesson's own commands stopped the lab's Redis nine times out of ten, and four facts were wrong. The course moved from Redis 7.4 to 8.12.",
+  "left": [],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "Redis 8.12 (was 7.4), redis-py 8.2 (was 5.2), FastAPI 0.168 (was 0.115)"
+ },
+ "rag-vector-databases": {
+  "text": "One of the strongest AI labs: the insides of a search system are explained as clearly as in the best courses, with honest measurements. The last task let a broken service through and refused some right answers. Both are repaired.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "fastembed 0.10, FAISS 1.16.1, Qdrant client 1.21, OpenAI library 3.76 (was 1.57); AI model gpt-6-luna"
+ },
+ "forward-deployed-engineer": {
+  "text": "No other hands-on course for this job was found. The first command failed in every chapter, because the terminal opens in another folder, and the last chapter accepted a program that stopped on real data. Both are repaired.",
+  "left": [
+   "The last two pictures of the course still show numbers measured in November with the earlier model, and say so."
+  ],
+  "commands_seen": true,
+  "high_repaired": true,
+  "versions": "OpenAI library 3.76 (was 1.57), FastAPI 0.168; AI model gpt-6-luna (was gpt-4o-mini)"
+ },
+ "express-api": {
+  "text": "The explanations, the real outputs and the messages of Check are as good as the best free courses. A route stayed open after the lesson on protecting routes, and one check failed on a busy computer. Both are repaired.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "Node 26 (was 22), Express 5.3, helmet 9, PostgreSQL 19"
+ },
+ "rate-limiter": {
+  "text": "No other course was found that teaches this subject so practically. With a mistake in the code, the start script waited 13 seconds and then said that the program was running, so a learner searched in the wrong place. That is repaired in every chapter. Two sentences about how exact the methods are were wrong, and are now measured in the lab. One lesson taught a detail that lets one request too many through, so Check now and then refused a right answer: repaired, and 50 repeated Checks of right answers all passed. New steps show where a limiter belongs, how to size it, how to change its rules while it runs, and how to notice a limit that is too low.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "Redis 8.12 (was 7.4), nginx 1.30 (was 1.27), k6 2.4 (was 0.55), FastAPI 0.168 (was 0.115)",
+  "high_repaired": true
+ },
+ "postgres-transactions-and-locks": {
+  "text": "Real incidents on a real database, at the level of the best material on running Postgres. Four of its forty tasks could not be done at all in the live version, because the terminal does not find the programs they need. In the browser test the learner's disk space also ran out in the last chapters. Both are repaired. Check had even praised dangerous files, one of them an UPDATE that emptied 50,000 wallets: they are refused now. The learner now also takes over when the main server dies, rehearses the move to a new version, and sets up what should have rung the alarm.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "PostgreSQL 19, PgBouncer 1.26.2, psycopg 3.3 (was 3.2)"
+ },
+ "fastapi-first-api": {
+  "text": "The first chapter and the chapters on security and on files are as good as the official tutorial, or better. The last chapter taught a mistake as if it were safe: two people could claim the same item at the same moment. It was rebuilt. New steps show passengers who sign up, tables that belong together, a table that has to change, and the same app on PostgreSQL.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "FastAPI 0.168 (was 0.165), SQLModel 0.0.51"
+ },
+ "agent-security": {
+  "text": "No other course was found in which the learner carries out this many real attacks on an AI agent and then repairs the design. One check at the finish was broken, and the course promised more than a defence can do. Both are repaired. The learner now also runs hostile code in a real sandbox, sees a stolen token at work, and measures a guardrail that is an AI model itself.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "MCP library 2.4 (was 2.3), FastAPI 0.168; AI model gpt-6-luna (was gpt-4o-mini)"
+ },
+ "mcp-servers": {
+  "text": "Deeper than any other course on this subject. A learner who followed the lesson's own commands was locked out of Check from chapter 9 on, and nine chapters did not say how to start the program. Both are repaired. The MCP Inspector, the tool that every compared course uses, runs in the lab now.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "Spring Boot 4.2.1, Spring AI 2.1.1, Java 25 (was 21); AI model gpt-6-luna",
+  "high_repaired": true
+ },
+ "langgraph": {
+  "text": "The explanations and the honest experiments stand next to the best LangGraph courses. The tasks were small and mostly given away, and the finished program could lose an approval. The tasks now ask for real decisions, and the program is repaired.",
+  "left": [
+   "Some pictures still show numbers measured with the earlier model, and say so."
+  ],
+  "commands_seen": true,
+  "versions": "LangGraph 1.3 (was 1.2), LangChain 1.7 (was 1.5); AI model gpt-6-luna"
+ },
+ "spring-boot-first-api": {
+  "text": "The writing is close to the best books. A learner who did exactly what the lessons say was blocked at Check in three chapters, and the course ran on Spring Boot 3.4, whose free fixes ended a year ago. It is on 4.2.1 and Java 25 now, and the checks test what the task says. Nine steps were added, such as many-to-many tables, hashed passwords, a scheduled job and a Docker image of the finished shop.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "Spring Boot 4.2.1 (was 3.4.1), Java 25 (was 21), Hibernate 7.4 (was 6.6)"
+ },
+ "langchain4j": {
+  "text": "Clear and honest: every printed output that the tester could repeat was the same. What was missing was practice, because most of the code of a task stood in the lesson. The tasks now ask for decisions of the learner's own, and the checks are stricter and fairer. It moved to LangChain4j 1.25 and Java 25.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "LangChain4j 1.25 (was 1.24), Spring Boot 4.2.1, Java 25 (was 21); AI model gpt-6-luna"
+ },
+ "mcp-production": {
+  "text": "The depth of a top course on a subject that few others teach. Four chapters had serious faults: one stopped every learner who followed the text, and two taught unsafe code in a course about safety. All four are repaired, and the checks now test the safety rules that the chapters teach. The finished server now really runs in the lab: behind HTTPS under its public name, in two copies, one of which is killed while calls go on.",
+  "left": [
+   "A real database behind the server is not built; the course shows what goes wrong without one."
+  ],
+  "commands_seen": true,
+  "versions": "Spring Boot 4.2.1, Spring AI 2.1.1, Java 25 (was 21); AI model gpt-6-luna",
+  "high_repaired": true
+ },
+ "spring-ai": {
+  "text": "The writing and the facts are at the level of the best book on the subject. The practice was weaker: most tasks could be copied from the lines above them, and four mistakes that the lessons themselves name were accepted by Check. Both are repaired, and every answer, price and picture was measured again with the new model.",
+  "left": [],
+  "commands_seen": true,
+  "versions": "Spring AI 2.1.1, Spring Boot 4.2.1, Java 25 (was 21); AI model gpt-6-luna (was gpt-4o-mini)",
+  "high_repaired": true
+ },
+ "_words": {
+  "ANSWER": "<b>not decided yet. This is the state of 25 December, 12:58, while the last tests are still running.</b> So far {{READY}} of the 27 labs have passed the tests from the start and teach at least 85% of the core topics. What still runs: every coding task of every lab is tried with many right and many wrong answers, and after that every lab is tested once more from the start.",
+  "SPEND": "about 318 rupees ($3.53)",
+  "R_MODEL": "All 1,549 lesson commands of 11 of the 11 AI labs ran on machines connected to the real gpt-6-luna. Every answer, count and price that a lesson shows was measured again with it."
+ },
+ "evals-and-observability": {
+  "text": "No other course in the comparison lets the learner build the whole system by hand, from the first trace to the release decision. But the screen that shows the traces had been dead in every learner's machine, some programs ran for up to fifteen minutes without a word, and the last chapter broke its own release rules. All of that is repaired, and a new automatic test would find a dead service at once.",
+  "left": [
+   "The recorded week of conversations stays that of gpt-4o-mini, because the experts' judgements belong to those answers. The lessons say so. Everything the learner runs live uses the new model."
+  ],
+  "commands_seen": true,
+  "versions": "Phoenix 23.2 (was 22.1), OpenTelemetry 1.46, OpenAI library 3.76 (was 1.57); live steps on gpt-6-luna"
+ },
+ "langchain": {
+  "text": "It explains how language models work better than the academy of the library's own makers. The tasks were the weak side: all 54 printed their answer, and 14 checks let wrong work pass. In the final project, one more message during a waiting booking broke the member's chat for good. The tasks now ask for the learner's own thinking, the project is repaired, and every answer and price was measured again with the new model.",
+  "left": [
+   "Some handwritten notes pages still show numbers of the earlier model, and their captions say so."
+  ],
+  "commands_seen": true,
+  "versions": "LangChain 1.7 (was 1.5), LangGraph 1.3, FastMCP 4.2, OpenAI library 3.76; AI model gpt-6-luna (was gpt-4o-mini)"
+ },
+ "docker-start-to-ship": {
+  "text": "Every learner gets a machine with a Docker of its own, so nothing is simulated: images, networks, a registry and a security scan are real. Before the repairs three sentences contradicted Docker's own documentation, several checks read a file and never looked at the running system, most tasks printed their answer, and the course's own web page said that the arrivals were frozen when they were not. All of that is repaired. New are a registry that asks for a password, the move of a release to another place, and secrets that the database reads itself.",
+  "left": [
+   "A pipeline that builds, scans and pushes the image after every git push is explained, not practised. The move to another server is practised in a second folder of the same machine."
+  ],
+  "commands_seen": true,
+  "versions": "Docker Engine 29.10 in every learner's machine, FastAPI 0.168 (was 0.166), Redis 8.12 (was 8.6), Python 3.15, PostgreSQL 19"
+ },
+ "kubernetes-from-zero": {
+  "text": "Every learner gets a real cluster of their own, with real faults to find. One task asked for two files that no lesson, starter or hint showed, the last exercise passed before it was done, and most answers stood ready to paste. All of that is repaired. A chapter that is opened first now builds what the earlier ones would have left behind, and Check looks at the running cluster. New are an update in which no request is lost, an Ingress, a private registry, one copy of a program on every node, and a cluster on the learner's own computer.",
+  "left": [
+   "The learner's cluster has one node. Three nodes are a step for the learner's own computer; a deploy from a git push is named, not practised."
+  ],
+  "commands_seen": true,
+  "versions": "Kubernetes 1.37.4 with k3s (was 1.37.3), Redis 8.12 (was 8.6), Prometheus 3.17 (was 3.16), FastAPI 0.168"
+ }
+}

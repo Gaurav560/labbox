@@ -1,0 +1,43 @@
+{
+ "labs": [
+  {
+   "lab": "rust-basics",
+   "complaint_gone": true,
+   "own_scene": "A clear and encouraging end (one new route, then your own project and publishing), though one short route is a small final challenge for 28 chapters.",
+   "chapters_read": [
+    "19-lifetimes",
+    "25-threads"
+   ],
+   "lesson_mark": 4.4,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "still_missing": "Tasks mostly fill one body inside a finished skeleton (chapter 25 channel_alerts: channel, scope, loop, drop and sort are written, the learner writes only the thread); at least one task in each part should have the learner write the types and signatures too."
+  },
+  {
+   "lab": "forward-deployed-engineer",
+   "complaint_gone": false,
+   "own_scene": "A very good end: a real customer wish with a table of outcomes, a regression trap and a reasoned solution, and it asks for design, not recall.",
+   "chapters_read": [
+    "11-tools",
+    "19-human-review"
+   ],
+   "lesson_mark": 4.6,
+   "task_mark": 4.4,
+   "world_class": "almost",
+   "still_missing": "Chapter 19, 'What the shadow week found': the best FDE moment (finding the theft rule, fixing it and replaying the week) is only shown with a precomputed replay, while the two tasks are dictionary counting; the learner should add the theft rule and run the replay."
+  },
+  {
+   "lab": "agent-from-scratch",
+   "complaint_gone": true,
+   "own_scene": "An excellent end: a real need, safety rows, a trap in the learner's own grader and a measured solution.",
+   "chapters_read": [
+    "04-many-tools",
+    "05-context-and-memory"
+   ],
+   "lesson_mark": 4.7,
+   "task_mark": 4.7,
+   "world_class": "almost",
+   "still_missing": "Chapter 8: gearlog.py takes one question and ends, so when Gearlog asks back ('Which gear and how many pieces should I release?') the person cannot answer; the finished command needs a chat mode that keeps the conversation (chapter 1's history with chapter 5's trim)."
+  }
+ ]
+}

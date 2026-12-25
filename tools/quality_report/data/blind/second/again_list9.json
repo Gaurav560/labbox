@@ -1,0 +1,10 @@
+{"labs": [{
+ "lab": "redis-in-practice",
+ "complaint_gone": true,
+ "own_scene": "Yes, a strong end: a real wish with numbers, a way to test it yourself (rush plus a kill in the middle) and an honest worked solution that says why the script holds and what it does not protect from.",
+ "chapters_read": ["11-locks.md (chapter 11, distributed locks)", "15-persistence.md (chapter 15, persistence)"],
+ "lesson_mark": 4.7,
+ "task_mark": 4.8,
+ "world_class": "almost",
+ "still_missing": "Chapter 15 (chapters/15-persistence.md): the most valuable skill there, the scene 'A backup that you have really restored', is only commands to copy; both tasks (aof_on, fresh_snapshot) are CONFIG SET and BGSAVE settings that the lesson all but spells out. Add a task restore_cart right after that scene: the chapter setup (basket-data 15) leaves an earlier backup file /workspace/15-persistence/backup.rdb, then deletes cart:58 and changes cart:59; the learner must bring back cart:58 only, by loading the file into a small server of their own (not port 6379) and copying the one key over. Check: cart:58 has exactly the fields in the backup, cart:59 keeps its newer value, no other key changed."
+}]}

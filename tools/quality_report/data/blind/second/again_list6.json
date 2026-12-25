@@ -1,0 +1,43 @@
+{
+ "labs": [
+  {
+   "lab": "spring-ai",
+   "complaint_gone": false,
+   "own_scene": "Yes, a very good end: the director's /open-questions wish has a concrete table of expected results, needs memory, tools, structured output and judging together, and the solution tells honestly what failed first.",
+   "chapters_read": [
+    "08-tool-safety",
+    "16-evaluation"
+   ],
+   "lesson_mark": 4.7,
+   "task_mark": 4.5,
+   "world_class": "almost",
+   "still_missing": "Chapter 20 (about 5,800 words, 17 scenes): the most valuable step, scene 'Repair it: write the question out first', is a three-place paste with no task or Check, between two small tasks and a long tail. Make it a task (for example rewrite_query) whose Check, with the fake model, sends a first question and then 'And when did it land there?' and requires that the search text and the sources belong to Chandrayaan-3; shorten the code block in the scene to the parts the learner has to choose. Also the card of live_chat still does not say that assemble_atlas must be done first."
+  },
+  {
+   "lab": "spring-boot-first-api",
+   "complaint_gone": true,
+   "own_scene": "Yes, an excellent end: cancelling an order makes the learner combine relationships, transactions, DTOs and idempotence against fixed requests, and the symptom table helps without giving the answer.",
+   "chapters_read": [
+    "16-validation",
+    "23-transactions"
+   ],
+   "lesson_mark": 4.7,
+   "task_mark": 4.7,
+   "world_class": "yes",
+   "still_missing": ""
+  },
+  {
+   "lab": "langchain4j",
+   "complaint_gone": true,
+   "own_scene": "Yes, a good end: the ramp order makes the model act for the first time, with six cases that probe dates, identity and non-orders, and the warning to believe the list and not the sentence is the right last lesson.",
+   "chapters_read": [
+    "23-rag",
+    "25-guardrails"
+   ],
+   "lesson_mark": 4.7,
+   "task_mark": 4.6,
+   "world_class": "yes",
+   "still_missing": ""
+  }
+ ]
+}

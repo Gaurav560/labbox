@@ -1,0 +1,10 @@
+{"labs": [
+{"lab": "java-basics", "complaint_gone": true,
+ "own_scene": "A good end: LateBooks joins members, loans and fees from chapter 1's promise with exact outputs and hard edge cases, and the solution under Go deeper explains its choices (read, not run).",
+ "chapters_read": ["11-collections", "14-lambdas-and-streams"], "lesson_mark": 4.6, "task_mark": 4.6, "world_class": "almost",
+ "still_missing": "Chapter 11, scene 'A library that owns its books': a class that holds a collection is only tried (add count(), unchecked), and neither task (topN, count) asks for a Set; a third checked task is needed where the learner writes such a class with a List and a Set or Map inside, instead of one more static method."},
+{"lab": "go-basics", "complaint_gone": true,
+ "own_scene": "A very good end: several months in one answer needs finished reports to be combined, has a real trap (average of averages) and states every result exactly, and the solution explains why (read, not run).",
+ "chapters_read": ["13-errors-in-depth", "16-goroutines"], "lesson_mark": 4.6, "task_mark": 4.7, "world_class": "almost",
+ "still_missing": "Chapter 16: channels, worker pool, close, range, select and context are taught across three scenes, but both tasks (FetchAll, CountWords) need only WaitGroup and Mutex and no task title in the course points to channels; a third checked task is needed, for example a worker pool with a fixed number of workers that reads from a channel and stops at a timeout."}
+]}

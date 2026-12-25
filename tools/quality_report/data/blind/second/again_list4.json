@@ -1,0 +1,30 @@
+{
+ "labs": [
+  {
+   "lab": "langgraph",
+   "complaint_gone": false,
+   "own_scene": "Yes, a good end: a real need with observable behaviour and traps of its own (a pause is not a lock, one burst makes one bill), and 'Go deeper' gives one working design and names another as just as good.",
+   "chapters_read": [
+    "12-stores",
+    "19-functional-api"
+   ],
+   "lesson_mark": 4.8,
+   "task_mark": 4.5,
+   "world_class": "almost",
+   "still_missing": "The graded tasks are still fill-ins spelled out in their cards (06 fan_out, 09 retry_sms with its table of values, 12 save_preference with its table of namespace, key and value), and only the very last scene of 24 chapters asks the learner to design. Change that could be done today: add one more 'On your own' try scene, without Check or TODO, before the recap of chapter 12-stores (end of Part 2): a wish table of behaviour that needs a thread, the store and an interrupt together, one way to do it under its 'Go deeper'."
+  },
+  {
+   "lab": "rag-vector-databases",
+   "complaint_gone": false,
+   "own_scene": "Yes, a very good end: a report arriving by POST /reports makes the learner meet the stale index, duplicates, refusals and restarts, and 'Go deeper' gives measured reasons for its choices and a second valid way.",
+   "chapters_read": [
+    "08-qdrant",
+    "12-evaluation"
+   ],
+   "lesson_mark": 4.8,
+   "task_mark": 4.5,
+   "world_class": "almost",
+   "still_missing": "The capstone now asks for design, but the graded tasks before it still dictate the result, most of all chapter 11 task grounded_prompt (the user message line by line). Change that could be done today: replace the printed layout in that card with requirements (sources numbered from 1, each with id and title, its text apart from that line, the question after the sources) and let Check test those properties and not the exact lines."
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "labs": [
+  {
+   "lab": "linux-on-call",
+   "complaint_gone": true,
+   "own_scene": "A good end: release.sh (a new version goes on the air or the old one stays, while a visitor keeps asking) is a real on-call job with measurable success criteria, and the solution under 'Go deeper' tells what failed in its authors' first try.",
+   "chapters_read": [
+    "processes (08-processes.md)",
+    "disk full (09-disk-full.md)"
+   ],
+   "lesson_mark": 4.7,
+   "task_mark": 4.7,
+   "world_class": "almost",
+   "still_missing": "Chapter 14 (services), task unit_file: tara.service is now read by systemd-analyze verify but is never started, so the learner never runs systemctl enable, status, journalctl or sees a restart (all are transcripts 'on a server of your own'). Change: run chapter 14 on a machine with systemd as PID 1 (the platform's Sysbox runtime), and after unit_file add one task: create user tara, install the unit in /etc/systemd/system, enable --now, kill the process with KILL, show it came back in journalctl -u tara; Check: the service is active and enabled, and its restart counter is at least 1."
+  },
+  {
+   "lab": "mcp-servers",
+   "complaint_gone": true,
+   "own_scene": "A very good end: a second MCP server (roster, own port and key) joined to the assistant needs the whole course, has six observable outcomes and a safe 'nobody is on call' case (one small gap: the solution does not say whether Assistant.java must also strip the roster_ prefix from the sources line).",
+   "chapters_read": [
+    "elicitation (07-elicitation.md)",
+    "stdio (09-stdio.md)"
+   ],
+   "lesson_mark": 4.6,
+   "task_mark": 4.6,
+   "world_class": "almost",
+   "still_missing": "Chapter 12 (stateless), at task modern_on: the learner is told to 'leave rollbackDeploy alone', so the confirmation and change-approval work of chapter 7 (tasks confirm_rollback, url_approval) vanishes from the finished server and is finished only in another course. Change: add a task modern_rollback after modern_on in IncidentTools.rollbackDeploy: the first call returns input_required with the RollbackConfirmation question, the second call with the answer rolls back (decline, cancel, unticked change nothing); Check drives both calls with a 2026 client."
+  }
+ ]
+}

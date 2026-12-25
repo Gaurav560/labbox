@@ -1,0 +1,58 @@
+<div class="box">
+<h2 style="border:0;margin:0 0 6px;padding:0">The answer in one minute</h2>
+<p><b>What was asked.</b> Are the LabBox labs world class? Does every task and every line of code work for a normal user? Is
+everything on the latest version?</p>
+<p><b>Before this test: no.</b> The lessons read well, but working in the labs was not safe enough. Check sometimes refused a
+right answer, some commands failed, a break of ten minutes could break a lab, and all AI labs used an OpenAI model that is
+switched off on 14 January 2027.</p>
+<p><b>After the repairs:</b> {{ANSWER}}</p>
+<p><b>What was done.</b> {{REPAIRS}} repairs in {{LABS}} labs. Every lab was then tested again from the start.
+Nothing is live yet: the repairs wait on their own branch.</p>
+<p><b>What you need to decide</b> is on this page under "Decisions".</p>
+</div>
+
+<h2>What was tested, and the result</h2>
+<p class="small">All testers in this report are AI helpers (Claude) that were told to read, type and make mistakes like a first-time learner. Real
+students have not taken part yet. Their first weeks will still show things that no tester thought of.</p>
+<table>
+<tr><th style="width:30%">Test</th><th>What it proves</th><th style="width:30%">Result after the repairs</th></tr>
+<tr><td><b>Every task</b> (automatic)</td><td>Untouched code is refused by Check and the right solution is accepted, so every task can really be done.</td><td>{{R_TASKS}}</td></tr>
+<tr><td><b>Every command in every lesson</b> (automatic)</td><td>What the lesson tells the learner to type works on the learner's machine and prints what the lesson shows.</td><td>{{R_COMMANDS}}</td></tr>
+<tr><td><b>Every chapter opened first</b> (automatic)</td><td>A learner can start at any chapter without doing the earlier ones.</td><td>{{R_ALONE}}</td></tr>
+<tr><td><b>After a break</b> (automatic)</td><td>The machine stops ten minutes after the page is closed. The learner comes back, the work is still there and Check still works.</td><td>{{R_BREAK}}</td></tr>
+<tr><td><b>Starting a lab again</b> (automatic, in a real browser)</td><td>A learner presses "Reset lab" in the hardest chapter. The first files and a new database come back, and the tasks can be done once more.</td><td>{{R_RESET}}</td></tr>
+<tr><td><b>In a real browser</b> (automatic)</td><td>The whole path through the website: open the chapter, read, type the solution, run it, press Check.</td><td>{{R_BROWSER}}</td></tr>
+<tr><td><b>As a first-time learner</b> (27 strict testers, one per lab)</td><td>They read the lesson, wrote their own code and tried right and wrong answers. This is the test closest to a real user.</td><td>{{R_LEARNERS}}</td></tr>
+<tr><td><b>Every other chapter, by a learner too</b> (20 more testers)</td><td>On 25 December the chapters that nobody had taken yet were taken from the first line to the last Check. Together with the test before, {{TAKEN}} of {{CHAPTERS}} chapters have now been taken by a learner.</td><td>{{R_THIRD}} All serious and medium ones are repaired.</td></tr>
+<tr><td><b>Many different answers to every coding task</b></td><td>Learners do not write what we wrote. Every task was tried with other right answers, which Check must accept, and with typical mistakes, which it must refuse and explain.</td><td>{{R_ANSWERS}} After the repairs Check judges all of them rightly.</td></tr>
+<tr><td><b>A last exam by testers who had never seen the checks</b> (tasks drawn by lot in every lab)</td><td>Does Check refuse a right answer that nobody thought of? For each task they read only the lesson and wrote two right answers in their own way and one typical slip. Then they gave their opinion of the lab.</td><td>{{R_BLIND}}</td></tr>
+<tr><td><b>Is every refusal fair?</b></td><td>The checks became stricter in these days, because wrong answers had passed. A check that is too strict is worse for a learner than one that is too kind. So somebody read every new message from the learner's side: could one know this before pressing Check?</td><td>{{R_FAIR}}</td></tr>
+<tr><td><b>Sentences in the learner's own words</b></td><td>In some tasks a learner writes a sentence: an instruction for the AI, a tool's description, a commit message. Two people never write the same one. So each of these tasks was tried with at least sixty good sentences, as sixty different people would write them.</td><td>{{R_WORDS}}</td></tr>
+<tr><td><b>Against the best courses</b></td><td>Which topics the best courses in the world teach and ours do not. {{COURSES}} courses were compared, five per lab.</td><td>{{R_COVERAGE}}</td></tr>
+<tr><td><b>With the real AI model</b></td><td>The AI labs answer well with a real model, not only with a test copy.</td><td>{{R_MODEL}}</td></tr>
+<tr><td><b>Many learners at once</b></td><td>The website does not fall over when a class starts together.</td><td>60 learners opened a lab in the same moment and all 60 got their machine (slowest 3.1 seconds). 100 terminals open at the same time all worked. 30 learners pressed Check in the same moment and all 30 got their result (slowest 62 seconds, on a computer that was busy with other tests). Before the repairs, 23 of 30 learners got an error at the start, and the site froze at about 12 open terminals.</td></tr>
+</table>
+
+<h2>What would have gone wrong for users</h2>
+<p>These are the faults that would have brought complaints. All of them are repaired in the new version. The live version
+still has them until the new version goes live.</p>
+<ul>
+<li><b>The whole site froze at about 12 open terminals.</b> Every open terminal kept a small part of the server busy for as long as it was open. On our live server about 12 of them were enough to stop every terminal, every Check and every lab start, until somebody restarted it. Now 100 open terminals answer in less than a tenth of a second.</li>
+<li><b>Right answers refused.</b> In many labs Check accepted only code that looked like our own solution. A learner with another correct way was told "wrong". Check now looks at what the program does, not at how it is written.</li>
+<li><b>Four tasks of Postgres on call could not be done at all.</b> The lesson says "start PgBouncer", and the learner's terminal answered "command not found". The same in the chapters on recovery and replicas. Only the test in a real browser showed it. All other labs were checked for the same fault: none has it. In the last chapters of the same lab the learner's disk space ran out, so that nothing could be saved.</li>
+<li><b>Helpful messages lost.</b> In some tasks the learner read "Check could not finish this task" in place of the sentence that explains the mistake. Long messages were cut in the middle.</li>
+<li><b>Pages that did not open in the Preview tab.</b> The documentation page of the Redis lab stayed empty, and the lobby screen of the Spring AI lab could not be chosen at all. The Preview tab and VS Code were then tested in a real browser in every lab that has them.</li>
+<li><b>"The button does nothing."</b> "Run in terminal" only types the command, and the learner has to press Enter. Only the first lesson of each lab said so. The page now says it the first three times.</li>
+<li><b>Old pictures on the home page.</b> The home page still showed pictures of the labs of November, among them labs that no longer exist. New pictures were taken from today's labs.</li>
+<li><b>Docker and Kubernetes labs broken after two breaks.</b> The machine came back without Docker.</li>
+<li><b>Go labs very slow.</b> Check needed 11 to 13 of its 30 seconds and could run out of time.</li>
+<li><b>A class starting together.</b> With 30 learners at the same moment, 23 got an error.</li>
+<li><b>The AI model.</b> gpt-4o-mini is switched off on 14 January 2027. All AI labs, the tutor and the grading use gpt-6-luna now. It is cheaper than the old one and newer.</li>
+<li><b>Facts that were no longer true.</b> Prices, versions and rules had changed since the lessons were written. {{UNTRUE}} statements were corrected.</li>
+</ul>
+
+<h2>Every lab at a glance</h2>
+<p class="small">"Topics" is the share of the subjects that at least half of the best courses teach and that our lab teaches too. Theory
+and tasks are the marks of the strict testers, out of 5; the first number is from before the repairs, the second from the last exam, by
+another tester. A dash means that the test has not been run yet.</p>
+{{LAB_TABLE}}

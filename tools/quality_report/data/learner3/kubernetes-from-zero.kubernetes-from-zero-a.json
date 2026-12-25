@@ -1,0 +1,791 @@
+{
+ "lab": "kubernetes-from-zero",
+ "job": "kubernetes-from-zero-a",
+ "chapters": [
+  {
+   "id": "inside-a-pod",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "Kubernetes in Action, 2nd edition (chapters on the pod's life and its containers), and the pages 'Init Containers' and 'Sidecar Containers' of kubernetes.io",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "check message of sidecar_job",
+     "quote": "seed-once's Redis is still an ordinary container, so the job's pod never finishes (1/2 NotReady). Move it under initContainers ... Got cache in containers",
+     "what_happens": "A learner who has moved cache under initContainers but forgot restartPolicy: Always (the most likely slip, the pod sits at Init:0/1) is told that cache is still under containers. That is not true for this file, so they look in the wrong place. The same sentence comes when the job did finish, by the old trick of a shutdown command.",
+     "fix": "Three cases with their own words: cache under containers; cache under initContainers without restartPolicy: Always; the applied job is older than the file."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-inside-a-pod.md:180",
+     "quote": "sleep 12; kubectl get pod feed-proto -n busboard",
+     "what_happens": "On a machine that downloads busybox:1.37 for the first time the pod may still be at Init:0/1 after 12 seconds (seen here), and the next command then prints an error: container render-config is waiting to start.",
+     "fix": "Wait for the pod with kubectl wait instead of a fixed sleep, or say what Init:0/1 means here."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/02-inside-a-pod.md:36",
+     "quote": "Two restarts in 25 seconds, and between attempts the status says `Error`, then `CrashLoopBackOff`.",
+     "what_happens": "On a busy machine: one restart and CrashLoopBackOff after 25 seconds. The text allows for the status but not for the number.",
+     "fix": "Say 'one or two restarts'."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/02-inside-a-pod.md:208",
+     "quote": "the container could not even be created",
+     "what_happens": "Kubernetes reports 'Created', then 'failed to start container': it is created and cannot start.",
+     "fix": "could not even start"
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "chapters/02-inside-a-pod.md:218",
+     "quote": "replace the TODO with a second entry in the list `initContainers`",
+     "what_happens": "cache as the first entry of initContainers works (2/2, the feed publishes) but Check refuses it. The text says 'second entry', so it is fair, but the learner may not see that the order is part of the task.",
+     "fix": "say: after render-config"
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "feed_pod",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "sidecar_job",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "feed_pod",
+     "what": "cache with its own args, a containerPort and a startupProbe (redis-cli ping), so that the feed starts only when Redis answers",
+     "accepted": true,
+     "message": "The token was written before the feed started, and the feed reached its Redis on 127.0.0.1: one pod, one network, a sidecar that started first."
+    },
+    {
+     "task": "sidecar_job",
+     "what": "the sidecar with a tcpSocket startupProbe, and seed as one plain redis-cli command without the waiting loop; the pod's restartPolicy OnFailure",
+     "accepted": true,
+     "message": "The job finished: Kubernetes stopped the sidecar once the main container was done."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "feed_pod",
+     "what": "cache under containers (works by luck); also restartPolicy forgotten, and restartPolicy on the pod instead of the entry",
+     "refused": true,
+     "message": "cache stands under containers, next to the feed: nothing makes it start first. / cache is an init container, but an ordinary one: it would have to finish before the feed starts, and Redis never finishes.",
+     "helps": true
+    },
+    {
+     "task": "sidecar_job",
+     "what": "cache moved under initContainers, restartPolicy: Always forgotten (Init:0/1)",
+     "refused": true,
+     "message": "seed-once's Redis is still an ordinary container, so the job's pod never finishes (1/2 NotReady). Move it under initContainers with restartPolicy: Always. ... Got cache in containers",
+     "helps": false
+    }
+   ]
+  },
+  {
+   "id": "deployments",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "Kubernetes in Action, 2nd edition (ReplicaSets and Deployments) and the Deployments page of kubernetes.io; the quarantine by label and the story of drift are clearer here",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/03-deployments.md:174",
+     "quote": "by default about five minutes after it stops answering",
+     "what_happens": "The node counts as unhealthy after 50 seconds without a sign (--node-monitor-grace-period, default 50s), and its pods stay 300 seconds more: together almost six minutes.",
+     "fix": "Name both numbers."
+    },
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "check of api_deployment",
+     "quote": "api's selector should pick its pods by Busboard's two labels, and nothing else. Got {}",
+     "what_happens": "The same two labels written as matchExpressions with In (which the history step of this chapter mentions) work, but are refused, and 'Got {}' is not true. Few learners will write it: the file already has matchLabels.",
+     "fix": "read matchExpressions with one value as a label, or say 'under matchLabels'"
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "api_deployment",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "scale_declarative",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "api_deployment",
+     "what": "other order of fields, flow style ({...}), minReadySeconds, a third label on the pods and a named port",
+     "accepted": true,
+     "message": "Deployment, then ReplicaSet, then pods: the chain that keeps Busboard's API alive."
+    },
+    {
+     "task": "scale_declarative",
+     "what": "another reason with a colon in it, in single quotes; also a folded block (>-) in Hindi",
+     "accepted": true,
+     "message": "Check deleted api-...; the ReplicaSet had a new ready pod in its place within seconds."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "api_deployment",
+     "what": "the bare pod api-solo not deleted; also: only one label in the selector, revisionHistoryLimit forgotten, labels without their prefix",
+     "refused": true,
+     "message": "The bare pod api-solo still runs in busboard. Delete it: the Deployment's pods replace it, and a Service in chapter 4 would send it traffic too.",
+     "helps": true
+    },
+    {
+     "task": "scale_declarative",
+     "what": "kubectl scale --replicas=2 and the file left at 3; also the annotation inside the pod template",
+     "refused": true,
+     "message": "k8s/api.yaml should ask for two copies. The cluster has two now, but the next apply would put the file's number back. / k8s/api.yaml carries the reason in its pod template, so it lands on the pods. ... move annotations up, into the metadata at the top of the file, next to name.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "services-dns",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Kubernetes in Action, 2nd edition (Services) and the page 'Virtual IPs and Service Proxies' of kubernetes.io; reading the real iptables rules beside the trace of one request goes deeper than most courses",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-services-dns.md:126",
+     "quote": "`matchLabels` under `selector`: Services do not use that level; the API server rejects it as an unknown field.",
+     "what_happens": "The real answer has no word about an unknown field: 'json: cannot unmarshal object into Go struct field ServiceSpec.spec.selector of type string'. A learner who gets it does not recognise the slip.",
+     "fix": "Quote the real message and say what it means."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/04-services-dns.md:236",
+     "quote": "nftables (stable since Kubernetes 1.33 and the recommended mode for new clusters)",
+     "what_happens": "kubernetes.io says: the default is iptables, a future version will change it to nftables, and nftables is recommended as the replacement for ipvs. It does not call it the recommended mode for new clusters.",
+     "fix": "say 'meant to become the default in a later version'"
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of cache_and_preview",
+     "quote": "There is no service named api-preview in namespace busboard yet. Fill k8s/api-preview.yaml and apply it.",
+     "what_happens": "The task advises to start from api-service.yaml. A learner who copies it and forgets metadata.name fills and applies the file ('service/api configured' twice) and is told to fill and apply it.",
+     "fix": "If the file names another Service, say so."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "api_service",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "cache_and_preview",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "api_service",
+     "what": "flow style, type: ClusterIP and protocol: TCP written out, ports before selector",
+     "accepted": true,
+     "message": "api.busboard.svc.cluster.local answers, spread over 2 pods by the Service."
+    },
+    {
+     "task": "cache_and_preview",
+     "what": "api-preview in flow style with labels, externalTrafficPolicy: Local and an unnamed port",
+     "accepted": true,
+     "message": "Redis answers by name, and the API answers on this machine's port 30081."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "api_service",
+     "what": "targetPort left out or 80; also port and targetPort swapped, labels without their prefix, matchLabels under selector",
+     "refused": true,
+     "message": "The Service api should take port 80 and send it to the pods' port 8080. Expected 80 -> 8080 | Got ['80 -> 80']",
+     "helps": true
+    },
+    {
+     "task": "cache_and_preview",
+     "what": "nodePort forgotten (the cluster picks 30494); also type: NodePort forgotten, metadata.name still api",
+     "refused": true,
+     "message": "api-preview should open node port 30081. Expected 30081 | Got [30494]",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "storage",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Kubernetes in Action, 2nd edition (persistent volumes), and the pages 'Persistent Volumes' and 'Storage Classes' of kubernetes.io; the logbook that shows two pods taking turns on one disk is better than what either of them has",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "chapters/06-storage.md:253 and the slips at 308-318",
+     "quote": "its option is `--appendonly yes`",
+     "what_happens": "A learner who writes args: [\"redis-server\", \"--appendonly\", yes], without quotes, gets half a screen of 'The request is invalid: patch: Invalid value: \"map[metadata:map[annotations:...' that ends in 'unrecognized type: string'. YAML reads yes as true, and nothing in this course has said so. This is the likeliest slip of the task and its error is the hardest to read.",
+     "fix": "A line in 'The usual slips': yes needs its quotes, because YAML reads yes, no, on and off as true and false."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "chapters/06-storage.md:358-359",
+     "quote": "sleep 5 / kubectl get pv | grep scratch || echo \"the volume of scratch is gone\"",
+     "what_happens": "On a busy machine the clean-up took longer than five seconds: the volume was still there with the status Released, which the next paragraph names as the sign of Retain. The learner sees the opposite of the lesson.",
+     "fix": "Wait for the volume's deletion (kubectl wait --for=delete pv/...) instead of a fixed sleep."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of persistent_cache",
+     "quote": "Its last line: unable to retrieve container logs for docker://3abbc7ffa754...",
+     "what_happens": "With all of args in one item, Check quotes kubectl's own failure as if it were the program's last line. The real last line would name the slip.",
+     "fix": "Leave such a line out, or ask again without --previous."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/06-storage.md:438-439",
+     "quote": "over the following years every built-in driver was moved out. k3s's `local-path` provisioner, written by Rancher, is one of the small ones.",
+     "what_happens": "Not every one: NFS, iSCSI and Fibre Channel are still built in; the cloud drivers and Ceph's went out. And local-path is not a CSI driver, but a provisioner beside it.",
+     "fix": "Say which ones moved out, and what local-path is."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/06-storage.md:315-316",
+     "quote": "(`spec is immutable after creation`, or `field can not be less than status.capacity`)",
+     "what_happens": "Who asked for too little (128Mi) and corrects it to 256Mi gets a third message: only dynamically provisioned pvc can be resized and the storageclass that provisions the pvc must support resize.",
+     "fix": "Name it too."
+    }
+   ],
+   "commands": {
+    "ran": 15,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "persistent_cache",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "retain_class",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "persistent_cache",
+     "what": "command instead of args (with --appendfsync everysec), another volume name; also args without the word redis-server (the image adds it) and --dir /data",
+     "accepted": true,
+     "message": "Check wrote a key, deleted the Redis pod, and read the key back from the new pod: the data lives on the claim."
+    },
+    {
+     "task": "retain_class",
+     "what": "the class as JSON, with allowVolumeExpansion: false written out and a second label",
+     "accepted": true,
+     "message": "A class whose volumes outlive their claims: chapter 7 keeps Busboard's database on it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "persistent_cache",
+     "what": "Recreate forgotten; also --appendonly forgotten, the mount at /var/lib/redis, emptyDir instead of the claim, all args in one item",
+     "refused": true,
+     "message": "cache should use the Recreate strategy: with a rolling update, a second Redis mounts the same disk while the first still writes to it.",
+     "helps": true
+    },
+    {
+     "task": "retain_class",
+     "what": "reclaimPolicy forgotten (the default is Delete); also the default annotation copied, a spec around the fields, volumeBindingMode forgotten",
+     "refused": true,
+     "message": "With this class, a deleted claim still takes its volume and its data along. Its reclaim policy should keep them. (A class that says nothing gets Delete.) A class cannot be changed: delete it (`kubectl delete storageclass busboard-retain`), then apply the corrected file.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "postgres",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Kubernetes in Action, 2nd edition (StatefulSets), and the StatefulSet tutorial and Jobs page of kubernetes.io; honest about what a StatefulSet does not do, which many courses hide. It never scales the set, so ordered start and one claim per pod are told, not seen",
+   "problems": [
+    {
+     "kind": "wrong fact",
+     "severity": "medium",
+     "where": "chapters/07-postgres.md:180",
+     "quote": "**`CreateContainerConfigError`**: the Secret `db-credentials` is missing.",
+     "what_happens": "Not here: the Secret is mounted as a volume, so the pod stays in ContainerCreating, and its events say FailedMount: secret \"db-credentials\" not found. A learner who forgot the Secret finds no slip that fits what they see.",
+     "fix": "Name the status and the event that really come."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "chapters/07-postgres.md:181-182",
+     "quote": "(`Forbidden: updates to statefulset spec for fields other than ...`)",
+     "what_happens": "Kubernetes 1.37 answers with another sentence: spec.volumeClaimTemplates: Invalid value: [...]: field is immutable (the same for serviceName).",
+     "fix": "Quote field is immutable."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "db_statefulset",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "migrate_job",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "db_statefulset",
+     "what": "the claim template in flow style with its own apiVersion and kind, volumeMode written out, podManagementPolicy: Parallel, serviceName at the end",
+     "accepted": true,
+     "message": "Postgres runs as db-0, with its own disk on the Retain class and its own DNS name."
+    },
+    {
+     "task": "migrate_job",
+     "what": "restartPolicy: Never, the ConfigMap's keys listed as items, defaultMode, activeDeadlineSeconds",
+     "accepted": true,
+     "message": "The schema arrived by a Job that ran once, finished, and left its log behind for a day."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "db_statefulset",
+     "what": "the storage class forgotten (the claim lands on local-path); also serviceName forgotten, the template named db-data",
+     "refused": true,
+     "message": "db needs a claim template named data on the class busboard-retain. Expected data on busboard-retain | Got [('data', None)]",
+     "helps": true
+    },
+    {
+     "task": "migrate_job",
+     "what": "backoffLimit 5 (four more tries counted from one); also ttlSecondsAfterFinished forgotten, an emptyDir instead of the ConfigMap, the two numbers inside the pod template",
+     "refused": true,
+     "message": "After a first failure, migrate should try four more times and then give up. A Job cannot be changed: `kubectl delete job migrate -n busboard`, then apply the corrected file. Expected 4 more tries | Got 5 more (a Job that says nothing gets 6)",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "whole-board",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 3,
+   "compared_with": "the Kubernetes tutorial 'Deploying PHP Guestbook application with Redis' and Docker's own guide 'Deploy to Kubernetes'; the table from Compose to Kubernetes and the board that freezes and says so are better than both",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "check of whole_board",
+     "quote": "Busboard runs whole on Kubernetes: web, api, feed, cache and db, found by their Service names.",
+     "what_happens": "The task says 'You wrote such a pair for the API in chapter 4', so a learner copies it. Whoever changes the names and ports but leaves the selector at component: api gets PASS: port 30080 then leads to the API past nginx. The API has a small board page of its own and answers /api/arrivals, so neither the Preview tab nor Check notices. The learner is praised for a web front that nobody uses, and the next task (/healthz) then fails with a 404 whose cause is here. The same with the Service web alone: it may point at the API's pods and Check says PASS.",
+     "fix": "Compare each Service's endpoints with the web pod's address, for web and for web-preview."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "check of web_config, chapters/08-whole-board.md:286",
+     "quote": "a location for exactly `/healthz`",
+     "what_happens": "location /healthz without the = passes, though it answers ok on /healthzzz too, and the lesson explains the = in one sentence of its own.",
+     "fix": "Ask one longer path as well: it must still get the board page."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of web_config",
+     "quote": "Nothing answered at http://127.0.0.1:30080/healthz ([Errno 111] Connection refused).",
+     "what_happens": "With a missing semicolon in default.conf the web pod crashes in a loop. The message does not say so, while other checks of this lab quote the program's last line.",
+     "fix": "Say that web's container crashes and quote nginx' line."
+    }
+   ],
+   "commands": {
+    "ran": 13,
+    "worked": 13,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "whole_board",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "web_config",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "whole_board",
+     "what": "both Services in flow style, web-preview first, targetPort left out (it is the same number as port); also without labels on the Services",
+     "accepted": true,
+     "message": "Busboard runs whole on Kubernetes: web, api, feed, cache and db, found by their Service names."
+    },
+    {
+     "task": "web_config",
+     "what": "a one-line location with single quotes, no line break, add_header instead of default_type",
+     "accepted": true,
+     "message": "nginx's config lives in a ConfigMap now: a change is a new ConfigMap and a restart, not a new image."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "whole_board",
+     "what": "the pair copied from the API with component: api left in the selector",
+     "refused": false,
+     "message": "PASS: Busboard runs whole on Kubernetes: web, api, feed, cache and db, found by their Service names.",
+     "helps": false
+    },
+    {
+     "task": "web_config",
+     "what": "the file changed, web not restarted (also: TODO left in the ConfigMap, a missing semicolon)",
+     "refused": true,
+     "message": "/healthz should answer 200 with just ok (that is the board page: nginx's fallback answers any unknown path with it). Did web restart after the ConfigMap changed? `kubectl rollout restart deployment/web -n busboard` does that.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "debugging",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "LearnKube's visual guide on troubleshooting deployments and the kubernetes.io page 'Debug Pods'; here the four faults are real, planted in the learner's own cluster, and each is found from its evidence",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of fix_other_two",
+     "quote": "A pod in ch10-staging is still Pending: the scheduler finds no node with room for it. ... Got ['api-79556854c7-zvrxp', 'report-76dc6858b8-qbjfp']",
+     "what_happens": "The list also holds a pod whose image cannot be pulled (kubectl shows ErrImagePull; only its phase is Pending). The scheduler did find a node for that one, so the sentence is not true for it, in the chapter that teaches the difference.",
+     "fix": "Count only pods without a node (condition PodScheduled is False)."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of fix_other_two",
+     "quote": "The Service api in ch10-staging still has no port in its EndpointSlice: its targetPort names a port the container does not have. ... Got [{'name': '', 'port': 80, 'protocol': 'TCP'}]",
+     "what_happens": "With targetPort: 80 the slice does have a port, the wrong one.",
+     "fix": "Two sentences: no port, or another port than the container's 8080."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/10-debugging.md:160-163",
+     "quote": "make the Secret again so that it fits the volume",
+     "what_happens": "The step does not say where the token itself is. Whoever skipped chapter 5 has to search for busboard/secrets/feed_token.txt.",
+     "fix": "Name the file."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_two",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_other_two",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fix_two",
+     "what": "the Secret left alone and items in the volume (key token, path feed_token), policy IfNotPresent; also FEED_TOKEN_FILE pointed at /etc/feed/token and no policy at all",
+     "accepted": true,
+     "message": "Two faults found from their evidence: a :latest tag that pulls from Docker Hub, and a Secret with the wrong key."
+    },
+    {
+     "task": "fix_other_two",
+     "what": "targetPort: 8080 as a number and 32Mi; also the container's port renamed to web",
+     "accepted": true,
+     "message": "All four faults fixed. The order (pods, then Services, then the request) is the order to search in."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fix_two",
+     "what": "the word missing-secret for the feed (the Secret exists, its key is wrong); also a sentence instead of one of the words",
+     "refused": true,
+     "message": "answers.txt: feed_fault names another cause than the one that broke it. Look again at what the events and the logs said.",
+     "helps": true
+    },
+    {
+     "task": "fix_other_two",
+     "what": "a request of 2Gi (still too much); also targetPort: 80",
+     "refused": true,
+     "message": "A pod in ch10-staging is still Pending: the scheduler finds no node with room for it. `kubectl describe` it and read the last lines. Expected no Pending pods | Got ['report-dbcd47c74-cxj8j']",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "rolling-updates",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Kubernetes in Action, 2nd edition (Deployments) and the Deployments page of kubernetes.io; the measurement of lost requests, with a table of nine runs for each setting, is what neither of them has",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "medium",
+     "where": "chapters/12-rolling-updates.md:206",
+     "quote": "kubectl rollout status deployment/api -n busboard && curl -s 127.0.0.1:30081/version; echo",
+     "what_happens": "Here the curl right after the rollout printed an empty line instead of {\"version\":\"1.2.0\"}, in the very step whose title is 'with no request lost'. The pods that this first update stops are still the old ones, without the preStop pause, so a request can be lost one last time. The lesson does not say so, and a learner thinks that the settings do not work.",
+     "fix": "A pause of two seconds before curl, and one sentence: this first update still stops pods that do not know the pause; from the next one on, all of them have it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of bad_release_survived",
+     "quote": "Bring the version before it back. (Check looks at the cluster, and there Deployment api is not what k8s/api.yaml says. Is the file saved and finished? Then apply it, and press Check again.)",
+     "what_happens": "With the hotfix still hanging, the sentence in brackets advises to apply the file. That does not take the variable away (the lesson says so itself, two steps later), so the learner tries it and nothing changes.",
+     "fix": "No such advice for this task."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "check message of bad_release_survived, chapters/12-rolling-updates.md:428",
+     "quote": "There is no trace of the bad hotfix: no ReplicaSet of api ever pointed at cache-v2. / Then the hotfix was never pushed",
+     "what_happens": "Only five old versions are kept, and every measurement and every Check makes one more. After five of them the hotfix's ReplicaSet is gone, though it was pushed and taken back. 'ever' and 'never' are then untrue.",
+     "fix": "Say that it may also have dropped out of the last five versions."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "chapters/12-rolling-updates.md:452",
+     "quote": "kubectl replace -f k8s/api.yaml",
+     "what_happens": "replace also takes away the note that apply compares with. The next apply of this Deployment warns about a missing annotation, and does not remove lines that were deleted from the file in between.",
+     "fix": "kubectl replace --save-config, or one sentence about the warning."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "zero_downtime_update",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "bad_release_survived",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "zero_downtime_update",
+     "what": "the pause as preStop exec sleep 5, the strategy in flow style without its type, another reason",
+     "accepted": true,
+     "message": "Check restarted api while asking it 5 times a second: ok=150 failed=0. Version 1.2.0, rolled out with no request lost."
+    },
+    {
+     "task": "bad_release_survived",
+     "what": "undo with --to-revision; also kubectl replace from the file, and kubectl set env REDIS_URL-",
+     "accepted": true,
+     "message": "The bad hotfix never took the board down: it stalled at its deadline, and one undo brought 1.2.0 back."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "zero_downtime_update",
+     "what": "the preStop pause forgotten; also percentages, progressDeadlineSeconds forgotten, maxUnavailable 1, a reason without 1.2",
+     "refused": true,
+     "message": "The container api has no pause before it stops: nothing in it says what to do first (a preStop hook). Expected a pause of 5 seconds | Got none",
+     "helps": true
+    },
+    {
+     "task": "bad_release_survived",
+     "what": "kubectl apply of the unchanged file (REDIS_URL stays); also deleting the bad pod (a new one comes)",
+     "refused": true,
+     "message": "The hotfix is still there: its ReplicaSet has a pod, which will never be ready. Bring the version before it back.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "autoscaling",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "the HorizontalPodAutoscaler walkthrough of kubernetes.io; this chapter goes past it with the tolerance, who owns replicas, the hidden missing request and the honest table of other signals",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "check of api_hpa",
+     "quote": "The autoscaler does not look at the CPU: its list `metrics` has no entry for it. Got ['ContainerResource']",
+     "what_happens": "A metric of type ContainerResource for the container api, with 60% Utilization, is right and scales the API, but it is refused with a sentence that is not true. Rare: the lesson shows only type Resource.",
+     "fix": "Accept it for the container api."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "api_hpa",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "scale_under_load",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "api_hpa",
+     "what": "flow style, other order, with a scale-down policy and a scaleUp window of 0 written out",
+     "accepted": true,
+     "message": "The autoscaler reads the API's CPU: 6% of what it requests."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "api_hpa",
+     "what": "behavior forgotten (the window stays at five minutes); also averageValue 60m instead of averageUtilization, scaleTargetRef busboard-api",
+     "refused": true,
+     "message": "Before it removes copies, the autoscaler should look back 30 seconds. The one in the cluster says nothing about it, so five minutes count.",
+     "helps": true
+    }
+   ],
+   "nothing_written_in": [
+    "scale_under_load"
+   ]
+  }
+ ],
+ "best_thing": "Every claim is shown on the learner's own cluster and measured there: two pods taking turns on one disk, a hotfix that stalls at its deadline, nine measurements of lost requests, four planted faults. Nearly all check messages name the slip and the way back.",
+ "weakest_thing": "The check of whole-board praised Services that lead to the API past nginx, the slip that copying the pair from chapter 4 invites. A few 'usual slips' quote messages that this Kubernetes no longer prints.",
+ "world_class": "yes",
+ "why": "I took nine chapters from the first line to the last, and all 18 tasks passed at the first try with code written from the lesson alone. Outputs matched mine except for times and names. (The hints were printed with the task list before I began, so I had seen them; I did not need any.) What was wrong was in single lines, not in the course."
+}
