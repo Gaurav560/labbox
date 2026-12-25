@@ -1,0 +1,49 @@
+{
+ "lab": "rag-vector-databases",
+ "tasks": [
+  {
+   "chapter": "hybrid",
+   "task": "best_of_both",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "new task. Judged by what the search finds: 26 known questions and 16 new ones. Right: codes in front (three ways), RRF or word search only for a code, own RRF with dense twice, a bonus for rare words, taking turns, scaled scores, BM25 of the codes alone. Besides, 286 designs were measured: 42 reach the numbers on the known questions, and all 42 pass the new ones, so nobody who reaches the visible goal is refused for the hidden part. Before the repair an endless loop got no message at all (one time limit inside another switched the outer one off), and three messages were vague (worst first, answers known by heart, '1 ids')."
+  },
+  {
+   "chapter": "grounded-answers",
+   "task": "grounded_prompt",
+   "right_tried": 34,
+   "right_refused_before_repair": 28,
+   "wrong_tried": 33,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "the check of an existing task changed, as the tester asked: it reads properties and no longer lines. The five answers that passed until today and the solution still pass. 28 other layouts pass that the old check refused: Markdown headings and table, three kinds of XML, three kinds of JSON, YAML, CSV, one source per line (three ways), rulers and 'source 1 of 4', the mark behind the text, wrapped lines, the question twice, capitals and more. Refused: numbers from 0 (four ways), no numbers, letters, always 1, no id, no title, ids only in a list at the top, no text, text cut, text that runs on behind the title, question missing or first, other order, only one source, and others."
+  },
+  {
+   "chapter": "rerank",
+   "task": "two_stage",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 6,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "reworded: what each stage must bring, no names of methods and parameters. Check unchanged."
+  },
+  {
+   "chapter": "capstone",
+   "task": "ask_endpoint",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 9,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": false,
+   "note": "reworded: what the phone gets in both cases and what holds for every question, not which function gets what. Check unchanged."
+  }
+ ]
+}

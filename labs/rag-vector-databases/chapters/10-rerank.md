@@ -181,16 +181,19 @@ One limit of this lab's `hybrid()`: it fuses dense search's top 20 with BM25's t
 :::
 
 :::step{type=task task=two_stage title="Your turn: wide, then careful" file="10-rerank/fieldbook.py" line="353-357"}
-**The goal:** `two_stage(question, index, first=20, final=5)` is the search that Fieldbook uses from now on. Hybrid search picks
-`first` candidates, the cross-encoder reads them, and the best `final` come back, each with its `"rerank"` score.
+**The goal:** `two_stage(question, index, first=20, final=5)` is the search that Fieldbook uses from now on: wide and fast first, then
+slow and careful. `index` is an `Index` from chapter 9.
 
-- `index` is an `Index` from chapter 9. Its `hybrid` method does stage 1, and it takes the number of chunks you want as `k`.
-- Stage 2 is the function you have just written.
-- Do not mix up the two numbers. With `first` and `final` the wrong way round, only 5 candidates are ever read, and a right
-  chunk in 8th place is lost.
+| Stage | What must hold |
+|---|---|
+| wide | hybrid search over `index` names the `first` best candidates, and the cross-encoder reads all of these and no others |
+| careful | the `final` chunks that it likes best come back, the best one first, each with its `"rerank"` score |
 
-This one is short. Write it in `10-rerank/fieldbook.py`. Then ask three questions, each first with hybrid search alone and then
-with your `two_stage`:
+A slip in this function stops nothing and prints nothing. If the two numbers change places, for example, only 5 candidates are ever
+read, and a right chunk in 8th place is lost without a word. So look at what comes out.
+
+This one is short, and every part of it is in the file already. Write it in `10-rerank/fieldbook.py`. Then ask three questions, each
+first with hybrid search alone and then with your `two_stage`:
 
 ```bash run
 cd /workspace/10-rerank && python rerank_demo.py

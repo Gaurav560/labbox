@@ -352,6 +352,6 @@ def rerank(question, chunks, top_n=5):
 
 def two_stage(question, index, first=20, final=5):
     """Fast and wide, then slow and careful: hybrid search for `first` candidates, reranked down to `final`."""
-    # TODO (task two_stage): stage 1 finds `first` candidates with the index's hybrid search, stage 2 lets the
-    #   cross-encoder read them. Return the best `final`.
+    # TODO (task two_stage): the cross-encoder reads the `first` best candidates of hybrid search, and the `final` chunks
+    #   that it likes best come back.
     raise NotImplementedError("task two_stage")

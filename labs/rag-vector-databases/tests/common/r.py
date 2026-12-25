@@ -51,7 +51,7 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
 
 def limited(seconds: int, work):
     """Runs work(), and stops it with StillRunning when it takes longer, or when it fills the memory. So a loop that never ends gets a
-    message with its line, too, and does not take the other task with it."""
+    message with its line, too, and does not take the other task with it. One limit may stand inside another one."""
     end = time.monotonic() + seconds
 
     def ring(signum, frame):
@@ -60,12 +60,13 @@ def limited(seconds: int, work):
         if memory_nearly_full():
             raise StillRunning("it was filling up the whole memory. Is there a loop that adds to a list and never ends, or a very large array?")
     before = signal.signal(signal.SIGALRM, ring)
-    signal.setitimer(signal.ITIMER_REAL, 0.5, 0.5)
+    timer = signal.setitimer(signal.ITIMER_REAL, 0.5, 0.5)     # the timer of a limit around this one, or (0, 0)
     try:
         return work()
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, before)
+        signal.setitimer(signal.ITIMER_REAL, *timer)
 
 
 def own_lines(e: BaseException) -> list:
@@ -86,10 +87,30 @@ def error_text(e: BaseException) -> str:
     return f"{type(e).__name__}: {text}" if text else type(e).__name__
 
 
+def unreadable(name: str) -> str | None:
+    """Reads one of the learner's files, as Python does for every import. A line that stops it (often a line at the bottom that
+    tries a function) stops the whole file, so the message is about this line and not about a task."""
+    try:
+        limited(READ_SECONDS, lambda: importlib.import_module(name))
+    except SyntaxError as e:
+        line = (e.text or "").strip()
+        return (f"Python cannot read {os.path.basename(e.filename or name + '.py')}, so Check cannot use anything in it. It stops at line {e.lineno}: {line[:160]}   "
+                f"The error: {type(e).__name__}: {e.msg}. The mistake is in this line or just above it.")
+    except BaseException as e:  # noqa: BLE001
+        mine = own_lines(e)
+        here = [f for f in mine if f.name == "<module>"]
+        if not here:
+            return f"{name}.py cannot be read. The error: {error_text(e)}"
+        deeper = mine[-1] if mine[-1].name != "<module>" and not isinstance(e, NotImplementedError) else None
+        inside = f" (it happens in {deeper.name}, line {deeper.lineno}: {deeper.line[:120]})" if deeper else ""
+        return (f"line {here[-1].lineno} of {os.path.basename(here[-1].filename)} stops the whole file, so Check cannot use anything in it. "
+                f"The line: {here[-1].line[:160]}   Its error: {error_text(e)}{inside}. Fix this line or remove it, then press Check again.")
+    return None
+
+
 @lru_cache(maxsize=1)
 def stopped_by() -> str | None:
-    """Reads the learner's files once, as Python does for every import. A line that stops one of them (often a line at the
-    bottom that tries a function) stops the whole file, so the message is about this line and not about a task."""
+    """What stops one of the files that every task of the chapter needs, or None. They are read once."""
     for name in ("fieldbook", "app"):
         if not os.path.exists(name + ".py"):
             continue
@@ -99,21 +120,9 @@ def stopped_by() -> str | None:
             def run(*args, **kwargs):
                 raise RuntimeError("this starts a server while the file is still being read. The command in the lesson starts the service")
             uvicorn.run = run
-        try:
-            limited(READ_SECONDS, lambda: importlib.import_module(name))
-        except SyntaxError as e:
-            line = (e.text or "").strip()
-            return (f"Python cannot read {os.path.basename(e.filename or name + '.py')}, so Check cannot use anything in it. It stops at line {e.lineno}: {line[:160]}   "
-                    f"The error: {type(e).__name__}: {e.msg}. The mistake is in this line or just above it.")
-        except BaseException as e:  # noqa: BLE001
-            mine = own_lines(e)
-            here = [f for f in mine if f.name == "<module>"]
-            if not here:
-                return f"{name}.py cannot be read. The error: {error_text(e)}"
-            deeper = mine[-1] if mine[-1].name != "<module>" and not isinstance(e, NotImplementedError) else None
-            inside = f" (it happens in {deeper.name}, line {deeper.lineno}: {deeper.line[:120]})" if deeper else ""
-            return (f"line {here[-1].lineno} of {os.path.basename(here[-1].filename)} stops the whole file, so Check cannot use anything in it. "
-                    f"The line: {here[-1].line[:160]}   Its error: {error_text(e)}{inside}. Fix this line or remove it, then press Check again.")
+        why = unreadable(name)
+        if why:
+            return why
     return None
 
 

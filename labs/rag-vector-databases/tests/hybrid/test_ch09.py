@@ -1,4 +1,6 @@
+import importlib
 import math
+import os
 
 import r
 
@@ -175,3 +177,137 @@ def test_rrf_fuse():
             return r.failed("rrf_fuse", stopped)
         r.passed("rrf_fuse", "Reciprocal rank fusion: rankings merged by position alone, so scores on different scales never need to be compared.")
     r.task("rrf_fuse", check)
+
+
+# best_of_both is judged by what it finds: on the 26 questions that the learner has, and on these, which the lesson does not show. The first eight
+# have a code in them. (286 designs were tried when the task was written: 42 reached the numbers on the 26, and all of these passed here, too.)
+NEW = [("What did the patrol of B-04 find?", ["R-0401"]), ("Where is CT-160?", ["FM-3.1"]), ("R-0409", ["R-0409"]), ("report r-0306", ["R-0306"]), ("What is in R-0410?", ["R-0410"]),
+       ("pl-1", ["FM-2.3"]), ("What is Form HW-3 for?", ["FM-8.2", "R-0302"]), ("What did tower T3 see?", ["R-0306"]),
+       ("How many cameras hang in the forest?", ["FM-3.1"]), ("Which plasters and pills do we carry?", ["FM-9.1"]), ("Which hours are the lookouts on duty in the dry months?", ["FM-5.2"]),
+       ("Venomous reptiles?", ["FM-4.6", "R-0309"]), ("We found a dead tiger. What now?", ["FM-7.3"]), ("May I erase blurry pictures from the card?", ["FM-3.2"]),
+       ("Where can guests buy a ticket for the jeep tour?", ["FM-1.2", "FM-6.1"]), ("Can a scientist go into the closed part of the forest?", ["FM-6.4", "FM-1.1"])]
+AT_LEAST_FIRST = 20
+
+
+class SecondModel(Exception):
+    """The learner's search loaded a cross-encoder."""
+
+
+def coded(question):
+    return any(sign.isdigit() for sign in question)
+
+
+def wrong_form(got, question, k, known):
+    """What is wrong with the list itself: (message, expected, actual), or None."""
+    if not isinstance(got, (list, tuple)):
+        return "Return a list of ids, best first.", "a list", type(got).__name__
+    if any(isinstance(x, dict) for x in got):
+        return "Return the ids of the chunks and not the whole chunks. (index.hybrid gives chunks, index.dense and index.keyword give ids.)", "['FM-4.2', ...]", f"[{{'id': '{got[0].get('id')}', ...}}, ...]" if isinstance(got[0], dict) else str(got)[:80]
+    if any(isinstance(x, (tuple, list)) for x in got):
+        return "Return the ids alone, without their scores.", "['FM-4.2', ...]", str(list(got)[:2])
+    strange = [x for x in got if x not in known]
+    if strange:
+        rows = " These are places in the list of chunks: index.chunks[place][\"id\"] is the id." if any(not isinstance(x, str) for x in strange) else ""
+        return f"No chunk has the id {strange[0]!r}.{rows}", "ids such as FM-4.2 and R-0301", str(list(got)[:5])
+    twice = next((x for x in got if list(got).count(x) > 1), None)
+    if twice:
+        return f"The id {twice} is in your list more than once. The dashboard would show the same chunk twice.", "every id once", ", ".join(got)
+    if len(got) != k:
+        why = "Word search finds only chunks that share a word with the question, so it can bring fewer than k, or none. Fill the list up." if len(got) < k else "k says how many ids the caller wants."
+        return f"With k={k}, {len(got)} id{' comes' if len(got) == 1 else 's come'} back. {why}", f"{k} id" + ("" if k == 1 else "s"), ", ".join(got) or "an empty list"
+    return None
+
+
+def test_best_of_both(monkeypatch):
+    name = "best_of_both"
+
+    def check():
+        if not os.path.exists("best_of_both.py"):
+            return r.failed(name, "The file best_of_both.py is not in the folder 09-hybrid.")
+        if r.unreadable("best_of_both"):
+            return r.failed(name, r.unreadable("best_of_both"))
+        search = getattr(importlib.import_module("best_of_both"), "best_of_both", None)
+        if not callable(search):
+            return r.failed(name, "best_of_both.py has no function best_of_both any more. Was it renamed? Check looks for it under this name.")
+        import fieldbook as fb
+        from fastembed.rerank import cross_encoder
+
+        def second_model(*args, **kwargs):
+            raise SecondModel
+        monkeypatch.setattr(cross_encoder.TextCrossEncoder, "__init__", second_model)
+        index = fb.Index(fb.load_corpus())
+        known = {c["id"] for c in index.chunks}
+
+        def ask(question, k=5):
+            r.trying(f'with the question "{question}"' + ("" if k == 5 else f" and k={k}"))
+            got = search(question, index) if k == 5 else search(question, index, k=k)
+            return got, wrong_form(got, question, k, known)
+
+        def found(questions):
+            """[(question, right ids, what came back), ...], or the first wrong form."""
+            rows = []
+            for question, right in questions:
+                got, wrong = ask(question)
+                if wrong:
+                    return None, (f'The question "{question}": {wrong[0]}', *wrong[1:])
+                rows.append((question, right, list(got)))
+            return rows, None
+
+        try:
+            rows, wrong = found([(q["question"], q["answers"]) for q in fb.load_questions()])
+            if wrong:
+                return r.failed(name, *wrong)
+            lost = [row for row in rows if not set(row[2]) & set(row[1])]
+            first = [row for row in rows if row[2][0] in row[1]]
+            same = next((sentence for one, sentence in (
+                (index.dense, "This is dense search alone. To an embedding, one code looks like another, and word search can tell them apart."),
+                (index.keyword, "This is word search alone. It knows only the words of the documents, and people use their own."),
+                (lambda q, k: [c["id"] for c in index.hybrid(q, k)], "This is hybrid search as it was. RRF gives both searches the same say in every question, whether word search knows something or not."))
+                if all(one(q, 5) == got for q, _, got in rows)), "") if lost or len(first) < AT_LEAST_FIRST else ""
+            if lost:
+                why = same or ("That is worse than either of the two searches alone. Do the best ids stand at the front? Sorting puts the smallest number first." if len(lost) > len(rows) / 2 else
+                               "All of them have a code in them. Word search finds codes, so let it have more to say there." if all(coded(q) for q, _, _ in lost) else
+                               "None of them has a code in it. In everyday questions word search mostly brings noise, so let it have less to say there." if not any(coded(q) for q, _, _ in lost) else
+                               "There are questions with a code among them, and questions in everyday words. The two kinds need a different mix.")
+                q, right, got = lost[0]
+                return r.failed(name, f"Of the {len(rows)} test questions, {len(rows) - len(lost)} have a right chunk in your top 5, and it should be all of them. Lost: " + "; ".join(f'"{x[0]}"' for x in lost[:3])
+                                + (f" and {len(lost) - 3} more" if len(lost) > 3 else "") + f". {why}", f"{' or '.join(right)} for \"{q}\"", ", ".join(got))
+            if len(first) < AT_LEAST_FIRST:
+                worse = [q for q, right, got in rows if index.dense(q, 1)[0] in right and got[0] not in right]
+                return r.failed(name, f"All {len(rows)} test questions have a right chunk in your top 5. But it comes first for only {len(first)} of them, and dense search alone has it first for {AT_LEAST_FIRST}. "
+                                "Dense search has these first, and you do not: " + "; ".join(f'"{q}"' for q in worse[:3]) + ". In such questions word search should not be able to push its own chunks in front.",
+                                f"first for {AT_LEAST_FIRST} or more", f"first for {len(first)}")
+
+            rows, wrong = found(NEW)
+            if wrong:
+                return r.failed(name, *wrong)
+            lost = [row for row in rows if not set(row[2]) & set(row[1])]
+            if lost:
+                q, right, got = lost[0]
+                if len(first) == 26:
+                    why = "On the known ones it was right every single time. If your code holds the answers to these questions, it has learned nothing for the next one."
+                elif q != q.upper() and coded(q) and set(ask(q.upper())[0]) & set(right):
+                    why = "In capital letters the same question finds it. People type codes in small letters, too."
+                elif coded(q):
+                    why = "The question has a code in it. Not only camera traps have codes: forms, beats, towers and reports have them, too."
+                elif not index.keyword(q):
+                    why = "No chunk has a single word of this question, so word search finds nothing, and all its scores are 0. Do you divide by the best of them? What is left then is dense search."
+                else:
+                    why = "It is asked in everyday words, and dense search has the answer in its first place. Word search should not be able to push it out."
+                return r.failed(name, f'Your search does well on the 26 questions that you know. Of {len(rows)} new ones it loses {len(lost)}. One of them: "{q}". {why}',
+                                f"{' or '.join(right)} in the top 5", ", ".join(got))
+            for question, k in (("What did CT-112 record?", 1), ("Can tourists get out of the jeep to take photos?", 3), ("CT-199", 10), ("Venomous reptiles?", 10)):
+                got, wrong = ask(question, k)
+                if wrong:
+                    return r.failed(name, f'The question "{question}": {wrong[0]}', *wrong[1:])
+        except r.StillRunning as e:
+            here = [f for f in r.own_lines(e) if f.filename.endswith("best_of_both.py")]
+            if not here:
+                raise
+            return r.failed(name, f"Your search did not come back {r.WHEN}: {e}. It was at line {here[-1].lineno} of best_of_both.py: {here[-1].line[:120]}   Is there a loop that waits for more ids than there are? "
+                            "Word search finds only chunks that share a word with the question.")
+        except SecondModel:
+            return r.failed(name, "Your search loads a second model that reads the chunks. The next chapter does that, and it takes about half a second for each question. Here the answer has to be there while somebody is still typing: "
+                            "use only what index has.")
+        r.passed(name, f"The right chunk is first for {len(first)} of the 26 test questions and in the top 5 for all of them, and for 16 new questions, too. Dense search alone has 20 and 24, hybrid search 15 and 24.")
+    r.task(name, check)

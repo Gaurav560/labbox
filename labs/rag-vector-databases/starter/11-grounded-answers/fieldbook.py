@@ -365,8 +365,8 @@ MIN_RERANK = -9.0   # below this, the best chunk is not about the question at al
 def grounded_messages(question, sources):
     """The system message GROUNDED, then the sources numbered from 1 and the question."""
     # TODO (task grounded_prompt): return two messages, the system message with the rules and one user message with
-    #   the numbered sources and the question. The lesson shows the exact form of the user message: the numbers
-    #   start at 1, and there is an empty line between the parts.
+    #   the numbered sources and the question. The form of the user message is your own choice. The lesson's table
+    #   says what the model and the app have to find in it.
     raise NotImplementedError("task grounded_prompt")
 
 

@@ -139,24 +139,23 @@ When the two results are the same as in the example, press **Check**.
 :::
 
 :::step{type=task task=ask_endpoint title="Your turn: POST /ask with sources" file="13-capstone/app.py" line="54-58"}
-**The goal:** `POST /ask` answers one question. A phone sends `{"question": "..."}` and gets back what chapter 11's `answer`
-returns: `{"answer": "...", "sources": [...]}`.
+**The goal:** `POST /ask` answers one question of a ranger from the documents, or says honestly that they are silent. A phone sends
+`{"question": "..."}`, and it always gets a dict with two keys, `{"answer": "...", "sources": [...]}`:
 
-You have both parts already. `find` gets the five best chunks (leave its `k` as it is), this time without filters. `answer` turns
-them into a text with its sources, or says that there is nothing to find. Look at the first line of `answer` in `fieldbook.py`:
-it wants three things, and `client()` gives you the third.
+| The phone asks | `answer` | `sources` | Calls to the model |
+|---|---|---|---|
+| something the documents cover | the model's text with its [n] | the ids of the five best chunks, best first | one |
+| something unrelated, like the entry fee | "I could not find this in the Fieldbook." | an empty list | none |
 
-| The phone asks | It gets |
-|---|---|
-| something the documents cover | the model's text with its [n], and the ids of the sources |
-| something unrelated, like the entry fee | "I could not find this in the Fieldbook." and no sources, without a call to the model |
+Two more things hold for every question. The phone sends no filters, so all documents count. And the search and the model both get the
+question word for word, as the ranger typed it.
 
-What to watch: `body` is the whole request, an object of the class `Question`. The text inside it is `body.question`, and both
-functions want the **text**. If `find` gets `body` instead, the service starts as if all was well, and then answers every single
-question with `500 Internal Server Error`.
+Everything that this needs is written already, and `app.py` has it at hand. Your part is to put it together. Take care what you hand
+on. `body` is the whole request, an object of the class `Question`, and none of Fieldbook's functions can work with that. The service
+would start as if all was well, and then answer every single question with `500 Internal Server Error`.
 
-Write it in `13-capstone/app.py`. Then call this one yourself, too. `Question(question=...)` is what FastAPI makes of the JSON that a
-phone sends:
+Write it in `13-capstone/app.py`. Then call this one yourself, too, before any service runs. `Question(question=...)` is what FastAPI
+makes of the JSON that a phone sends:
 
 ```bash run
 cd /workspace/13-capstone

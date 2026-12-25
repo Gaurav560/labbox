@@ -17,7 +17,7 @@ ivf|05-ivf|build_lists ivf_search
 hnsw|06-hnsw|recall_at_k tune_ef
 quantization|07-quantization|quantize_int8 binary_rescore
 qdrant|08-qdrant|make_store filtered_search
-hybrid|09-hybrid|bm25_scores rrf_fuse
+hybrid|09-hybrid|bm25_scores rrf_fuse best_of_both
 rerank|10-rerank|rerank two_stage
 grounded-answers|11-grounded-answers|grounded_prompt refuse_unsure
 evaluation|12-evaluation|hit_rate mrr

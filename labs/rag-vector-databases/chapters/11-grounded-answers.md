@@ -19,7 +19,7 @@ answer "not found" without calling the model at all.
 
 :::step{type=concept title="Numbered sources, and rules for using them" file="11-grounded-answers/fieldbook.py" line="358-370"}
 Chapter 1's prompt listed sections by their ids. This prompt numbers them, because short numbers are easy for a model to
-cite and easy for a program to check. Here is the start of a real prompt for one question:
+cite and easy for a program to check. Here is the start of a prompt from our own Fieldbook, for one question:
 
 ```text
 Sources:
@@ -33,6 +33,9 @@ Crown fire on the southern slope of B-05 during strong wind. The crew withdrew t
 
 Question: What should the crew do when the treetops are burning?
 ```
+
+This is one layout of many. Other programs write their sources as Markdown, between XML tags or as JSON. For the model all of it is
+text. What counts is that nobody has to guess where a source begins, which number it has, and what it is.
 
 The **system message** is the first message of a chat: the model treats it as standing instructions, and the user
 message after it holds the sources and the question. Fieldbook's system message, `GROUNDED`, sets four rules:
@@ -48,44 +51,41 @@ The answer also carries the ids of **all** the sources that the model was given,
 [1] means FM-5.3. It should show only the ones that the answer cites: for this question the model gets five sources, and three
 of them score -8.5 or lower, so they are about something else.
 
-**Numbering a list in Python.** Two notices for the gates, numbered from 1, with an empty line between them:
+**From a number back to its section.** An answer comes in, with its marks. The app has the ids of the sources, in the order in which
+the model got them. One line of Python turns the marks into ids:
 
 ```python
->>> notices = [{"gate": "Gate 2", "text": "Closed for repairs."}, {"gate": "Gate 5", "text": "Open until 17:30."}]
->>> print("\n\n".join(f"{n}. {notice['gate']}\n{notice['text']}" for n, notice in enumerate(notices, start=1)))
-1. Gate 2
-Closed for repairs.
-
-2. Gate 5
-Open until 17:30.
+>>> import re
+>>> ids = ["FM-5.3", "R-0409", "FM-3.3"]
+>>> answer = "Never fight a crown fire [1]. In April a crew waited at the fire line until the fire stopped [2]."
+>>> [ids[int(number) - 1] for number in re.findall(r"\[(\d+)\]", answer)]
+['FM-5.3', 'R-0409']
 ```
+
+- `re.findall` gives every number that stands in square brackets, as texts: `['1', '2']`.
+- The first source has the number 1, and in a Python list its place is 0. So the program takes one away.
+
+This works only as long as both sides keep the same rule: the numbers start at 1, and they follow the order of the list.
 :::
 
 :::step{type=task task=grounded_prompt title="Your turn: numbered sources" file="11-grounded-answers/fieldbook.py" line="365-370"}
-**The goal:** `grounded_messages(question, sources)` returns a list with the two messages for the model: the rules first, then
-the sources and the question. `sources` is a list of chunks, best first.
+**The goal:** `grounded_messages(question, sources)` builds what the model reads: the rules, the sources and the question. `sources`
+is a list of chunks, best first.
 
-- The first message has the role `"system"`, and its content is `GROUNDED`, exactly as it stands in the file.
-- The second has the role `"user"`, and its content looks like this:
+It returns a list with two messages:
 
-```text
-Sources:
+- The first has the role `"system"`, and its content is `GROUNDED`, exactly as it stands in the file.
+- The second has the role `"user"`, and its content is one text of your own making, with the sources and the question.
 
-[1] FM-5.3: Fighting a ground fire
-Never fight a crown fire.
+What this text looks like is up to you: plain lines, Markdown, tags, JSON, or one line for each source. Whatever you choose, these
+things must be easy to find in it:
 
-[2] FM-5.1: The fire season
-15 February to 31 May.
-
-Question: What should the crew do when the treetops are burning?
-```
-
-What to watch:
-
-- The numbers start at 1. If they start at 0, the model cites [0] for the first source, and people look at the wrong one.
-- Each source has two lines: number, id and title on the first, its text on the second. Without the id, nobody can tell which
-  section a number means.
-- There is one empty line after `Sources:`, between two sources, and before `Question:`.
+| What | Why |
+|---|---|
+| Every source has a number. The first one in the list is 1, the next one is 2, and so on. | The answer cites these numbers. If they started at 0, everybody would open the wrong section. |
+| The source's id and its title stand beside its text. | Without the id, nobody can tell which section a number means. |
+| Its text is there from the first word to the last, and it does not run into the title. It stands on a line of its own, or behind a sign such as a colon or a dash. | The answer may be in the last sentence. |
+| The question comes after the last source. | Then it is the last thing that the model reads before it answers. |
 
 Write it in `11-grounded-answers/fieldbook.py`. Then print your own text for these two sources:
 
@@ -100,7 +100,8 @@ print(user["content"])
 EOF
 ```
 
-It must be the same as the text above, line for line. If it is, press **Check**.
+Read it as if you had never seen it. Which section is number 2? Where does its text begin? If you see both at a glance, press
+**Check**. It reads your text with four other sources.
 :::
 
 :::step{type=concept title="Do not ask when there is nothing to find" file="11-grounded-answers/fieldbook.py" line="362-379"}
@@ -211,7 +212,7 @@ press **Check**. The next step goes through all four.
 
 :::step{type=try title="Four questions, four behaviours"}
 This is what `ask.py` prints. The best sources and their scores are the same every time. The answers come from the language
-model, so your words may differ a little.
+model, and it read your layout of the sources and not ours, so your words may differ a little.
 
 ```text
 What should the crew do when the treetops are burning?

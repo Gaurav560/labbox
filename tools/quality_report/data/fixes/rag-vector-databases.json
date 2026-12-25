@@ -915,6 +915,60 @@
    "was": "it did not say that a question can have no results",
    "now": "one half-sentence: an empty list when the search found nothing",
    "kind": "task"
+  },
+  {
+   "where": "tests/grounded-answers/test_ch11.py; chapters/11-grounded-answers.md, task grounded_prompt; lab.yaml, hints and example; TODO in starter 11-grounded-answers/fieldbook.py",
+   "was": "The card printed the user message, and Check compared it line by line.",
+   "now": "The text says what must be in it: sources numbered from 1 in the order of the list, id and title beside the text, the whole text apart from the title, the question after the last source. The layout is the learner's. Check looks for these things in any layout, with four other sources.",
+   "round": 4
+  },
+  {
+   "where": "chapters/11-grounded-answers.md, step 'Numbered sources, and rules for using them'",
+   "was": "The Python example (two notices, numbered with enumerate and joined) was the task with other names.",
+   "now": "The example goes the other way: from the marks in an answer back to the ids. It shows why the numbers must start at 1 and follow the list.",
+   "round": 4
+  },
+  {
+   "where": "chapters/11-grounded-answers.md, step 'Four questions, four behaviours'",
+   "was": "'your words may differ a little'",
+   "now": "It says that the model has read the learner's own layout.",
+   "round": 4
+  },
+  {
+   "where": "chapters/09-hybrid.md, new step 'Your turn, your design: the best of both' before 'Go deeper', mission, recap; lab.yaml task best_of_both (25 xp, three hints, two examples); starter and solution 09-hybrid/best_of_both.py and measure_both.py; tests/hybrid/test_ch09.py, tests/run_checks.sh",
+   "was": "The chapter ended with a hybrid search that is worse than dense search at first place, and nobody could try to do better.",
+   "now": "A new independent task: one search made of two that has the right chunk first for at least 20 of the 26 questions and in the top 5 for all. It is judged by the measured result, also on 16 new questions, never by the way. Chapter 60 minutes (was 45), lab 615 (was 600).",
+   "round": 4
+  },
+  {
+   "where": "chapters/09-hybrid.md, 'Go deeper'",
+   "was": "One sentence about weights.",
+   "now": "Seven measured ways to merge, to read after the own try.",
+   "round": 4
+  },
+  {
+   "where": "chapters/12-evaluation.md, table 'If Fieldbook needs'",
+   "was": "'codes need a fallback'",
+   "now": "It names best_of_both from chapter 9.",
+   "round": 4
+  },
+  {
+   "where": "chapters/10-rerank.md, task two_stage; first hint; TODO in starter 10-rerank/fieldbook.py",
+   "was": "Three points said which method, which parameter and which function to use.",
+   "now": "A table says what each of the two stages must bring.",
+   "round": 4
+  },
+  {
+   "where": "chapters/13-capstone.md, task ask_endpoint; first hint; TODO in starter 13-capstone/app.py",
+   "was": "The text said what find and answer get, one by one.",
+   "now": "The text says what the phone gets in both cases, and what holds for every question.",
+   "round": 4
+  },
+  {
+   "where": "tests/common/r.py, limited() and unreadable()",
+   "was": "A time limit inside another one switched the outer one off. Nothing did that before today.",
+   "now": "The outer limit goes on. Reading one file is a function of its own, so that a chapter can have a second file for the learner.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1042,5 +1096,11 @@
   "test_lab": "vector-search, hnsw, qdrant, evaluation: starter 0/2 passed, solution 2/2 passed; ✓ rag-vector-databases: starter fails every task, solution passes every task",
   "cmds": "hnsw: 4 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 6/6 = 100%. Not run for evaluation: only half a sentence of its text changed, and its commands call the real model",
   "answers_tried_by_hand": "49 right and 152 wrong; after the repair every right one passes, every wrong one is refused; my own answers for all 8 tasks also went through learner check"
+ },
+ "tests_round_4-7": {
+  "validate": "✓ rag-vector-databases, 1 of 1 labs valid",
+  "test_lab": "all 13 chapters, because tests/common/r.py changed: starters 0 of 2 or 0 of 3, solutions 2 of 2 or 3 of 3; ✓ rag-vector-databases: starter fails every task, solution passes every task",
+  "cmds": "hybrid: 5 commands, shown output lines matched 7/7; rerank: 3 commands, 3/3. grounded-answers, evaluation and capstone ask the model: left to the coordinator's last check",
+  "answers_tried_by_hand": "in learner's machines: chapter 9 (starter 0 of 3, a first idea refused with a message that led to the second one, 3 of 3), chapter 11 with a layout of my own (0 of 2, then 2 of 2), chapter 13 with the solution (2 of 2)"
  }
 }

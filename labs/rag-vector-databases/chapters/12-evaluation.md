@@ -223,7 +223,7 @@ So, with numbers:
 | If Fieldbook needs | Choose | Because |
 |---|---|---|
 | the best answers, and a ranger can wait half a second | hybrid + rerank | 100% at 5, 88% first time |
-| instant results (search as you type) | dense | 92% at 5 in about 5 ms, but codes need a fallback |
+| instant results (search as you type) | dense | 92% at 5 in about 5 ms, but codes need a fallback, such as your `best_of_both` from chapter 9 |
 | never hybrid alone | | on these questions it is worse than dense at first place |
 
 Fieldbook uses hybrid + rerank. Notice the third row: without this table, hybrid search "obviously" looked like an

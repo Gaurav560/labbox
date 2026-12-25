@@ -15,7 +15,7 @@ language: python
 track: ai
 tags: [python, ai, rag, vector-databases]
 level: intermediate
-estimated_minutes: 600
+estimated_minutes: 615
 cover_scene: "A ranger's field notebook open on a rock in an evergreen forest of the Western Ghats, a camera trap strapped to a tree behind."
 cover: cover.svg
 cover_credit: { by: "Logos: python,fastapi", source: "devicon (MIT)" }
@@ -266,7 +266,7 @@ chapters:
 - id: hybrid
   title: Words and meaning, hybrid search
   file: chapters/09-hybrid.md
-  minutes: 45
+  minutes: 60
   folder: 09-hybrid
   part: RAG that works
   tasks:
@@ -290,6 +290,18 @@ chapters:
     examples:
     - call: rrf([["a", "b"], ["b", "c"]])
       gives: '["b", "a", "c"]'
+  - id: best_of_both
+    title: a search that loses nothing
+    xp: 25
+    hints:
+    - Look at the two questions that dense search loses, and at the two that hybrid search loses. What does a question of the first kind have in it that a question of the second kind does not?
+    - Word search is right when it knows something, and noise when it does not. A code tells you which it is, and so does a word that hardly any chunk has. Dense search does well with all the other questions, so there it should have the last word.
+    - One way of many. Take the words of the question with tokens, and keep those with a digit in them. Every chunk that holds one of these goes to the front, and all the others follow in the order that dense search gives them, so that the list is long enough and no id is in it twice.
+    examples:
+    - call: 'best_of_both("What did CT-112 record?", index)'
+      gives: 'five ids with R-0301 among them (dense search has it 14th)'
+    - call: python measure_both.py
+      gives: 'yours: at least 20 first, and 26 in the top 5'
 - id: rerank
   title: Reranking with a cross-encoder
   file: chapters/10-rerank.md
@@ -310,7 +322,7 @@ chapters:
     title: wide, then careful
     xp: 15
     hints:
-    - two_stage still raises NotImplementedError. It only has to connect two functions that you already have.
+    - two_stage still raises NotImplementedError. Which function of this file brings many candidates fast, and which one reads them with care? It only has to connect the two.
     - Stage 1 is the hybrid method of index. It takes the question and, as k, the number of candidates you want.
     - Give those candidates to your rerank, after the question. Its parameter top_n says how many come back, and here that number is final.
     examples:
@@ -326,12 +338,12 @@ chapters:
     title: numbered sources
     xp: 20
     hints:
-    - grounded_messages still raises NotImplementedError. It returns two messages, first the rules, then the sources with the question.
-    - The system message is GROUNDED, just as it is. For the user message, number the sources with enumerate and start=1, and make one piece of two lines for each.
-    - A piece is an f-string with the number in square brackets, the id, a colon, the title, a line break and the text. Join 'Sources:', all the pieces and the question with two line breaks, so that one empty line stands between them.
+    - grounded_messages still raises NotImplementedError. Look at build_prompt from chapter 1, at the top of the same file. It puts sections and a question into one text, too. Which of the four things in the table is missing there?
+    - Something has to count along while you go through the sources, and it has to begin at 1. enumerate can do both. Build one piece of text for every source, first its number, its id and its title, then its text.
+    - Put the pieces together with an empty line between them, so that none runs into the next, and add the question at the very end. Around this text goes a dict with the role user, and in front of it stands a dict with the role system and GROUNDED, without quotes.
     examples:
-    - call: grounded_messages(question, [FM-5.3 chunk])
-      gives: '"[1] FM-5.3: Fighting a ground fire" in the user message'
+    - call: 'grounded_messages(question, [FM-5.3 chunk, FM-5.1 chunk])'
+      gives: 'the rules, then a text with FM-5.3 as source 1, FM-5.1 as source 2, and the question'
   - id: refuse_unsure
     title: no answer without a source
     xp: 25
@@ -388,7 +400,7 @@ chapters:
     title: POST /ask with sources
     xp: 25
     hints:
-    - ask still raises NotImplementedError. The text of the question is body.question; body itself is the whole request.
+    - ask still raises NotImplementedError. Which function finds the best chunks for a question, and which one makes an answer with sources out of them? Both want the text of the question, and that is body.question. body itself is the whole request.
     - find() gets that text and no filters. Its chunks are the sources for chapter 11's answer(), which already returns the dict that the phone needs.
     - Return what answer() gives you for three things, in this order, the text of the question, the chunks from find(), and client() with its brackets.
     examples:

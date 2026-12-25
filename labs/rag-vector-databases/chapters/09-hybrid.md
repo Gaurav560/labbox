@@ -21,7 +21,8 @@ A male leopard photographed by a camera trap in Sanjay Gandhi National Park, Mum
 :::
 :::mission
 Write BM25, the ranking formula that Lucene and Elasticsearch use by default, then merge its ranking with dense search using
-reciprocal rank fusion, and see where hybrid search helps, and where it hurts.
+reciprocal rank fusion, and see where hybrid search helps, and where it hurts. At the end you design a merge of your own that
+loses nothing.
 :::
 :::
 
@@ -385,9 +386,64 @@ In BM25, why does "the" add almost nothing to a score?
 :::
 :::
 
+:::step{type=task task=best_of_both title="Your turn, your design: the best of both" file="09-hybrid/best_of_both.py" line="4-8"}
+The control room types codes. The rangers ask in their own words. Whichever search Fieldbook takes, one of the two is worse off:
+
+| Search | Right chunk first | Right chunk in the top 5 | What it loses |
+|---|---|---|---|
+| dense | 20 of 26 | 24 of 26 | two questions with a code |
+| hybrid (RRF) | 15 of 26 | 24 of 26 | two questions in everyday words, and six first places |
+
+"Nobody should have to know how a search works to get an answer", says the range officer. She wants one search that loses nothing.
+
+Build it in `best_of_both.py`. This time you choose the way: what each of the two searches may say, and how you put it together.
+
+**`best_of_both(question, index, k=5)`** returns the ids of the `k` best chunks, the best one first. `index` is an `Index`: `dense`
+and `keyword` are its two searches, and its lists `chunks`, `vectors` and `tokens` are open to you, too.
+
+**What has to come out.** On the 26 test questions:
+
+| | Right chunk first | Right chunk in the top 5 |
+|---|---|---|
+| `best_of_both` | at least 20 of 26, as many as dense search has | all 26 |
+
+And whatever people ask:
+
+- Exactly `k` ids come back, and none of them twice. That holds for a code that nobody has, such as CT-199, and for a question like
+  "Venomous reptiles?", of which no chunk has a single word.
+- Not only camera traps have codes. There are forms (P-7), beats (B-07), watch towers (T1) and reports (R-0301). People type them in
+  small letters, too.
+- No second model takes part. The answer has to be there while somebody is still typing.
+
+`measure_both.py` shows how far you are, and names every question that your search loses:
+
+```bash run
+cd /workspace/09-hybrid && python measure_both.py
+```
+
+There is more than one way. We tried 286 designs, and 42 of them reached both numbers, in four quite different ways. A quarter of an
+hour is a normal time for this task. The hints go from a question to nearly the whole plan.
+
+Press **Check**. It measures the 26 questions, and then 16 new ones: half of them with a code, half in everyday words. For each of
+these, too, the right chunk has to be in the top 5.
+:::
+
 :::step{type=deep-dive title="Go deeper: hybrid search in real systems"}
-**Weights.** Many systems weight the fusion (for example, dense counts double), or fuse only the top 10 of each list.
-Tune it on your own questions, never by feel.
+**Other ways to merge.** Look here after your own try at `best_of_both`. Many systems weight the fusion, for example dense search
+counts double, or they fuse only the top 10 of each list. We measured these and some others on the 26 questions:
+
+| Design | Right chunk first | Right chunk in the top 5 |
+|---|---|---|
+| RRF, as in this chapter | 15 | 24 |
+| RRF, only the top 10 of each list | 15 | 25 |
+| RRF, dense search counts double | 17 | 24 |
+| RRF, dense search counts double, and 1 in the place of 60 | 20 | 26 |
+| the best chunk by meaning, then the two best by words, then the others by meaning | 20 | 26 |
+| the cosine, and 0.1 more for each word of the question that at most two chunks have | 22 | 26 |
+| chunks with a code of the question first, all others by meaning | 22 | 26 |
+
+A weight alone is not enough here. What helps is to notice when word search knows something, and to let it be quiet when it does not.
+And do not read too much into 20 against 22: that is two questions. Tune such a design on your own questions, never by feel.
 
 **Sparse vectors.** A BM25-style score can be stored as a **sparse vector**: one number per word of the vocabulary, almost
 all zero, so only the non-zero ones are kept. Then one database runs both searches and fuses them. Qdrant's Query API
@@ -407,7 +463,8 @@ You can now:
 - show where hybrid search wins (codes and exact names) and where it loses (questions in different words), with the
   arithmetic;
 - explain why hybrid search must be measured, not assumed: on Fieldbook's 26 questions it is worse than dense at first
-  place.
+  place;
+- design a search of your own out of two others, and judge it by what it finds, also on questions that it has never seen.
 
 Next, chapter 10: a second, careful judge that reads every candidate together with the question.
 

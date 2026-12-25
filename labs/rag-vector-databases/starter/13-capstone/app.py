@@ -53,6 +53,6 @@ def search(q: str, kind: str | None = None, zone: str | None = None, k: int = 5)
 
 @app.post("/ask")
 def ask(body: Question):
-    # TODO (task ask_endpoint): answer the question in the body with chapter 11's answer(). It needs the text of the
-    #   question, the chunks that find() returns for it (no filters), and a model client.
+    # TODO (task ask_endpoint): answer the question that a phone has sent, from the five best chunks for it, or say that
+    #   the documents are silent. The lesson's table has both cases, and every part you need is already in this file.
     raise NotImplementedError("task ask_endpoint")
