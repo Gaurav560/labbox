@@ -835,6 +835,181 @@
    "was": "session.get(Item, claim_id) passed, for the same reason. A claim that was deleted was called an answer of another shape. A route that deletes the item was told that the claim names an item that is not there.",
    "now": "All three are refused with the cause. When the date is saved and the item is not returned, the message names item_id; when nothing is saved, it names session.commit(). A 409 for the first visit explains why Python's is None does not reach the database.",
    "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch3_search",
+   "was": "The only word that Check looked for was umbrella, and this is a category too. q looked for in the category or in the whole item passed, and so did whole words only, the end of a title, elif, a part of the category, and never more than ten items.",
+   "now": "Ten more items come onto the shelf (titles with capitals, umbrella in a station and in a category, handbag, C++ textbook), and seven more questions are asked. The message names the items that are missing or not wanted.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch3_by_line",
+   "was": "Only the red line was asked for, so red, or the numbers of the items, could stand in the code.",
+   "now": "One more item comes onto the blue line, and Check asks for blue and green too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, chapters 3, 4, 5, 9, 11, 12, 13",
+   "was": "One more key beside what the step asks for (total, next, status, changed_at) was refused.",
+   "now": "It passes, except where the step says that the answer stays as it is (created_201, notify_background, parallel_search).",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch4_limits",
+   "was": "limit=1 and offset=0 were never sent, so gt in place of ge passed. A page counted by the ids, or cut before the filters, passed too.",
+   "now": "Both ends are sent, an offset of 1000 too, and the pages of the umbrellas and of the one bag.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch4_search_rules",
+   "was": "Only the status codes were looked at: a search without q, or the same item for every id, passed.",
+   "now": "The answers are compared as well.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch5_found_item",
+   "was": "list(FOUND)[-1] + 1 passed by luck of the order.",
+   "now": "Item 1 is taken off the shelf and put back, so the last entry has not the biggest id.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch5_report_lost",
+   "was": "The newest report first was refused, although the step says only 'adds it to REPORTS'. A forgotten append was told that the second id is wrong.",
+   "now": "Any order passes. After the first POST, the list is looked at, with its own reason for a forgotten append and for extend.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch6_item_fields and ch6_nested_location",
+   "was": "found_on as a text with a pattern let 30 February in. line and station could stay beside location as optional fields, and a line could have a default.",
+   "now": "All three are refused, with the reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch8_created_201",
+   "was": "An answer with 201 for an item that nobody stored passed.",
+   "now": "GET /items/4 has to find it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch8_claim_conflict",
+   "was": "A detail with the whole dictionary of the item passed. A handler with its 409 inside the content was told that the item was claimed twice, and a handler for Exception that nobody handles it.",
+   "now": "Each has its own reason, also the two parameters changed over, a missing return and a missing f.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch9_patch_item",
+   "was": "station was never sent, null only for shelf, and nobody looked at the other items: a forgotten station, every item changed at once, and always item 2 passed.",
+   "now": "Every field is sent, station with null too, items 2 and 3 are changed, and all items are compared.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch9_delete_item",
+   "was": "Only item 1 was deleted, so pop(1) passed.",
+   "now": "Item 3 is deleted too, and item 2 has to stay as it was.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch11_pagination_dep",
+   "was": "The lists had 4 and 6 entries, so a default limit of 4 or 20 could not be seen; limit=1, limit=20 and offset=0 were never sent.",
+   "now": "Both lists get 25 entries, and the ends of both rules are sent.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch11_desk_dep",
+   "was": "Only the key of the Airport was used: Airport could stand in the code. A part of a key, an empty key and the name of a station opened the door.",
+   "now": "Both desks log an item, and the four wrong keys are tried. GET /items has to stay open, and an unknown item has to give 404.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch12_create_found",
+   "was": "One item was sent. SQL glued together from the body, id=1, an id counted from the rows, and two rows for one item passed.",
+   "now": "A second item has an apostrophe in its title and station, and a third one comes after a row was deleted.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch12_read_found",
+   "was": "The table had one row, so an answer passed that gives the first row for every id, and a 404 only for numbers above the count of rows.",
+   "now": "Rows 1 and 3 are there, and 2 is deleted.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch13_filter_db",
+   "was": "q in the category, at the end of a title or as a whole word, a part of the station, capitals that count (the step shows UMBRELLA) and SQL glued together passed.",
+   "now": "Three more rows and six more questions, among them child's and King's Gate. The message says what a stranger could do with glued SQL.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/13-crud.md, step filter_db",
+   "was": "The step said that Check uses a table with five items.",
+   "now": "It says what is tried now: capitals and an apostrophe too.",
+   "kind": "text"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch15_write_tests; tests/testing/bugid, bugplace, bugempty",
+   "was": "A loop over an empty list, tests that never look at the id, and a read-back that compares the status only passed, although the step names all three.",
+   "now": "Seven planted copies in place of four. When a bug slips through, Check looks for tests that can never turn red: skipped, without assert, with a comma, with return, two with one name.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/15-testing.md and lab.yaml, hint 1 of write_tests",
+   "was": "Four planted bugs.",
+   "now": "Seven.",
+   "kind": "text"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch15_override_db",
+   "was": "When the swap did not reach the app, the message spoke of missing tables and StaticPool.",
+   "now": "It says that the route asked the real lostdesk.db, and what belongs into dependency_overrides.",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch18_notify_background",
+   "was": "There was one item and one report: the message typed in, always the first report, and the two ids changed over passed.",
+   "now": "Item 2 and report 3 are added and matched. A thread of one's own and a tuple in add_task have their own reasons.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch18_parallel_search",
+   "was": "laptop typed in passed, and the two old lines could stay beside gather.",
+   "now": "A second word is asked, and each search may run once only.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, ch20_sse_feed and ch20_sse_resume",
+   "was": "The ids were 1, 2, 3: since as a place in the list, and ids that are counted, passed. A feed that empties FOUND was told 'sends 3 instead of 0'.",
+   "now": "Item 1 is taken off the shelf, so that an id is no place in the list.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, shared helpers",
+   "was": "A parameter that the route does not declare, two routes for one path, a route that reads no body, an id read as a text, and a 405 had no reason. Some hints were wrong: about BaseModel for Annotated[Query(...), int] and for a Session without Depends, about 404 for a paginate without a return.",
+   "now": "which(), not_asked(), two_routes(), no_body() and text_id() say it, and _what_it_means() and stopped() know 20 more errors.",
+   "kind": "other"
   }
  ],
  "lines": "Entries without a round are of round 1: their line numbers are those of commit 20538726. Entries of round 2 name the step or the function, because its texts moved the lines.",
@@ -873,6 +1048,16 @@
    "where": "tests/check.py, ch1_menu",
    "what": "A list made once at the top of the file passes.",
    "why": "Chapter 1 never says that the list has to be made for every request; chapter 2 does, and its check asks for it."
+  },
+  {
+   "where": "tests/check.py, ch4_limits and ch4_search_rules",
+   "what": "Rules written by hand in the function, with an HTTPException 422, pass.",
+   "why": "The step asks for the 422, and Check cannot see from outside who sent it. The answer is right for every client."
+  },
+  {
+   "where": "tests/check.py, ch3_search",
+   "what": "A 404 for a search that finds nothing passes.",
+   "why": "The step does not say what happens then."
   }
  ],
  "report_was_wrong": [
@@ -951,5 +1136,11 @@
   "test_lab": "all 21 chapters, because tests/check.py is shared: exit 0, '✓ fastapi-first-api: starter fails every task, solution passes every task'. After the last change (messages of timing_header and collect_item) middleware-and-settings and capstone once more: the same line, exit 0",
   "cmds": "not run: no lesson and no starter file changed",
   "answers_tried_by_hand": "The numbers for each task stand in answers_4/fastapi-first-api.json; the last run of each of the nine answer files ended with 'ALL AS IT SHOULD BE' (middleware-and-settings and capstone ran again after the last change). My own answer of every task passed in a real learner's machine with the Check button (18 of 18). The 133 answers of the round before for the other 12 chapters: '133 cases, 0 not as they should be'. The finished chapters of the live release: 16 of 18 tasks pass; the capstone's two are refused for the race that the lesson explains now, as they were before this round."
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid (strict)",
+  "test_lab": "all 21 chapters, because tests/check.py is shared, after my last change: exit 0, '✓ fastapi-first-api: starter fails every task, solution passes every task'",
+  "cmds": "crud: 9 commands, 31 of 31 shown lines match. testing: 6 commands, all work; what differs are times, dates, the width of pytest's line, and that the finished code has four tests where the lesson has one",
+  "answers_tried_by_hand": "The numbers for each task stand in answers_4/fastapi-first-api-2.json; 'before the repair' was counted with the check as it stood in the last commit (7846ef03). The last run of each of these twelve answer files, and of the nine of the first list, ended with 'ALL AS IT SHOULD BE'. My own answer of every task passed in a real learner's machine with the Check button (24 of 24). The answers of the round before: '133 cases, 0 not as they should be'. The finished chapters of the live release, all 21: 40 of 42 tasks pass; the capstone's two are refused for the race between two clerks, as before."
  }
 }

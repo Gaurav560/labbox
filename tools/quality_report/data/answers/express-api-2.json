@@ -1,0 +1,269 @@
+{
+ "lab": "express-api",
+ "tasks": [
+  {
+   "chapter": "how-the-web-works",
+   "task": "raw_server",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "refused before: the same hives with their keys in another order. Accepted before: the seven hives typed in, JSON.stringify twice. (A text made once from hives when the server starts is right, and passes.) Misleading: every wrong body got the finished expression JSON.stringify(hives); res.json, which Node's own res does not have, was told 'remove it if it was only there to try something'"
+  },
+  {
+   "chapter": "how-the-web-works",
+   "task": "status_codes",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: 405 for every path, every path that begins with /hives, a list of methods without PATCH, a 404 for one path only. Misleading: a missing return after the 405 was told to repair or remove the line; the request without an answer had no name"
+  },
+  {
+   "chapter": "01-orders-api",
+   "task": "get_order",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: only id and name of the hive; always hive 3 for ids below 8. Misleading: a parameter with another name and req.query were told to use Number(...), which stood there; filter in place of find and one = had no reason"
+  },
+  {
+   "chapter": "01-orders-api",
+   "task": "create_order",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: another record stored than the one that is sent; a == 1 lets the text '1' in and stores it. Misleading: a hive stored although it was refused was told about the length of the list; the length from push and quotes in place of backticks had no reason"
+  },
+  {
+   "chapter": "middleware",
+   "task": "log_middleware",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "accepted before: GET typed in, the middleware registered twice, a debug line beside the log line. Misleading: seconds, or a clock read only in the listener, were told that the line came too early; next() inside the listener or without brackets got the general text; a space before ms, two decimals and commas had no reason"
+  },
+  {
+   "chapter": "middleware",
+   "task": "middleware_order",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: only forms refused (a text got in), and JSON with a charset refused. Misleading: a 400 of requireJson itself was called 'it reached the route'; methods in small letters and app.use(requireJson()) had no reason"
+  },
+  {
+   "chapter": "routers",
+   "task": "hives_router",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a router that lost its 404, its 400, the 404 of DELETE, two of the three filters, or the id in Location. The step says that the inside of the functions stays as it is. app in the router file was told to repair or remove the line"
+  },
+  {
+   "chapter": "routers",
+   "task": "mount_router",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: the router above express.json (every POST gets 400), the router of the apiaries mounted at /hives, only names in the nested list, a 404 for apiary 9 only, an apiary looked for by its place in the list"
+  },
+  {
+   "chapter": "validation",
+   "task": "validate_hive",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 10,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: only Apis cerana, 3 or 19 or 25 characters, fewer than 10 frames, no 0 frames, a new hive without its status, with the status of the client or without Location, and another record stored than sent. parse in place of safeParse and coerce in a JSON body had no reason"
+  },
+  {
+   "chapter": "validation",
+   "task": "validate_query",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: strong and weak typed in in place of STATUSES, the species filter lost, only Apis cerana. parsed in place of parsed.data had no reason"
+  },
+  {
+   "chapter": "errors",
+   "task": "not_found",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: only the last part of the path, only paths with one level. Misleading: a 404 above the routers was told that no route fits; Express's own page was told to use res.json"
+  },
+  {
+   "chapter": "errors",
+   "task": "error_handler",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: only the 413 kept (twice), a status greater than 400, a fixed text for every 4xx, and the message of the error sent beside the fixed words. next(err) in the last rule was told that no handler has run"
+  },
+  {
+   "chapter": "postgres",
+   "task": "pool_query",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: a 404 without its words or with other words, and a hive without species and status. Misleading: a query without WHERE was told that the id stands inside the SQL text; the array of rows, the whole result of pg, a question mark as the placeholder and the path /hives/:id inside the router had no reason"
+  },
+  {
+   "chapter": "postgres",
+   "task": "no_injection",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: every name with an apostrophe or a dash answered with an empty list (the attack refused by hand), and ___ in place of %. Now a hive called O'Brien-1 is in the table. Misleading: a placeholder with the wrong number and LIKE got the same sentence about capitals"
+  },
+  {
+   "chapter": "data-layer",
+   "task": "repository",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: the name glued into the SQL again, SQL left in the route under another name, two of the four filters lost on the way, GET /hives/:id with a list, the query no longer checked, remove that deletes more than one hive"
+  },
+  {
+   "chapter": "data-layer",
+   "task": "harvest_tx",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 8,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: no transaction at all (three ways: the honey taken back by hand, the insert first, the date checked beforehand), every error answered with 400, a 400 without its details or with Postgres's own words, a 404 without its words, the 201 sent before the COMMIT. Misleading: honey written in place of added, and a total read without a lock, were told that the statements are not on one connection"
+  },
+  {
+   "chapter": "migrations",
+   "task": "first_migration",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 8,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: pending files counted, or compared with the last name (a 002 that comes after 003 is never applied, or 003 runs twice), no primary key (twice), an error without Postgres's words, no ROLLBACK, going on after a failure, a COMMIT that nobody awaits"
+  },
+  {
+   "chapter": "migrations",
+   "task": "add_column",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a 002 that drops the table and makes it anew, one that deletes the hives first, and true for the hives that are there. Now the file also runs on tables with two hives in them"
+  },
+  {
+   "chapter": "static-files",
+   "task": "serve_static",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: two routes typed by hand, the page read once at the start, a page of one's own. Now a copy with one more file in public/ is asked. Misleading: a folder with a wrong name, express.static below the 404, a file in place of the folder were told that the folder is relative"
+  },
+  {
+   "chapter": "static-files",
+   "task": "csv_export",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "accepted before: quotes for the hive's name only, the order of one day left to chance, a first line made from the first row, a 404 when there are no harvests. Misleading: JSON was told about a name with a comma; semicolons, a space behind the comma, the wrong order had no reason"
+  },
+  {
+   "chapter": "testing",
+   "task": "test_routes",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: tests that never look at the name, at the words of the 404, at the order or at the second hive, and assert with two values. Four more planted copies; the lesson says seven now. New reasons: assert(a, b), one = in an assert, a comparison thrown away, a skipped test, an assert in a try"
+  },
+  {
+   "chapter": "testing",
+   "task": "test_errors",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: 'any answer but 204' for the 403. One more planted copy (401 in place of 403); the lesson says four now. The number of tests in the message counted the ones in comments"
+  },
+  {
+   "chapter": "deploy",
+   "task": "health_check",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a /readyz that asked the database once, at the start, and a /healthz that asks it and forgives the failure. Misleading: a route below the 404 was told that it is not there; a 500 with the right body was told to catch the query"
+  },
+  {
+   "chapter": "deploy",
+   "task": "graceful_shutdown",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a limit of 1 second or of 100 seconds, SIGTERM typed into the line of the log, the first line twice after two signals, 'stopped cleanly' written before it is true. A limit that was over too early and process.on(..., stop()) had no reason"
+  }
+ ]
+}

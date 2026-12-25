@@ -204,8 +204,8 @@ curl -s "localhost:8000/items?q=UMBRELLA&station=Airport"; echo
 [{"title":"green umbrella","category":"umbrella","station":"Airport","id":3,"status":"held"}]
 ```
 
-Then press **Check**. It uses its own table with five items, tries each filter and both together, also with `offset` and
-`limit`, and looks at the SQL that reaches the database: the filters have to be in it.
+Then press **Check**. It uses a table of its own and tries each filter and both together, also with capitals, with an
+apostrophe, and with `offset` and `limit`. Then it looks at the SQL that reaches the database: the filters have to be in it.
 
 Two usual slips, both tried:
 

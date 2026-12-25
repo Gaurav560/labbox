@@ -1,0 +1,269 @@
+{
+ "lab": "fastapi-first-api",
+ "tasks": [
+  {
+   "chapter": "path-and-query",
+   "task": "search",
+   "right_tried": 8,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 11,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "refused before: one more key beside items. Accepted before: q looked for in the category, in the whole item or in every value; whole words only; the end of the title; a title with capitals; a part of the category (handbag for bag); elif; the second filter from the whole shelf; never more than ten; umbrella typed in. The check asked for no other word than umbrella. Misleading: a list made once at the top was told about its limit; a parameter with another name, two routes for GET /items, values() cut without list(...) and limit as a text had no reason"
+  },
+  {
+   "chapter": "path-and-query",
+   "task": "by_line",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "refused before: one more key. Accepted before: red typed into the code (twice), item numbers typed in, a list cut to five: only the red line was asked for. Now blue and green too, with one more item on the shelf. A 404 for purple had no reason"
+  },
+  {
+   "chapter": "validation",
+   "task": "limits",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "refused before: more keys (total, next). Accepted before: limit greater than 1, offset greater than 0 or 20 at most, a page counted by ids, offset or the whole page taken before the filters. Misleading: Annotated[Query(...), int] was told about BaseModel; Path in place of Query, min=/max=, the rules of a text on a number, a default inside Query and a parameter called skip had no reason"
+  },
+  {
+   "chapter": "validation",
+   "task": "search_rules",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a search that no longer looks at q, and the same item for every id: only the status codes were looked at. Misleading: ge/le on a text, an own check that forgets None, an HTTPException given back with return had no reason"
+  },
+  {
+   "chapter": "request-body",
+   "task": "found_item",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "refused before: more keys (status, logged_at). Accepted before: list(FOUND)[-1] + 1, right only by luck of the order. Misleading: a dictionary without the id was called the model object; an id stored as a text, the item given back as it came in, the wrong model, the class asked in place of the object, and a path in the singular had no reason"
+  },
+  {
+   "chapter": "request-body",
+   "task": "report_lost",
+   "right_tried": 5,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "refused before: one more key, and the newest report first in the list (the step says 'adds it to REPORTS'). Misleading: a forgotten append and extend were told that the second id is wrong; REPORTS = REPORTS + [...] inside the function, the wrong model and model_dump without brackets had no reason"
+  },
+  {
+   "chapter": "fields-and-nested",
+   "task": "item_fields",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: found_on as a text with a pattern (30 February got in). Misleading: a datetime, a set of tags and tags that were never stored got one sentence for all; a field with another name had no reason"
+  },
+  {
+   "chapter": "fields-and-nested",
+   "task": "nested_location",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: line and station left beside location as optional fields; a Location whose line has a default. Misleading: a Location without BaseModel and a field with another name had no reason"
+  },
+  {
+   "chapter": "status-and-errors",
+   "task": "created_201",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: an answer with 201 for an item that nobody stored. Misleading: status= in the decorator, 201 as a text or in curly braces had no reason, or were told about 404"
+  },
+  {
+   "chapter": "status-and-errors",
+   "task": "claim_conflict",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "accepted before: the whole item handed to the exception, so the detail shows a dictionary. Misleading: a handler whose 409 stands in the content was told that the item was claimed twice; a handler for Exception was called 'nobody handles it'; the two parameters changed over, a handler with one parameter, one without a return, and a missing f had no reason"
+  },
+  {
+   "chapter": "updates",
+   "task": "patch_item",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "refused before: one more key (changed_at). Accepted before: the station forgotten, null taken for the shelf only, every item changed at once, always item 2. Misleading: an answer without the id, and a plain message, were called 'only what was sent'; one parameter for each field and a plain dict as the body had no reason"
+  },
+  {
+   "chapter": "updates",
+   "task": "delete_item",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: always item 1. Misleading: items that got new numbers, an emptied shelf, 204 given back as a number, an id read as a text and FOUND.remove had no reason or a wrong one"
+  },
+  {
+   "chapter": "dependencies",
+   "task": "pagination_dep",
+   "right_tried": 4,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "refused before: one more key (total). Accepted before: limit greater than 1 or less than 20, offset greater than 0, a default of 4 or 20: the lists had only 4 and 6 entries. Misleading: a paginate without a return was told to answer 404, and [offset:limit] was asked about a return inside a loop; paginate called by hand had no reason"
+  },
+  {
+   "chapter": "dependencies",
+   "task": "desk_dep",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: Airport written into require_desk, a part of a key, an empty key or the name of a station taken for a key, the 404 for an unknown item lost. Misleading: a guard on the whole app was told that POST checks the key by hand; a missing header that is let in was asked about return HTTPException; brackets behind the name had no reason"
+  },
+  {
+   "chapter": "databases",
+   "task": "create_found",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "refused before: one more column. Accepted before: SQL glued together from the body, the id always 1, an id counted from the rows, two rows for one item: Check sent one item only. Misleading: a Session without Depends was told about BaseModel; the class in place of the parameter and a commit without brackets had no reason"
+  },
+  {
+   "chapter": "databases",
+   "task": "read_found",
+   "right_tried": 4,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: one more key. Accepted before: the first row for every id, with a 404 only for numbers above the count of rows. Now rows 1 and 3 are there, and 2 is deleted. A query that nobody sent and a result without first() had no reason"
+  },
+  {
+   "chapter": "crud",
+   "task": "filter_db",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 8,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: q looked for in the category (or in both), at the end of the title, as a whole word, with capitals that count, a part of the station, and SQL glued together with q or with the station. Now Check has titles and stations with an apostrophe. and between two conditions, where(station=...) and a column of ItemUpdate had no reason or a wrong one"
+  },
+  {
+   "chapter": "crud",
+   "task": "update_db",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: a public model with one more field. Misleading: a change of every row was called a wrong status of item 4; find with its two values changed over had no reason; a route that declares Item was told that /docs shows no shape"
+  },
+  {
+   "chapter": "testing",
+   "task": "override_db",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "nothing was judged wrongly. Misleading: when the swap does not reach the app (the name as a text, key and value changed over, Session as the key, cleared before the test), the message spoke of missing tables, StaticPool and create_all; the route had asked the real lostdesk.db"
+  },
+  {
+   "chapter": "testing",
+   "task": "write_tests",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: a loop or all(...) over a list that is empty, only 'the other one is not in it', nobody looks at the id, a read-back that compares the status only. Three more planted copies: no id, another station in the read-back, a filter that finds nothing. The lesson and the hint say seven now. New reasons: a skipped test, a comma behind assert, a comparison without assert, return in place of assert, two tests with one name, client not among the parameters"
+  },
+  {
+   "chapter": "async-and-background",
+   "task": "notify_background",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: the message or the contact typed in, always the first report, item and report changed over, the title of the item: there was only one item and one report. Misleading: a tuple in add_task was told that the function ran at once; a thread of one's own was told that no message goes out"
+  },
+  {
+   "chapter": "async-and-background",
+   "task": "parallel_search",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: laptop typed in, and the two old lines left beside gather (1.2 s). Misleading: functions without their brackets were told about an await; old lines above gather and a service that was never asked were told that the second starts too late"
+  },
+  {
+   "chapter": "live-updates",
+   "task": "sse_feed",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: since taken for a place in the list, or counted with enumerate: the ids were 1, 2, 3 without a gap. Misleading: a feed that empties FOUND was told 'sends 3 instead of 0'; return in place of yield was told about BaseModel"
+  },
+  {
+   "chapter": "live-updates",
+   "task": "sse_resume",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: event ids that are counted, the header taken for a place in the list, the bigger of since and header. A header with another name, a header that is required, and int(None) had no reason"
+  }
+ ]
+}

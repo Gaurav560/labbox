@@ -204,7 +204,7 @@ The usual slips, all tried:
 :::
 
 :::step{type=concept title="What a good test checks"}
-A test that passes proves only what it checks. For your next task, four bugs are planted in copies of Lostdesk, and your
+A test that passes proves only what it checks. For your next task, seven bugs are planted in copies of Lostdesk, and your
 tests run against each copy. Each time, at least one test has to turn red. So think like somebody who might write such
 a bug. Three habits help:
 
@@ -274,7 +274,7 @@ Now make sure that they can fail. A test that you have never seen red proves lit
 `1 failed, 3 passed`, or more failed, if more than one of your tests looks at the 201. Then change it back.
 
 When all are green again, press **Check**. It runs your tests on the right app, where all of them have to pass, and on the
-four copies with a planted bug. If a bug slips through, it says which rule was broken, so you know which test to sharpen.
+seven copies with a planted bug. If a bug slips through, it says which rule was broken, so you know which test to sharpen.
 :::
 
 :::step{type=predict title="Quick check (1 of 3)"}

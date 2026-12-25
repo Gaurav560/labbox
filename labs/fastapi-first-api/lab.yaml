@@ -74,7 +74,7 @@ chapters:
         hints:
           - "Curly braces in the path, like {item_id}, become a parameter of the function with the same name."
           - "Give the parameter the type int: FOUND's keys are numbers, and the URL is text until FastAPI converts it."
-          - "When the id is not in FOUND, raise HTTPException with status_code 404 instead of returning."
+          - "When the id is not in FOUND, do not return: raise FastAPI's own error, HTTPException, with status_code 404."
         examples:
           - call: "GET /items/3"
             gives: '{"id": 3, "title": "silver phone", ...}'
@@ -441,7 +441,7 @@ chapters:
       - id: write_tests
         title: "tests that catch planted bugs"
         hints:
-          - "The check runs your tests on the right app, where all must pass, and on four copies with one planted bug each. A bug that no test notices slips through."
+          - "The check runs your tests on the right app, where all must pass, and on seven copies with one planted bug each. A bug that no test notices slips through."
           - "Write one test for each rule. The search test in the lesson shows the shape: log items with json=, ask one question, compare the answer."
           - "For the first rule, look at three things: the status code, the id and the status. For the second, keep the answer of POST and compare the whole answer of GET with it. For the third, log items at two stations and compare the complete list of titles."
         examples:
