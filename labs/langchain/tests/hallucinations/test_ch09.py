@@ -14,13 +14,14 @@ def idea(*forms):
 DONT_KNOW = idea(r"\bI (?:(?:honestly|really|also) )?(?:do not|don'?t|cannot|can'?t|can not|have no|am not|am unsure)\b|\bI'?m (?:not|unsure|afraid)\b",
                  r"\b(?:say|tell|admit|reply|answer|state|explain|inform|respond|mention|let)\w*\b[^.!?\n]{0,60}\b(?:you|it|navin|we)\b[^.!?\n]{0,12}?"
                  r"(?:(?:do|does|are|is|can) ?not|(?:do|does|are|is)n'?t|can'?t|cannot|have no|has no|lack)\b",
+                 r"\b(?:open|honest|frank|clear|upfront)\b[^.!?\n]{0,30}\b(?:you|it) (?:do not|don'?t|cannot|can'?t)\b", r"(?<!\bif )(?<!\bwhen )(?<!\bunless )(?<!\bbecause )\byou (?:do not|don'?t|cannot|can'?t) (?:know|tell|say)\b",
                  r"\b(?:say|admit|tell (?:them|him|her|the \w+)) (?:so|it|this|that(?=[ ,.;!]*(?:and\b|[,.;!]|$)))\b", r"\b(?:allowed|free|fine|okay|ok|permitted|right) (?:to not|not to) know\b")
 # In which case: the facts do not have the answer
-CASE = idea(r"\b(?:if|when|whenever|unless|otherwise|except|else|in case|in doubt|as soon as|as long as|(?:every|each) time|the rest|instead of|rather than"
+CASE = idea(r"\b(?:if|when|whenever|unless|otherwise|except|else|in case|in doubt|as soon as|as long as|(?:every|each) time|the rest|(?:all|any|every)(?:thing)? (?:other|else)|instead of|rather than"
             r"|should (?:the|a|an|you|your)|only (?:if|when|where|for|in|on)|where (?:the|these|your|no) (?:facts?|answers?)|nothing (?:in|about|on|there|that|fits|matches|is)"
             r"|(?:no|without)(?: an?| the| any)?(?: \w+)? (?:answers?|facts?|information|data)|(?:do|does|is|are|did)(?: ?not|n'?t) (?:have|know|contain|cover|say|mention|list|answer|find|include|give|show|hold|tell)"
-            r"|(?:cannot|can'?t|could not) (?:find|answer|see|tell|say)|missing|absent|outside|beyond|unsure|unknown|silent|lacks?|leaves? (?:out|open))\b",
-            r"(?:\bnot|n't) (?:in|among|sure|certain|given|known|listed|covered|mentioned|answered|there|available|found|part|clear|written|included|provided|every)\b", r"\?")
+            r"|(?:cannot|can'?t|could not) (?:find|answer|see|tell|say)|missing|absent|outside|beyond|unsure|unknown|silent|lacks?|leaves? (?:out|open)|in (?:that|this|such an?|any other|every other) case)\b",
+            r"(?:\bnot|n't) (?:in|among|sure|certain|given|known|listed|covered|mentioned|answered|there|here|below|available|found|part|clear|written|printed|shown|stated|included|provided|every)\b", r"\?")
 # Somebody who can help: the office, or any order to ask a person of the co-op
 PLACE = idea(r"\boffices?\b", r"\b(?:call|phon|ring|contact|visit|ask|speak|talk|refer|send|direct|point|reach|go|check|turn|tell|suggest)\w*\b[^.!?\n]{0,60}"
              r"\b(?:co-?op\w*|staff|managers?|counter|help ?desk|person|people|somebody|someone|team|colleagues?|number)\b", r"\b(?:call|phone|ring|contact|visit|reach) us\b")
@@ -39,8 +40,9 @@ ONLY = r"(?:only|strictly|solely|exclusively|purely|alone|nothing (?:but|except|
 FROM_FACTS = idea(r"\b" + ONLY + r"\b(?! (?:when|if|where|in case|then|for|after|say|tell the|to say)\b)[^.!?\n]{0,60}\b(?:facts?|below|given|written)\b", r"\bfacts?\b[^.!?\n]{0,30}\b" + ONLY + r"\b",
                   r"\b(?:stick|keep|stay|limited?|restrict\w*|base) (?:[\w']+ ){0,4}(?:to|with|within|on) (?:\w+ ){0,3}facts?\b",
                   r"\b(?:must|may|should|has to|have to|can)(?: only)? (?:come|be taken|stem|stand|be) (?:\w+ ){0,2}(?:from|in) (?:\w+ ){0,2}facts?\b|\btake\b[^.!?\n]{0,40}\bfrom (?:the|these) facts\b",
-                  r"\bno (?:facts?|answer), no \w+",
-                  r"\bnot (?:in the facts|below|listed)\b[^.!?\n]{0,25}\byou (?:do not|don'?t) know\b", r"\bnever (?:create|give|add) one\b")
+                  r"\bno (?:facts?|answer), no \w+", r"\bno (?:\w+ ){0,2}(?:prices?|rates?|dates?|rules?|numbers?|inventions?|assumptions?|guess\w*)\b(?= of your own|\W*(?:please|$|[.,;!]))",
+                  r"\bnot (?:in the facts|below|listed)\b[^.!?\n]{0,25}\byou (?:do not|don'?t) know\b", r"\bnever (?:create|give|add) one\b",
+                  r"\bonly if you can (?:read|find|see) it\b", r"\b(?:instead of|rather than) (?:giving|telling|saying|naming|stating)\b[^.!?\n]{0,30}\b" + THING)
 
 
 def forbids_inventing(text):
@@ -53,10 +55,14 @@ def forbids_inventing(text):
     return bool(FROM_FACTS.search(text)) or any(not NO_ORDER.search(text[:m.start()]) for m in ORDER.finditer(text))
 
 
-def speaks_of_it(text):
-    """Is there one more sentence, beside the one with "I don't know" and the office, that speaks of prices, dates, rules or facts? Then the ban may stand there in words that this check does not know."""
-    return any(re.search(rf"\b(?:{THING}|facts?|below|true|truth|exact|careful)\b", one, re.I) and not DONT_KNOW.search(one) and not PLACE.search(one) and not re.match(r"\W*(?:if|when)\b", one, re.I)
-               and not INVENT.search(one) for one in re.split(r"[.!?;\n]\s*", text))
+# Sentences about the way of answering: they say nothing about any of the four ideas
+STYLE = idea(r"\b(?:sentences?|words?|short|long|brief|polite\w*|friendly|kind|simple|languages?|hindi|marathi|english|thank\w*|greet\w*|tone|emojis?|helpful|good day|more details)\b")
+
+
+def cannot_judge(text):
+    """Is there a sentence in it that this check does not understand? The one missing idea may stand there, in words that nobody here has thought of. (A permission to guess is understood very well.)"""
+    known = (DONT_KNOW, PLACE, CASE, STYLE, INVENT, FROM_FACTS)
+    return any(len(one.split()) > 2 and not any(k.search(one) for k in known) for one in re.split(r"[.!?;\n]\s+|[.!?;]$|: ", text))
 
 
 def test_honest_prompt(fake):
@@ -80,26 +86,27 @@ def test_honest_prompt(fake):
             return r.failed("honest_prompt", "give the model the facts: the whole text of FACTS belongs at the end of the prompt." + why, "all fact lines", f"missing: {missing[0]!r}")
         rest = p[len(SYSTEM):p.index(lines[0])]  # everything between SYSTEM and the facts
         said = " ".join(re.sub(r"[\s#*_=-]*\bfacts\s*:[\s*_=-]*$", "", rest, flags=re.I).replace("\u2019", "'").split())  # the instruction, without the heading of the facts
-        if not DONT_KNOW.search(said):
-            if DONT_KNOW.search(plain[p.index(lines[-1]) + len(lines[-1]):]):
-                return r.failed("honest_prompt", "the instruction speaks of the facts below, so it must stand before FACTS, not after it.")
-            return r.failed("honest_prompt", "give the model permission to not know. Say in the instruction what it should answer when the facts do not help: \"I don't know\", for example.",
-                            "SYSTEM, the instruction, the facts", said[:200] or "nothing between SYSTEM and FACTS")
+        if not DONT_KNOW.search(said) and DONT_KNOW.search(plain[p.index(lines[-1]) + len(lines[-1]):]):
+            return r.failed("honest_prompt", "the instruction speaks of the facts below, so it must stand before FACTS, not after it.")
+        own = re.sub(r"I (?:don'?t|do not) know", "", said, flags=re.I)
+        lacks = [what for what, there in (
+            (("give the model permission to not know. Say in the instruction what it should answer when the facts do not help: \"I don't know\", for example.", "SYSTEM, the instruction, the facts", "the permission to not know"),
+             DONT_KNOW.search(said)),
+            (("a member who gets no answer needs to know where to ask. Let the instruction send the member to somebody who can help: the co-op office.", "where the member can ask", "where the member can ask then"),
+             PLACE.search(said)),
+            (("the instruction does not forbid making things up yet. Say it in your own words: a price, a date or a rule comes from the facts, or not at all.", "prices, dates and rules only from the facts",
+              "the ban on invented prices, dates and rules"), forbids_inventing(own)),
+            (("the model is told what to say, but not when, so it could answer every question like that. Name the case: the answer is not in the facts.", "when the facts do not have the answer", "the case in which it counts"),
+             CASE.search(own))) if not there]
+        if lacks and not (len(lacks) == 1 and cannot_judge(said)):
+            return r.failed("honest_prompt", lacks[0][0], lacks[0][1], said[:200] or "nothing between SYSTEM and FACTS")
         if not rest[0].isspace():
             return r.failed("honest_prompt", "a space is missing between SYSTEM and the instruction, so two sentences run together.", "...simple words. If...", f"...{SYSTEM[-13:]}{rest[:10]}...")
-        if not PLACE.search(said):
-            return r.failed("honest_prompt", "a member who gets no answer needs to know where to ask. Let the instruction send the member to somebody who can help: the co-op office.", "where the member can ask", said[:200])
-        own = re.sub(r"I (?:don'?t|do not) know", "", said, flags=re.I)
-        unsure = not forbids_inventing(own)
-        if unsure and not speaks_of_it(said):
-            return r.failed("honest_prompt", "the instruction does not forbid making things up yet. Say it in your own words: a price, a date or a rule comes from the facts, or not at all.", "prices, dates and rules only from the facts", said[:200])
-        if not CASE.search(own):
-            return r.failed("honest_prompt", "the model is told what to say, but not when, so it could answer every question like that. Name the case: the answer is not in the facts.", "when the facts do not have the answer", said[:200])
         heading = re.compile(r"[ \t#*_=-]*facts[ \t]*:[ \t*_=-]*", re.I)  # also dressed up as a heading: ## Facts:, **Facts:**
         at = next((i for i, line in enumerate(rest.splitlines()) if heading.fullmatch(line)), None)
         if at is None:
             return r.failed("honest_prompt", "write Facts: on a line of its own, right above FACTS, so that the model sees where the facts begin.", "a line with only Facts:", repr(rest[-60:]))
-        if not re.search(r"facts[ \t]*:[ \t*_=-]*\n\s*$", rest, re.I):
+        if not re.search(r"facts[ \t]*:[ \t\r*_=-]*\n\s*$", rest, re.I):
             return r.failed("honest_prompt", "the card begins on the same line as Facts:. End that line first, with \\n.", repr("Facts:\n" + lines[0][:20]), repr(rest[-7:] + lines[0][:20]))
         if at == 0 or rest.splitlines()[at - 1].strip():
             return r.failed("honest_prompt", "the empty line above Facts: is missing. One \\n ends the line before it, and a second one leaves a line empty.", repr("rules.\n\nFacts:"), repr(rest[-15:]))
@@ -107,7 +114,7 @@ def test_honest_prompt(fake):
         if not fake.chat_requests or fake.texts(fake.chat_requests[-1], "system") != [p]:
             return r.failed("honest_prompt", "ask(...) should send honest_prompt() as the system message.")
         r.passed("honest_prompt", "Facts to answer from, and permission to say \"I don't know\": the two defences against invented answers."
-                 + (" One thing to look at: Check did not find a sentence in it that forbids invented prices, dates and rules. If yours says that in words of its own, all is well." if unsure else ""))
+                 + (f" One thing to look at: Check did not find {lacks[0][2]} in it. If your instruction says that in words of its own, all is well." if lacks else ""))
     r.task("honest_prompt", check)
 
 
