@@ -163,7 +163,7 @@ cd /workspace/04-branches/trails
 ```
 
 1. Make a branch called `feature/monsoon`, and move onto it.
-2. On the branch, create a file `monsoon.md` with exactly this line:
+2. On the branch, create a file `monsoon.md` with this line in it:
 
 ```text
 Monsoon treks: carry a raincoat and check the forecast

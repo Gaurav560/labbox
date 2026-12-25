@@ -147,7 +147,7 @@ chapters:
     hints:
     - You are on main, and main must stay as it is. The page needs a line of work of its own.
     - Make the branch and move onto it first. Only then create the file, stage it and commit it, as you did with a page in practice.
-    - git switch -c with the name feature/monsoon, then the file monsoon.md with exactly the line from the task. The first line of git status must name your branch before you commit.
+    - git switch -c with the name feature/monsoon, then the file monsoon.md with the line from the task. The first line of git status must name your branch before you commit.
     examples:
     - call: git log --oneline --graph --all
       gives: your commit, one step above main

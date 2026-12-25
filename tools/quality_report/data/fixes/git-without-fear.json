@@ -969,6 +969,97 @@
    "was": "the tags 2.0 and V2.0: 'no v2.0 yet'; maps.md deleted after the merge: 'merge feature/maps', which answers Already up to date",
    "now": "both named",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, combo_branch, merge_combo",
+   "was": "a commit made on main, and the branch only a second name for it, passed both tasks without any merge",
+   "now": "the reflog of main tells a commit from a merge; a learner who puts main back and then merges passes",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, combo_branch",
+   "was": "passed: an orphan branch, a branch from the commit before main, trails.md emptied by a single > in the same commit",
+   "now": "refused, with the command that brings main or trails.md in",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, combo_branch",
+   "was": "the page in a folder, in trails.md, in the stash, deleted by a later commit, or in a commit on no branch: 'whether the file is still untracked'",
+   "now": "each is named, with the way back",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, merge_combo",
+   "was": "a merge that waits for its commit: 'switch to main, then merge'; a branch deleted before its merge: 'make the branch first'",
+   "now": "git commit finishes it; git branch NAME HASH brings the branch back, with the hash",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapters/04-branches.md; lab.yaml, combo_branch hint 3",
+   "was": "'with exactly this line', and Check also takes a headline above it or a full stop behind it",
+   "now": "'with this line in it'",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, undo_secret",
+   "was": "passed: the key in another file of the commit or in the README; the key emptied on the disk; a .gitignore with a single star; the first commit replaced as well; notes.md amended in, which the task leaves alone",
+   "now": "refused, each with its reason and the way back",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, undo_secret",
+   "was": "a new repository (rm -rf .git, git init) was advised to restore from a commit that it does not have",
+   "now": "the message says that the history is gone, and how to begin again; a repair on another branch is told where Check looks",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, discard_changes",
+   "was": "the accident still staged under the good file passed, and the next commit would have taken it",
+   "now": "Check asks for a clean staging area",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, revert_bad",
+   "was": "a revert without its commit, a revert of another commit stopped at a conflict, an amend after the push, a push to another branch ('the fix is only on your machine'), a revert of the revert",
+   "now": "each is named, with the way out; two different histories of main no longer pass",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, push_branch",
+   "was": "passed: the Torna section twice, no empty line before it, one #, at the top of the file, another trail changed on the way; without an upstream only a remark, although the task asks for a push after which a plain git push works",
+   "now": "refused with one sentence each",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, merge_reviewed",
+   "was": "a merge that left the text out (-s ours) passed, and the season there twice; a line that is only in the folder: 'is missing'; a merge that waits for its commit: 'switch to main, merge'",
+   "now": "refused or named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, gitignore_files",
+   "was": "passed: .* (it ignores .gitattributes, too), *.js or node_modules/marked/ in place of the folder; rules on another branch: 'write it'",
+   "now": "refused with the reason; the branch is named",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.py, tag_release",
+   "was": "a tag with an empty message passed",
+   "now": "refused: the task asks for a message",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -1011,6 +1102,11 @@
    "where": "Check of capstone_release",
    "what": "A commit after the tag passes.",
    "why": "Work goes on after a release, and the tag marks a version that has everything."
+  },
+  {
+   "where": "merge_reviewed",
+   "what": "a fix that was amended into the pushed commit and pushed with force passes, with the remark of round 3",
+   "why": "the server's list of pushes cannot tell it from a learner who amended the first task and then made the fix as a new commit; the only way out would be to begin the chapter again"
   }
  ],
  "report_was_wrong": [
@@ -1079,5 +1175,11 @@
   "test_lab": "all 14 chapters: starter fails every task, solution passes every task (28 of 28)",
   "cmds": "25 commands of chapter 9, the one whose lesson changed: none fails except the refusals that the lesson shows on purpose. What differs are hashes, tabs and git's progress lines",
   "answers_tried_by_hand": "192 right answers and 231 wrong ones for 18 tasks, each against the old check and against the repaired one. After the repairs every right answer passes and every wrong one is refused. I read every message as a learner: those that led to another cause are repaired; a few rare slips still get only the number of rows or the first different line. 13 ways out that the new messages give were followed with exactly their commands and end in a PASS. My own answers of all 18 tasks went through the Check button itself."
+ },
+ "tests_round_4-2": {
+  "validate": "✓ git-without-fear / 1 of 1 labs valid",
+  "test_lab": "all 14 chapters: starter 0/2 passed, solution 2/2 passed in each; ✓ git-without-fear: starter fails every task, solution passes every task",
+  "cmds": "branches: 19 commands; need the real model 0; to look at 1 (grep -c with 0 lines, as the lesson shows); shown output lines matched 52/57 = 91% (the others are hashes)",
+  "answers_tried_by_hand": "108 right answers and 135 wrong ones for 10 tasks, each against the old check and against the repaired one. After the repairs every right answer passes and every wrong one is refused. 27 ways out that the messages give were followed with exactly their commands and end in a PASS. My own answers of all 10 tasks went through the Check button itself. The answers of the first list for chapters 5, 11 and 14 ran once more, because one general function changed: the same verdicts."
  }
 }
