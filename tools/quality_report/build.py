@@ -105,7 +105,7 @@ def blind(lab: str = "") -> dict:
     tasks = [t for d in files for t in d["tasks"] if lab in ("", t["lab"])]
     right = [a for t in tasks for a in t["right"]]
     slips = [t["slip"] for t in tasks if t.get("slip")]
-    return {"tasks": len(tasks), "right": len(right), "passed": sum(bool(a["passed"]) for a in right), "own_slip": sum(a.get("verdict") == "my slip" for a in right),
+    return {"tasks": len(tasks), "right": len(right), "passed": sum(bool(a["passed"]) and not a.get("verdict") for a in right), "own_slip": sum(a.get("verdict") == "my slip" for a in right),
             "unfair": sum(a.get("verdict") in ("unfair", "unclear text") for a in right), "slips": len(slips), "slips_seen": sum(bool(x["refused"]) for x in slips),
             "slips_led": sum(x.get("leads_to_cause") == "yes" for x in slips if x["refused"]),
             "labs": [x for d in files for x in d.get("labs", []) if lab in ("", x["lab"])]}

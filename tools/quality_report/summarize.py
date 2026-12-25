@@ -123,7 +123,8 @@ def blind_words(b: dict) -> str:
     if not b["tasks"]:
         return "not run yet"
     said = Counter(x["world_class"] for x in b["labs"])
-    return (f"{b['tasks']} tasks in {len(b['labs'])} labs. {b['right'] - b['own_slip']} right answers: {b['passed']} accepted at once, {b['unfair']} refused although they were right (repaired since). "
+    return (f"{b['tasks']} tasks in {len(b['labs'])} labs. {b['right']} right answers: {b['passed']} accepted at once, {b['own_slip']} after a slip of the tester's own, "
+            f"{b['unfair']} refused although {'it was' if b['unfair'] == 1 else 'they were'} right (repaired since). "
             f"{b['slips']} typical slips: {b['slips_seen']} refused, and {b['slips_led']} times the message led straight to the cause. "
             f"\"Is this lab world class?\" {', '.join(f'{k}: {said[k]}' for k in ('yes', 'almost', 'no') if said[k])}.")
 
