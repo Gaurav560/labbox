@@ -471,7 +471,8 @@
    "task_mark": 4.7,
    "world_class": "almost",
    "praise": "Every task feels like a real on-call job, the slips the lesson warns about are the ones you make, and Check says what is wrong on data you never saw (compared with Shotts, The Linux Command Line).",
-   "complaint": "In 'Services, logs and cron' (chapter 14) systemctl and crontab are not installed, so a long stretch is reading output from another machine and the two tasks are only typing files that never run."
+   "complaint": "In 'Services, logs and cron' (chapter 14) systemctl and crontab are not installed, so a long stretch is reading output from another machine and the two tasks are only typing files that never run.",
+   "answer": "The complaint was that the files of chapter 14 never run: systemd itself reads the service file now, and a crontab runs while the learner watches."
   },
   {
    "lab": "mcp-servers",

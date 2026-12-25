@@ -770,7 +770,8 @@
    "task_mark": 4.6,
    "world_class": "almost",
    "praise": "It shows every mistake with its real message before you can make it (start-up failures, the singleton receipt bug), clearer than Spring Start Here by Spilca for a first reader.",
-   "complaint": "Chapter 7, shop_properties: with a misspelled key in application.yml (free-delivery-above) Check only says the values should come through ShopProperties and shows 0, without naming the key that did not bind."
+   "complaint": "Chapter 7, shop_properties: with a misspelled key in application.yml (free-delivery-above) Check only says the values should come through ShopProperties and shows 0, without naming the key that did not bind.",
+   "answer": "The complaint was that Check did not name a misspelled key in application.yml: it names the key and the right one now."
   },
   {
    "lab": "langchain4j",
