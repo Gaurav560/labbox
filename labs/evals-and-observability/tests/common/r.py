@@ -1,9 +1,12 @@
 """Prints one @@RESULT line per task. Checks never fail the run: every task always gets a result."""
 import json
 import linecache
+import os
 import re
 import subprocess
+import sys
 import traceback
+import types
 
 NOT_THEIRS = ("/_checks/", "/site-packages/", "/dist-packages/", "/usr/lib/", "/usr/local/lib/", "/opt/", "<frozen")
 
@@ -31,6 +34,58 @@ def failed(task: str, message: str, expected=None, actual=None) -> None:
         result["expected"] = str(expected)
         result["actual"] = str(actual)
     print("@@RESULT " + json.dumps(result), flush=True)
+
+
+class NotJsonLines(Exception):
+    """A file that should be in JSON Lines format is not. The text says which line, in words for the learner."""
+
+
+def lines(path: str) -> list[dict]:
+    """The objects of a JSON Lines file. task() turns the error of another format into a message of its own."""
+    rows = []
+    for n, line in enumerate(open(path, encoding="utf-8"), 1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            rows.append(None)
+        if not isinstance(rows[-1], dict):
+            raise NotJsonLines(f"{path.rsplit('/', 1)[-1]} is not in JSON Lines format: line {n} is not one JSON object. Every entry gets a line of its own: json.dumps() of one dictionary, "
+                               "and a \"\\n\" behind it.")
+    return rows
+
+
+def again(script: str, files: dict[str, str], **values):
+    """The learner's module once more, with other data: `files` says which path in its text becomes which other path, so that what it builds
+    from its data at the top of the file sees the new data too. values: what these names of the module must hold after that (when somebody
+    writes a path in another way, the name gets the value directly)."""
+    text = re.sub("|".join(map(re.escape, files)), lambda m: files[m[0]], open(script, encoding="utf-8").read()) if files else open(script, encoding="utf-8").read()
+    module = types.ModuleType(script.removesuffix(".py"))
+    module.__file__ = os.path.abspath(script)
+    lent = sys.modules.setdefault(module.__name__, module) is module  # a dataclass looks its own module up while it is made
+    try:
+        exec(compile(text, module.__file__, "exec"), module.__dict__)
+    finally:
+        if lent:
+            del sys.modules[module.__name__]
+    for name, value in values.items():
+        if getattr(module, name, None) != value:
+            setattr(module, name, value)
+    return module
+
+
+def rounded(number, places: int) -> bool:
+    """Whether a number has no more places than the task asks for. (A sum or a difference of rounded numbers may end in ...0001.)"""
+    return isinstance(number, (int, float)) and abs(round(number, places) - number) < 1e-9
+
+
+def unrounded(value, places: int = 3):
+    """The first number in a value (a number, a list or a dict of them) that has more places than the task asks for, or None."""
+    inside = value.values() if isinstance(value, dict) else value if isinstance(value, (list, tuple)) else None
+    if inside is not None:
+        return next((x for x in (unrounded(v, places) for v in inside) if x is not None), None)
+    return value if isinstance(value, float) and not rounded(value, places) else None
 
 
 def _short(error: str, most: int = 240) -> str:
@@ -90,6 +145,8 @@ def task(name: str, check) -> None:
     except subprocess.TimeoutExpired as e:
         script = next((str(a).rsplit("/", 1)[-1] for a in e.cmd if str(a).endswith(".py")), "a program") if isinstance(e.cmd, (list, tuple)) else "a program"
         failed(name, f"{script} did not come to an end within {e.timeout:.0f} seconds, so the check stopped it. Look for a loop that never ends.")
+    except NotJsonLines as e:
+        failed(name, str(e))
     except (Exception, SystemExit) as e:  # noqa: BLE001
         mark = getattr(e, "problem_mark", None)
         if mark is not None:

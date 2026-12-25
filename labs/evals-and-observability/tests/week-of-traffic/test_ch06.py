@@ -31,9 +31,36 @@ def wrong_messages(cid: str, got) -> str:
         return "Ledgerline's last reply is missing: the last model call was given everything before it, and its own answer is its output."
     if len(chats) > 1 and got == [m for c in chats for m in reference06.messages(c)]:
         return "messages come more than once: every model call was given the whole history again, so one of the calls is enough."
+    if got == [m for m in reference06.messages(last) if m["content"]]:
+        return "the messages without a text are missing. There Ledgerline asked for a tool and said nothing, and they belong to the conversation too."
     if len(chats) > 1 and got == reference06.messages(chats[0]):
         return "the conversation goes on after these messages: they are from its first model call."
     return "\"messages\" is the whole conversation, every message once, from the system prompt to Ledgerline's last reply."
+
+
+def with_a_pause(*wanted: str) -> str:
+    """The spans of a few conversations with two turns, in a file of their own, with 90 seconds between the first reply and the trader's second message. (In the recorded
+    week the second message comes at once.)"""
+    path = "two_turns.jsonl"
+    with open(path, "w") as f:
+        for cid in wanted:
+            second = [s for s in GROUPS[cid] if s["name"] == "invoke_agent ledgerline"][1]["start_ns"]
+            for line in open(WEEK):
+                if f'"{cid}"' not in line:
+                    continue
+                batch = json.loads(line)
+                for rs in batch["resourceSpans"]:
+                    for ss in rs["scopeSpans"]:
+                        ss["spans"] = [s for s in ss["spans"] if any(a["key"] == "gen_ai.conversation.id" and a["value"].get("stringValue") == cid for a in s["attributes"])]
+                        for s in ss["spans"]:
+                            if int(s["startTimeUnixNano"]) >= second:
+                                for key in ("startTimeUnixNano", "endTimeUnixNano"):
+                                    s[key] = str(int(s[key]) + 90_000_000_000)
+                    rs["scopeSpans"] = [ss for ss in rs["scopeSpans"] if ss["spans"]]
+                batch["resourceSpans"] = [rs for rs in batch["resourceSpans"] if rs["scopeSpans"]]
+                if batch["resourceSpans"]:
+                    f.write(json.dumps(batch) + "\n")
+    return path
 
 
 def test_traces_to_dataset():
@@ -63,6 +90,16 @@ def test_traces_to_dataset():
             if g.get("messages") != want["messages"]:
                 return r.failed("traces_to_dataset", f"{cid}: {wrong_messages(cid, g.get('messages'))}", f"{len(want['messages'])} messages",
                                 f"{len(g['messages'])} messages" if isinstance(g.get("messages"), list) else str(g.get("messages"))[:120])
+        import to_dataset
+        path = with_a_pause("c010", "c055")
+        again = to_dataset.rows(path)
+        for want, g in zip(reference06.rows(path), again if isinstance(again, list) else []):
+            if abs(g.get("duration_ms", 0) - want["duration_ms"]) > 0.11:
+                return r.failed("traces_to_dataset", f"the 300 rows are right. Then the check gave rows() another file, in which the trader of {want['conversation_id']} waits a minute and a half before the second "
+                                "message. \"duration_ms\" is how long the trader waited for Ledgerline, all turns together, and that pause does not belong to it.", want["duration_ms"], g.get("duration_ms"))
+        if not isinstance(again, list) or [x.get("conversation_id") for x in again] != ["c010", "c055"]:
+            return r.failed("traces_to_dataset", f"the 300 rows are right. But rows(\"{path}\"), for a file with two conversations, returns something else: rows(path) reads the file that it is given.",
+                            "2 rows, c010 and c055", f"{len(again)} rows" if isinstance(again, list) else again)
         errors = sum(1 for x in REF if x["tool_errors"])
         r.passed("traces_to_dataset", f"300 conversations with {sum(x['turns'] for x in REF)} trader messages, one row each: their messages (PAN "
                  f"masked), tools, handbook sections, tokens and time. In {errors} of them a tool returned an error.")
@@ -72,7 +109,19 @@ def test_traces_to_dataset():
 GROUP = {"expensive": "the 7 conversations with the most input_tokens, the largest first",
          "slow": "the 7 with the longest duration_ms that are not chosen yet, the slowest first",
          "tool_error": "the first 6 by conversation id with a tool error that are not chosen yet",
-         "random": "80 of the others, drawn by a random.Random with seed 42 from their ids in sorted order"}
+         "random": "80 of the others, drawn with sample() of a random.Random(42) from their ids in sorted order, as in the example"}
+
+
+def drawn_from_sorted_ids() -> bool:
+    """sample() once more, with the dataset's rows from the last to the first: the random part has to be the draw from the sorted ids of whatever is left. (The
+    three other groups may rest on the order of the file, which the first task sorted.)"""
+    import random
+
+    import review_sample
+    got = review_sample.sample(list(reversed(json.loads(json.dumps(REF)))))
+    chosen = {x["conversation_id"] for x in got if x["why"] != "random"}
+    left = sorted(x["conversation_id"] for x in REF if x["conversation_id"] not in chosen)
+    return [x["conversation_id"] for x in got if x["why"] == "random"] == random.Random(42).sample(left, 80)
 
 
 def test_review_sample():
@@ -100,5 +149,8 @@ def test_review_sample():
         if got != want:
             return r.failed("review_sample", "the groups follow each other in the order of the table: expensive, slow, tool_error, random, and every "
                             "entry has only \"conversation_id\" and \"why\".", want[0], got[0])
+        if not drawn_from_sorted_ids():
+            return r.failed("review_sample", "this hundred is right. But the check gave sample() the same rows once more, from the last to the first, and it drew other random ones. The seed fixes the places "
+                            "that are drawn, so sort the ids before you draw. Then everybody gets the same hundred.", "the same draw, whatever the order of the rows", "another draw")
         r.passed("review_sample", "100 conversations to read: the 7 most expensive, the 7 slowest, 6 with a tool error, and 80 at random.")
     r.task("review_sample", check)

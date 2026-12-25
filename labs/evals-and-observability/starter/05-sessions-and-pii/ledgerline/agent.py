@@ -42,7 +42,7 @@ class Ledgerline:
     def answer(self, conversation_id: str, trader_id: str, message: str) -> str:
         """One trader message in, one reply out, with the conversation and trader ids on every span of the turn."""
         # TODO (task conversation_ids): for the length of this call the baggage holds the conversation id and the trader id,
-        # TODO (task conversation_ids): under the two names in telemetry.KEYS. Afterwards it is empty again, also when
+        # TODO (task conversation_ids): under the two names in telemetry.KEYS. Afterwards it is as it was before, also when
         # TODO (task conversation_ids): _answer fails.
         return self._answer(conversation_id, trader_id, message)
 

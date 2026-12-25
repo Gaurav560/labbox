@@ -151,6 +151,8 @@ corrected rate's 95% interval, rounded to 3 places. In each of the `iterations` 
 - measure TPR and TNR on it, and leave the sample out if it cannot be corrected;
 - correct the **same** observed production rate with these two numbers.
 
+Make your generator from the `seed` that the function gets. Then everybody who runs it gets your numbers.
+
 ```bash run
 cd /workspace/13-correcting-the-pass-rate && python correct.py
 ```

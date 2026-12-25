@@ -66,7 +66,7 @@ In `feedback.py`, write `report()`. It has three sources: `ROWS`, the week's con
 | `precision` | of the thumbs-down, the share on conversations that the expert failed |
 | `recall` | of all conversations that the expert failed, the share that got a thumbs-down |
 | `up_on_fail` | how many conversations that the expert failed got a thumbs-up |
-| `down_on_pass` | a dict that counts, by `category`, the thumbs-down on conversations that the expert passed. Leave out a category that has none |
+| `down_on_pass` | a dict that counts, by `category`, the thumbs-down on conversations that the expert passed. A category that has none may be left out, or stand there with a 0 |
 
 Round the two shares to 3 places. The category of a conversation is in `ROWS`.
 

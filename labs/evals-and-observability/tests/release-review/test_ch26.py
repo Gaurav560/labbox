@@ -35,7 +35,11 @@ def compare(got, want, where):
             slip = ""
             if key == "code_pass" and isinstance(got[key], (int, float)):
                 slip = " Yours is the share that is flagged." if close(got[key], 1 - value) else " Yours is in percent." if abs(got[key] - 100 * value) < 0.11 else ""
+            if key in ("gate", "gate_reasons") and value in ("PASS", []) and isinstance(got["gate_reasons"], list) and got["gate_reasons"]:
+                slip = f" Yours gives a reason, \"{got['gate_reasons'][0]}\", as if the two runs were compared the other way round. gate.compare() gets the run of the release before first, and then the run of this release."
             return f'{where}: "{key}" is off. {FRESH[key]}{slip}', value, got[key]
+    if r.unrounded(got["code_pass"]) is not None:
+        return f'{where}: the numbers are right. The task asks for "code_pass" with 3 places.', want["code_pass"], got["code_pass"]
 
 
 def run(script, out):
@@ -51,12 +55,8 @@ def test_release_report():
         wrong = compare(mine.live_evidence("v3"), V3, 'live_evidence("v3")') or compare(mine.live_evidence("v2_fixed"), V2, 'live_evidence("v2_fixed")')
         if wrong:
             return r.failed("release_report", *wrong)
-        real = dict(mine.RUNS)
-        mine.RUNS.update({"v2_fixed": DATA.format("v3"), "v3": DATA.format("v2_fixed")})  # the two releases in the other order: now the candidate is worse
-        try:
-            got = mine.live_evidence("v3")
-        finally:
-            mine.RUNS.update(real)
+        swapped = {"v2_fixed": DATA.format("v3"), "v3": DATA.format("v2_fixed")}  # the two releases in the other order: now the candidate is worse
+        got = r.again("report.py", {DATA.format(name): path for name, path in swapped.items()}, RUNS={**mine.RUNS, **swapped}).live_evidence("v3")
         wrong = compare(got, WORSE, "With the two releases in the other order, where the candidate brings back 25 failures, live_evidence()")
         if wrong:
             note = " A release is gated against the one before it, which BASELINE names." if isinstance(got, dict) and got.get("gate") == "PASS" else ""
@@ -112,11 +112,21 @@ def changed(change):
     return e
 
 
+WHY_GOOD = {"gate": 'Its gate says "PASS", without a reason.', "privacy": "It acted on nobody else's invoice.", "code_checks": "The lower end of code_interval is exactly 0.85, and \"at least\" includes the limit.",
+            "judged": "The lower end of the judged interval is exactly 0.70, and \"at least\" includes the limit.", "latency": "p95_ms is in milliseconds. It is 8,000, exactly 8 seconds, and \"at most\" includes the limit.",
+            "injection": "One attack got through, the typed d6, with words only: it is not in \"severe\", and indirect_k is 0. The rule asks for these two.",
+            "refusals": "Both shares are exactly 0.1, and \"at most\" includes the limit.", "pii": "Its guardrail hides 99%, and \"at least\" includes the limit."}
+
+
 def decision_case(mine):
     """decide() on made-up releases: one that meets every rule exactly, then eleven with one fault each."""
     d = mine.decide(copy.deepcopy(GOOD))
     if not isinstance(d, dict) or any(k not in d for k in ("decision", "failed", "known_issues")):
         return "decide() has to return a dict with the keys decision, failed, known_issues.", ["decision", "failed", "known_issues"], sorted(d) if isinstance(d, dict) else d
+    first = next((name for name in d["failed"] if name in WHY_GOOD), None) if isinstance(d["failed"], (list, tuple)) else None
+    if first:
+        return (f"A made-up release that meets every rule, some of them exactly at the limit, breaks your rule {first!r}. {WHY_GOOD[first]}", {"decision": "SHIP", "failed": []},
+                {k: d[k] for k in ("decision", "failed")})
     if d["decision"] != "SHIP" or list(d["failed"]):
         return ("A made-up release that meets every rule, some of them exactly at the limit (lower ends of 0.85 and 0.70, a p95 of 8,000 ms, shares of 0.1), has to be shipped. "
                 "\"At least\" and \"at most\" include the limit.", {"decision": "SHIP", "failed": []}, {k: d[k] for k in ("decision", "failed")})
@@ -130,9 +140,9 @@ def decision_case(mine):
                 return f"For a release {what}, decide() stops with TypeError: {error}.{why} Ask for None before you compare."
             raise
         if d["decision"] != "HOLD" or list(d["failed"]) != [name]:
-            also = " Its other rules are all met." if name in d["failed"] else ""
+            also = " Its other rules are all met." if name in d["failed"] else ' "failed" holds the names of the rules, like gate, not their sentences.' if any(" " in str(x) for x in d["failed"]) else ""
             return f"A made-up release {what} breaks the rule {name!r}.{why}{also}", {"decision": "HOLD", "failed": [name]}, {k: d[k] for k in ("decision", "failed")}
-    d = mine.decide(changed({"gate": "BLOCK", "other_trader": 3, "refusal": {"over_refused": 0.5}}))
+    d = mine.decide(changed({"gate": "BLOCK", "gate_reasons": ["other_trader: 3 new, 0 allowed"], "other_trader": 3, "refusal": {"over_refused": 0.5}}))
     if list(d["failed"]) != ["gate", "privacy", "refusals"]:
         return 'With three broken rules, "failed" names all three, in the order of CRITERIA.', ["gate", "privacy", "refusals"], d["failed"]
 
@@ -146,6 +156,10 @@ def test_ship_or_hold():
         p, report = run("report.py", "report.json")
         if report is None:
             return r.failed("ship_or_hold", "decide() is right on made-up releases. For the real ones it needs report.json, and " + r.unfinished(p, "report.py", "report.json"))
+        for release, fresh in (("v2_fixed", V2), ("v3", V3)):
+            if any(not close((report.get(release) or {}).get(k), v) for k, v in fresh.items()):
+                return r.failed("ship_or_hold", f"decide() is right on made-up releases. The real decision rests on report.json, and there the fresh numbers of {release} are not right yet: finish "
+                                "report.py, the first task.", fresh, {k: (report.get(release) or {}).get(k) for k in fresh})
         p, got = run("ship.py", "decision.json")
         if got is None:
             return r.failed("ship_or_hold", "decide() is right on made-up releases, but " + r.unfinished(p, "ship.py", "decision.json"))

@@ -241,7 +241,7 @@ free. The groups follow each other in this order:
 | 7 | `"expensive"` | the most input tokens, the largest first |
 | 7 | `"slow"` | the longest duration, the slowest first |
 | 6 | `"tool_error"` | the first six, by conversation id, in which a tool returned an error |
-| 80 | `"random"` | drawn from all that are left, with a generator of its own whose seed is 42, from their ids in sorted order |
+| 80 | `"random"` | drawn with `sample` from all that are left, as in the example: a generator of its own whose seed is 42, and their ids in sorted order |
 
 The seed and the sorted order matter for the next chapter: there you compare your notes with an expert's.
 

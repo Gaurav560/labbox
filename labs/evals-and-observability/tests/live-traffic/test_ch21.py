@@ -5,10 +5,12 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 
 import r
 
 TPR, TNR = 1.0, 0.956
+JUDGES = "/opt/ledgerline/judges/"
 
 
 def number(i):
@@ -60,6 +62,9 @@ def test_online_judge():
                 return r.failed("online_judge", f"estimate({percent}) has to return a dict with the keys {', '.join(want)}.", want, got)
             bad = [k for k in want if not close(got[k], want[k])]
             if not bad:
+                long = r.unrounded({k: got[k] for k in want})
+                if long is not None:
+                    return r.failed("online_judge", f"estimate({percent}): the numbers are right. The task asks for 3 places: round each one, and only at the end.", round(long, 3), long)
                 continue
             why = {"sampled": "It counts the ids of VERDICTS that in_sample() keeps.",
                    "raw": "It is the share of the sampled answers that the judge passed.",
@@ -123,15 +128,16 @@ def test_review_queue():
         for n in range(82):
             verdicts[f"m{n:02}"] = "pass" if n >= 42 else "unknown" if n % 7 == 3 and n < 28 else "fail"
             labels[f"m{n:02}"] = {"topic": "10-eway-bill" if n % 9 == 0 or (n < 42 and n % 7 in (3, 5)) else "rate-card", "expert": "pass" if n >= 40 else "fail"}
-        real = mine.VERDICTS, mine.LABELS
-        mine.VERDICTS, mine.LABELS = verdicts, labels
-        try:
-            wrong = why_not(mine, mine.queue())
-        finally:
-            mine.VERDICTS, mine.LABELS = real
+        here = tempfile.mkdtemp()
+        with open(f"{here}/verdicts.jsonl", "w") as f:
+            f.writelines(json.dumps({"id": i, "verdict": v, "critique": ""}) + "\n" for i, v in verdicts.items())
+        with open(f"{here}/labels.json", "w") as f:
+            json.dump(labels, f)
+        other = r.again("review.py", {JUDGES + "reference_judge_on_production.jsonl": f"{here}/verdicts.jsonl", JUDGES + "production_labels.json": f"{here}/labels.json"}, VERDICTS=verdicts, LABELS=labels)
+        wrong = why_not(other, other.queue())
         if wrong:
-            return r.failed("review_queue", "your queue is right for this week, but not for a made-up week of 82 answers that was put in VERDICTS and LABELS "
-                            "before the call. " + wrong[0], *wrong[1:])
+            return r.failed("review_queue", "your queue is right for this week, but not for a made-up week of 82 answers in VERDICTS and "
+                            "LABELS. " + wrong[0], *wrong[1:])
         p, made = run("review.py", "review.json")
         if made is None:
             return r.failed("review_queue", "queue() is right, but review.py wrote no review.json: " + r.said(p))

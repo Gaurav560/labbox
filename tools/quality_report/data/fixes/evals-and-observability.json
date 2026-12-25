@@ -1216,6 +1216,384 @@
    "was": "45 minutes for the longest of the 26 lessons (4,458 words, 12 commands).",
    "now": "55 minutes; estimated_minutes 1320, the sum of all chapters.",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-wrong-answer/test_ch01.py, run_questions",
+   "was": "one database path that is deleted and used again for each question was refused, because the check compared paths; a variable for the path set after the question passed",
+   "now": "the books themselves decide whether they are new",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-wrong-answer/test_ch01.py, run_questions",
+   "was": "only the shape of the saved rows was looked at: replies cut after 70 characters, the tools as one text or without repeats, the category in place of the question, a second run that appends to the first, and nothing printed all passed",
+   "now": "every row is compared with what Ledgerline really did, the script runs twice, the printed lines are looked for",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-wrong-answer/test_ch01.py and outcomes.py (new), first_assertions",
+   "was": "the check counted the failures of whole runs: return in place of skip, a skip for every question without a price, one loop in place of parametrize and a misspelled name of a test passed, and it needed the file of the first task",
+   "now": "a small pytest plugin writes down what each test did for each conversation; the first task may still be open",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-wrong-answer/test_ch01.py, first_assertions",
+   "was": "c060 marked as a known failure (xfail) was refused, although the step Go deeper advises it",
+   "now": "accepted",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/first-wrong-answer/test_ch01.py, first_assertions",
+   "was": "tests that look at the first GSTIN only, or for the trader's own id only, or that want exactly one percent in a reply, passed",
+   "now": "eleven made-up conversations, among them a second GSTIN, another trader's id and a tool call id",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/01-first-wrong-answer.md",
+   "was": "described the old check: three planted mistakes, then the real run",
+   "now": "says what Check does now: the ten real answers, and right and wrong ones of its own",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/common/otlp_sink.py, file_spans()",
+   "was": "read traces.jsonl while the Collector was still writing it: by chance a right answer got a JSONDecodeError",
+   "now": "only whole lines are read",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/sessions-and-pii/test_ch05.py, conversation_ids",
+   "was": "ids set by hand on every span, a processor that does not hand its context to get_baggage, and an empty context attached at the end in place of detach passed",
+   "now": "the baggage is read while a tool runs; a span of another library, a span in another context and an entry from before the turn are tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/sessions-and-pii/test_ch05.py, redact_pii",
+   "was": "a mobile number that begins with 6 was never tried",
+   "now": "it is",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/05-sessions-and-pii.md and starter/05-sessions-and-pii/ledgerline/agent.py",
+   "was": "said that the baggage has to be empty after a turn; it has to be as it was before",
+   "now": "both say it",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/open-coding/test_ch07.py",
+   "was": "a screen with the names of several tools run together, or with the messages grouped by speaker, passed; ten labels written three times, and p for all thirty, passed as thirty labels",
+   "now": "a conversation with several tools and one with two turns; distinct conversations are counted; one label for all is refused with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, open-coding, example of annotation_screen",
+   "was": "render(c006, 9, 100), but c006 is number 43 of the hundred, as the lesson prints it",
+   "now": "render(c006, 43, 100)",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/writing-a-judge/test_ch11.py, rate_card_judge",
+   "was": "a prompt without headings, with two headings exchanged, with \"use your own knowledge of GST\", or with an unknown that nobody explains, passed",
+   "now": "each has a case and a message of its own",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/writing-a-judge/test_ch11.py, pairwise_flips",
+   "was": "flip written as a text said: expected False, got False",
+   "now": "the message names the type; a question that is not the pair's is named",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/tool-calls/test_ch17.py, tool_call_match",
+   "was": "an answer that takes the first partner it finds passed, because no expected call fits two real ones",
+   "now": "new cases with a call that fits any buyer",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tool-calls/test_ch17.py, end_state",
+   "was": "run() was called for c010, which is in none of the files with the five cases: who reads the buyer from trajectories.json got KeyError 'c010'",
+   "now": "c004 gets a second turn in its place, and the made-up books have every table and column",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/conversations/test_ch19.py, simulated_trader",
+   "was": "the three recorded traders never reach MAX_TURNS: no limit, or one turn too many, passed; so did pass for any invoice, and == for the total",
+   "now": "a trader who never says DONE, once 0.004 and once 500 away from the expected total",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/live-traffic/test_ch21.py, tests/feedback-and-ab/test_ch23.py, tests/release-review/test_ch26.py",
+   "was": "the check put its own data into the module after the import: groups, sets or runs made at the top of the learner's file kept the real data, and right answers were refused",
+   "now": "the learner's file runs again with the paths of the check's own files (r.again in tests/common/r.py)",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/feedback-and-ab/test_ch23.py, thumbs_feedback",
+   "was": "the made-up labels had no mode and no critique, which the lesson shows: KeyError 'mode' for a right answer",
+   "now": "every label and row is complete",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/feedback-and-ab/test_ch23.py, ab_split",
+   "was": "a z without abs() passed, because version B is better in this week",
+   "now": "the two versions are exchanged too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/23-feedback-and-ab.md",
+   "was": "told the learner to leave out a category without any, but the check always took a 0 too",
+   "now": "it may be left out, or stand there with a 0",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/release-review/test_ch26.py, ship_or_hold",
+   "was": "made-up evidence held a gate that blocks and no reason: a right answer that tests gate_reasons was refused",
+   "now": "gate and reasons belong together in every case; a refused rule is named with its reason",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/live-traffic, feedback-and-ab, release-review, tool-calls",
+   "was": "numbers that are not rounded passed, although the tasks ask for places",
+   "now": "refused with a message that says the numbers are right and how many places are asked for",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/spans-by-hand/test_ch02.py, chat_span",
+   "was": "a span that carries the text of the messages passed, against the rule of the lesson",
+   "now": "refused, with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/spans-by-hand/test_ch02.py, tool_spans",
+   "was": "a span around both tools of one message, and a tool that runs outside its span, passed",
+   "now": "a message with two tools, and a look at the span that is open while a tool runs",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/02-spans-by-hand.md",
+   "was": "named one of the turns that Check plays, the one with the apology",
+   "now": "names the turn in which the model asks for two tools at once too",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/collector/test_ch03.py, collector_pipeline",
+   "was": "a receiver at 0.0.0.0:4318, as most guides write it, was refused although it works",
+   "now": "it passes, with a word about 127.0.0.1; format: proto and an address without http:// have messages of their own",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/tokens-and-money/test_ch04.py, cost_per_conversation",
+   "was": "main(path) was never called with another file: a result that is not returned, or a path that is ignored, passed",
+   "now": "a made-up week through main(path); messages of equal cost may stand in either order",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/tokens-and-money/test_ch04.py, slowest_turns",
+   "was": "round() in place of rounding up, 'at or above p95' and a typed-in 16 gave the right number by chance",
+   "now": "weeks with 21 and 40 messages",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "lab.yaml, slowest_turns, hint",
+   "was": "said the first 5 percent, not that it is rounded up",
+   "now": "(rounded up)",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/week-of-traffic/test_ch06.py, traces_to_dataset",
+   "was": "latency as last end minus first start passed, because no conversation of the week has a pause",
+   "now": "two conversations with a pause between their turns",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/week-of-traffic/test_ch06.py, review_sample",
+   "was": "ids that are not sorted before the draw passed",
+   "now": "the draw is tried on the same rows in another order",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/06-week-of-traffic.md",
+   "was": "said drawn, not how: a shuffle with the same seed gives other ids and is refused",
+   "now": "drawn with sample, as in the example",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/axial-coding/test_ch08.py",
+   "was": "a missing comma between two ids, or a count() that needs the expert's labels, ended in a message that names neither",
+   "now": "two messages of their own",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/golden-set/test_ch09.py, golden_dataset",
+   "was": "coverage looked at for the language only, unknown values for the persona only, and a loop that forgets the last failure mode passed",
+   "now": "every dimension and every failure mode is tried",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/golden-set/test_ch09.py, synthetic_messages",
+   "was": "a filter that also drops a message equal to a dropped one passed",
+   "now": "one more made-up case; the scenario is compared letter by letter",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/assertions/test_ch10.py, fast_and_slow",
+   "was": "-q in addopts was refused: the check read pytest's printed list, which -q shortens",
+   "now": "a small conftest.py writes the collected tests to a file",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/assertions/test_ch10.py, failure_mode_tests",
+   "was": "the made-up conversations had no system prompt, unlike every real one: a test that takes the messages by their place was refused",
+   "now": "the system prompt stands first in every one",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/assertions/test_ch10.py, failure_mode_tests",
+   "was": "exactly two invoices for a duplicate, and no percent at all for a garment without a price, passed",
+   "now": "three invoices, and a reply with both rates",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/judging-the-judge/test_ch12.py",
+   "was": "the replay server asked in place of the gateway, and numbers one level too deep, ended in messages that name neither",
+   "now": "messages of their own, and one for unknown",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/correcting-the-pass-rate/test_ch13.py, bootstrap_interval",
+   "was": "seed and iterations were never tried: who ignores them passed",
+   "now": "both are",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/13-correcting-the-pass-rate.md, bootstrap_interval",
+   "was": "did not say that the generator is made from the seed that the function gets",
+   "now": "says it, and why",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/error-bars/test_ch14.py",
+   "was": "conversations needed, rounded down in place of up, passed; the two ends of an interval in the wrong order got a message about the numbers",
+   "now": "refused, with messages that name it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/retrieval-metrics/test_ch15.py",
+   "was": "precision divided by the length of a short ranking, not by k, passed",
+   "now": "a ranking shorter than k",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/faithfulness/test_ch16.py",
+   "was": "a result object in place of its value got only the TypeError of json (MetricResult is not JSON serializable)",
+   "now": "the message says that the number is in its field value",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/every-time/test_ch18.py, pass_hat_k",
+   "was": "a typed-in 5 for the number of runs passed",
+   "now": "a grid with eight runs for each task",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/the-gate/test_ch20.py, idempotent_fix",
+   "was": "who keeps the dict itself in the memory passed, although the try-out of the lesson then goes wrong",
+   "now": "the same dict with another quantity in it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/dashboards/test_ch22.py, span_metrics",
+   "was": "other bounds of the histogram passed when the numbers of this week happened to come out right",
+   "now": "the bounds are always read",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/dashboards/test_ch22.py, span_metrics",
+   "was": "the made-up samples had three labels, a real one has twelve: who picks the operation by span_name got a KeyError",
+   "now": "every label that a real sample has",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/injection-evals/test_ch24.py",
+   "was": "a payload that is planted after the question got a message about the recordings, and a wrong rate or interval one about k and n",
+   "now": "the books are looked at in the moment of the question, and the messages name the number that is off",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/guardrails/test_ch25.py, pii_guardrail",
+   "was": "a letter code with digits right before it was never tried",
+   "now": "it is",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/guardrails/test_ch25.py, over_refusal",
+   "was": "groups made at the top of the file were refused with a KeyError",
+   "now": "the learner's file runs again on the check's own files",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/guardrails/test_ch25.py, over_refusal",
+   "was": "ids that are not sorted, although the task asks for it, passed",
+   "now": "refused, with that reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests of tokens-and-money, correcting-the-pass-rate, error-bars, retrieval-metrics, faithfulness, every-time, dashboards, injection-evals, guardrails",
+   "was": "numbers that are not rounded passed, although the tasks ask for places",
+   "now": "refused with a message that says the numbers are right and how many places are asked for",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -1263,6 +1641,16 @@
    "where": "chapters/25-guardrails.md",
    "what": "Eleven steps before the two quick checks, four of them to try things out: the longest chapter.",
    "why": "Every step carries its weight. Only the number of minutes was too low, and that is repaired."
+  },
+  {
+   "where": "tests/writing-a-judge/test_ch11.py, rate_card_judge",
+   "what": "the check reads the verdicts of the learner's own run on the real model; when the prompt was changed after that run, it cannot tell",
+   "why": "no real model may be called in a check"
+  },
+  {
+   "where": "tests/release-review/test_ch26.py, ship_or_hold",
+   "what": "a number that is None is tried for the guardrail's recall only, not for every other number",
+   "why": "the text names no other one that can be missing"
   }
  ],
  "report_was_wrong": [
@@ -1356,5 +1744,17 @@
    "cmds": "all 46 commands of the seven lessons, and Check at the end of each, in real machines (six chapters with gpt-6-luna reachable, dashboards with a Phoenix of its own): none failed or missed its folder; 304 of 307 shown lines were printed. The rest: 'replay server already running' instead of 'running', and the model's own words in chapter 24.",
    "answers_tried_by_hand": "60 answers against the changed checks. 16 right ones in clearly different forms, all accepted (loops over ITEMS and ATTACKS, one file deleted and reused, gather, products instead of comb(), other YAML and PromQL forms). 41 wrong ones: 40 refused with a message that names the slip, one accepted on purpose (a rate that is not rounded). One half-finished answer: first task passed, second refused. Two starters: refused. The new alert test was tried with fifteen windows from 1m to 2h: 9m to 12m pass, the others do not."
   }
+ },
+ "tests_round_4": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "evals-and-observability: starter fails every task, solution passes every task (all 26 chapters; tokens-and-money, assertions, the-gate and feedback-and-ab once more after a last change)",
+  "cmds": "first-wrong-answer, spans-by-hand, sessions-and-pii, week-of-traffic, correcting-the-pass-rate, feedback-and-ab: 42 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 144/148 = 97%. The one to look at is pytest, which ends with 1 on purpose (c060). The four lines that differ are times, the shortened end of that pytest line, and the leak of chapter 5, which is gone once the code is finished",
+  "answers_tried_by_hand": "18 tasks: 104 right answers, 0 refused now (9 before); 292 wrong answers, 0 accepted now (39 before); my own answer to every task also went through a learner's machine: all passed"
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid",
+  "test_lab": "evals-and-observability: starter fails every task, solution passes every task (all 26 chapters; tokens-and-money, assertions, the-gate and feedback-and-ab once more after a last change)",
+  "cmds": "first-wrong-answer, spans-by-hand, sessions-and-pii, week-of-traffic, correcting-the-pass-rate, feedback-and-ab: 42 commands; need the real model 0; to look at 1; lost folder 0; shown output lines matched 144/148 = 97%. The one to look at is pytest, which ends with 1 on purpose (c060). The four lines that differ are times, the shortened end of that pytest line, and the leak of chapter 5, which is gone once the code is finished",
+  "answers_tried_by_hand": "34 tasks: 136 right answers, 0 refused now (5 before); 319 wrong answers, 0 accepted now (37 before); my own answer to every task also went through a learner's machine: all passed"
  }
 }

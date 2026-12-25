@@ -51,6 +51,16 @@ def test_annotation_screen():
         if " ".join(reply.split()) not in " ".join(annotate.render(ROWS["c004"], 1, 7).split()):
             return r.failed("annotation_screen", "what Ledgerline wrote is what the reader judges, so the screen shows it to the last word. short() is for the tools' "
                             "results only. This is c004:", f"all {len(reply)} characters of the reply", "a part of it")
+        several = next(line for line in [*annotate.render(ROWS["c004"], 1, 7).splitlines(), "no such line"] if "Tools used" in line or line == "no such line")
+        if not any(several.strip() == "Tools used: " + ", ".join(tools) for tools in (ROWS["c004"]["tools"], dict.fromkeys(ROWS["c004"]["tools"]))):  # each call, or each tool once
+            return r.failed("annotation_screen", "c004 used several tools: name them with a comma and a space between them.", "Tools used: " + ", ".join(ROWS["c004"]["tools"]), several)
+        twice = next(x for x in ROWS.values() if sum(m["role"] == "user" for m in x["messages"]) > 1)
+        said, screen = [" ".join(m["content"].split()) for m in twice["messages"] if m["role"] in ("user", "assistant") and m["content"]], " ".join(annotate.render(twice, 1, 7).split())
+        at = [screen.find(text) for text in said]
+        if -1 in at or at != sorted(at):
+            return r.failed("annotation_screen", f"in {twice['conversation_id']} the trader writes twice. " + ("A message of the conversation is not on the screen." if -1 in at else
+                            "Show every message at its place: the first question, its answer, then the second question."), " / ".join(t[:30] + "..." for t in said),
+                            " / ".join(said[i][:30] + "..." for _, i in sorted((p, i) for i, p in enumerate(at) if p >= 0)))
         quiet = next(x for x in ROWS.values() if not x["tools"])
         if "Tools used: none" not in annotate.render(quiet, 1, 7):
             return r.failed("annotation_screen", f"{quiet['conversation_id']} used no tool: say so with \"none\".", "Tools used: none",
@@ -61,12 +71,18 @@ def test_annotation_screen():
 
 
 def expected(pairs: list[tuple[str, str]]) -> dict:
+    """The four values, not rounded."""
     n = len(pairs)
     table = {f"{a}/{b}": sum(1 for x, y in pairs if (x, y) == (a, b)) for a in ("pass", "fail") for b in ("pass", "fail")}
     po = (table["pass/pass"] + table["fail/fail"]) / n
     yours, expert = (table["pass/pass"] + table["pass/fail"]) / n, (table["pass/pass"] + table["fail/pass"]) / n
     pe = yours * expert + (1 - yours) * (1 - expert)
-    return {"n": n, "table": table, "agreement": round(po, 3), "kappa": round((po - pe) / (1 - pe), 3)}
+    return {"n": n, "table": table, "agreement": po, "kappa": (po - pe) / (1 - pe)}
+
+
+def rounded(got, want: float) -> bool:
+    """Is this the number, rounded to 3 places? Two right formulas can differ in the last bit, so a tie may go either way."""
+    return isinstance(got, (int, float)) and abs(got - want) <= 0.0005 + 1e-9 and abs(round(got, 3) - got) < 1e-9
 
 
 def whole(got) -> dict | None:
@@ -83,8 +99,8 @@ def wrong(got, want: dict, where: str) -> bool:
         return True
     for k, why in (("n", "is the number of pairs"), ("agreement", "is the share of the pairs in which both labels are the same, rounded to 3 places"),
                    ("kappa", "is (po - pe) / (1 - pe), rounded to 3 places. pe comes from both people's shares, of pass and of fail; round only the result")):
-        if got.get(k) != want[k]:
-            r.failed("kappa_with_expert", f"{where}: \"{k}\" {why}.", want[k], got.get(k))
+        if not (got.get(k) == want[k] if k == "n" else rounded(got.get(k), want[k])):
+            r.failed("kappa_with_expert", f"{where}: \"{k}\" {why}.", round(want[k], 3), got.get(k))
             return True
     return False
 
@@ -98,12 +114,18 @@ def test_kappa_with_expert():
             if wrong(kappa.kappa(pairs), expected(pairs), where):
                 return
         notes = [json.loads(line) for line in open("notes.jsonl") if line.strip()] if os.path.exists("notes.jsonl") else []
-        if len(notes) < 30:
-            return r.failed("kappa_with_expert", f"kappa() is right. Now label at least 30 conversations with python annotate.py: you have {len(notes)}.",
-                            "30 labels or more", len(notes))
+        read = {n.get("conversation_id") for n in notes}
+        if len(read) < 30:
+            return r.failed("kappa_with_expert", f"kappa() is right. Now label at least 30 conversations with python annotate.py: you have {len(read)}."
+                            + (f" (notes.jsonl has {len(notes)} lines, but some conversations stand there more than once.)" if len(notes) > len(read) else ""), "30 conversations or more", len(read))
         bad = [n.get("conversation_id") for n in notes if n.get("conversation_id") not in REVIEW or n.get("label") not in ("pass", "fail")]
         if bad:
             return r.failed("kappa_with_expert", "every line in notes.jsonl needs a conversation id from review.jsonl and a label pass or fail.", "pass or fail", bad[:3])
+        if len({n["label"] for n in notes}) == 1:
+            other = sum(EXPERT[cid]["label"] != notes[0]["label"] for cid in read)
+            return r.failed("kappa_with_expert", f"kappa() is right. But all your labels say {notes[0]['label']}. Whoever gives everything the same label has judged nothing, and kappa is 0. Read the "
+                            f"conversations once more with the table of the lesson next to you: the expert said something else for {other} of them. Correct the lines in notes.jsonl.",
+                            "both pass and fail", f"{len(notes)} times {notes[0]['label']}")
         if os.path.exists("kappa.json"):
             os.remove("kappa.json")
         p = subprocess.run([sys.executable, "kappa.py"], capture_output=True, text=True, timeout=60)
@@ -112,6 +134,6 @@ def test_kappa_with_expert():
         want = expected([(n["label"], EXPERT[n["conversation_id"]]["label"]) for n in notes])
         if wrong(json.load(open("kappa.json")), want, "your own labels"):
             return
-        r.passed("kappa_with_expert", f"{want['n']} labels: you agree with the expert on {want['agreement']:.0%} of them, kappa {want['kappa']}. Kappa "
+        r.passed("kappa_with_expert", f"{want['n']} labels: you agree with the expert on {want['agreement']:.0%} of them, kappa {round(want['kappa'], 3)}. Kappa "
                  "removes the agreement two reviewers would reach by chance.")
     r.task("kappa_with_expert", check)

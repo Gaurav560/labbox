@@ -24,7 +24,8 @@ def file_spans(path: str = "traces.jsonl") -> list:
     """The spans the Collector's file exporter has written so far."""
     if not os.path.exists(path):
         return []
-    return spans_in([json.loads(line) for line in open(path) if line.strip()])
+    whole = open(path).read().split("\n")[:-1]  # without what stands behind the last newline: a line that is still being written
+    return spans_in([json.loads(line) for line in whole if line.strip()])
 
 
 class _Handler(BaseHTTPRequestHandler):

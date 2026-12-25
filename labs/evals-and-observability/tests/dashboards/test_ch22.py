@@ -29,15 +29,27 @@ def quantile_case(mine):
         got = mine.histogram_quantile(q, b)
         if not close(got, want):
             return f"histogram_quantile({q}, ...) for the 100 answers of the worked example. {why}", want, got
+    got = mine.histogram_quantile(0.5, [(1000.0, 3.0), (2000.0, 10.0), (INF, 10.0)])
+    if not close(got, 1285.7):
+        return "histogram_quantile(0.5, ...) for ten answers, 3 up to 1000 ms and 7 more up to 2000. Rank 5 is number 2 of those 7.", 1285.7, got
+    if not r.rounded(got, 1):
+        return "histogram_quantile() is right for ten made-up answers. The task asks for 1 place.", 1285.7, got
+
+
+def all_labels(span: str, instance: str, **more) -> dict:
+    """Every label that a real sample has."""
+    return {"collector_instance_id": "c1", "gen_ai_operation_name": span.split(" ")[0], "instance": instance, "job": "ledgerline",
+            "otel_scope_name": "spanmetricsconnector", "otel_scope_schema_url": "", "otel_scope_version": "", "service_name": "ledgerline",
+            "span_kind": "SPAN_KIND_CLIENT" if span.startswith("chat") else "SPAN_KIND_INTERNAL", "span_name": span, "status_code": "STATUS_CODE_UNSET", **more}
 
 
 def bucket_case(mine):
     """Two processes, two operations, and another metric, not in order."""
     rows = []
     for instance, counts in (("a", (10, 9, 1, 5)), ("b", (4, 4, 0, 3))):
-        rows += [(mine.METRIC, {"gen_ai_operation_name": "chat", "instance": instance, "le": le}, float(n)) for le, n in zip(("+Inf", "10000", "250", "2000"), counts)]
-        rows.append((mine.METRIC, {"gen_ai_operation_name": "execute_tool", "instance": instance, "le": "250"}, 7.0))
-        rows.append(("traces_span_metrics_calls_total", {"gen_ai_operation_name": "chat", "instance": instance}, 99.0))
+        rows += [(mine.METRIC, all_labels("chat lab-chat", instance, le=le), float(n)) for le, n in zip(("+Inf", "10000", "250", "2000"), counts)]
+        rows.append((mine.METRIC, all_labels("execute_tool lookup_rate", instance, le="250"), 7.0))
+        rows.append(("traces_span_metrics_calls_total", all_labels("chat lab-chat", instance), 99.0))
     want, got = [(250.0, 1.0), (2000.0, 8.0), (10000.0, 13.0), (INF, 14.0)], mine.buckets(rows, "chat")
     if isinstance(got, (list, tuple)) and [tuple(x) for x in got] == want:
         return None
@@ -46,6 +58,10 @@ def bucket_case(mine):
         why = 'The bounds are numbers. "+Inf" is float("inf").'
     elif got and sorted(tuple(x) for x in got) == want:
         why = "The smallest bound comes first."
+    elif got and tuple(got[0]) == (250.0, 15.0):
+        why = "Yours holds the samples of the tools too. Only those with the operation that buckets() gets belong into this histogram."
+    elif got and tuple(got[-1]) == (INF, 212.0):
+        why = "Yours holds samples of another metric, traces_span_metrics_calls_total. Only those with the name in METRIC count."
     return f'buckets() for "chat", on samples of two processes, a and b. {why}', want, got
 
 
@@ -72,6 +88,9 @@ def test_span_metrics():
                                 "250ms or 1s.", [int(x) for x in BOUNDS], found)
             return r.failed("span_metrics", f"{op}: the functions are right on small examples, but the week's numbers are not.",
                             {"calls": calls, "p50": p50, "p95": p95}, {k: g.get(k) for k in ("calls", "p50", "p95")})
+        found = sorted({float(labels["le"]) for name, labels, _ in mine.samples(mine.collect()) if name == mine.METRIC and labels["le"] != "+Inf"})
+        if found != BOUNDS:
+            return r.failed("span_metrics", "the numbers of this week come out right, but the histogram in collector.yaml has other bounds than the task asks for.", [int(x) for x in BOUNDS], [int(x) for x in found])
         r.passed("span_metrics", "313 answers, p95 5630.6 ms from the histogram against 5605.4 exact. Tools: p50 168.6 against 10.1, "
                  "because nothing can be seen inside a first bucket of 250 ms.")
     r.task("span_metrics", check)

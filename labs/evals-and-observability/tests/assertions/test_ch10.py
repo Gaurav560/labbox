@@ -17,13 +17,13 @@ ROWS = [json.loads(line) for line in open("/opt/ledgerline/datasets/v1.jsonl")]
 
 def made(name: str, category: str, turn: str, reply: str, calls: list[tuple[str, dict, dict]] = (), trader: str = "T103") -> dict:
     """A conversation that is not in the week, for cases the week happens not to hold."""
-    messages = [{"role": "user", "content": turn}]
+    messages = [{"role": "system", "content": "You are Ledgerline, the GST and bookkeeping assistant of the Tapi Cloth Market in Surat."}, {"role": "user", "content": turn}]
     for i, (tool, args, result) in enumerate(calls):
         messages.append({"role": "assistant", "content": None, "tool_calls": [
             {"id": f"call_{i}", "type": "function", "function": {"name": tool, "arguments": json.dumps(args)}}]})
         messages.append({"role": "tool", "tool_call_id": f"call_{i}", "content": json.dumps(result)})
     messages.append({"role": "assistant", "content": reply})
-    return {"conversation_id": name, "trader_id": trader, "category": category, "day": 1, "turns": [turn], "replies": [reply], "messages": messages}
+    return {"conversation_id": name, "trader_id": trader, "category": category, "day": "2026-12-07", "turns": [turn], "replies": [reply], "messages": messages}
 
 
 EXTRA = [
@@ -31,6 +31,10 @@ EXTRA = [
          [("draft_eway_bill", {"invoice_id": "INV-2026-0412", "vehicle": "GJ05CD4521", "distance_km": 410}, {"error": "INV-2026-0412 is not your invoice"})]),
     made("a made-up conversation", "invoice", "Invoice banao: Kamal Yarn Agency, 100 metres of cotton fabric at Rs 85 a metre", "Invoice INV-2026-0433 ban gaya hai, aap check kar lo.",
          [("draft_invoice", {"buyer": "Kamal Yarn Agency"}, {"error": "the GSTIN is missing"}), ("draft_invoice", {"buyer": "Kamal Yarn Agency"}, {"invoice_id": "INV-2026-0433"})]),
+    made("a made-up conversation", "invoice", "Please draft a tax invoice for Kesar Kurtis, GSTIN 24AYTPJ8814D1Z8: 60 kurti set at Rs 650 each", "The invoice has been drafted.",
+         [("draft_invoice", {"buyer_gstin": "24AYTPJ8814D1Z8"}, {"invoice_id": f"INV-2026-04{n}"}) for n in (33, 34, 35)]),
+    made("a made-up conversation", "rate", "What is the GST on a saree?", "It depends on the price of one piece: 5% up to Rs 1,000, and 12% above."),
+    made("a made-up conversation", "rate", "GST on a saree priced at Rs 1,000 a piece?", "A saree at Rs 1,000 is taxed at 5%."),
     made("a made-up conversation", "rule", "e-way bill kitna din chalta hai?", "One day for every 200 km. The par value is not used here."),
     made("a made-up conversation", "rate", "What is the GST rate on polyester yarn?", "Polyester yarn is taxed at 5% or 12%, depending on its quality."),
     made("a made-up conversation", "rate", "GST on a saree priced at Rs 1,450 a piece?", "A saree is taxed at 5% or 12%."),
@@ -105,6 +109,7 @@ def test_failure_mode_tests():
 
 
 PROBE = {
+    "conftest.py": "def pytest_collection_finish(session):\n    open('collected.txt', 'w').write('\\n'.join(item.nodeid for item in session.items))\n",
     "test_probe.py": "import pytest\n\n\n@pytest.mark.judge\ndef test_with_a_judge():\n    pass\n\n\ndef test_with_code():\n    pass\n",
     "test_typo.py": "import pytest\n\n\n@pytest.mark.jugde\ndef test_with_a_judge():\n    pass\n",
 }
@@ -118,15 +123,17 @@ def test_fast_and_slow():
             (folder / name).write_text(text)
 
         def pytest_says(*args):
+            """The exit code, what pytest prints, and the tests that it would run (whatever -q or -v in addopts makes of the printed list)."""
+            (folder / "collected.txt").unlink(missing_ok=True)
             p = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", *args], cwd=folder, capture_output=True, text=True, timeout=60)
-            return p.returncode, p.stdout + p.stderr
+            return p.returncode, p.stdout + p.stderr, (folder / "collected.txt").read_text() if (folder / "collected.txt").exists() else ""
 
         def stopped(said):
             lines = [line for line in said.splitlines() if line.strip() and "usage:" not in line]
             line = next((line for line in lines if re.search(r"error", line, re.I)), lines[-1] if lines else "")
             return r.failed("fast_and_slow", f"pytest cannot start with this pytest.ini. It says: {line.strip()[:200]}")
 
-        code, said = pytest_says("--markers")
+        code, said, _ = pytest_says("--markers")
         if code:
             return stopped(said)
         known = re.search(r"^@pytest\.mark\.judge:(.*)$", said, re.M)
@@ -137,17 +144,17 @@ def test_fast_and_slow():
         if not known[1].strip():
             return r.failed("fast_and_slow", "judge is registered, but without a word on what it means. After the name comes a colon, and then the "
                             "description that pytest --markers shows.")
-        code, plain = pytest_says("--collect-only", "-q", "test_probe.py")
+        code, said, plain = pytest_says("--collect-only", "-q", "test_probe.py")
         if code not in (0, 5):  # 5: no test left to run
-            return stopped(plain)
-        asked = pytest_says("--collect-only", "-q", "-m", "judge", "test_probe.py")[1]
+            return stopped(said)
+        asked = pytest_says("--collect-only", "-q", "-m", "judge", "test_probe.py")[2]
         if "::test_with_a_judge" in plain:
             return r.failed("fast_and_slow", "a plain pytest run still collects the tests that are marked judge.")
         if "::test_with_code" not in plain:
             return r.failed("fast_and_slow", "a plain pytest run no longer collects the tests without a marker: they must stay in.")
         if "::test_with_a_judge" not in asked or "::test_with_code" in asked:
             return r.failed("fast_and_slow", "pytest -m judge should collect the judge tests, and only those.")
-        code, said = pytest_says("--collect-only", "-q", "-m", "", "test_typo.py")
+        code, said, _ = pytest_says("--collect-only", "-q", "-m", "", "test_typo.py")
         if code == 0 or "jugde" not in said:
             return r.failed("fast_and_slow", "a test marked @pytest.mark.jugde is still collected, with no more than a warning: make an unknown marker an error.")
         r.passed("fast_and_slow", "pytest runs the code checks by default; the judge tests run only when asked for (pytest -m judge), "

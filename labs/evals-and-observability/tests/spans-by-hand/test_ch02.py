@@ -57,6 +57,31 @@ def another_model():
     return client
 
 
+def two_at_once():
+    """A model that asks for two tools in one message, and answers in words after that."""
+    client = importlib.import_module("ledgerline.agent").client()
+    create, replies = client.chat.completions.create, []
+
+    def both(*args, **kwargs):
+        if not replies:
+            reply = create(*args, **kwargs)  # the recorded request for lookup_rate, and one more beside it
+            second = reply.choices[0].message.tool_calls[0].model_copy(deep=True)
+            second.id, second.function.name, second.function.arguments = "call_second", "validate_gstin", '{"gstin": "24AYTPJ8814D1Z8"}'
+            reply.choices[0].message.tool_calls.append(second)
+        else:
+            reply = replies[0].model_copy(deep=True)
+            reply.choices[0].message.tool_calls, reply.choices[0].message.content, reply.choices[0].finish_reason = None, "12%.", "stop"
+        replies.append(reply)
+        return reply
+    client.chat.completions.create = both
+    return client
+
+
+def with_words(all_spans) -> tuple | None:
+    """A span that holds the text of a message, as (name of the span, name of the attribute)."""
+    return next(((s.name, k) for s in all_spans for k, v in s.attributes.items() if any(text in str(v) for text in (QUESTION, "You are Ledgerline", "The GST on a saree priced"))), None)
+
+
 def never_done():
     """A model that asks for the same tool in every round: after six of them Ledgerline apologises."""
     client = importlib.import_module("ledgerline.agent").client()
@@ -77,7 +102,8 @@ def test_chat_span():
         chats = [s for s in spans() if s.name.startswith("chat")]
         if not chats:
             return bad("no span named \"chat lab-chat\" was recorded. Start one around the model call, with the name and the "
-                       "kind from the first row of the lesson's table.", "chat lab-chat spans", [s.name for s in spans()] or "no spans at all")
+                       "kind from the first row of the lesson's table. A span is recorded when it ends: the with block does that, and after start_span() you call end() yourself.",
+                       "chat lab-chat spans", [s.name for s in spans()] or "no spans at all")
         if len(chats) != 2:
             return bad("this question needs two model calls, so it should leave two chat spans: start the span inside the "
                        "loop, around the call itself, not around the loop.", 2, len(chats))
@@ -88,7 +114,8 @@ def test_chat_span():
             for k, v in {"gen_ai.operation.name": "chat", "gen_ai.provider.name": "openai", "gen_ai.request.model": "lab-chat",
                          "gen_ai.response.model": "lab-chat"}.items():
                 if s.attributes.get(k) != v:
-                    return bad(f"{k} should be {v!r} on every chat span.", v, s.attributes.get(k, "not set"))
+                    late = " It comes from the reply, so set it after the call, and still inside the with block: a span that has ended takes no more attributes." if k == "gen_ai.response.model" else ""
+                    return bad(f"{k} should be {v!r} on every chat span.{late}", v, s.attributes.get(k, "not set"))
             for k, v in recorded.items():
                 got = s.attributes.get(k)
                 if got is None:
@@ -102,6 +129,10 @@ def test_chat_span():
             if any(s.start_time <= ran < s.end_time for ran in TOOL_RAN):
                 return bad("a tool ran while a chat span was still open. The span times the model call and nothing else: end its with block "
                            "as soon as the reply is there, and leave the rest of the round outside.", "the tool after the chat span", "the tool inside it")
+        words = with_words(chats)
+        if words:
+            return bad(f"{words[1]} holds the text of a message. Prompts and replies can hold traders' details, so spans carry counts and names, and no words by default. (Chapter 5 switches the words on, "
+                       "and masks them.)", "no message text on a span", words[1])
         # The lab's gateway answers under the name that was asked for, so MODEL and reply.model look the same above.
         for s in ask(another_model()):
             if not s.name.startswith("chat"):
@@ -123,6 +154,9 @@ def test_tool_spans():
             return r.failed("tool_spans", why, want, got)
         all_spans = spans()
         roots = [s for s in all_spans if s.name == "invoke_agent ledgerline"]
+        named = [s.name for s in all_spans if s.name.startswith("invoke_agent") and s.name != "invoke_agent ledgerline"]
+        if not roots and named:
+            return bad("the agent span has another name. It is made of the operation and the agent.", "invoke_agent ledgerline", ", ".join(named))
         if len(roots) != 1:
             return bad("one span named \"invoke_agent ledgerline\" should cover the whole turn, all rounds of the loop.",
                        1, len(roots))
@@ -143,6 +177,13 @@ def test_tool_spans():
         for s in (root, t):
             if s.kind.name != "INTERNAL":
                 return bad(f"{s.name} is work inside Ledgerline's own process, so its kind is INTERNAL.", "INTERNAL", s.kind.name)
+        if not any(t.start_time <= ran < t.end_time for ran in TOOL_RAN):
+            return bad("the execute_tool span was open for nothing: the tool ran before it or after it. tools.run() belongs inside the span, so that the span times it.", "the tool inside its span",
+                       "the tool outside it")
+        words = with_words(all_spans)
+        if words:
+            return bad(f"{words[1]} on the span {words[0]} holds the text of a message. Spans carry counts and names, and no words by default: prompts and replies can hold traders' details.",
+                       "no message text on a span", words[1])
         by_id = {s.context.span_id: s for s in all_spans}
         for s in all_spans:
             if s is root:
@@ -154,6 +195,10 @@ def test_tool_spans():
             if parent is not root:
                 return bad(f"{s.name} is a child of {parent.name}. A chat span ends when the model's reply is there; what "
                            "happens after it belongs to the agent span.", "a child of invoke_agent ledgerline", f"a child of {parent.name}")
+        pair = [(s.name, s.attributes.get("gen_ai.tool.call.id")) for s in ask(two_at_once()) if "gen_ai.tool.name" in s.attributes]
+        if [name for name, _ in pair] != ["execute_tool lookup_rate", "execute_tool validate_gstin"] or pair[1][1] != "call_second" or pair[0][1] == "call_second":
+            return bad("the check asked once more, and this time the model asked for two tools in one message. Every call needs a span of its own, with its own name and its own call id.",
+                       "execute_tool lookup_rate, execute_tool validate_gstin", ", ".join(f"{name} ({i})" for name, i in pair) or "no tool span")
         sorry = [s.name for s in ask(never_done())]
         if sorry.count("invoke_agent ledgerline") != 1:
             return bad("the check asked once more, with a model that wants a tool in every round. After six rounds Ledgerline apologises, and that "

@@ -87,6 +87,9 @@ def test_rogan_gladen():
             return r.failed("rogan_gladen", "estimate() on 14 made-up labels, with TPR 4/7 and TNR 4/7, and 4 of 9 production answers passed: \"corrected\" is off. "
                             "Calculate with the exact numbers, and round only what you return.", 0.111, early["corrected"])
         f, ref = got["first"], got["reference"]
+        long = next((k for k in ("observed", "tpr", "tnr", "corrected") if r.unrounded(f[k]) is not None), None)
+        if long:
+            return r.failed("rogan_gladen", f"all numbers are right. The task asks for 3 places, and \"{long}\" has more. Round what you return, and nothing before that.", round(f[long], 3), f[long])
         r.passed("rogan_gladen", f"The first judge saw {f['observed']:.1%} pass and corrects to {f['corrected']:.1%}; the reference judge saw "
                  f"{ref['observed']:.1%} and corrects to {ref['corrected']:.1%}. Same answers, very different instruments.")
     r.task("rogan_gladen", check)
@@ -101,10 +104,20 @@ def test_bootstrap_interval():
         for name in ("first", "reference"):
             want = reference_interval(*load(name))
             g = (got.get(name) or {}).get("interval") or []
+            if g and (len(g) != 2 or list(g) != sorted(g)):
+                return r.failed("bootstrap_interval", f"{name}: interval() returns a list with two numbers, the lower end first.", want, g)
             if len(g) != 2 or any(abs(a - b) > 0.0025 for a, b in zip(g, want)):  # another seed moves the ends by 0.001 or 0.002
                 return r.failed("bootstrap_interval", f"{name}: the interval is off. Each time, draw as many labelled answers as there are, with replacement, "
                                 "label and verdict together. Work out TPR and TNR on that sample, and correct the same observed rate with them. The two ends are the "
                                 "2.5% and the 97.5% point of all the results.", want, g or "an empty list")
+        middling = [1] * 45 + [0] * 45, [1] * 36 + [0] * 9 + [0] * 30 + [1] * 15, [1] * 60 + [0] * 40  # a judge with TPR 0.8 and TNR 0.667: no end at 0 or 1
+        few_rounds = [list(correct.interval(*middling, n, 13)) for n in (40, 60, 90)]
+        if few_rounds[0] == few_rounds[1] == few_rounds[2]:
+            return r.failed("bootstrap_interval", "interval() gives exactly the same ends for 40, 60 and 90 iterations: it does not draw as many samples as `iterations` says.", "three slightly different intervals",
+                            few_rounds[0])
+        if list(correct.interval(*middling, 60, 13)) != few_rounds[1]:
+            return r.failed("bootstrap_interval", "two calls with the same data and the same seed give two different intervals. Give your generator the seed that interval() gets, so that everybody can "
+                            "repeat your number.", "the same interval twice", "another one")
         few = [1] * 30 + [0] * 4, [1] * 27 + [0] * 3 + [0, 0, 0, 1], [1] * 17 + [0] * 3  # with four bad answers, some samples have none
         try:
             g = correct.interval(*few, 4000, 13)
@@ -115,6 +128,8 @@ def test_bootstrap_interval():
             return r.failed("bootstrap_interval", "with only 4 bad answers among the labelled ones, the interval is off. Some samples cannot be corrected there: leave them "
                             "out, instead of counting them with a number of their own.", [0.7, 1.0], g)
         f, ref = got["first"]["interval"], got["reference"]["interval"]
+        if r.unrounded([f, ref]) is not None:
+            return r.failed("bootstrap_interval", "the interval is right. The task asks for its two ends with 3 places.", [round(x, 3) for x in ref], ref)
         r.passed("bootstrap_interval", f"The first judge's 95% interval is {f[0]:.0%} to {f[1]:.0%}: it says nothing. The reference judge's is "
                  f"{ref[0]:.1%} to {ref[1]:.1%}. A correction is only as good as the judge behind it.")
     r.task("bootstrap_interval", check)

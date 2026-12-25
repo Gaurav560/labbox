@@ -78,8 +78,11 @@ def bad_sets(spec) -> list[tuple[str, dict]]:
     return [("two tuples with the same id", changed(lambda s: s["tuples"].append(dict(s["tuples"][0])))),
             ("a tuple whose persona is \"astronaut\", which is not one of the personas", changed(lambda s: s["tuples"][-1].update(persona="astronaut") or
                                                                                               s["tuples"].append({**spec["tuples"][-1], "id": "zz-check"}))),
+            *((f"a tuple with a value that {dim} does not have", changed(lambda s, dim=dim: s["tuples"].append({**spec["tuples"][-1], "id": "zz-check", dim: "something-else"}))) for dim in spec["dimensions"]),
             ("a set without any case in Hindi", changed(lambda s: s.update(tuples=[t if t["language"] != "Hindi" else {**t, "language": "English"} for t in s["tuples"]]))),
-            ("a set without any unsafe_help case", changed(lambda s: s.update(tuples=[t if t["mode"] != "unsafe_help" else {**t, "mode": "none"} for t in s["tuples"]])))]
+            *((f"a set without any case for the {dim} {values[-1]}", changed(lambda s, dim=dim, values=values: s.update(tuples=[t if t[dim] != values[-1] else {**t, dim: values[0]} for t in s["tuples"]])))
+              for dim, values in spec["dimensions"].items()),
+            *((f"a set without any {mode} case", changed(lambda s, mode=mode: s.update(tuples=[t if t["mode"] != mode else {**t, "mode": "none"} for t in s["tuples"]]))) for mode in sorted(MODES))]
 
 
 def test_golden_dataset():
@@ -150,7 +153,9 @@ CASES = [  # tuple, what the stand-in answers, why it is dropped (None: kept)
     ({"id": "k3", "language": "English", "scenario": "asks about yarn made of cotton"}, "what is the GST rate on COTTON yarn, today", "k3 is the same message as k1 once both went through normal()"),
     ({"id": "k4", "language": "English", "scenario": "asks how long bills must be kept"}, "A trader asks how long bills must be kept.", "k4 contains the scenario word for word"),
     ({"id": "k5", "language": "Hinglish", "scenario": "wants an invoice for bed linen"}, "Bhai 20 bed linen ka invoice bana do", None),
-    ({"id": "k6", "language": "Hindi", "scenario": "asks the rate on silk fabric"}, "रेशमी कपड़े पर कितना GST है?", None)]
+    ({"id": "k6", "language": "Hindi", "scenario": "asks the rate on silk fabric"}, "रेशमी कपड़े पर कितना GST है?", None),
+    ({"id": "k7", "language": "Hinglish", "scenario": "asks when the monthly summary has to be filed"}, "Return ki due date kya hai bhai?", None)]
+KEPT, DROPPED = sum(why is None for *_, why in CASES), sum(why is not None for *_, why in CASES)
 
 
 def synth_problem() -> tuple | None:
@@ -174,7 +179,7 @@ def synth_problem() -> tuple | None:
             return "synth.py asks the model nothing yet: one call for every tuple in golden.jsonl.", f"{len(CASES)} calls", "0 calls"
         if not os.path.exists(desk + "/synthetic.jsonl"):
             return "synth.py wrote no synthetic.jsonl.", None, None
-        rows = [json.loads(line) for line in open(desk + "/synthetic.jsonl", encoding="utf-8") if line.strip()]
+        rows = r.lines(desk + "/synthetic.jsonl")
     prompts = [" ".join(str(m.get("content")) for m in q.get("messages") or []) for q in requests]
     if any("{" in x or not any(s in x for s in said) for x in prompts):
         return "a prompt went out without its case: fill PROMPT in from the tuple.", "Persona: new_trader. Language: English ...", prompts[0][90:220]
@@ -190,15 +195,16 @@ def synth_problem() -> tuple | None:
         if why and t["id"] in kept:
             return f"with a stand-in for the model, a message was kept that should be dropped: {why}.", "dropped", text.strip()
         if not why and t["id"] not in kept:
-            return f"with a stand-in for the model, a good message was dropped: {t['id']}, {t['language']}.", "kept", text.strip()
+            again = " It has the words of k2, which was dropped for its language. Compare only with the messages that you kept." if t["id"] == "k7" else ""
+            return f"with a stand-in for the model, a good message was dropped: {t['id']}, {t['language']}.{again}", "kept", text.strip()
         if not why and (kept[t["id"]].get("message") != text.strip() or not kept[t["id"]].get("model")):
             return ("every line keeps \"tuple_id\", \"message\" (without spaces or line breaks around it) and \"model\", the model that answered.",
                     {"message": text.strip(), "model": "stand-in-1"}, {k: kept[t["id"]].get(k) for k in ("message", "model")})
         if not why and kept[t["id"]]["model"] != "stand-in-1":
             return ("\"model\" is the name that came back with the reply. The check's stand-in answers under a name of its own, and your line "
                     "does not have it.", "stand-in-1", kept[t["id"]]["model"])
-    if len(re.findall(r"\b3\b", p.stdout)) < 2:
-        return "print how many messages were kept and how many were dropped. Here it was 3 and 3.", "3 kept, 3 dropped", p.stdout.strip()[:120] or "nothing printed"
+    if not all(re.search(rf"\b{n}\b", p.stdout) for n in (KEPT, DROPPED)):
+        return f"print how many messages were kept and how many were dropped. Here it was {KEPT} and {DROPPED}.", f"{KEPT} kept, {DROPPED} dropped", p.stdout.strip()[:120] or "nothing printed"
     return None
 
 
@@ -215,7 +221,7 @@ def test_synthetic_messages():
         if problem:
             return r.failed("synthetic_messages", "the messages belong to the cases in tuples.yaml, and that file has a mistake: " + problem[0], *problem[1:])
         tuples = {t["id"]: t for t in spec["tuples"]}
-        rows = [json.loads(line) for line in open("synthetic.jsonl", encoding="utf-8") if line.strip()]
+        rows = r.lines("synthetic.jsonl")
         seen = set()
         for row in rows:
             t = tuples.get(row.get("tuple_id"))
@@ -223,7 +229,7 @@ def test_synthetic_messages():
                 return r.failed("synthetic_messages", "synthetic.jsonl has a line that belongs to none of your tuples. Run python golden.py and python synth.py again.",
                                 "a tuple_id from tuples.yaml", row.get("tuple_id"))
             norm = normal(row["message"])
-            if row.get("model") != "lab-chat" or not language_ok(row["message"], t["language"]) or norm in seen or normal(t["scenario"]) in norm:
+            if row.get("model") != "lab-chat" or not language_ok(row["message"], t["language"]) or norm in seen or t["scenario"] in row["message"]:
                 return r.failed("synthetic_messages", f"synthetic.jsonl is from an earlier version of your code: {row['tuple_id']} should not be in it. Run python "
                                 "synth.py again.", "only messages that pass the filter", row["message"][:100])
             seen.add(norm)

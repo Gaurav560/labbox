@@ -151,8 +151,8 @@ Read the tree. The first model call ended with `tool_calls` and had read 431 tok
 second call read 483 tokens (the same 431, the model's own tool call, and the tool's result) and ended with `stop`. One trader
 message, two model calls, and the second paid again for everything the first one had read. The trader waited 2.4 seconds, and
 the model had almost all of them. (The replay server waits as long as the real answers took, so these times are real; yours
-will differ by a few milliseconds.) Press **Check**. It also plays a turn that ends with the apology, and looks for the agent
-span there.
+will differ by a few milliseconds.) Press **Check**. It also plays a turn in which the model asks for two tools at once, and one
+that ends with the apology, and looks for the right spans there.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

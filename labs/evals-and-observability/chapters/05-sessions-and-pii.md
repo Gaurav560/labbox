@@ -99,8 +99,8 @@ invoke_agent ledgerline [INTERNAL] 2438 ms {"gen_ai.operation.name": "invoke_age
 ```
 
 Both ids are on all four spans, and the code that makes the spans did not change at all. Press **Check**. It asks a question
-as conversation `check-c012`, looks for both ids on every span, and makes sure that the baggage is empty afterwards, also
-after a turn that fails.
+as conversation `check-c012`, looks for both ids on every span, and makes sure that the baggage is afterwards as it was before,
+also after a turn that fails.
 :::
 
 :::step{type=history title="Black ink and declassification"}

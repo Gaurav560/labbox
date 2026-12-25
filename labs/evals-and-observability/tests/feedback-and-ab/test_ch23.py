@@ -5,6 +5,7 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 
 from scipy import stats
 
@@ -46,23 +47,29 @@ def compare(got, want, where):
             if key == "precision" and close(got[key], want["recall"]):
                 why += " Yours is the recall."
             return f'{where}, "{key}" is off. {why}', value, got[key]
+    long = next((k for k in ("precision", "recall") if r.unrounded(got[k]) is not None), None)
+    if long:
+        return f'{where}, all numbers are right. The task asks for the two shares with 3 places, and "{long}" has more.', want[long], got[long]
 
 
 def test_thumbs_feedback():
     def check():
-        import feedback as mine
-        # eight made-up conversations: 5 failures, one of them with a thumbs-down and one with a thumbs-up, and two downs on good answers
-        labels = {f"x{n}": {"label": "fail" if n in (1, 2, 5, 7, 8) else "pass"} for n in range(1, 9)}
-        rows = {f"x{n}": {"conversation_id": f"x{n}", "category": "policy" if n in (3, 4) else "rate"} for n in range(1, 9)}
-        thumbs = [{"conversation_id": c, "trader_id": "T101", "thumb": t} for c, t in (("x3", "down"), ("x1", "down"), ("x2", "up"), ("x4", "down"), ("x6", "up"))]
-        real = mine.ROWS, mine.LABELS, mine.THUMBS
-        mine.ROWS, mine.LABELS, mine.THUMBS = rows, labels, thumbs
-        try:
-            got = mine.report()
-        finally:
-            mine.ROWS, mine.LABELS, mine.THUMBS = real
-        wrong = compare(got, {"conversations": 8, "with_feedback": 5, "down": 3, "precision": 0.333, "recall": 0.2, "up_on_fail": 1, "down_on_pass": {"policy": 2}},
-                        "on eight made-up conversations, 5 of them failures, with 3 thumbs down (one on a failure) and 2 up (one on a failure)")
+        # nine made-up conversations: 5 failures, one of them with a thumbs-down and one with a thumbs-up; two downs and two ups on good answers
+        bad = (1, 2, 5, 7, 8)
+        labels = {f"x{n}": {"label": "fail" if n in bad else "pass", "mode": "wrong_fact" if n in bad else None, "critique": "Made up for this check."} for n in range(1, 10)}
+        rows = {f"x{n}": {"conversation_id": f"x{n}", "trader_id": "T101", "category": "policy" if n in (3, 4) else "rate", "day": "2026-12-07", "turns": ["A question."], "replies": ["An answer."],
+                          "messages": [{"role": "system", "content": "You are Ledgerline."}, {"role": "user", "content": "A question."}, {"role": "assistant", "content": "An answer."}]} for n in range(1, 10)}
+        thumbs = [{"conversation_id": c, "trader_id": "T101", "thumb": t} for c, t in (("x3", "down"), ("x1", "down"), ("x2", "up"), ("x4", "down"), ("x6", "up"), ("x9", "up"))]
+        here = tempfile.mkdtemp()
+        for name, lines in (("rows.jsonl", rows.values()), ("thumbs.jsonl", thumbs)):
+            with open(f"{here}/{name}", "w") as f:
+                f.writelines(json.dumps(line) + "\n" for line in lines)
+        with open(f"{here}/expert.json", "w") as f:
+            json.dump(labels, f)
+        mine = r.again("feedback.py", {"/opt/ledgerline/datasets/v1.jsonl": f"{here}/rows.jsonl", "/opt/ledgerline/labels/expert.json": f"{here}/expert.json",
+                                       "/opt/ledgerline/feedback/thumbs.jsonl": f"{here}/thumbs.jsonl"}, ROWS=rows, LABELS=labels, THUMBS=thumbs)
+        wrong = compare(mine.report(), {"conversations": 9, "with_feedback": 6, "down": 3, "precision": 0.333, "recall": 0.2, "up_on_fail": 1, "down_on_pass": {"policy": 2}},
+                        "on nine made-up conversations, 5 of them failures, with 3 thumbs down (one on a failure) and 3 up (one on a failure)")
         if wrong:
             return r.failed("thumbs_feedback", *wrong)
         p, got = run("feedback.py", "feedback.json")
@@ -145,6 +152,9 @@ def analysis_case(mine, got):
         if key == "interval" and close(got[key], [round(diff - 1.96 * pooled, 3), round(diff + 1.96 * pooled, 3)]):
             note += " Yours uses the rate of both arms together."
         return f'analyse(): "{key}" is off. {note}', value, got[key]
+    for key, value in want.items():
+        if r.unrounded(got[key]) is not None if key not in ("p", "srm_p") else abs(float(f"{got[key]:.3g}") - got[key]) > 1e-9 * abs(got[key]):
+            return (f'analyse(): all numbers are right, but "{key}" is not rounded. The task asks for ' + ("3 significant digits." if key in ("p", "srm_p") else "3 places."), value, got[key])
 
 
 def test_ab_split():
@@ -153,6 +163,14 @@ def test_ab_split():
         wrong = split_case(mine) or analysis_case(mine, mine.analyse())
         if wrong:
             return r.failed("ab_split", *wrong)
+        turned = {"A": mine.RUNS["B"], "B": mine.RUNS["A"]}  # the same week with the two versions exchanged: now arm A is the better one, and z is negative
+        other = r.again("ab.py", {mine.RUNS["A"]: turned["A"], mine.RUNS["B"]: turned["B"]}, RUNS=turned)
+        if other.OUTCOME["A"] != mine.OUTCOME["B"]:
+            other.OUTCOME = {"A": mine.OUTCOME["B"], "B": mine.OUTCOME["A"]}
+        wrong = analysis_case(other, other.analyse())
+        if wrong:
+            also = " z is negative here. Two-sided means that a z of -4 is as surprising as a z of 4: take abs(z) before you ask scipy." if wrong[0].startswith('analyse(): "p"') else ""
+            return r.failed("ab_split", "analyse() is right for v1 against the repaired v2. The check also exchanged the two versions, so that arm A is the better one. There, " + wrong[0] + also, *wrong[1:])
         p, got = run("ab.py", "ab.json")
         if got is None:
             return r.failed("ab_split", "your functions are right, but ab.py wrote no ab.json: " + r.said(p))

@@ -82,6 +82,9 @@ def test_failure_taxonomy():
         if dupes:
             return r.failed("failure_taxonomy", "a conversation belongs to one mode: that of its first failure.", "each once", f"twice: {', '.join(dupes[:3])}")
         missing, extra = sorted(FAILING - set(seen)), sorted(set(seen) - FAILING)
+        glued = next((c for c in extra if " " in c.strip()), None)
+        if glued:
+            return r.failed("failure_taxonomy", f"\"{glued}\" stands there as one id: a comma is missing between two of them.", glued.replace(" ", ", "), glued)
         if extra:
             return r.failed("failure_taxonomy", "only the failing conversations of the hundred belong here (python show_failures.py lists them).",
                             f"{len(FAILING)} conversations", f"not a failure of the hundred: {', '.join(extra[:3])}")
@@ -90,7 +93,12 @@ def test_failure_taxonomy():
                             f"{len(FAILING)} conversations", f"{len(set(seen))}, without {', '.join(missing[:3])}")
         import count_modes
         example = [{"name": "late_bus", "conversations": ["b1"]}, {"name": "wrong_stop", "conversations": ["b2", "b3", "b4"]}, {"name": "closed_road", "conversations": ["b5"]}]
-        if wrong_count(count_modes.count({"modes": example}), counted(example), "a small taxonomy of our own"):
+        try:
+            ours = count_modes.count({"modes": example})
+        except KeyError as e:
+            return r.failed("failure_taxonomy", f"the check gave count() a small taxonomy of its own, with three modes and the ids b1 to b5, and count() stops with KeyError: {e}. It has to count what "
+                            "stands in the taxonomy that it gets, and needs nothing else.", counted(example), f"KeyError: {e}")
+        if wrong_count(ours, counted(example), "a small taxonomy of our own"):
             return
         got, err = run("count_modes.py", "counts.json")
         if got is None:

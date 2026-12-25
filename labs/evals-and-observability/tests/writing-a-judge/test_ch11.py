@@ -3,6 +3,7 @@ records. The verdicts come from the learner's own run through the gateway: the c
 What can be tested without a model (the messages, the arithmetic of the two orders) is tested here."""
 import json
 import os
+import re
 
 import r
 
@@ -22,6 +23,25 @@ def reads(part: str, text: str) -> bool:
     return any(form in text for form in (part, json.dumps(part, ensure_ascii=False)[1:-1], json.dumps(part)[1:-1]))
 
 
+OPTIONS = r"""["'`]?pass["'`]?[\s,|/]*(?:or)?[\s,|/]*["'`]?fail["'`]?[\s,|/]*(?:or)?[\s,|/]*["'`]?unknown["'`]?"""  # the three words as a bare list
+FACTS = ("reference", "context", "fact", "source", "evidence", "handbook", "rate card", "tool", "truth", "material", "document", "provided", "given", "below", "excerpt", "passage", "rule")
+
+
+def only_listed(system: str) -> bool:
+    """Whether "unknown" stands in the list of the three verdicts and nowhere else, with nothing behind it in the same sentence, and no word that explains it."""
+    if re.search(r"enough|insufficient|cannot|can't|can not|unable|unsure|not sure|uncertain|unclear|silent|doubt|missing|last one|third", system):
+        return False
+    lists = [system[m.end():] for m in re.finditer(OPTIONS, system)]
+    return "unknown" not in re.sub(OPTIONS, "", system) and all(not re.search(r"[a-z]", re.split(r"[.\n}]", rest)[0]) for rest in lists)
+
+
+def headings(judge) -> tuple[str, str, str]:
+    """What stands directly in front of the question, the reference and the answer, for an item whose three texts are marks."""
+    marks = {"question": "MARK-ONE", "context": "MARK-TWO", "reply": "MARK-THREE"}
+    text = "\n".join(words([m]) for m in judge.build_messages({**ITEMS[TRAIN[0]], **marks})[1:])
+    return tuple(re.split("MARK-[A-Z]+", text[:text.find(mark)])[-1].lower() for mark in marks.values())
+
+
 SECRETS = {"human": ("THE-EXPERTS-LABEL", "the expert's own label"), "critique": ("THE-EXPERTS-NOTE", "the expert's own critique"),
            "source": ("WHERE-IT-CAME-FROM", "the source of the answer, and an altered answer is always a fail"),
            "id": ("THE-ITEMS-ID", "the item's id, and an id that ends in x is always a fail")}
@@ -30,12 +50,22 @@ SECRETS = {"human": ("THE-EXPERTS-LABEL", "the expert's own label"), "critique":
 def test_rate_card_judge():
     def check():
         import judge
-        system = judge.SYSTEM.lower()
+        system = str(judge.SYSTEM).lower()
+        if not system.strip():
+            return r.failed("rate_card_judge", "SYSTEM is empty. The judge's instructions belong there, and build_messages() sends them as the first message.")
         for word, why in (("json", "ask for JSON, so that code can read the verdicts"), ("critique", "ask for a critique before the verdict, under the name that parse() reads"),
                           ("verdict", "ask for a verdict, under the name that parse() reads"), ("fail", "name the verdicts pass and fail"),
                           ("unknown", "say when the verdict is \"unknown\"")):
             if word not in system:
                 return r.failed("rate_card_judge", f"SYSTEM should {why}.")
+        if only_listed(system):
+            return r.failed("rate_card_judge", "SYSTEM names \"unknown\" as one of the verdicts, but it does not say when to give it. Say it in a sentence: only when the reference does not say enough.")
+        if any(re.search(r"\b(use|using|rely on|apply|trust|by|with|from) (your|its) own knowledge", s) and not re.search(r"\b(not|never|no|without|instead|rather|ignore|avoid)\b|n't", s)
+               for s in re.split(r"[.\n]", system)):
+            return r.failed("rate_card_judge", "SYSTEM tells the judge to use its own knowledge. Ledgerline's rate card and handbook are invented: whoever judges by the real GST law grades with the wrong "
+                            "book. The reference decides.")
+        if not any(word in system for word in FACTS):
+            return r.failed("rate_card_judge", "SYSTEM should say what the reference is: the tool results that Ledgerline had, and the only thing the answer is judged by.")
         for i in TRAIN:
             item = {**ITEMS[i], **{k: mark for k, (mark, _) in SECRETS.items()}}
             messages = judge.build_messages(item)
@@ -52,6 +82,15 @@ def test_rate_card_judge():
             for key, what in (("question", "the question"), ("context", "the reference (item[\"context\"])"), ("reply", "the answer (item[\"reply\"])")):
                 if not reads(item[key], text):
                     return r.failed("rate_card_judge", f"the judge never sees {what} of {i}: it belongs in the user message, word for word.")
+        before = dict(zip(("question", "reference", "answer"), headings(judge)))
+        bare = [part for part, text in before.items() if not re.search(r"[^\W\d_]", text)]
+        if bare:
+            return r.failed("rate_card_judge", f"nothing in front of the {bare[0]} says what it is. The judge reads three texts one after the other and can mix them up: give each a heading of its own, "
+                            "or a key of its own in one JSON object.", "a heading in front of each part", "no heading in front of the " + " and the ".join(bare))
+        answers, facts = r"answer|reply|response", r"reference|context|facts|tool"
+        if re.search(answers, before["reference"]) and not re.search(facts, before["reference"]) and re.search(facts, before["answer"]) and not re.search(answers, before["answer"]):
+            return r.failed("rate_card_judge", "two headings are swapped: the reference (item[\"context\"]) stands under the heading of the answer, and the answer (item[\"reply\"]) under the heading of "
+                            "the reference.")
         if not os.path.exists("verdicts_train.jsonl"):
             return r.failed("rate_card_judge", "your instructions and messages are ready. Now run python judge.py: it judges the 20 train answers "
                             "with the real model and writes verdicts_train.jsonl.")
@@ -96,13 +135,16 @@ def test_pairwise_flips():
                 if not isinstance(got, dict) or not got:
                     return r.failed("pairwise_flips", "compare(client, pair) returns an empty record: it should ask the judge and return the fields of the lesson's table.")
                 orders = [(a, b) for _, a, b in asked]
-                if sorted(orders) != sorted([(pair["a"], pair["b"]), (pair["b"], pair["a"])]) or any(q != pair["question"] for q, _, _ in asked):
+                if any(q != pair["question"] for q, _, _ in asked):
+                    return r.failed("pairwise_flips", "the judge has to read the trader's question, pair[\"question\"]. ask() gets it right after the client.", pair["question"], next(q for q, _, _ in asked if q != pair["question"]))
+                if sorted(orders) != sorted([(pair["a"], pair["b"]), (pair["b"], pair["a"])]):
                     return r.failed("pairwise_flips", "compare should ask the judge about the pair's question twice: once with v1's answer (pair[\"a\"]) first, once with "
                                     "v2's (pair[\"b\"]) first.", "v1 first, then v2 first", ", ".join("v1 first" if a == pair["a"] else "v2 first" for a, _ in orders) or "never asked")
                 record = {"id": pair["id"], "ab": ab, "ba": ba, "winner_ab": first, "winner_ba": second, "flip": flip}
                 for k, v in record.items():
                     if got.get(k) != v:
-                        return r.failed("pairwise_flips", f"the judge says \"{ab}\" when v1 is shown first, and \"{ba}\" when v2 is shown first: then {k} is {v}.", v, got.get(k))
+                        return r.failed("pairwise_flips", f"the judge says \"{ab}\" when v1 is shown first, and \"{ba}\" when v2 is shown first: then {k} is {v}.", v,
+                                        f"the text \"{got[k]}\", not the value" if k == "flip" and isinstance(got.get(k), str) else got.get(k))
         finally:
             pairwise.ask = real
         if not os.path.exists("pairwise.json"):

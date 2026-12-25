@@ -70,8 +70,13 @@ def test_pass_hat_k():
                     return r.failed("pass_hat_k", f"{name}({n}, {c}, {k}): of {n} runs, {c} passed. What is the chance that {what}?{slip}", round(want, 4), got)
         keys = {"pass@1", "pass@5", "pass^k"}
         for name, grid, want in (("two tasks, one that always passes and one that never does", {"a": [True] * 5, "b": [False] * 5}, {"pass@1": 0.5, "pass@5": 0.5, "pass^k": [0.5] * 5}),
+                                 ("two tasks with eight runs each, one with 8 passes and one with 6", {"a": [True] * 8, "b": [True] * 6 + [False] * 2},
+                                  {"pass@1": 0.875, "pass@5": 1.0, "pass^k": [0.875, 0.768, 0.679, 0.607, 0.554]}),
                                  ("the ten tasks", {cid: row(cid) for cid in WANT}, {"pass@1": 0.66, "pass@5": 0.8, "pass^k": [0.66, 0.59, 0.55, 0.52, 0.5]})):
-            got = mine.summary(grid)
+            try:
+                got = mine.summary(grid)
+            except ValueError as e:
+                return r.failed("pass_hat_k", f"summary() stops with ValueError: {e}, for {name}. n is the length of a task's own list of runs, and that is not always 5.", want, f"ValueError: {e}")
             if not isinstance(got, dict) or not keys <= set(got):
                 return r.failed("pass_hat_k", "summary() has to return a dict with the keys pass@1, pass@5 and pass^k.", want, got)
             hats = got["pass^k"]
@@ -83,6 +88,9 @@ def test_pass_hat_k():
                                 "task from its own runs, then average.", want["pass^k"], hats)
             if not near(got["pass@1"], want["pass@1"]) or not near(got["pass@5"], want["pass@5"]) or not all(near(g, w) for g, w in zip(hats, want["pass^k"])):
                 return r.failed("pass_hat_k", f"summary() is off for {name}: compute each number per task from its n runs and c passes, then average over the tasks.", want, got)
+        long = r.unrounded(mine.summary({"a": [True] * 7, "b": [True] * 5 + [False] * 2, "c": [False] * 7}))
+        if long is not None:
+            return r.failed("pass_hat_k", "summary() has the right numbers. The task asks for 3 places, rounded after the average.", round(long, 3), long)
         if not os.path.exists("trials.json"):
             json.dump({cid: row(cid) for cid in WANT}, open("trials.json", "w"))
         if os.path.exists("passk.json"):

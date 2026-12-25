@@ -160,7 +160,7 @@ chapters:
     hints:
     - latency.py has a percentile function and nothing that uses it.
     - The invoke_agent spans are the turns; their duration_ms is what a trader waited.
-    - Sort the turns slowest first, take the first 5 percent, and count chat spans per trace for both groups.
+    - Sort the turns slowest first, take the first 5 percent (rounded up), and count chat spans per trace for both groups.
     examples:
     - call: python latency.py
       gives: p50 2943.2 ms, p95 5605.4 ms, 2.5 model calls in the slowest turns
@@ -231,7 +231,7 @@ chapters:
     - A header with the progress, then one labelled line per message, skipping the system prompt.
     - End with the tools used and the handbook sections read, or none.
     examples:
-    - call: render(c006, 9, 100)
+    - call: render(c006, 43, 100)
       gives: the trader's request, the tool result, Ledgerline's reply, tools used draft_eway_bill
   - id: kappa_with_expert
     title: label thirty, then measure

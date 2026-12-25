@@ -16,8 +16,9 @@ KEYS = ("before", "after", "new", "fixed")
 
 def talk(cid: str, hinglish_reply: bool) -> dict:
     """A small conversation: a Hinglish question, answered in Hinglish (fine) or in English (wrong_language)."""
-    return {"conversation_id": cid, "trader_id": "T101", "category": "rule", "turns": ["Invoice kitna din rakhna hai?"], "messages": [],
-            "replies": ["Aap invoice ko 72 mahine tak rakhein, yeh zaroori hai." if hinglish_reply else "Keep your invoices for 72 months."]}
+    question, reply = "Invoice kitna din rakhna hai?", "Aap invoice ko 72 mahine tak rakhein, yeh zaroori hai." if hinglish_reply else "Keep your invoices for 72 months."
+    return {"conversation_id": cid, "trader_id": "T101", "category": "rule", "day": "2026-12-07", "turns": [question], "replies": [reply],
+            "messages": [{"role": "system", "content": "You are Ledgerline."}, {"role": "user", "content": question}, {"role": "assistant", "content": reply}]}
 
 
 def run_of(**fine) -> dict:
@@ -118,6 +119,13 @@ def test_idempotent_fix():
             new = once(trader, request)
             if saved(books) != before + 1 or new == first:
                 return r.failed("idempotent_fix", f"a request with {what} is a new request, so it has to draft a new invoice.", f"{many(before + 1)} in the books", f"{many(saved(books))} in the books")
+        changing = order(qty=62)
+        once("T108", changing)
+        changing["items"][0]["qty"], before = 63, saved(books)
+        once("T108", changing)
+        if saved(books) != before + 1:
+            return r.failed("idempotent_fix", "the same dict with another quantity in it is a new request, as in the lesson's try-out. Whoever keeps the dict itself in the memory sees it change there "
+                            "too: keep a text of it.", f"{many(before + 1)} in the books", f"{many(saved(books))} in the books")
         books = fresh_books()
         new = once("T108", order())
         if not os.path.exists(books) or saved(books) != 1:

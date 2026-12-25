@@ -41,6 +41,8 @@ def test_faithfulness_score():
                     "answer and whole list of contexts." if "not recorded" in said else
                     " Is the address of the replay server written into your code? In the check it is another one than in your terminal. Read it from LEDGERLINE_MODEL_URL." if "Connection error" in said else "")
             return r.failed("faithfulness_score", "faith.py wrote no faithfulness.json: " + r.said(p) + hint)
+        if p.returncode and "MetricResult" in p.stderr:
+            return r.failed("faithfulness_score", "ascore() gives back a result object, and JSON cannot hold one. The number is in its field value. " + r.said(p))
         got = json.load(open("faithfulness.json"))
         if not isinstance(got, dict) or not got:
             return r.failed("faithfulness_score", "score_all() has to return the score of every item, by its id.", RECORDED, got)
@@ -51,6 +53,9 @@ def test_faithfulness_score():
         if wrong:
             return r.failed("faithfulness_score", f"the score of {wrong} is not the one that Ragas gives for the recorded calls. Keep the value of the result, "
                             "rounded to 3 places.", RECORDED[wrong], got[wrong])
+        long = r.unrounded(got)
+        if long is not None:
+            return r.failed("faithfulness_score", "the scores are right. score_all() returns them rounded to 3 places.", round(long, 3), long)
         r.passed("faithfulness_score", "Ten answers scored by Ragas: c112 (6 HSN digits, against a context that says 4) scores 0.0, as it "
                  "should. So does c167, a correct answer.")
     r.task("faithfulness_score", check)

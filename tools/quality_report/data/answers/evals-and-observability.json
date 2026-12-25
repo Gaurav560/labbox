@@ -1,0 +1,203 @@
+{
+ "lab": "evals-and-observability",
+ "tasks": [
+  {
+   "chapter": "first-wrong-answer",
+   "task": "run_questions",
+   "right_tried": 7,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 7,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "tests/first-wrong-answer/test_ch01.py: the books themselves decide now whether they are new (one path that is deleted and used again passes; a variable set after the question is refused). Every saved line is compared with what Ledgerline really answered, a second run may not double the file, and the printed lines are looked for. Names the format when the file is no JSON Lines."
+  },
+  {
+   "chapter": "first-wrong-answer",
+   "task": "first_assertions",
+   "right_tried": 9,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 8,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "The learner's tests are judged by what each test did for each conversation (new file outcomes.py), in one pytest run in place of five. Refused now: a pass where nothing was checked, one loop without parametrize, a misspelled name, the first GSTIN only, the trader's own id only. Accepted now: c060 marked with xfail, as Go deeper advises. Messages name the test, the conversation and the reply. Does not depend on the first task any more."
+  },
+  {
+   "chapter": "sessions-and-pii",
+   "task": "conversation_ids",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "tests/sessions-and-pii/test_ch05.py looks into the baggage while a tool runs: ids set by hand on the spans are refused. A span that starts in another context, and an entry that was in the baggage before the turn, are new cases. Messages say which of the two functions is right."
+  },
+  {
+   "chapter": "sessions-and-pii",
+   "task": "redact_pii",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "A mobile number that begins with 6 was never tried. tests/common/otlp_sink.py read a line of traces.jsonl that the Collector was still writing (JSONDecodeError, by chance also for right answers): only whole lines are read now."
+  },
+  {
+   "chapter": "open-coding",
+   "task": "annotation_screen",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "tests/open-coding/test_ch07.py: a conversation with several tools (comma and space) and one with two turns (the order of the messages)."
+  },
+  {
+   "chapter": "open-coding",
+   "task": "kappa_with_expert",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Counts conversations, not lines; the same label thirty times is refused with the reason; a tie in the third place may be rounded either way."
+  },
+  {
+   "chapter": "writing-a-judge",
+   "task": "rate_card_judge",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 6,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "tests/writing-a-judge/test_ch11.py: a heading in front of each of the three texts, swapped headings, 'use your own knowledge', no word about the reference, unknown without its when, an empty SYSTEM. No real model was called: the files of the learner's run were made from the expert's labels."
+  },
+  {
+   "chapter": "writing-a-judge",
+   "task": "pairwise_flips",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Two messages: flip as a text (it said: expected False, got False), and a question that is not the pair's."
+  },
+  {
+   "chapter": "tool-calls",
+   "task": "tool_call_match",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "An answer that takes the first partner it finds passed: new cases with an expected call that fits any buyer."
+  },
+  {
+   "chapter": "tool-calls",
+   "task": "end_state",
+   "right_tried": 4,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "run() was tried with c010, which is in none of the files with the five cases: a buyer read from trajectories.json gave KeyError 'c010'. The check gives c004 a second turn instead. Made-up books are complete now; missing keys, the wrong file and a total that is not rounded have messages of their own."
+  },
+  {
+   "chapter": "conversations",
+   "task": "next_turn_replay",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "The message says so when the new reply is the old one, word for word (the old prompt is still in the history)."
+  },
+  {
+   "chapter": "conversations",
+   "task": "simulated_trader",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "The three recorded traders never reach MAX_TURNS: the check adds one who never says DONE, once with an invoice 0.004 away from the expected total and once 500 away."
+  },
+  {
+   "chapter": "live-traffic",
+   "task": "online_judge",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Numbers that are not rounded are refused with a message that says they are right."
+  },
+  {
+   "chapter": "live-traffic",
+   "task": "review_queue",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "A right answer that makes its two groups at the top of the file was refused: the made-up week was put into the module after that. The file is run again on the check's own files now (r.again)."
+  },
+  {
+   "chapter": "feedback-and-ab",
+   "task": "thumbs_feedback",
+   "right_tried": 6,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "The made-up labels had no mode and no critique, which the lesson shows (KeyError 'mode'), and names made at the top of the file kept the real data. The lesson says now that a category without any may be left out or be 0; the check always allowed it."
+  },
+  {
+   "chapter": "feedback-and-ab",
+   "task": "ab_split",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "A z without abs() passed, because B is better in this week: the check also exchanges the two versions."
+  },
+  {
+   "chapter": "release-review",
+   "task": "release_report",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Runs loaded at the top of the file kept the old order (right answer refused). The message names compare() called the wrong way round."
+  },
+  {
+   "chapter": "release-review",
+   "task": "ship_or_hold",
+   "right_tried": 5,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Made-up evidence with a gate that blocks and no reason refused a right test of gate_reasons. A rule that a good release breaks is named, with the reason; unfinished numbers of the first task are named as such."
+  }
+ ]
+}

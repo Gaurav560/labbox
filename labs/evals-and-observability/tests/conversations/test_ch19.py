@@ -46,12 +46,56 @@ def test_next_turn_replay():
                 return r.failed("next_turn_replay", f"{cid}: \"before\" is the last reply that was recorded in the week.", *apart(row["replies"][-1], g["before"]))
             want = ref.last_reply(row, SYSTEM_V2)
             if g["after"] != want:
-                return r.failed("next_turn_replay", f"{cid}: \"after\" is Ledgerline's new reply to the last turn, under prompt v2.", *apart(want, g["after"]))
+                old = " Yours is the old reply, word for word: the first message of your history still holds the old prompt." if g["after"] == row["replies"][-1] else ""
+                return r.failed("next_turn_replay", f"{cid}: \"after\" is Ledgerline's new reply to the last turn, under prompt v2, with everything before that turn as it was recorded.{old}",
+                                *apart(want, g["after"]))
             if g["language_ok"] is not LANG[cid]:
                 return r.failed("next_turn_replay", f"{cid}: \"language_ok\" is what language_ok() says about the new reply, given all the turns of the trader.", LANG[cid], g["language_ok"])
         r.passed("next_turn_replay", "Prompt v2 on thirteen last turns: the language is repaired in six (Hinglish traders get Hinglish), "
                  "broken in two (c055 and c152, English traders now get Hinglish), and c022 still gets English.")
     r.task("next_turn_replay", check)
+
+
+class NeverEnds(Exception):
+    pass
+
+
+def talkative_trader(off: float) -> tuple | None:
+    """run() with a trader who never says DONE, and whose one invoice is `off` rupees away from the expected total. No model answers here."""
+    import simulate as mine
+    from ledgerline import agent, store
+    who, limit = mine.PERSONAS["wrong_gstin"], mine.MAX_TURNS
+    said, heard, real, trader = [], [], agent.Ledgerline.answer, mine.simulator
+
+    def talk(*_):
+        said.append(f"And one more thing, number {len(said) + 1}.")
+        if len(said) > 3 * limit:
+            raise NeverEnds
+        return said[-1]
+
+    def answer(self, conversation_id, trader_id, message):
+        heard.append(message)
+        if len(heard) == 2:
+            con = store.connect()
+            con.execute("INSERT INTO invoices (id, buyer_gstin, total, status) VALUES ('INV-2026-0433', ?, ?, 'draft')", (who["buyer"], who["expected_total"] + off))
+            con.commit()
+        return "Noted."
+    agent.Ledgerline.answer, mine.simulator = answer, talk
+    try:
+        got = mine.run("wrong_gstin")
+    except NeverEnds:
+        got = None
+    finally:
+        agent.Ledgerline.answer, mine.simulator = real, trader
+    story = "the three recorded traders are right. Then the check let a trader talk who never says DONE"
+    if got is None or len(heard) != limit or got.get("turns") != limit or len(got.get("transcript") or []) != limit:
+        turns = "run() never stopped" if got is None else f"Ledgerline answered {len(heard)} of his messages, and \"turns\" is {got.get('turns')}"
+        return f"{story}: {turns}. After MAX_TURNS messages of the trader the conversation is over.", f"{limit} turns", "no end" if got is None else f"{got.get('turns')} turns"
+    if got.get("pass") is not (off <= 0.01):
+        why = "At most 0.01 away is right, so do not ask whether the two are equal." if off <= 0.01 else "One invoice is not enough: it has to have the right total."
+        return (f"{story}. In the end the books hold one invoice, and its total is {off} away from the expected one. {why}", {"invoices": [who["expected_total"] + off], "pass": off <= 0.01},
+                {k: got.get(k) for k in ("invoices", "pass")})
+    return None
 
 
 def test_simulated_trader():
@@ -79,6 +123,9 @@ def test_simulated_trader():
             pairs = g.get("transcript")
             if not isinstance(pairs, list) or len(pairs) != turns or not all(isinstance(x, list) and len(x) == 2 and all(isinstance(t, str) and t for t in x) for x in pairs):
                 return r.failed("simulated_trader", f"{persona}: \"transcript\" is the list of pairs, what the trader said and what Ledgerline answered, one pair for each turn.", f"{turns} pairs of texts", str(pairs)[:160])
+        wrong = talkative_trader(0.004) or talkative_trader(500.0)
+        if wrong:
+            return r.failed("simulated_trader", *wrong)
         r.passed("simulated_trader", "Three simulated traders: the Hinglish one and the wrong GSTIN end with one right invoice; "
                  "the change of mind ends with two, while Ledgerline said it had updated the first.")
     r.task("simulated_trader", check)

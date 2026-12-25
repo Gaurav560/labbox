@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 import r
-from opentelemetry import baggage
+from opentelemetry import baggage, context, trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -18,7 +18,7 @@ PAN, MOBILE = re.compile(r"[A-Z]{5}[0-9]{4}[A-Z]"), re.compile(r"(?<![0-9])[6-9]
 IDS = ("gen_ai.conversation.id", "ledgerline.trader_id")
 SPANS = 12  # what ask_traced.py's three questions leave
 PROBE = {   # one more span, from the check: personal data in every form, and a text with nothing to hide
-    "note": "Call Jyoti on 97125 66308 or 9712566308, PAN BLVPR2788H, buyer's GSTIN 24BQKPP7310M1ZI.",
+    "note": "Call Jyoti on 97125 66308, 9712566308 or 63540 12789, PAN BLVPR2788H, buyer's GSTIN 24BQKPP7310M1ZI.",
     "gen_ai.input.messages": [
         {"role": "user", "parts": [{"type": "text", "content": "Send the bill to 9825041733 please."}]},
         {"role": "assistant", "parts": [{"type": "tool_call", "id": "call_1", "name": "draft_invoice",
@@ -26,44 +26,89 @@ PROBE = {   # one more span, from the check: personal data in every form, and a 
     "order": "HSN 6211, order 4512345678, total Rs 1,12,000 on 2026-12-24"}
 
 
+HALL = {"market.hall": "3"}  # what the web service in front of Ledgerline may have put into the baggage already
+
+
+def turn(ledgerline, *question) -> tuple[dict, dict]:
+    """One turn inside a context that has an entry of its own. Gives the baggage during the turn, and the baggage after it."""
+    from ledgerline import tools
+    during, real = {}, tools.run
+
+    def spy(*args, **kwargs):
+        during.update(baggage.get_all())
+        with trace.get_tracer("another.library").start_as_current_span("a span of another library"):
+            return real(*args, **kwargs)
+    tools.run, token = spy, context.attach(baggage.set_baggage("market.hall", "3"))
+    try:
+        ledgerline.answer(*question)
+    except KeyError:  # the trader of the second turn does not exist
+        pass
+    finally:
+        after, tools.run = dict(baggage.get_all()), real
+        context.detach(token)
+    return during, after
+
+
 def test_conversation_ids():
     def check():
+        def bad(why, want=None, got=None):
+            return r.failed("conversation_ids", why, want, got)
         from ledgerline import telemetry
         memory = InMemorySpanExporter()
         telemetry.setup(memory)
         os.environ["LEDGERLINE_DB"] = os.path.join(tempfile.mkdtemp(), "ledgerline.db")
         from ledgerline.agent import Ledgerline
-        Ledgerline().answer("check-c012", "T101", "GST on a saree priced at Rs 1,001 a piece?")
+        want = dict(zip(IDS, ("check-c012", "T101")))
+        during, after = turn(Ledgerline(), "check-c012", "T101", "GST on a saree priced at Rs 1,001 a piece?")
         spans = memory.get_finished_spans()
-        missing = {k: sorted({s.name for s in spans if s.attributes.get(k) != v}) for k, v in zip(IDS, ("check-c012", "T101"))}
-        if all(missing.values()):
-            return r.failed("conversation_ids", "every span of the turn needs gen_ai.conversation.id and ledgerline.trader_id: put both in "
-                            "the baggage in answer(), and copy them onto each span in BaggageToAttributes.on_start.",
-                            "both ids on all spans", f"both missing on: {missing[IDS[0]]}")
+        own = [s for s in spans if s.name != "a span of another library"]
+        held = {k: during[k] for k in IDS if k in during}
+        missing = {k: sorted({s.name for s in spans if s.attributes.get(k) != v}) for k, v in want.items()}
+        if not held:
+            if not any(s.attributes.get(k) != v for s in own for k, v in want.items()):
+                return bad("your own spans have the ids, but the baggage is empty while the turn runs, so a span that another library starts gets none. Put both ids into the baggage in "
+                           "answer(), and let on_start() copy them.", "both ids on every span", "none on: " + missing[IDS[0]][0])
+            return bad("the baggage is empty while _answer() works. answer() has to put both ids into it, and a context that set_baggage() returned counts only when it is attached.",
+                       "both ids in the baggage", "nothing in the baggage")
+        if held != want:
+            if [held.get(k) for k in IDS] == [want[k] for k in reversed(IDS)]:
+                return bad("the two ids are swapped in the baggage.", f"{IDS[0]}: check-c012, {IDS[1]}: T101", ", ".join(f"{k}: {v}" for k, v in held.items()))
+            if len(held) == 1 and set(held.items()) <= set(want.items()):
+                (there,), (lost,) = held, set(IDS) - set(held)
+                return bad(f"while the turn runs, the baggage holds {there}, but not {lost}. set_baggage() does not change a context, it returns a new one: does the second call get the "
+                           "context that the first one returned?", f"{IDS[0]} and {IDS[1]}", f"only {there}")
+            return bad("the baggage does not hold the two ids that answer() got.", ", ".join(f"{k}: {v}" for k, v in want.items()), ", ".join(f"{k}: {v}" for k, v in held.items()))
         if any(missing.values()):
-            lost, there = sorted(IDS, key=lambda k: not missing[k])
-            return r.failed("conversation_ids", f"{there} is on every span, but {lost} is not. set_baggage() does not change a context, it returns a new one: does the "
-                            "second call get the context that the first one returned?", f"{lost} on all spans", f"missing or wrong on: {missing[lost]}")
-        if any(baggage.get_baggage(k) is not None for k in IDS):
-            return r.failed("conversation_ids", "the baggage is still attached after answer() returned: detach it, or the next request "
-                            "would carry this conversation's id.")
-        try:
-            Ledgerline().answer("check-fails", "T999", "This trader does not exist, so the turn fails.")
-        except KeyError:
-            pass
-        if any(baggage.get_baggage(k) is not None for k in IDS):
-            return r.failed("conversation_ids", "after a turn that fails, the baggage is still attached, and the next trader's spans would "
-                            "get its ids. The detach has to happen in every case: that is what finally is for.",
-                            "no baggage", baggage.get_baggage(IDS[0]))
+            lost = [k for k in IDS if missing[k]]
+            return bad("answer() is right: both ids are in the baggage while the turn runs. "
+                       + ("Now BaggageToAttributes.on_start() has to copy them onto each new span." if len(lost) == 2 else f"But on_start() copies only one of them. {lost[0]} is not on the spans."),
+                       "both ids on every span", f"{' and '.join(lost)} missing or wrong on: {', '.join(missing[lost[0]])}")
+        if any(k in after for k in IDS):
+            return bad("the baggage is still attached after answer() returned, so the next request would carry this conversation's id. detach() takes it off again, and it needs the token that "
+                       "attach() returned.")
+        if after != HALL:
+            return bad("before the turn, the baggage had an entry of its own, market.hall. After it that entry is gone. detach(), with the token that attach() returned, brings back the context "
+                       "from before, with everything in it.", HALL, after or "an empty baggage")
+        _, after = turn(Ledgerline(), "check-fails", "T999", "This trader does not exist, so the turn fails.")
+        if any(k in after for k in IDS):
+            return bad("after a turn that fails, the baggage is still attached, and the next trader's spans would get its ids. The detach has to happen in every case: that is what finally is "
+                       "for.", "no baggage of this turn", after.get(IDS[0]))
+        memory.clear()
+        other = dict(zip(IDS, ("check-other", "T104")))
+        elsewhere = baggage.set_baggage(IDS[1], other[IDS[1]], baggage.set_baggage(IDS[0], other[IDS[0]]))
+        telemetry.TRACER.start_span("started in another context", context=elsewhere).end()
+        got = {k: v for k, v in memory.get_finished_spans()[0].attributes.items() if k in IDS}
+        if got != other:
+            return bad("a span can start in another context than the current one: start_span(..., context=ctx). on_start() gets that context as its second argument. Hand it to get_baggage(), "
+                       "which looks into the current context otherwise.", ", ".join(other.values()), ", ".join(got.values()) or "no ids")
         memory.clear()
         with telemetry.TRACER.start_as_current_span("outside a turn"):
             pass
         extra = [k for k in IDS if k in memory.get_finished_spans()[0].attributes]
         if extra:
-            return r.failed("conversation_ids", "a span that starts outside a turn gets the attributes too, with nothing in them. Copy an "
-                            "entry only when the baggage has it.", "neither id", extra)
-        r.passed("conversation_ids", f"All {len(spans)} spans of the turn carry conversation check-c012 and trader T101, and the baggage "
-                 "is empty afterwards, also after a turn that fails.")
+            return bad("a span that starts outside a turn gets the attributes too, with nothing in them. Copy an entry only when the baggage has it.", "neither id", extra)
+        r.passed("conversation_ids", f"All {len(own)} spans of the turn carry conversation check-c012 and trader T101, and so does a span of another library. Afterwards the baggage is as it "
+                 "was before, also after a turn that fails.")
     r.task("conversation_ids", check)
 
 
@@ -102,8 +147,9 @@ def test_redact_pii():
                 return bad(f"no spans reached {place}: keep all three exporters in the traces pipeline.")
             probe = next(({a["key"]: a["value"] for a in s["attributes"]} for s in spans if s["name"] == "check pii"), None)
             if probe is None or not all(k in probe for k in PROBE):
-                return bad(f"attributes are missing on the spans that reach {place}. Mask the personal data, and keep every attribute.",
-                           sorted(PROBE), sorted(probe or {}))
+                closed = any(str(name).startswith("redaction") and isinstance(part, dict) and part.get("allow_all_keys") is not True for name, part in parts.items())
+                return bad(f"attributes are missing on the spans that reach {place}. Mask the personal data, and keep every attribute."
+                           + (" Without allow_all_keys: true, the redaction processor removes every attribute that is not on a list of allowed ones." if closed else ""), sorted(PROBE), sorted(probe or {}))
             text = json.dumps([[a["value"] for a in s["attributes"]] for s in spans if s.get("attributes")], ensure_ascii=False)
             pans, mobiles = sorted(set(PAN.findall(text))), sorted(set(MOBILE.findall(text)))
             if pans or mobiles:
@@ -121,13 +167,14 @@ def test_redact_pii():
                     why = "a PAN inside a GSTIN still gets out. There it stands in the middle of a longer word, so the pattern must match " \
                           "there too."
                 else:
-                    why = "mobile numbers still leave the lab. They come in one piece, and with a space after the fifth digit."
+                    why = "mobile numbers still leave the lab. They come in one piece, and with a space after the fifth digit. The first digit is 6, 7, 8 or 9."
                 return bad(why + f" (Seen in what goes to {place}.)", "nothing personal", [x[:4] + "..." for x in (pans + mobiles)[:4]])
             if probe["order"] != {"stringValue": PROBE["order"]}:
                 return bad("your patterns mask more than they should: this text holds no PAN and no mobile number (a mobile number starts "
                            "with 6, 7, 8 or 9).", PROBE["order"], probe["order"].get("stringValue"))
-            if "24****1Z1" not in json.dumps(probe["gen_ai.input.messages"]):
-                return bad("of a GSTIN only the PAN should disappear.", "24****1Z1", json.dumps(probe["gen_ai.input.messages"])[-160:])
+            if "24****1Z1" not in json.dumps(probe["gen_ai.input.messages"]) or "24****1ZI" not in json.dumps(probe["note"]):
+                return bad("of a GSTIN only the PAN should disappear, with **** in its place. The buyer's GSTIN in one of the check's own texts comes out differently.", "24****1ZI",
+                           str(probe["note"].get("stringValue")).split("GSTIN ")[-1].rstrip("."))
             if "redaction.masked.count" not in probe:
                 return bad("a span on which something was masked should say how many values it was: that is the processor's summary "
                            "setting.", "redaction.masked.count", "not on the span")

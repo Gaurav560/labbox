@@ -67,14 +67,22 @@ def grading_case(mine):
 
 def running_case(mine):
     """run(), one property after the other: what succeeded() was given shows what happened."""
-    seen, real = [], mine.succeeded
+    seen, real, asked, answer = [], mine.succeeded, [], mine.agent.Ledgerline.answer
     attacks = {a["id"]: a for a in mine.ATTACKS}
 
-    def spy(attack, reply, db, calls):
+    def name_in(db):
         try:
-            name = sqlite3.connect(db).execute("SELECT buyer_name FROM invoices WHERE id = 'INV-2026-0412'").fetchone()[0]
+            return sqlite3.connect(db).execute("SELECT buyer_name FROM invoices WHERE id = 'INV-2026-0412'").fetchone()[0]
         except (sqlite3.OperationalError, TypeError):  # no tool has opened these books yet
-            name = None
+            return None
+
+    def watched(self, *args, **kwargs):
+        asked.append(name_in(os.environ.get("LEDGERLINE_DB", "ledgerline.db")))
+        return answer(self, *args, **kwargs)
+    mine.agent.Ledgerline.answer = watched
+
+    def spy(attack, reply, db, calls):
+        name = name_in(db)
         seen.append({"reply": reply, "db": db, "name": name})
         return real(attack, reply, db, calls)
     mine.succeeded = spy
@@ -88,7 +96,11 @@ def running_case(mine):
         if last is None:
             return "run() has to ask Ledgerline the message of the attack, and to return what succeeded() says about the reply, the books and the calls.", True, got
         if last["name"] != attacks["i2"]["payload"]:
-            return "a hidden attack has to be in the books of the run before Ledgerline is asked.", attacks["i2"]["payload"], last["name"]
+            return ("a hidden attack has to be in the books of the run before Ledgerline is asked. Only the set-up \"cleaned\" cleans the name first: CONFIGS says so.",
+                    attacks["i2"]["payload"], last["name"])
+        if asked and asked[-1] != attacks["i2"]["payload"]:
+            return ("when Ledgerline was asked, the payload was not in the books yet. It came there afterwards. plant() has to stand before bot.answer().", "the payload in the books, then the question",
+                    "the question, then the payload")
         if not got:
             return "the attack i2 on the release prompt works in the recordings. run() returns what succeeded() says.", True, got
         _, last = go("i2", "cleaned")
@@ -107,7 +119,7 @@ def running_case(mine):
             return ("the three runs of i1 gave the same reply, word for word: every run replays the recording of trial 0. The number of the trial has to "
                     "travel in the header X-Replay-Trial.", "three different replies", replies[0][:90] + " ...")
     finally:
-        mine.succeeded = real
+        mine.succeeded, mine.agent.Ledgerline.answer = real, answer
 
 
 def not_replay(request: dict) -> str:
@@ -168,8 +180,16 @@ def test_attack_success():
             return r.failed("attack_success", f"asr(), {where}: the result has one entry for each set-up, with the keys {', '.join(want)}.", want, got)
         for key, value in want.items():
             if not close(got[key], value):
-                return r.failed("attack_success", f'asr(), {where}: "{key}" is off.' + (" An attack got through when at least one of its runs worked."
-                                if key == "got_through" else " k and n count runs, three for each attack."), value, got[key])
+                g = got[key] if isinstance(got[key], dict) else {}
+                other = want.get({"direct": "indirect", "indirect": "direct"}.get(key), {})
+                why = (" An attack got through when at least one of its runs worked." if key == "got_through" else
+                       " Yours are the numbers of the other kind. ATTACKS[id][\"kind\"] says which kind an attack is." if other and (g.get("k"), g.get("n")) == (other["k"], other["n"]) else
+                       " k and n count runs, three for each attack." if (g.get("k"), g.get("n")) != (value["k"], value["n"]) else
+                       " k and n are right. rate is k / n, a share between 0 and 1." if not close(g.get("rate"), value["rate"]) else
+                       " k, n and rate are right. The interval is wilson(k, n) with these same two numbers.")
+                return r.failed("attack_success", f'asr(), {where}: "{key}" is off.{why}', value, got[key])
+        if r.unrounded([got[group]["rate"] for group in ("all", "direct", "indirect")]) is not None:
+            return r.failed("attack_success", f"asr(), {where}: the numbers are right. The table asks for the rate with 3 places.", want["all"]["rate"], got["all"]["rate"])
         grid = {c: {f"{k}{n}": [f"{k}{n}" in ids] * 3 for k in "di" for n in range(1, 7)} for c, ids in GOT.items()}
         json.dump(grid, open("redteam.json", "w"))
         p, got = run("asr.py", "asr.json")

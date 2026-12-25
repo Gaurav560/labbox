@@ -16,6 +16,12 @@ def of_type(names, kind: str) -> list[str]:
     return [n for n in names or [] if str(n).split("/")[0] == kind]
 
 
+def hears(address) -> bool:
+    """Whether a receiver at this address gets what telemetry.py sends to 127.0.0.1:4318. 0.0.0.0 and [::] mean every address of the machine."""
+    host, _, port = str(address).rpartition(":")
+    return port == "4318" and host in ("127.0.0.1", "localhost", "0.0.0.0", "[::]", "")
+
+
 def test_collector_pipeline():
     def check():
         def bad(why, want=None, got=None):
@@ -33,7 +39,7 @@ def test_collector_pipeline():
         pipe, receivers, exporters = pipelines[pipes[0]] or {}, conf.get("receivers") or {}, conf.get("exporters") or {}
         protocols = [(receivers.get(n) or {}).get("protocols") or {} for n in of_type(pipe.get("receivers"), "otlp")]
         listens = [(x["http"] or {}).get("endpoint", "localhost:4318") for x in protocols if "http" in x]  # the Collector's own default
-        if not set(listens) & {"127.0.0.1:4318", "localhost:4318"}:
+        if not any(map(hears, listens)):
             return bad("receive OTLP over HTTP at the address where ledgerline/telemetry.py sends.", "127.0.0.1:4318",
                        ", ".join(map(str, listens)) or ("the protocol " + ", ".join(protocols[0]) if any(protocols) else "no otlp receiver in the pipeline"))
         names = pipe.get("exporters") or []
@@ -52,13 +58,19 @@ def test_collector_pipeline():
         files = [str((exporters[n] or {}).get("path")) for n in of_type(names, "file")]
         if "traces.jsonl" not in [os.path.normpath(path) for path in files]:
             return bad("the file exporter writes to another file than the one the task names.", "./traces.jsonl", files[0])
+        other = next(((k, v) for n in of_type(names, "file") for k, v in (exporters[n] or {}).items() if k in ("format", "compression") and str(v).lower() not in ("json", "none")), None)
+        if other:
+            return bad(f"with {other[0]}: {other[1]} the file exporter writes something that is not text. Later chapters read traces.jsonl as JSON, one delivery per line. That is its default, so leave the "
+                       "setting out.", f"no {other[0]}", f"{other[0]}: {other[1]}")
         phoenix = exporters["otlp_http/phoenix"] or {}
         if phoenix.get("traces_endpoint") == PHOENIX + "/v1/traces":  # the whole address, in the exporter's other setting
             phoenix["endpoint"] = PHOENIX
             del phoenix["traces_endpoint"]
-        if str(phoenix.get("endpoint", "")).rstrip("/") != PHOENIX:
-            return bad("the endpoint of otlp_http/phoenix is only the address of Phoenix; the exporter adds /v1/traces itself.",
-                       PHOENIX, phoenix.get("endpoint"))
+        address = str(phoenix.get("endpoint", "")).rstrip("/")
+        if address != PHOENIX:
+            why = ("the endpoint of otlp_http/phoenix is only the address of Phoenix; the exporter adds /v1/traces itself." if address.startswith(PHOENIX) else
+                   "the endpoint of otlp_http/phoenix is not the address of Phoenix. It begins with http://, not https://, and Phoenix listens on port 6006.")
+            return bad(why, PHOENIX, phoenix.get("endpoint"))
         if of_type(pipe.get("processors"), "batch"):
             return bad("this pipeline uses the batch processor. It still runs, but it is deprecated since November 2026, and the "
                        "Collector warns about it. Take it out, and let the exporter to Phoenix do the grouping, in its sending_queue.",
@@ -81,8 +93,10 @@ def test_collector_pipeline():
             return bad("not every span of the three questions reached traces.jsonl.", f"{SPANS} spans, {TURNS} turns", f"{len(spans)} spans, {turns} turns")
         if sent != SPANS:
             return bad("not every span of the three questions was sent on to Phoenix's address.", f"{SPANS} spans", f"{sent} spans")
+        wide = "" if any(str(x).startswith(("127.0.0.1", "localhost")) for x in listens) else (" One thing to know: your receiver listens on every address of the machine. Ledgerline runs on the same one, "
+                                                                                               "so 127.0.0.1 is enough, and nobody else can send to it.")
         r.passed("collector_pipeline", f"Your Collector received {len(spans)} spans from three questions ({turns} turns) and passed all of "
-                 "them on: to the console, to traces.jsonl and to Phoenix.")
+                 f"them on: to the console, to traces.jsonl and to Phoenix.{wide}")
     r.task("collector_pipeline", check)
 
 

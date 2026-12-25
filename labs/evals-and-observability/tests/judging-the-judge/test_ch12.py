@@ -60,8 +60,8 @@ def test_judge_metrics():
         want, said = reference(doubtful, ids), metrics.judge_metrics(dict(doubtful, not_in_ids="pass"), ids)
         key = off(said, want)
         if key:
-            return r.failed("judge_metrics", f"for a judge that also says \"unknown\" and \"unparsed\", {key} is off. {HINTS[key]}. A verdict that is neither pass nor fail is "
-                            "never right.", want[key], (said or {}).get(key))
+            return r.failed("judge_metrics", f"for a judge that also says \"unknown\" and \"unparsed\", {key} is off. {HINTS[key]}. " +
+                            ("\"unparsed\" is one of them too." if key == "unknown" else "A verdict that is neither pass nor fail is never right."), want[key], (said or {}).get(key))
         d = got["dev"]
         r.passed("judge_metrics", f"The team's first judge, measured: on dev it passes {d['tpr']:.0%} of the good answers and fails "
                  f"{d['tnr']:.0%} of the bad ones, kappa {d['kappa']}. Without the reference it is barely better than a coin.")
@@ -90,7 +90,8 @@ def dry_run() -> tuple | None:
         if p.returncode:
             return "test_run.py stopped with an error: " + r.said(p), None, None
         if not requests:
-            return "test_run.py asks the model nothing yet: one call for every answer in TEST.", "30 calls", "0 calls"
+            return ("no call of test_run.py reached the gateway, where the real model answers. It takes one call for every answer in TEST, with a client made as in judge.py: its address is in "
+                    "OPENAI_BASE_URL, not in LEDGERLINE_MODEL_URL.", "30 calls", "0 calls")
         strange = next((q for q in requests if q.get("messages") not in wants.values()), None)
         if strange:
             return ("the judge has to read what judge.build_messages(ITEMS[id]) returns, for the ids in TEST.", str(wants[TEST[0]][-1]["content"])[:90],
@@ -102,7 +103,7 @@ def dry_run() -> tuple | None:
                 return f"call the judge as main() in judge.py does: {key} differs.", value, requests[0].get(key)
         if not os.path.exists(desk + "/verdicts_test.jsonl") or not os.path.exists(desk + "/test_metrics.json"):
             return "test_run.py writes two files: verdicts_test.jsonl and test_metrics.json.", None, None
-        rows = {x.get("id"): x for x in map(json.loads, filter(str.strip, open(desk + "/verdicts_test.jsonl")))}
+        rows = {x.get("id"): x for x in r.lines(desk + "/verdicts_test.jsonl")}
         got = json.load(open(desk + "/test_metrics.json"))
     for i in TEST:
         want = {"id": i, **judge.parse(says[i])}
@@ -113,7 +114,8 @@ def dry_run() -> tuple | None:
         return "prompt_sha256 is the SHA-256 of judge.SYSTEM (as UTF-8), in hexadecimal.", want["prompt_sha256"][:16] + "...", str(got.get("prompt_sha256"))[:16]
     key = off(got, {k: v for k, v in want.items() if k != "prompt_sha256"})
     if key:
-        return f"test_metrics.json: {key} is off. It holds what judge_metrics says about the 30 verdicts.", want[key], got.get(key)
+        where = " The five numbers stand beside prompt_sha256, in the same dict." if got.get(key) is None else ""
+        return f"test_metrics.json: {key} is off. It holds what judge_metrics says about the 30 verdicts.{where}", want[key], got.get(key)
     return None
 
 
@@ -125,7 +127,7 @@ def test_frozen_test_run():
         import judge
         if not os.path.exists("verdicts_test.jsonl") or not os.path.exists("test_metrics.json"):
             return r.failed("frozen_test_run", "your code is right. Now run python test_run.py: it lets your judge read 30 test answers with the real model.")
-        rows = [json.loads(line) for line in open("verdicts_test.jsonl") if line.strip()]
+        rows = r.lines("verdicts_test.jsonl")
         if sorted(x.get("id") for x in rows) != TEST:
             return r.failed("frozen_test_run", "verdicts_test.jsonl needs one line for each of the 30 test answers. Did the last run stop half way? Run python test_run.py again.",
                             "30 test ids", f"{len(rows)} rows")

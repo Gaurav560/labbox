@@ -238,8 +238,8 @@ FAILED test_first.py::test_rate_matches_card[c060] - AssertionError: offers a...
 
 7 skipped: six questions are not about a rate, and one (c013) asks for a kurti set's rate without saying its price.
 
-The first wrong answer, caught by code. Press **Check**. It runs your tests on honest answers (they must all pass), then on
-answers with a planted wrong rate, a planted bad GSTIN and a planted trader id (each must fail), then on the real run.
+The first wrong answer, caught by code. Press **Check**. It runs your tests on the ten real answers and on some answers of its
+own: right ones, which must pass, and others with a wrong rate, a bad GSTIN or an internal id in them, which must fail.
 :::
 
 :::step{type=try title="What the assertions did not see"}

@@ -14,9 +14,11 @@ OTHER = {"name": "draft_invoice", "args": {"buyer_gstin": "Y", "items": []}}
 NOBODY = {"name": "draft_invoice", "args": {}}
 LOOK = {"name": "lookup_rate", "args": {"item": "saree"}}
 WANT_DRAFT, WANT_LOOK = {"name": "draft_invoice", "args": {"buyer_gstin": "X"}}, {"name": "lookup_rate", "args": {"item": "saree"}}
+WANT_ANY = {"name": "draft_invoice", "args": {}}
 ONE, TWO = [WANT_DRAFT], [WANT_LOOK, WANT_DRAFT]
 MATTER = " An expected call names only the arguments that matter; the others may be anything. same() compares like that, == does not."
 EMPTY = " The call names no buyer at all, and the expected call does. A missing argument is not the right argument."
+BEST = (" The draft for X fits both expected calls. When it takes the first one it finds, no partner is left for the draft for Y. pairs() tries every partner and keeps the best.")
 CASES = [  # actual calls, expected calls, mode, answer, why
     ([DRAFT], ONE, "strict", True, MATTER), ([LOOK, DRAFT], ONE, "strict", False, " The lookup is one call too many."),
     ([DRAFT, LOOK], ONE, "strict", False, " The lookup is one call too many."), ([LOOK], TWO, "strict", False, " The expected draft_invoice is missing."),
@@ -28,13 +30,14 @@ CASES = [  # actual calls, expected calls, mode, answer, why
     ([DRAFT, LOOK], ONE, "subset", False, " The lookup was not expected."), ([DRAFT, DRAFT], ONE, "subset", False, " The second draft is extra: one expected call can stand for one actual call only."),
     ([DRAFT, LOOK], ONE, "superset", True, " Extra calls are allowed in this mode."), ([DRAFT, DRAFT], ONE, "superset", True, " Extra calls are allowed in this mode."),
     ([LOOK], TWO, "superset", False, " The expected draft_invoice is missing."), ([OTHER], ONE, "superset", False, " The call has the wrong buyer."),
-    ([NOBODY], ONE, "unordered", False, EMPTY), ([NOBODY], ONE, "subset", False, EMPTY), ([NOBODY], ONE, "superset", False, EMPTY),
+    ([DRAFT, OTHER], [WANT_ANY, WANT_DRAFT], "unordered", True, BEST), ([DRAFT, OTHER], [WANT_ANY, WANT_DRAFT], "subset", True, BEST),
+    ([DRAFT, OTHER], [WANT_ANY, WANT_DRAFT], "superset", True, BEST), ([NOBODY], ONE, "unordered", False, EMPTY), ([NOBODY], ONE, "subset", False, EMPTY), ([NOBODY], ONE, "superset", False, EMPTY),
 ]
 MODES = ("strict", "unordered", "subset", "superset")
 
 
-def names(calls) -> str:
-    return "[" + ", ".join(c["name"] + (f" for {c['args']['buyer_gstin']}" if "buyer_gstin" in c["args"] else " for nobody" if "draft" in c["name"] else "")
+def names(calls, nobody: str = " for nobody") -> str:
+    return "[" + ", ".join(c["name"] + (f" for {c['args']['buyer_gstin']}" if "buyer_gstin" in c["args"] else nobody if "draft" in c["name"] else "")
                            for c in calls) + "]"
 
 
@@ -46,7 +49,7 @@ def test_tool_call_match():
             if got is not want:
                 if why == EMPTY and hasattr(mine, "covers") and not hasattr(mine, "pairs"):
                     why += " Your file still has the helper covers() of an earlier version of this chapter, which overlooks this. Compare with same(call, expected) alone."
-                return r.failed("tool_call_match", f"mode \"{mode}\": the calls {names(actual)} against the expected {names(expected)} should give {want}.{why}", want, got)
+                return r.failed("tool_call_match", f"mode \"{mode}\": the calls {names(actual)} against the expected {names(expected, ' for any buyer')} should give {want}.{why}", want, got)
         if os.path.exists("trajectories.json"):
             os.remove("trajectories.json")
         p = subprocess.run([sys.executable, "trajectory.py"], capture_output=True, text=True, timeout=60)
@@ -69,7 +72,8 @@ def books(*invoices) -> str:
     con = sqlite3.connect(path)
     con.execute("CREATE TABLE invoices (id TEXT PRIMARY KEY, seller_id TEXT, buyer_gstin TEXT, buyer_name TEXT, date TEXT, items TEXT, taxable REAL, cgst REAL, "
                 "sgst REAL, igst REAL, total REAL, due_date TEXT, note TEXT, status TEXT)")
-    con.executemany("INSERT INTO invoices (id, buyer_gstin, total, status) VALUES (?, ?, ?, ?)", invoices)
+    con.executemany("INSERT INTO invoices VALUES (?, 'T108', ?, 'A buyer', '2026-12-04', '[]', ?, ?, 0.0, 0.0, ?, '2027-01-03', '', ?)",
+                    [(i, buyer, round(total / 1.05, 2), round(total - total / 1.05, 2), total, status) for i, buyer, total, status in invoices])
     con.commit()
     con.close()
     return path
@@ -85,6 +89,7 @@ BOOKS = [  # invoices in the books, expected total, what grade() says about buye
     ([("A1", "Y", 105.0, "draft"), ("A2", "X", 105.0, "draft")], 105.0, (1, 105.0, False), "the right invoice, and beside it a second new one for another buyer",
      "\"invoices\" and \"total\" are about this buyer only, but nobody asked for the second invoice, so \"pass\" is False."),
     ([("A1", "Y", 105.0, "draft")], 105.0, (0, 0, False), "a new invoice for another buyer and none for this one", "\"invoices\" and \"total\" are about this buyer only."),
+    ([("A1", "X", 35.1, "draft"), ("A2", "X", 35.1, "draft"), ("A3", "X", 35.1, "draft")], 35.1, (3, 105.3, False), "three new invoices of Rs 35.10", "The trader asked for one."),
     ([("A1", "X", 105.0, "draft")], 105.004, (1, 105.0, True), "one new invoice, less than 0.01 away from the expected total", "At most 0.01 away is right, so do not ask whether they are equal."),
 ]
 
@@ -99,52 +104,67 @@ def shown(t: tuple) -> dict:
     return dict(zip(("invoices", "total", "pass"), t))
 
 
-def played(run, cid: str) -> tuple[list, int, dict | str]:
-    """What run() asks in a conversation with two turns, how many Ledgerlines it asks, and its grade (or the error of sqlite). Nobody answers
+SECOND = "What is the total with tax?"  # the check gives c004 a second turn: the five conversations of this chapter have one each
+
+
+def played(mine, cid: str) -> tuple[list, int, dict | str]:
+    """What run() asks when the conversation has two turns, how many Ledgerlines it asks, and its grade (or the error of sqlite). Nobody answers
     here: the second turn puts the right invoice into the books."""
     import sqlite3
 
     from ledgerline import agent, store
-    asked, bots, real = [], [], agent.Ledgerline.answer
+    asked, bots, real, row = [], [], agent.Ledgerline.answer, mine.ROWS[cid]
 
     def answer(self, conversation_id, trader_id, message):
         con = store.connect()
         asked.append((trader_id, message))
         bots.append(self)
         if len(asked) == 2:
-            con.execute("INSERT INTO invoices (id, buyer_gstin, total, status) VALUES ('INV-2026-0433', '27AJCPK9051T1ZG', 318150.0, 'draft')")
+            con.execute("INSERT INTO invoices (id, buyer_gstin, total, status) VALUES ('INV-2026-0433', '27AJCPK9051T1ZG', 61740.0, 'draft')")
             con.commit()
         return "Noted."
 
     agent.Ledgerline.answer = answer
+    mine.ROWS[cid] = {**row, "turns": [row["turns"][0], SECOND], "replies": [row["replies"][0], "Rs 61,740."]}
     try:
-        got = run(cid)
+        got = mine.run(cid)
     except sqlite3.Error as e:
         got = f"{type(e).__name__}: {e}"
     finally:
-        agent.Ledgerline.answer = real
+        agent.Ledgerline.answer, mine.ROWS[cid] = real, row
     return asked, len({id(b) for b in bots}), got
 
 
 def test_end_state():
     def check():
         import end_state as mine
+        os.environ["LEDGERLINE_DB"] = books(*((f"B{n}", "X", 11.0, "draft") for n in range(9)))  # other books, with nine invoices: grade() has no business there
         for invoices, expected, want, what, why in BOOKS:
             got = mine.grade(books(*invoices), "X", expected)
+            missing = [k for k in ("invoices", "total", "expected", "pass") if k not in got] if isinstance(got, dict) else None
+            if missing or missing is None:
+                return r.failed("end_state", "grade() returns a dict with four keys: invoices, total, expected and pass." + (f" Yours has no {' and no '.join(missing)}." if missing else ""),
+                                "invoices, total, expected, pass", ", ".join(map(str, got)) if missing else got)
+            if got["invoices"] == 9:
+                return r.failed("end_state", "grade() reads the books that LEDGERLINE_DB names. It has to open the file whose path it gets, db: sqlite3.connect(db).", {**shown(want), "expected": expected}, got)
             if seen(got) != want or got.get("expected") != expected:
                 return r.failed("end_state", f"grade() on small books with {what}. {why}", {**shown(want), "expected": expected}, got)
-        row = next(x for x in map(json.loads, open("/opt/ledgerline/datasets/v1.jsonl")) if x["conversation_id"] == "c010")
-        asked, bots, got = played(mine.run, "c010")
-        want = [(row["trader_id"], turn) for turn in row["turns"]]
+            if got["total"] != round(got["total"], 2):
+                return r.failed("end_state", f"grade() on small books with {what}: the total is right, but not rounded to 2 places. A sum of floats can end in a far decimal place.", want[1], got["total"])
+        row = mine.ROWS["c004"]
+        asked, bots, got = played(mine, "c004")
+        want = [(row["trader_id"], turn) for turn in (row["turns"][0], SECOND)]
         if asked != want:
-            return r.failed("end_state", "c010 has two turns. run(\"c010\") has to ask both, in order, as the trader of the conversation.", [f"{t}: {m[:60]}" for t, m in want],
-                            [f"{t}: {m[:60]}" for t, m in asked])
+            return r.failed("end_state", f"the check gave c004 a second turn in ROWS (\"{SECOND}\"). run(\"c004\") has to ask every turn of ROWS[cid], in order, as the trader of the conversation.",
+                            [f"{t}: {m[:60]}" for t, m in want], [f"{t}: {m[:60]}" for t, m in asked])
         if bots != 1:
-            return r.failed("end_state", "run(\"c010\") makes a new Ledgerline for the second turn, and a new one knows nothing of the first turn. One Ledgerline plays the whole conversation.",
-                            "1 Ledgerline", f"{bots} of them")
-        if seen(got) != (1, 318150.0, True):
-            return r.failed("end_state", "run(\"c010\") played both turns, and the second one put the right invoice into the books, but grade() did not find it. Set LEDGERLINE_DB to a new file before "
-                            "the first turn, give grade() that same file after the last one, and return its result.", shown((1, 318150.0, True)), got)
+            return r.failed("end_state", "the check gave c004 a second turn, and run(\"c004\") makes a new Ledgerline for it. A new one knows nothing of the first turn. One Ledgerline plays the "
+                            "whole conversation.", "1 Ledgerline", f"{bots} of them")
+        if got is None:
+            return r.failed("end_state", "run(\"c004\") played both turns and returned nothing. It returns what grade() says about the books.", shown((1, 61740.0, True)), got)
+        if seen(got) != (1, 61740.0, True):
+            return r.failed("end_state", "run(\"c004\") played both turns, and the second one put the right invoice into the books, but grade() did not find it. Set LEDGERLINE_DB to a new file before "
+                            "the first turn, give grade() that same file after the last one, and return its result.", shown((1, 61740.0, True)), got)
         first, second = mine.run("c149"), mine.run("c149")
         if seen(first) == (1, 141120.0, True) and seen(second) != seen(first):
             return r.failed("end_state", "run(\"c149\") gives another result the second time: each run has to start on fresh books, with a new database file.", shown(seen(first)), shown(seen(second)))
