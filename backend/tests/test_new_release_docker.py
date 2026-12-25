@@ -3,6 +3,7 @@ machine is rebuilt from the new image with the learner's own files, and a databa
 import io
 import random
 import subprocess
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -37,7 +38,7 @@ from app import containers, lab_setup, services  # noqa: E402
 from app.auth import create_token  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import engine, init_db  # noqa: E402
-from app.labs import get_lab, init_labs  # noqa: E402
+from app.labs import get_lab, init_labs, load_lab  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import ChapterProgress, User  # noqa: E402
 
@@ -201,3 +202,22 @@ def test_a_database_of_an_older_postgres_starts_anew(learner, monkeypatch):
     assert containers._get(services.service_container_name(ws, lab.services[0])).id == machine_db  # once
     services.remove_services(lab, ws, wipe_data=True)  # Reset lab
     assert services.old_data_folders(folder) == []
+
+
+def test_a_removed_database_takes_its_nameless_volume_with_it():
+    """The image of Postgres asks for a volume. Docker keeps it when only the container is removed: two days of tests left 5,274 of them behind, and
+    on a server they would slowly fill the disk (25 December)."""
+    image = next(s.image for s in load_lab(Path(__file__).resolve().parents[2] / "labs" / "express-api").services if s.image.startswith("postgres:"))
+    c = containers.client().containers.run(image, detach=True, environment={"POSTGRES_PASSWORD": "x"}, name=f"labtest-volume-{uuid.uuid4().hex[:6]}")
+    try:
+        c.reload()
+        volume = next(m["Name"] for m in c.attrs["Mounts"] if m["Type"] == "volume")
+        containers.client().volumes.get(volume)
+        containers.remove_machine(c)
+        with pytest.raises(docker.errors.NotFound):
+            containers.client().volumes.get(volume)
+    finally:
+        try:
+            c.remove(force=True, v=True)
+        except docker.errors.NotFound:
+            pass

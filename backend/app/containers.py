@@ -766,7 +766,7 @@ def _until_ended(name: str, action: Callable[[], None]) -> None:
 
 
 def remove_machine(c: Container) -> None:
-    _until_ended(c.name, lambda: c.remove(force=True))
+    _until_ended(c.name, lambda: services.remove_for_good(c))
 
 
 def _start(c: Container, lab: LabConfig) -> None:
@@ -987,7 +987,7 @@ def remove_old_check_containers(max_age_seconds: float) -> list[str]:
         created = datetime.fromisoformat(c.attrs["Created"].split(".")[0].rstrip("Z"))
         if (utcnow() - created).total_seconds() > max_age_seconds:
             try:
-                c.remove(force=True)
+                services.remove_for_good(c)
             except NotFound:  # its check ended at this moment and removed it
                 continue
             except APIError as e:  # Docker is still ending it: the others must go all the same, and the next round looks again

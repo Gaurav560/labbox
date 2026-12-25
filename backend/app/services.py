@@ -82,6 +82,13 @@ def data_dir(ws: Workspace, svc: Service) -> Path:
     return Path(f"{ws.volume_path}.services") / svc.name
 
 
+def remove_for_good(c: Container) -> None:
+    """A container and the nameless volume that its image asked for. Postgres, Redis and others ask for one, and Docker keeps it for ever when only the
+    container goes: two days of tests had left 5,274 of them behind (25 December), and on a server they fill the disk. What a learner keeps lies in
+    folders of its own (Service.data), never in such a volume."""
+    c.remove(force=True, v=True)
+
+
 def _get(name: str) -> Container | None:
     try:
         return _client().containers.get(name)
@@ -226,7 +233,7 @@ def _ensure_relay(lab: LabConfig, ws: Workspace) -> None:
     command = [f"TCP-LISTEN:{port},fork,reuseaddr,backlog=512", f"TCP:{llm_gateway.bind_host()}:{port}"]
     c = _get(relay_name(ws))
     if c is not None and c.attrs["Config"]["Cmd"] != command:  # from an earlier release, or for another gateway address
-        c.remove(force=True)
+        remove_for_good(c)
         c = None
     if c is not None:
         if c.status != "running":
@@ -392,7 +399,7 @@ def ensure_services(lab: LabConfig, ws: Workspace, upto: int | None = None, repl
                 c.stop(timeout=10)  # databases get time to shut down cleanly
             if not svc.data:
                 losing()
-            c.remove(force=True)
+            remove_for_good(c)
             c = None
         if c is None:
             if old := _other_version(ws, svc):
@@ -476,14 +483,14 @@ def remove_services(lab: LabConfig, ws: Workspace, wipe_data: bool) -> None:
     """Used by reset: containers go, and with wipe_data their data folders too."""
     relay = _get(relay_name(ws)) if lab.llm.enabled else None
     if relay is not None:
-        relay.remove(force=True)
+        remove_for_good(relay)
     egress = _get(egress_name(ws)) if lab.workspace.packages else None
     if egress is not None:
-        egress.remove(force=True)
+        remove_for_good(egress)
     for svc in lab.services:
         c = _get(service_container_name(ws, svc))
         if c is not None:
-            c.remove(force=True)
+            remove_for_good(c)
         if wipe_data and svc.data:
             shutil.rmtree(data_dir(ws, svc), ignore_errors=True)
     if wipe_data:
