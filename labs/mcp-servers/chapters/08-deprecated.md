@@ -321,23 +321,22 @@ real path shows that the file is somewhere else.)
 :::
 
 :::step{type=task task=no_roots title="Your turn: a setting, and a safe path" file="08-deprecated/src/main/java/com/opsdesk/RunbookFiles.java" line="25-43"}
-Make `runbook_file` in `RunbookFiles` read from the server's own folder, and from nowhere else.
-
-- **The folder comes from the setting** `opsdesk.runbook-dir`, not from the client. The setting may be a relative path like
-  `runbooks`; keep it in the class as an absolute one. The tool's only parameter is `name`, and nothing is left of the
-  roots.
-- **A name is good** when it leads to a regular file (`Files.isRegularFile`) inside that folder, by its path and by its real
-  path. Then the tool returns the file's text.
-- **Every other name gets one and the same answer,** made with `Results.error`: there is no such runbook file, and these
-  are the files there are, in alphabetical order. `Files.list` gives the files of a folder (close it with a
-  try-with-resources block, as Java asks for).
+Make `runbook_file` in `RunbookFiles` read from the folder on Opsdesk's own server, and from nowhere else. The setting
+`opsdesk.runbook-dir` names that folder; it may be a relative path like `runbooks`. The tool still takes one parameter, `name`, and it
+asks the client for nothing any more.
 
 | Name | The answer |
 |---|---|
-| `payments-api-settlement.md` | the runbook |
-| `../pom.xml`, `/etc/passwd` | an error with the two runbook files |
-| `storefront.md` (no such file) | the same error |
+| `payments-api-settlement.md` | the text of the runbook |
+| `storefront.md` (no such file) | an error: there is no such runbook file, and these are the files there are, in alphabetical order |
+| `../pom.xml`, `/etc/passwd` | the same error |
+| `../runbooks-private/salaries.md`, a file in a folder next door | the same error |
+| `.`, the folder itself | the same error |
 | a link in the folder that leads to `/etc/hostname` | the same error |
+
+"The same" means word for word, apart from the name. Then an attacker cannot learn from the answer which defence stopped them.
+
+You have seen every one of these names in the step before, and what Java makes of them. What you do about them is up to you this time.
 
 Stop Opsdesk with **Ctrl+C** in the first tab, and start it again:
 
@@ -378,7 +377,7 @@ No runbook file handy.md. Give a file name from this list: checkout-gateway-time
 Does your last answer offer `handy.md` in its list? Then you list every file of the folder. Ours leaves out a link that leads
 outside, because a list should hold only names that get an answer. Check accepts both.
 
-Every refusal reads the same: it does not tell an attacker which defence stopped them. Press **Check**. It points Opsdesk
+Press **Check**. It points Opsdesk
 at a folder of its own, with a secret file next to it, a neighbour folder with a similar name, and a link to the secret
 inside it, and tries them all.
 :::

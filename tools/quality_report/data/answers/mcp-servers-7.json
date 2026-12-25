@@ -1,0 +1,38 @@
+{
+ "lab": "mcp-servers",
+ "tasks": [
+  {
+   "chapter": "stateless",
+   "task": "modern_rollback",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 29,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "deprecated",
+   "task": "no_roots",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 4,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  },
+  {
+   "chapter": "whole-team",
+   "task": "cite_sources",
+   "right_tried": 2,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 4,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}

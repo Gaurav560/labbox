@@ -24,7 +24,7 @@ deprecated|08-deprecated|summarise_logs no_roots
 stdio|09-stdio|clean_stdout host_config
 client|10-client|client_filter assistant_answer
 testing|11-testing|own_tests bug_caught
-stateless|12-stateless|modern_on discovery_cache
+stateless|12-stateless|modern_on discovery_cache modern_rollback
 lock-the-door|13-lock-the-door|origin_check api_key
 whole-team|14-whole-team|secure_client cite_sources
 "

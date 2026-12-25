@@ -932,6 +932,48 @@
    "was": "a refusal that contains the real key, and WWW-Authenticate without its realm passed",
    "now": "refused; a letter in front of the key and the right key behind the word Basic are sent too (seven wrong headers now)",
    "kind": "check too loose"
+  },
+  {
+   "where": "chapter 12, new task modern_rollback",
+   "was": "The switch to the 2026 protocol dropped rollback_deploy, and the learner was told to leave it alone: the confirmation and the approval of chapter 7 were missing in the finished server and came back only in another course.",
+   "now": "The last task of the chapter brings it back. A table says what every call gets and what happens in production; the learner chooses the way. A worked example on another tool (a notice that an engineer signs) shows a question in two calls and the sealed state. Check plays the engineer and the change manager, sends a yes to things that nobody asked, deploys another version while the question is open, and lets the answer reach a second copy of Opsdesk. confirm.sh is a client that can show a form.",
+   "round": 4
+  },
+  {
+   "where": "chapters 13 and 14, Opsdesk's code",
+   "was": "Without a rollback since chapter 12.",
+   "now": "Both have the finished ModernRollback.java, so the finished server has all twelve tools; chapter 14 says that the assistant's filter has to keep it away from the model.",
+   "round": 4
+  },
+  {
+   "where": "chapter 8, no_roots",
+   "was": "The text named the classes and methods, and every step.",
+   "now": "A table of names and answers, and nothing about how; the way stands in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 14, cite_sources",
+   "was": "The step before it held the whole pattern with other names (a wrapper around every tool, a loop, and four rules for the set).",
+   "now": "The example is another wrapper on another problem (it passes on only the beginning of a long answer), run once against Opsdesk. The task is a table of what ran and which last line comes out, now also for an error of Opsdesk.",
+   "round": 4
+  },
+  {
+   "where": "chapter 12, 'The client hangs up' and old and new clients",
+   "was": "In the way to the last task.",
+   "now": "In Go deeper, so that the chapter stays at 60 minutes.",
+   "round": 4
+  },
+  {
+   "where": "chapter 12, modern_on",
+   "was": "Before the switch, Check showed a page of Java's stack trace as what it got.",
+   "now": "One sentence: HTTP 400 Session ID missing.",
+   "round": 4
+  },
+  {
+   "where": "MCP in production, chapter 1",
+   "was": "",
+   "now": "One sentence for learners who wrote ModernRollback.java before: this course builds the long way, so its Opsdesk comes without that file.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1087,5 +1129,8 @@
   "test_lab": "all 14 chapters with real Maven: ✓ mcp-servers: starter fails every task, solution passes every task; pagination once more after its last change: the same",
   "cmds": "tool-errors, honest-writes, pagination, testing, lock-the-door: 38 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 85/85 = 100%. The commands of deprecated and whole-team were not run: only sentences changed there, and they call the paid model",
   "answers_tried_by_hand": "list B: 44 right answers (2 refused before, all pass now), 108 wrong ones (18 accepted before, all refused now), 6 messages that led elsewhere repaired. My own answers of every chapter went through the real Check once, all passed."
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task (whole lab, 14 chapters, 29 tasks, first run); validate strict; every command of chapters 12 and 13, chapter 8's runbook commands by hand; the commands of chapters 8 and 14 that ask the real model were not run again"
  }
 }

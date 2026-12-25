@@ -110,8 +110,8 @@ label says that they just read. With this filter and the new connection, the ass
 Caused by: java.lang.IllegalStateException: A McpToolFilter bean is defined, but it does not filter the tools of the MCP connections that use the MODERN protocol [opsdesk]. Define a McpModernToolFilter bean for them, for example McpModernToolFilter.acceptAll() to expose all their tools.
 ```
 
-That is careful. The old type of filter never sees the tools of a 2026 connection, so `acknowledge_incident` would go to the
-model, unfiltered. (`rollback_deploy` would not: this Opsdesk has left it out since chapter 12.) A 2026 connection has a filter
+That is careful. The old type of filter never sees the tools of a 2026 connection, so `acknowledge_incident` and `rollback_deploy`
+would go to the model, unfiltered. A 2026 connection has a filter
 type of its own, `McpModernToolFilter`, from the package `org.springframework.ai.mcp.modern.client`. It works like the one you
 know: here is the connection, here is the tool, true or false? This is the filter of an assistant with several servers, which may
 use everything, but from the server `finance` only the tools about invoices:
@@ -238,10 +238,11 @@ That method takes a provider, and it takes a list of callbacks just as well. So 
 
 Such a callback can be a **wrapper**: an object that stands in front of the real one. It shows the model the name and the
 description of the real tool, so nothing changes for the model. When the model calls it, it calls the real tool, and does
-something of its own before or after that. This wrapper measures how long each tool takes:
+something of its own before or after that. The timeline of an incident can be long, and the model is paid by the length of what it
+reads. This wrapper passes on only the beginning of an answer:
 
 ```java
-record Timed(ToolCallback tool, Map<String, Long> millis) implements ToolCallback {
+record Short(ToolCallback tool, int most) implements ToolCallback {
 
     @Override
     public ToolDefinition getToolDefinition() {
@@ -255,35 +256,26 @@ record Timed(ToolCallback tool, Map<String, Long> millis) implements ToolCallbac
 
     @Override
     public String call(String input, ToolContext context) {
-        long start = System.nanoTime();
         String answer = tool.call(input, context); // the real tool runs here
-        millis.put(tool.getToolDefinition().name(), (System.nanoTime() - start) / 1_000_000);
-        return answer;
+        return answer.length() <= most ? answer : answer.substring(0, most) + " (the rest was cut off)";
     }
 }
 ```
 
-And this puts one in front of every tool. The model then gets the list `timed`, and after its last word `millis` holds the times:
+For one question, the model gets it in the place of the real tool: `tools(List.of(new Short(timeline, 180)))`. We called it once by hand,
+without a model, for INC-2041. (The text of an MCP tool reaches a model in a piece of JSON.)
 
-```java
-Map<String, Long> millis = new HashMap<>();
-List<ToolCallback> timed = new ArrayList<>();
-for (ToolCallback real : provider.getToolCallbacks()) {
-    timed.add(new Timed(real, millis));
-}
+```text
+[{"text":"09:12 Opened by an alert: card payment timeouts above 2% on checkout.\n09:18 Pager alert sent to the payments team on call.\n09:47 Suspected cause: checkout v413 lowered  (the rest was cut off)
 ```
 
-`Recorded` in your file (line 44) is a wrapper too. Its second part is a set of names, and so far it only runs the tool. Four
-points decide whether the names can be trusted:
+`Recorded` in your file (line 44) is a wrapper too. Its second part is a set of names, and so far it only runs the tool. An engineer can
+trust the names under an answer when three things hold:
 
-- **A new set for every question.** Two engineers may ask at the same time. With one set in a field of the class, each would
-  read the other's sources.
-- **Which kind of set.** A model often calls the same tool twice. A set keeps each name once. A `HashSet` forgets the order in
-  which the names came; a `LinkedHashSet` keeps it.
-- **Before or after the tool runs.** When a tool answers with an error, `call` ends with an exception, and a line below it does
-  not run any more. But "there is no incident INC-1234" is an answer from Opsdesk too. So the name is best noted before.
-- **Which name.** The model knows `opsdesk_search_incidents`, the engineer knows `search_incidents`. To cut the beginning off a
-  text: `"deploys_list_releases".replaceFirst("^deploys_", "")` gives `list_releases` (`^` means: only at the start).
+- **They belong to this answer.** Two engineers may ask at the same time. Neither may read the other's sources.
+- **None is missing.** "There is no incident INC-1234" comes to the model as an error, and it is a fact from Opsdesk all the same.
+- **The engineer knows them.** The model sees `opsdesk_search_incidents`, because the client puts the name of the connection in front.
+  In Opsdesk, the tool is called `search_incidents`.
 
 One of the assistant's rules has changed as well (lines 21 and 22): the tools are for every fact **about Kaveri Cloud**, and "a
 general question needs no tool". With the old rule, "use the tools for every fact", the model opened a runbook even for "What
@@ -300,11 +292,12 @@ never called, or leave one out. The wrapper writes down what really ran.)
 | What ran for this question | The last line |
 |---|---|
 | `opsdesk_search_incidents`, then `opsdesk_get_incident` | `Sources: search_incidents, get_incident` |
-| `opsdesk_search_incidents`, `opsdesk_get_incident`, and `opsdesk_search_incidents` once more | `Sources: search_incidents, get_incident` |
+| `opsdesk_search_incidents`, `opsdesk_get_incident`, and `opsdesk_search_incidents` once more | the same: each tool once, in the order in which they ran first |
+| `opsdesk_get_incident` for INC-1234, and Opsdesk answers with an error | `Sources: get_incident` |
 | no tool at all | `Sources: none` |
 
-Two places in `Assistant.java` need you: `Recorded` has to leave a note, and `ask` has to give the model wrapped tools, and read
-the notes when the model is done. Two engineers who ask at the same time each get their own sources.
+Two engineers who ask at the same time each get their own sources. And the model notices nothing: it has the same tools as before, and
+reads every answer of Opsdesk as before. How you get there is up to you this time.
 
 Stop the assistant with **Ctrl+C** in the second tab (Opsdesk in the first tab keeps running), and start it again:
 

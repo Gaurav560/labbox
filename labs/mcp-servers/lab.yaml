@@ -16,7 +16,7 @@ track: ai
 listed: true
 tags: [java, spring-boot, ai, mcp]
 level: intermediate
-estimated_minutes: 760
+estimated_minutes: 765
 cover_scene: An operations room at night, a wall of service health screens with one turning red, and an engineer's laptop showing an AI assistant connected to it.
 before_you_start:
   summary: Spring Boot and a little Spring AI. This course builds an MCP server and explains the protocol from the
@@ -283,9 +283,11 @@ chapters:
     title: a setting, and a safe path
     xp: 20
     hints:
-    - runbook_file asks the client for roots, which name folders on the engineer's laptop, not on the server.
-    - Inject the folder with @Value from opsdesk.runbook-dir and resolve the name against its real path.
-    - Refuse names outside the folder after normalize, and links whose toRealPath leads outside; list the real files.
+    - Whose folder does the tool read now, and whose should it read? And what else can stand in name than the name of a runbook?
+    - The folder comes into the constructor with @Value, and stays there as an absolute path. A name is good when three things are
+      true. Its path lies in the folder, there is a regular file at that place, and the file really is where it seems to be.
+    - normalize and startsWith answer the first question, Files.isRegularFile the second, toRealPath the third, and it needs a file
+      that exists. Every other name ends in one method that lists the folder with Files.list, sorted.
     examples:
     - call: runbook_file payments-api-settlement.md
       gives: the settlement runbook
@@ -374,7 +376,7 @@ chapters:
 - id: stateless
   title: No more sessions
   file: chapters/12-stateless.md
-  minutes: 55
+  minutes: 60
   folder: 12-stateless
   part: The 2026 protocol, locked and shared
   tasks:
@@ -400,6 +402,21 @@ chapters:
       gives: ttlMs 3600000, public
     - call: resources/read a screenshot
       gives: ttlMs 0, private
+  - id: modern_rollback
+    title: a rollback that asks, without a session
+    xp: 20
+    hints:
+    - Before, one call asked and waited. Now the call is over when the question goes out, and the yes comes with a new one, maybe
+      to another copy. What did the engineer read when she said yes, and how can that copy know it?
+    - One method serves both calls, and on both it first looks at production as it is now, the reason, the version before, the
+      freeze. The state is a text of your own. Let it say which service goes from which version to which.
+    - When an answer comes, write the same text once more from what runs now, and compare. Another text, or no state at all, means
+      that nobody said yes to this. Only then look at the answer, and use up the approval after the rollback.
+    examples:
+    - call: rollback_deploy STOREFRONT, first call
+      gives: the question, from v302 to v301, and nothing changed
+    - call: the same call with a yes, but another version runs by now
+      gives: an error that names it, and nothing changed
 - id: lock-the-door
   title: Locking the door
   file: chapters/13-lock-the-door.md
@@ -452,11 +469,12 @@ chapters:
     title: answers that show their sources
     xp: 25
     hints:
-    - The answer says nothing about the tools that ran for it. The assistant can know them, because every tool call passes through
-      a ToolCallback.
-    - Wrap every tool callback in Recorded with one new set per question, give the wrapped ones to this one prompt, and let Recorded
-      put the name into the set before it runs the tool.
-    - 'After the call, add a blank line and Sources: followed by the names joined with a comma, or none when the set is empty.'
+    - Opsdesk does not know which question a call belongs to, and the model may forget what it did. Who sees every call, and also
+      knows the question it is made for?
+    - Each question can have callbacks of its own, a Recorded around every tool of the provider. All of them write into one set, and
+      this set is made anew inside ask.
+    - An error ends call with an exception, so note the name before the real tool runs. A LinkedHashSet keeps the order, and a name
+      begins after opsdesk_. When the model is done, the set is the last line, or none when it is empty.
     examples:
     - call: GET /ask?q=Is checkout broken?
       gives: 'the answer, then Sources: search_incidents, get_incident'
