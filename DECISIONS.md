@@ -167,6 +167,25 @@ own app, the client gives up first, after 2 seconds.
 - Considered: rewriting the 192 (they are good where they stand), and letting a model sort them at run time (a list that a person
   read is cheaper and does not change its mind).
 
+**19. In the second half of a course, tasks say what must come out, and no longer how (25 December).** Testers who knew nothing of the
+repairs gave most labs "almost world class", nearly all for the same reason: the tasks follow the worked example too closely. So
+each of these courses got at least one new task that states only results, in a table, with every condition that Check judges, and
+two later tasks lost their steps. The way stands in the hints, from a question to nearly the whole plan.
+
+- What it costs: more learners will open a hint, and a good learner needs 10 to 15 minutes for such a task. The first half stays as
+  guided as it was, because beginners need that.
+- A new task has a new starter file of its own. A TODO in a file that learners have changed would never reach them.
+- Its check must be certain, not lucky. The Go task on goroutines holds the other end of the phones itself and waits for events, not
+  for seconds, so answers that work only by chance were refused in 75 of 75 runs, and right ones pass on a machine five times slower.
+- Considered: one big project at the end of each course (the last chapters have one, and it comes too late to practise finding a way),
+  and optional challenges without a check (nobody would learn whether the answer is right).
+
+**20. LabBox removes a container together with its nameless volumes (25 December).** The image of Postgres declares a volume, so Docker
+makes a nameless one for every database container, and `docker rm` alone leaves it behind. One laptop had 5,274 of them, and the live
+server collects them, too. `services.remove_for_good` removes both; named volumes and the learner's own folders are not touched.
+
+- Considered: a nightly `docker volume prune` (it would also take what other programs on the same computer left there).
+
 ## 10 December 2026: Caddy, not nginx, carries the VS Code and Preview websockets
 
 Decided by the owner ("go with caddy"), on this recommendation. Pre-launch item 3 (`ROADMAP.md`).
