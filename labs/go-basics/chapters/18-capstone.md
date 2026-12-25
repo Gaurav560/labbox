@@ -202,6 +202,63 @@ fmt.Println(report.BusiestDepot(report.Report{PerDepot: map[string]int{"Goa": 7,
 Run it five or six times. Both lines must say `Goa` every time. Then press **Check**. It asks about every map 100 times.
 :::
 
+:::step{type=try title="On your own: one answer for many months" file="18-capstone/run.go" line="12-17"}
+`deliveries.csv` was March. April is over too, and Parcel has a new depot in Goa. The office asks its questions again, this time
+about both months together. `run.go` knows only one file. For two, the answer would be:
+
+```text
+10 delivered, 84 kg, 32.7 min on average
+busiest: Mumbai
+deliveries.csv, bad lines: [6 7 10]
+april.csv, bad lines: [4]
+```
+
+Look at the second line. In March Pune was the busiest depot, and in April it was Goa. Mumbai was never first, and yet it shipped
+the most.
+
+This time there is no Check and no TODO. Which pieces you need, where they live, and what happens in which order, you decide
+(chapters 9, 10, 14 and 15 hold some that fit). Only the results are fixed:
+
+| Your program gets | It says |
+|---|---|
+| any number of files | one answer for all of them, and a line for each file that has bad lines |
+| 7 deliveries of March (40.7 min) and 3 of April (14.0 min) | `32.7 min`, the average of all ten. The average of the two averages is 27.4, and that is wrong |
+| the same file twice | the file counts once |
+| a file that is not there | nothing but `open may.csv: no such file or directory`, on standard error. A sum without May would look right, and nobody would know |
+| no file | one line that says how to use it, on standard error |
+
+This is April:
+
+```bash run
+cd /workspace/18-capstone && cat > april.csv <<'END'
+id,depot,weight_kg,minutes
+P-201,Goa,20,10
+P-202,Pune,1,12
+P-203,Delhi,,30
+P-204,Mumbai,15,20
+END
+```
+
+Our program lives in a folder `months`, so we start it like this:
+
+```bash
+cd /workspace/18-capstone
+# the four lines above:
+go run ./months deliveries.csv april.csv
+# 3 delivered, 36 kg, 14.0 min on average:
+go run ./months april.csv april.csv
+# open may.csv: no such file or directory:
+go run ./months deliveries.csv may.csv
+```
+
+One warning. If Go says `found packages main (months.go) and report (report.go)`, then your program stands right beside
+`report.go`, and a folder holds only one package. Give it a folder of its own, as in chapter 15.
+
+`report.go` is yours, so change it if that helps. Press **Check** afterwards: it still watches over the old report. And if you
+like, write a test for the new part (chapter 17). Take as long as you want, tomorrow as well. One way to write it all is further
+down, in "Go deeper: where Go goes from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Line 3 of a file is blank. Which line number does the row right after it have in the report?
@@ -242,7 +299,80 @@ on to other programs as JSON (chapter 14), and one that expects a list may stumb
 :::
 
 :::step{type=deep-dive title="Go deeper: where Go goes from here"}
-You now know the Go that real programs are made of. The natural next steps:
+**One way to answer for many months.** Look here after your own try. Yours may look different and be just as good. In our
+`report.go`, the struct `Report` has one more field, `TotalMins int`. `DepotReport` fills it in behind its loop, with the sum of the
+minutes that it needs for the average anyway. And at the end of the file stands a new function:
+
+```go
+// Total adds up the reports of several files. The bad lines stay with their own reports:
+// a line number means nothing without its file.
+func Total(reports []Report) Report {
+	sum := Report{PerDepot: map[string]int{}, BadLines: []int{}}
+	for _, r := range reports {
+		sum.Delivered += r.Delivered
+		sum.TotalKg += r.TotalKg
+		sum.TotalMins += r.TotalMins
+		for depot, kg := range r.PerDepot {
+			sum.PerDepot[depot] += kg
+		}
+	}
+	if sum.Delivered > 0 {
+		sum.AvgMins = math.Round(float64(sum.TotalMins)/float64(sum.Delivered)*10) / 10
+	}
+	return sum
+}
+```
+
+And this is the program, `months/main.go`:
+
+```go
+// Several months in one answer. Run it with: go run ./months deliveries.csv april.csv
+package main
+
+import (
+	"fmt"
+	"os"
+
+	slicetools "labbox/lab/09-more-slices"
+	report "labbox/lab/18-capstone"
+)
+
+func main() {
+	paths := slicetools.Unique(os.Args[1:])
+	if len(paths) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: go run ./months <file.csv> ...")
+		os.Exit(2)
+	}
+	reports := []report.Report{}
+	for _, path := range paths {
+		r, err := report.DepotReport(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		reports = append(reports, r)
+	}
+
+	sum := report.Total(reports)
+	fmt.Printf("%d delivered, %d kg, %.1f min on average\n", sum.Delivered, sum.TotalKg, sum.AvgMins)
+	fmt.Println("busiest:", report.BusiestDepot(sum))
+	for i, r := range reports {
+		if len(r.BadLines) > 0 {
+			fmt.Printf("%s, bad lines: %v\n", paths[i], r.BadLines)
+		}
+	}
+}
+```
+
+- **`Total` gets finished reports, and no file names.** So its test needs no files: we made two reports by hand, one with 7 deliveries
+  and 285 minutes, one with 3 and 42, and asked for 32.7.
+- **The average needs the minutes of all deliveries**, and `Report` did not have them: 40.7 times 7 is 284.9 and not 285, because
+  40.7 is rounded. So a report carries its minutes along now, and Check stayed green.
+- **First read everything, then print.** So a file that is missing stops the program before the first number is on the screen.
+- **`Unique` is the function from chapter 9**, used as it is. Reading every file in a goroutine of its own (chapter 16) would be
+  right too, but for a handful of small files it is not worth it.
+
+**Where to go next.** You now know the Go that real programs are made of. The natural next steps:
 
 - **Web servers.** `net/http` in the standard library is a production web server: `http.HandleFunc("/parcels", ...)`
   and `http.ListenAndServe(":8080", nil)`, with chapter 14's JSON and chapter 16's goroutines. Every request runs in one of
@@ -254,12 +384,11 @@ You now know the Go that real programs are made of. The natural next steps:
   `Recent[string]{Max: 2}` got `P-101`, `P-102` and `P-103`, and had `[P-102 P-103]` in the end. The same type with `int`
   keeps the last weights.
 
-**Make this report your own.** Three things you can build now, without a Check:
+**Two more ideas for your report:**
 
-1. Read the file's name from the command line (chapter 15), so that the report works for every month.
-2. Write a table of tests for it (chapter 17): one row for each kind of bad line, a file with only the header, a missing
-   file. A `Report` has a map and a slice in it, so compare two of them with `reflect.DeepEqual`.
-3. Think about a weight of `-5`. `strconv.Atoi` takes it, and the rules above say nothing about it. In a real job this is
+1. Write a table of tests for `DepotReport` (chapter 17): one row for each kind of bad line, a file with only the header, a
+   missing file. A `Report` has a map and a slice in it, so compare two of them with `reflect.DeepEqual`.
+2. Think about a weight of `-5`. `strconv.Atoi` takes it, and the rules above say nothing about it. In a real job this is
    the moment to ask the depot, before you decide anything in code.
 
 Docker, Kubernetes and much of the cloud's machinery are written in exactly this language.

@@ -214,7 +214,7 @@ In `Report.java`, make `monthly(path)` give back a `MonthlyReport` with:
 | `count` | how many good rows |
 | `average` | total divided by count, rounded to 2 decimals, or `0` when there are none |
 | `perCategory` | the total per category, rounded to 2 decimals |
-| `badLines` | the line numbers of the rows with an empty category or a bad amount, each number once. A blank line is skipped, not reported, but it still counts as a line |
+| `badLines` | the line numbers of the bad rows, each number once: the category is empty, the amount is no number, or the row has not exactly three pieces. A blank line is skipped, not reported, but it still counts as a line |
 
 For the five lines in "Guess first", it gives a total of `18120.0`, a count of `2`, an average of `9060.0` and bad
 lines `[3, 4]`. Right now the starter prints zeros, `null` and `[]`. On the real file:
@@ -296,6 +296,69 @@ number one too small, and run the tests again. The test must say
 Want to go on? Write a second test on your own: a file with only the header. What should `count` and `average` be?
 :::
 
+:::step{type=try title="On your own: which books are late?"}
+Every evening, before the library closes, the librarian has one question: which books should be back by now, who has them, and
+what does that cost? For 30 March 2026, Shelf should answer:
+
+```text
+Riya: Persuasion, 27 days late, 100 rupees
+Kabir: The Hobbit, 8 days late, 19 rupees
+Asha: Dune, 7 days late, 14 rupees
+Total: 133 rupees
+```
+
+Books, members, loans and late fees: that was the plan for Shelf in chapter 1, and in your program they finally meet. The pieces are
+there: who has which book (chapter 16), the 21 days that a book goes home for (chapter 9), the price of a late one (chapter 18).
+This time there is no Check and no TODO: where your program stands, and what is in it, you decide. Only the results are fixed:
+
+| Situation | What Shelf says |
+|---|---|
+| some books are late | one line for each, the longest delay first, and the total |
+| a book is due on that very day, like Riya's `Emma` below | it is not late, so it is not on the list |
+| nobody can read the day of a loan | `Line 6 left out: Arjun,Matilda,9 March` on `System.err`, and all the other books still count |
+| no book is late | `No late books.` instead of the total |
+| the file does not exist | only `File not found: missing.csv` on `System.err`, and exit code 1 |
+
+The desk now writes down the day of every loan, too. This makes its file:
+
+```bash run
+cat > /workspace/loans.csv <<'END'
+member,title,borrowed
+Asha,Dune,2026-03-02
+Kabir,The Hobbit,2026-03-01
+Riya,Emma,2026-03-09
+Riya,Persuasion,2026-02-10
+Arjun,Matilda,9 March
+Asha,Treasure Island,2026-03-20
+END
+```
+
+Your program gets the file and the day; without a day, it takes today. Ours is called `LateBooks`. In this chapter's folder, beside
+the report, you try it like this:
+
+```bash
+cd /workspace/19-capstone && javac -d out *.java
+# the list above:
+java -cp out LateBooks /workspace/loans.csv 2026-03-30
+# No late books.
+java -cp out LateBooks /workspace/loans.csv 2026-03-01
+# File not found: missing.csv, and exit 1:
+java -cp out LateBooks missing.csv; echo "exit $?"
+```
+
+(In chapter 18's project, beside `Fines`, it is `mvn -o -q compile`, and then `java -cp target/classes shelf.LateBooks` with the
+same words behind it.)
+
+One thing is new. `LocalDate.parse("2026-03-02")` makes a date from a text, and throws a `DateTimeParseException` (from
+`java.time.format`) when it cannot.
+
+One warning. You will probably meet `incompatible types: possible lossy conversion from long to int`. Java counts days in a
+`long`, and `lateFee` wants an `int`: the cast from chapter 3 helps.
+
+If you like, guard Riya's `Emma` with a test (chapter 18). A test sees only what a method gives back: which of yours could it
+ask? Take as long as you want, tomorrow as well. One way to write it is further down, in "Go deeper: where Java goes from here".
+:::
+
 :::step{type=predict title="Quick check (1 of 3)"}
 :::question
 Two objects are `equals`. What must be true of their `hashCode()`?
@@ -337,7 +400,95 @@ different numbers.
 :::
 
 :::step{type=deep-dive title="Go deeper: where Java goes from here"}
-You now know the Java that professional code is made of. The natural next steps:
+**One way to write `LateBooks`.** Look here after your own try. Yours may look different and be just as good. Ours stands in
+chapter 18's project, as `src/main/java/shelf/LateBooks.java`:
+
+```java
+package shelf;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public class LateBooks {
+    record Loan(String member, String title, LocalDate due) {
+        int daysLate(LocalDate today) {
+            return (int) ChronoUnit.DAYS.between(due, today);
+        }
+    }
+
+    static List<Loan> read(Path path) throws IOException {
+        List<String> lines = Files.readAllLines(path);
+        List<Loan> loans = new ArrayList<>();
+        for (int i = 1; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.isBlank()) continue;
+            String[] parts = line.split(",", -1);
+            try {
+                loans.add(new Loan(parts[0], parts[1], LocalDate.parse(parts[2]).plusDays(21)));
+            } catch (DateTimeParseException | ArrayIndexOutOfBoundsException e) {
+                System.err.println("Line " + (i + 1) + " left out: " + line);
+            }
+        }
+        return loans;
+    }
+
+    static List<Loan> late(List<Loan> loans, LocalDate today) {
+        return loans.stream()
+                .filter(loan -> loan.daysLate(today) > 0)
+                .sorted(Comparator.comparing(Loan::due))
+                .toList();
+    }
+
+    public static void main(String[] args) throws IOException {
+        LocalDate today = args.length > 1 ? LocalDate.parse(args[1]) : LocalDate.now();
+        try {
+            List<Loan> list = late(read(Path.of(args[0])), today);
+            int total = 0;
+            for (Loan loan : list) {
+                int days = loan.daysLate(today);
+                int fee = Fines.lateFee(days);
+                total += fee;
+                System.out.println(loan.member() + ": " + loan.title() + ", "
+                        + days + " days late, " + fee + " rupees");
+            }
+            System.out.println(list.isEmpty() ? "No late books." : "Total: " + total + " rupees");
+        } catch (NoSuchFileException e) {
+            System.err.println("File not found: " + args[0]);
+            System.exit(1);
+        }
+    }
+}
+```
+
+- **It stands beside `Fines`.** The price of a late book is written there already, and tested. A copy in a second folder would be
+  right today, and wrong on the day when the library changes its fees in only one of the two.
+- **A `Loan` knows the day when its book is due**, not the day when it was borrowed. So the longest delay is simply the earliest due
+  day. And DVDs, which go home for 7 days (chapter 10), could join the list with a small change in `read`.
+- **`late` does not ask what day it is.** `main` hands it the day. So a test can try Riya's `Emma` on 30 March and again on
+  31 March, whatever day it really is.
+- **First the filter, then the fee.** We took the filter out to see what happens: `Treasure Island`, which is not due yet, stopped
+  the program with `days late cannot be negative: -11`.
+
+This is the test, in `LateBooksTest.java`:
+
+```java
+@Test
+void dueTodayIsNotLate() {
+    List<LateBooks.Loan> emma = List.of(new LateBooks.Loan("Riya", "Emma", LocalDate.of(2026, 3, 30)));
+    assertEquals(List.of(), LateBooks.late(emma, LocalDate.of(2026, 3, 30)));
+    assertEquals(emma, LateBooks.late(emma, LocalDate.of(2026, 3, 31)));
+}
+```
+
+**Where to go next.** You now know the Java that professional code is made of. The natural next steps:
 
 - **Spring Boot**, LabBox's next Java course: Java's most popular framework for web back ends. Its controllers are
   classes, its services are interfaces, its data are records, its errors are exceptions, its builds are Maven and its

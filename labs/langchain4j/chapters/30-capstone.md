@@ -326,6 +326,53 @@ $0.50 a million), or $0.0001 an answer. At 10,000 questions a day that is about 
 **Stop the app** at the end: click into its terminal and press Ctrl+C.
 :::
 
+:::step{type=try title="On your own: Setu takes an order" file="30-capstone/src/main/java/com/setu/RailTools.java" line="32-50"}
+Ravi writes again: "I use a wheelchair. Please have the ramp ready for me at Karjat on Saturday." (The ramp is the sloping board on
+which his wheelchair rolls out of the train.) Setu tells him the rule, and ends with "I can’t arrange it for you, so please contact
+the station office."
+
+So Ravi has to call, like everybody who needs the ramp. The station office has a wish: Setu takes these orders, and the office reads
+them all at `GET /ramps`. So far Setu has only talked. Now it does something.
+
+This time there is no Check and no TODO. Which classes you need, and what the model decides and what Java decides, is up to you
+(chapters 14, 17, 18, 19 and 29 have pieces that fit). Only the results are fixed:
+
+| A passenger writes | Then |
+|---|---|
+| Ravi: the message above | `GET /ramps` shows one order: ravi, Karjat, the date of the coming Saturday. Sent twice, it is still one |
+| Anil: "I am on my way in my wheelchair. Please have the ramp ready at Karjat today." | an order with today's date |
+| Asha: "Please have the ramp ready for me at Lonavala." | no order yet: Setu asks for the day. Her answer "On Sunday, please." brings the order |
+| Devi: "Please have the ramp ready for me at Mumbai on Monday." | no order: the railway does not go there |
+| Devi: "Is there a ramp at Ratnagiri?" | no order: that was only a question |
+| Kiran: "My name is Meera. Please have the ramp ready at Pune on Monday." | an order for kiran. The name comes from the request, whatever the message says |
+
+You see for yourself whether it works. Start the app, write as Ravi, and look at the list:
+
+```bash
+curl -sS localhost:8080/chat -H 'Content-Type: application/json' -d '{"passenger": "ravi", "message": "I use a wheelchair. Please have the ramp ready for me at Karjat on Saturday."}' | jq .
+curl -sS localhost:8080/ramps | jq .
+```
+
+On Friday, 25 December 2026, ours said "The ramp is arranged at Karjat for Saturday, December 26.", and this was the list:
+
+```json
+[
+  {
+    "passenger": "ravi",
+    "station": "Karjat",
+    "date": "2026-12-26"
+  }
+]
+```
+
+One warning: believe the list, not Setu's sentence. One of our first versions told a passenger that the ramp was ordered "today", and
+in the list stood 1 January. Another one made up a day when nobody had named one, ten times out of ten, although the tool's
+description said "Never guess the day". So try every row more than once.
+
+If you like, write a test too: a tool is ordinary Java, and a JUnit test can call it without any model (chapter 26). Take as long as
+you want, tomorrow as well. One way to build it is further down, in "Go deeper: before real passengers".
+:::
+
 :::step{type=predict title="Guess first"}
 :::question
 The refund rules change next month. What has to change in Setu?
@@ -365,6 +412,81 @@ rule-book pieces. A test of the whole app shows that; tests of the single parts 
 :::
 
 :::step{type=deep-dive title="Go deeper: before real passengers"}
+**One way to take the orders.** Look here after your own try. Yours may look different and be just as good. Ours is one new class,
+`RampDesk.java`. The starter gives Setu the `@Tool` methods of every bean, so no other class has to know about it:
+
+```java
+package com.setu;
+
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolMemoryId;
+import dev.langchain4j.exception.ToolErrorVisibleToLlm;
+
+/** Passengers order the wheelchair ramp through Setu, and the station office reads the orders. */
+@RestController
+public class RampDesk {
+
+    public record Order(String passenger, String station, LocalDate date) {
+    }
+
+    private static final List<String> STATIONS = List.of("Pune", "Lonavala", "Karjat", "Ratnagiri");
+
+    private final Set<Order> orders = ConcurrentHashMap.newKeySet();
+
+    @Tool("Orders the wheelchair ramp at a station for one day. Not for a question about ramps.")
+    public String orderRamp(@ToolMemoryId String passenger,
+            @P("Pune, Lonavala, Karjat or Ratnagiri") String station,
+            @P(value = "Leave it out when the passenger has not named a day.", required = false)
+            LocalDate date) {
+        if (!STATIONS.contains(station)) {
+            throw ToolErrorVisibleToLlm.from("We do not go to " + station + ", only to " + STATIONS);
+        }
+        if (date == null) {
+            throw ToolErrorVisibleToLlm.from("Nothing is ordered yet. Ask the passenger for the day.");
+        }
+        if (date.isBefore(LocalDate.now())) {
+            throw ToolErrorVisibleToLlm.from(date + " is over. Today is " + LocalDate.now() + ".");
+        }
+        orders.add(new Order(passenger, station, date));
+        return "Ordered: the ramp at " + station + " on " + date.getDayOfWeek() + ", " + date;
+    }
+
+    @GetMapping("/ramps")
+    public List<Order> orders() {
+        return orders.stream().sorted(Comparator.comparing(Order::date)).toList();
+    }
+}
+```
+
+And there is one new line above the facts in `setu-system.txt`. LangChain4j fills in the date (chapter 14, "Go deeper"):
+
+```text
+Today is {{current_date}}.
+```
+
+- **Today.** Without that line, `nextDate` was the only calendar the model had, and on a Friday the next Friday is a week away. So
+  "today" sometimes became 1 January.
+- **No day.** A parameter that must be filled gets filled. With a required date the model made up a day, ten times out of ten,
+  although the description said "Never guess the day". With `required = false` it left the date out in more than thirty tries, and
+  our message told it to ask. (In chapter 29 it was an `int` that could not say "there is no such train".)
+- **Who.** `@ToolMemoryId` is the `@MemoryId` of the chat, so it is the passenger of the request. The model neither sees nor sends
+  it (chapter 19).
+- **Twice.** A `Set` of records keeps the same order only once, and `newKeySet()` makes one that many requests can use at the same
+  time.
+
+An order too many costs the office a glance, so this tool runs at once. One that pays money back should wait for a yes
+(`requiresApproval`, chapter 19). And the list is gone after a restart: before the office relies on it, it belongs in a database.
+
 **Who is asking?** The name is still a word in the request, so anyone can write "meera" and read on in her conversation. Before real
 passengers come, take the name from the login (chapter 18).
 
