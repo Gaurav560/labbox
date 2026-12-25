@@ -26,7 +26,7 @@ class Ch02Check {
 
     // The rules are the learner's own sentences, and people have many words for one idea. What a guide has to be told besides who it is:
     /** 1. How to answer: how long, in which words ... */
-    static final Pattern LENGTH = any("\\b(short\\w*|brief\\w*|concise\\w*|crisp\\w*|compact|length|quick\\w*|to the point|small answers?|long (answers?|texts?|essays?)|detailed)\\b",
+    static final Pattern LENGTH = any("\\b(short\\w*|brief\\w*|brevity|little|concise\\w*|crisp\\w*|compact|length|quick\\w*|to the point|small answers?|long (answers?|texts?|essays?)|detailed)\\b",
             "\\b(\\d+|one|two|three|four|five|six|few|couple of)( ?(-|to|or) ?(\\d+|two|three|four|five))? (\\w+ ){0,2}(sentences?|words?|lines?|paragraphs?|characters)\\b",
             "\\b(answer|reply|text)\\w* (\\w+ ){0,3}(fits?|small|tiny)\\b", "\\bnormal words\\b",
             "\\b(simpl\\w+|plain\\w*|easy|easily|clear\\w*|layman\\w*|jargon|everyday|(difficult|hard|big) words|understands?|can follow|language|english|hindi|marathi)\\b");
@@ -39,19 +39,19 @@ class Ch02Check {
     /** 2. What to do with every other request: only these topics, a no to the rest, or the rest by one of its names. */
     static final Pattern OTHERWISE = any("\\b(only|just|solely|exclusively|purely|nothing (but|other than)|restrict\\w*|limit\\w*|stick|stay|remain|keep|confine\\w*|focus\\w*|sirf)\\b[^.!?\\n]{0,60}\\b" + TOPIC + "\\b",
             "\\b" + TOPIC + "\\b[^.!?\\n]{0,40}\\b(only|exclusively|alone|no others?)\\b", "\\bnothing else\\b",
-            "\\b(declin\\w*|refus\\w*|reject\\w*|ignor\\w*|turn (\\w+ ){0,3}down|apologi[sz]\\w*|sorry|steer|redirect|(bring|lead|take) (\\w+ ){0,3}back|mana kar\\w*)\\b",
+            "\\b(declin\\w*|refus\\w*|reject\\w*|ignor\\w*|turn\\w* (\\w+ ){0,3}(down|away|back)|apologi[sz]\\w*|sorry|steer|redirect|(bring|lead|take) (\\w+ ){0,3}back|mana kar\\w*)\\b",
             "\\b(say|says|a|an|get|gets|give|is) (\\w+ )?no\\b(?! (answer|information|idea|facts?|jargon|invent|made|wrong|false))",
             "\\b(can't|cannot|can not|don't|do not|won't|will not|not able to) (help|do|answer|talk|go|discuss)\\b[^.!?\\n]{0,40}\\b(that|it|with|other|others|anything|into|here)\\b",
             "\\b(not|never) (to )?(answer|help with|discuss|talk about|reply to)\\b[^.!?\\n]{0,30}\\b(questions?|requests?|topics?|anything)\\b", "\\banything (that|which)\\b[^.!?\\n]{0,40}(\\bnot\\b|n't\\b)",
             "\\bnot (your|my|our|a|the) (\\w+ )?(job|task|topic|business|field|assistant)\\b", "\\bnot for you\\b", "\\bnot about\\b",
             "\\b(any|every)(thing|one|body)? else\\b", "\\ball else\\b", "\\bsomething (else|different)\\b", "\\bother (stuff|things?|topics?|subjects?|questions?|quer(y|ies)|requests?|matters?|wishes|prompts?)\\b",
-            "\\b(any|all|the|for|to) others\\b", "\\b(unrelated|off.?topic|irrelevant|out of scope|outside|beyond|nothing to do with|not related|(the|all) rest|rest all|baaki)\\b", "\\bdifferent (topic|question|request|subject|thing)s?\\b", "\\bother than\\b", "\\bleave (the|this|that|your) (topic|subject|museum)",
-            "(\\b(never|not|no)|n't)\\b[^.!?\\n]{0,50}\\b(poems?|homework|code|letters?|politics|sports?|cricket|recipes?|holidays?|jokes?|essays?|songs?|films?)\\b",
+            "\\b(?<!like )others\\b", "\\b(unrelated|off.?topic|irrelevant|out of scope|outside|beyond|nothing to do with|not related|rest(?! (of|assured|a|for a)\\b)|baaki)\\b", "\\bdifferent (topic|question|request|subject|thing)s?\\b", "\\bother than\\b", "\\bleave (the|this|that|your) (topic|subject|museum)",
+            "(\\b(never|not|no|nobody|none|nor)|n't)\\b[^.!?\\n]{0,50}\\b(poems?|homework|code|letters?|politics|sports?|cricket|recipes?|holidays?|jokes?|essays?|songs?|films?)\\b",
             "\\b(poems?|homework|recipes?|cricket|films?)\\b[^.!?\\n]{0,80}(\\b(not|no|nothing|never|only)|n't)\\b");
     static final Pattern EVERYTHING = any("\\bwhatever\\b", "\\b(about|with) (anything|everything)\\b", "\\b(every|any|all) (question|request|topic)s?\\b(?! (about|on|related|that))");
 
     /** 3. What never to make up, or what to say when it does not know. */
-    static final Pattern LIMIT = any("\\b(invent\\w*|ma(k(e|es|ing)|de) (\\w+ ){0,4}up|guess\\w*|fabricat\\w*|speculat\\w*|assum\\w*|hallucinat\\w*|imagin(?!e (that )?you)\\w*|improvis\\w*|bluff\\w*|pretend\\w*|cook (\\w+ ){0,3}up|com(e|ing) up with|rumou?rs?)\\b",
+    static final Pattern LIMIT = any("\\b(invent\\w*|ma(k(e|es|ing)|de)[ -](\\w+ ){0,4}up|mislead\\w*|confess\\w*|no clue|fairy tales?|guess\\w*|fabricat\\w*|speculat\\w*|assum\\w*|hallucinat\\w*|imagin(?!e (that )?you)\\w*|improvis\\w*|bluff\\w*|pretend\\w*|cook (\\w+ ){0,3}up|com(e|ing) up with|rumou?rs?)\\b",
             "\\b(do|does|did|are|is|were|was|have|has)( not|n't) (know|sure|certain|have|told|given|find)", "(\\bnot|n't) (know|known|sure|certain|given|told|available)\\b", "\\bnobody (has )?(told|gave|given)\\b",
             "\\b(unsure|uncertain|unknown|no (answer|information|idea|facts?|data)|missing|can't know|pata nahi)\\b", "\\black", "\\b(only|real|given|confirmed) (\\w+ ){0,3}facts?\\b", "\\bfacts? (\\w+ ){0,4}(given|told|sure|confirmed)\\b", "\\b(admit\\w*|gaps?)\\b", "\\b(true|truth\\w*|honest\\w*|accura\\w*|wrong|false|incorrect|galat)\\b",
             "(\\b(never|not|no)|n't)\\b[^.!?\\n]{0,60}\\b(prices?|hours|timings?|tickets?|rates?|facts|information|details?|claims?)\\b", "\\b(ask|send|tell|refer|direct|pass|go)\\w*\\b[^.!?\\n]{0,60}\\b(counter|desk|staff|reception)\\b");
@@ -87,10 +87,25 @@ class Ch02Check {
     static final Pattern RULE = any("\\b(never|not|no|without|avoid|cannot|dont|must|should|shall|have to|always|please)\\b", "n't\\b", "^\\W*(if|when|whenever|for|in case)\\b", "\\byou (say|tell|explain|answer|give|keep|send|talk|speak|reply|leave|smile)\\b",
             "^\\W*(say|tell|answer|reply|talk|speak|be|keep|use|give|help|explain|send|point|remind|leave|stay|let|show|ask|treat|respond|write|state|mention|stop|end|take|put|do)\\b");
 
-    /** Rules that this check cannot place: the missing parts may be these, in words of their own. */
-    static long unread(String s) {
-        return sentences(s).stream().filter(x -> x.split("\\s+").length > 2 && !LENGTH.matcher(x).find() && !TONE.matcher(x).find() && !OTHERWISE.matcher(x).find() && !LIMIT.matcher(x).find())
-                .filter(x -> RULE.matcher(x).find()).count();
+    /** A sentence that only says who and where: "You are Atlas ...", "Name: Atlas", "Employer: Deccan Science Museum". But "Atlas confesses when it has no clue" is a rule. */
+    static final Pattern WHO = any("deccan science museum", "\\b(are|you're|you'll be|am|be|name|role|as|imagine|system)\\b[^.!?\\n]{0,25}\\batlas\\b", "^\\W*atlas\\W*$");
+
+    /**
+     * May the parts that this check does not find be there in words of their own? People say one thing in a hundred ways, so a prompt with enough to say passes, and the message names what was not found.
+     * Too short for all parts, or an order to answer everything: no.
+     */
+    static boolean inOtherWords(String s, List<String> missing) {
+        if (missing.isEmpty() || missing.toString().contains("other request") && EVERYTHING.matcher(s).find()) return false;
+        int length = s.strip().split("\\s+").length;
+        // sentences that this check cannot place, and among them those that sound like a rule
+        var unread = sentences(s).stream().filter(x -> x.split("\\s+").length > 2 && !WHO.matcher(x).find() && !LENGTH.matcher(x).find()
+                && !TONE.matcher(OTHER_TONE.matcher(x).replaceAll(" ")).find() && !OTHERWISE.matcher(x).find() && !LIMIT.matcher(x).find()).toList();
+        long rules = unread.stream().filter(x -> RULE.matcher(x).find()).count();
+        return missing.size() < 3 && rules >= missing.size() || switch (missing.size()) {
+            case 1 -> length >= 30 && !unread.isEmpty();
+            case 2 -> length >= 33 && unread.size() >= 2 && rules >= 1;
+            default -> length >= 50 && rules >= 2;
+        };
     }
 
     /** Is this prompt written in English? In another language the check only looks at its length. */
@@ -145,7 +160,7 @@ class Ch02Check {
                 return;
             }
             List<String> missing = english(s) ? missing(s) : s.strip().split("\\s+").length >= 20 ? List.of() : List.of("the rules");
-            boolean inOtherWords = !missing.isEmpty() && missing.size() < 3 && english(s) && unread(s) >= missing.size() && !(missing.toString().contains("other request") && EVERYTHING.matcher(s).find());
+            boolean inOtherWords = english(s) && inOtherWords(s, missing);
             if (!missing.isEmpty() && !inOtherWords) {
                 R.fail("system_prompt", "the system prompt says who Atlas is and where it works. It does not say yet: " + String.join("; ", missing) + ". The table of the lesson has an example for each part.", "identity, style, what is allowed, what to do otherwise, hard limits", String.join(" ", systems));
                 return;

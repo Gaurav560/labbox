@@ -147,7 +147,7 @@ def fresh_words() -> str:
         return ""
     f = json.loads((DATA / "words_fresh.json").read_text())
     return (f" These numbers flatter the checks a little, because the same sentences were used for the repair. Of {f['tried']} new sentences that no check had seen, "
-            f"{f['before']} were refused by the old checks and {f['after']} by the new ones. So now and then an unusual sentence is still refused; the message then says which idea is missing.")
+            f"{f['before']} were refused by the old checks and {f['after']} by the new ones ({f['repaired']} of them pass since). So now and then an unusual sentence is still refused; the message then says which idea is missing.")
 
 
 def sentence_words() -> str:

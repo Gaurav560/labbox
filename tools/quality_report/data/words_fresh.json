@@ -1,1 +1,7 @@
-{"tried": 76, "before": 32, "after": 7, "note": "the last wordings of the first helper; six of the seven were repaired afterwards"}
+{
+ "tried": 121,
+ "before": 36,
+ "after": 15,
+ "repaired": 14,
+ "note": "76 last wordings of the first helper, and 45 unusual prompts for Spring AI's system_prompt by the coordinator (first sight: 1, 5, 2, 0 refused)"
+}
