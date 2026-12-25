@@ -8,7 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import io.modelcontextprotocol.modern.server.feature.McpChangeFeed;
+import io.modelcontextprotocol.modern.server.feature.ServerChange;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.databind.JsonNode;
@@ -30,6 +33,29 @@ class Ch20Check {
 
     @LocalServerPort
     int port;
+
+    /** Every change that Opsdesk announces goes through this feed. It calls us before resourceUpdated(...) comes back. */
+    @Autowired
+    McpChangeFeed feed;
+
+    /** What a client could read at the very moment of the last announcement, for each URI, while the check looks. */
+    final Map<String, String> atTheNews = new java.util.concurrent.ConcurrentHashMap<>();
+    volatile boolean looking;
+
+    void readAtTheNews(ServerChange change) {
+        if (!looking || !(change instanceof ServerChange.ResourceUpdated news)) return;
+        try {
+            atTheNews.put(news.uri(), java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                try {
+                    return new Modern(port).call("resources/read", Map.of("uri", news.uri()), news.uri()).result().path("contents").toString();
+                } catch (Exception e) {
+                    return "";
+                }
+            }).get(4, java.util.concurrent.TimeUnit.SECONDS));
+        } catch (Exception e) {
+            atTheNews.remove(news.uri());  // nobody could read it in this moment, so there is nothing to say about the order
+        }
+    }
 
     int admin(String method) throws Exception {
         var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/admin/change-stop"))
@@ -106,6 +132,7 @@ class Ch20Check {
     void statusSubscription() {
         R.task("status_subscription", () -> {
             var m = new Modern(port);
+            feed.changes().subscribe(this::readAtTheNews);
             try (var l = m.listen(Map.of("resourceSubscriptions", List.of("opsdesk://status/checkout")))) {
                 var ack = l.next("notifications/subscriptions/acknowledged", 5000);
                 if (ack == null || !ack.path("params").path("notifications").path("resourceSubscriptions").toString().contains("opsdesk://status/checkout")) {
@@ -120,7 +147,9 @@ class Ch20Check {
                             + "incident's own service to statusUpdates.changed(...).");
                     return;
                 }
+                looking = true;
                 m.tool("acknowledge_incident", Map.of("id", "INC-2041", "engineer", "check"));
+                looking = false;
                 var upd = l.next("notifications/resources/updated", 5000);
                 if (upd == null || !"opsdesk://status/checkout".equals(upd.path("params").path("uri").asString())) {
                     R.fail("status_subscription", "INC-2041 (checkout) was acknowledged, but checkout's subscriber did not hear that opsdesk://status/checkout was "
@@ -130,6 +159,11 @@ class Ch20Check {
                 var read = m.call("resources/read", Map.of("uri", "opsdesk://status/checkout"), "opsdesk://status/checkout").result();
                 if (!read.path("contents").toString().contains("INC-2041 SEV2 acknowledged")) {
                     R.fail("status_subscription", "after the update, reading the status should show INC-2041 acknowledged.", "INC-2041 SEV2 acknowledged", read.toString());
+                    return;
+                }
+                if (atTheNews.getOrDefault("opsdesk://status/checkout", "").contains("INC-2041 SEV2 open")) {
+                    R.fail("status_subscription", "checkout's subscriber got the news before the change. A fast client reads the status in this moment, still sees INC-2041 "
+                            + "open, and nobody tells it again. Call statusUpdates.changed(...) after store.acknowledge(...).", "first the change, then the news", "first the news, then the change");
                     return;
                 }
             }
@@ -145,9 +179,11 @@ class Ch20Check {
                             + "Call statusUpdates.changed after deploys.rollBack has changed the version.");
                     return;
                 }
+                looking = true;
                 m.call("tools/call", Map.of("name", "rollback_deploy", "arguments", Map.of("handle", handle),
                         "inputResponses", Map.of("confirm", Map.of("action", "accept", "content", Map.of("confirm", true))),
                         "requestState", asked.result().path("requestState").asString("")), "rollback_deploy");
+                looking = false;
                 var upd = l.next("notifications/resources/updated", 5000);
                 if (upd == null || !"opsdesk://status/storefront".equals(upd.path("params").path("uri").asString())) {
                     R.fail("status_subscription", "storefront was rolled back, so its status shows another version now, and its subscriber heard nothing. Call "
@@ -158,6 +194,11 @@ class Ch20Check {
                 var read = m.call("resources/read", Map.of("uri", "opsdesk://status/storefront"), "opsdesk://status/storefront").result();
                 if (!read.path("contents").toString().contains("v301")) {
                     R.fail("status_subscription", "after the rollback, reading the status should show v301.", "running v301", read.toString());
+                    return;
+                }
+                if (!atTheNews.getOrDefault("opsdesk://status/storefront", "v301").contains("v301")) {
+                    R.fail("status_subscription", "storefront's subscriber got the news before the change. A fast client reads the status in this moment, still sees the old version, "
+                            + "and nobody tells it again. Call statusUpdates.changed(...) after deploys.rollBack(...).", "first the change, then the news", "first the news, then the change");
                     return;
                 }
             }

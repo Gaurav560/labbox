@@ -630,6 +630,62 @@
    "was": "Five sentences that a learner could misread or that left something out (why the task's id is sent twice, what S256 belongs to, a copy that is still warming up).",
    "now": "Rewritten.",
    "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/untrusted-text/Ch26Check.java, untrusted_marking",
+   "was": "A fence with a line break after the opening tag (or before the closing one) passed, although the task says: all on one line. The stranger's text then starts a line of its own again.",
+   "now": "Refused, with the reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/untrusted-text/Ch26Check.java, untrusted_marking",
+   "was": "A note without its time, or with the time inside the fence, passed. Words before the notes that name the tag as <untrusted source=...> would have been cut there and refused.",
+   "now": "The time must stand before the opening tag. The words are read up to the first note.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/untrusted-text/Ch26Check.java, identity_from_token",
+   "was": "The task says that the team rule and the answers for unknown and resolved incidents stay. A method that lost them passed.",
+   "now": "Three calls that must fail: another team's incident, a resolved one, an unknown one.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/live-lists/Ch20Check.java, status_subscription",
+   "was": "The news before the change passed. The lesson calls this order the point that matters.",
+   "now": "The check listens to Opsdesk's change feed and reads the status in the moment of the news. If it still shows the old text, the message says which call has to come first. News before and after the change still passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/run_checks.sh (all chapters of the lab)",
+   "was": "the project does not compile: ... cannot find symbol. Which symbol was missing from the message.",
+   "now": "... cannot find symbol: method empty(). The function is the one that the Spring AI lab has.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/04-live-lists.md, task status_subscription",
+   "was": "The task did not say that the news goes out after the change.",
+   "now": "It says so, and that Check reads the status in that moment.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-untrusted-text.md, task identity_from_token",
+   "was": "The text did not say what else Check calls.",
+   "now": "It names the three calls that must still fail.",
+   "kind": "task"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-untrusted-text.md, Try it: the fence",
+   "was": "The shown output has a space on both sides of &#10;, the table of the task has none, and nothing explained it.",
+   "now": "One sentence.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -765,5 +821,13 @@
    "fact": "Deployment with replicas, readinessProbe and livenessProbe, a Secret as an environment variable, Gateway recommended in place of Ingress (whose API is frozen)",
    "source": "kubernetes.io/docs: Deployments, Configure Liveness, Readiness and Startup Probes, Secrets, Ingress"
   }
- ]
+ ],
+ "tests_round_3": {
+  "rag-mcpprod": {
+   "validate": "✓ mcp-production, 1 of 1 labs valid",
+   "test_lab": "live-lists starter 0/2 passed (45237 ms) | live-lists solution 2/2 passed (42934 ms) | untrusted-text starter 0/2 passed (40248 ms) | untrusted-text solution 2/2 passed (37546 ms) | ✓ mcp-production: starter fails every task, solution passes every task",
+   "cmds": "19 commands, 0 to look at, shown output lines matched 28/30 = 93%; the rest is the model's wording and token counts.",
+   "answers_tried_by_hand": "For every task: the starter fails, the given solution passes, my own answer from part 1 passes, two to six more right answers pass, and 41 wrong ones are refused (15 of them tried on the repaired checks, among them every one that had passed before)."
+  }
+ }
 }

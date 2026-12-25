@@ -217,12 +217,14 @@ Let clients follow a service's status:
 
 1. `StatusUpdates.changed(service)` tells the subscribers of that service's status resource that it was updated. This is the
    one place in Opsdesk that does it.
-2. Call it in the two places where a status changes: in `acknowledge_incident` (`IncidentTools`, at its TODO), for the
-   incident's service, and in `RollbackDrafts` (at its TODO), for the service that was rolled back.
+2. Call it in the two places where a status changes, each time right after the change: in `acknowledge_incident`
+   (`IncidentTools`, at its TODO), for the incident's service, and in `RollbackDrafts` (at its TODO), for the service that was
+   rolled back.
 3. Let clients subscribe to resources at all, in `application.properties`.
 
 Press **Check**. It subscribes to checkout's status, acknowledges a search incident (no news expected), then a checkout one.
-Then it follows storefront through a whole rollback: no news at the question, one at the change.
+Then it follows storefront through a whole rollback: no news at the question, one at the change. Both times it reads the
+status in the very moment of the news, as a fast client would, and expects the new text there.
 :::
 
 :::step{type=try title="Try it: hear the news"}
