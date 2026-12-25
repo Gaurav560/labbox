@@ -49,8 +49,8 @@ In `gearlog.py`, write `main()`. It gives the question to the agent, prints the 
 - With `--yes`, every write is allowed and nobody is asked. Without it, Gearlog asks the person at the keyboard, as in
   chapter 6.
 - With `--dry-run`, nothing is written, also when `--yes` stands beside it.
-- The footer has exactly the form you see below, with the numbers from `tracelog.summary()`. The trace counts
-  milliseconds, the footer shows seconds with one decimal.
+- The footer has the form you see below, with the numbers from `tracelog.summary()`. The trace counts milliseconds, the
+  footer shows seconds with one decimal. (`1 tool calls` is what the simplest program prints; `1 tool call` is right too.)
 
 ```bash run
 cd /workspace/08-gearlog && rm -rf state && python gearlog.py --yes "Reserve 3 ropes for the Hampta Pass sweep on 2026-12-06."

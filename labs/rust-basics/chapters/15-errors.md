@@ -82,7 +82,8 @@ message.
 | `number("windy", "wind speed")` | `Err`, with the message `wind speed is not a number: "windy"` |
 | `number("22O0", "power")` | `Err`, with the message `power is not a number: "22O0"` |
 
-The check compares the message letter by letter: the field's name, `is not a number`, a colon, and the field in quotes.
+The check compares the message letter by letter: the field's name, `is not a number`, a colon, and the field in quotes
+(as it came, or without the spaces around it: both are right).
 The number is a decimal number, an `f64`.
 
 ```bash run

@@ -30,10 +30,13 @@ def ropes_reserved():
     return sum(1 for x in store.reservations() if x["gear_id"].startswith("ROPE-") and x["date"] == "2026-12-06") - 2
 
 
-def footer():
+def footers():
+    """The footer in the lesson's form, and the same with one step or one tool call in the singular."""
     import tracelog
     s = tracelog.summary(os.environ["GEARLOG_TRACE"])
-    return f"({s['steps']} steps, {s['tool_calls']} tool calls, {s['tokens']} tokens, {s['ms'] / 1000:.1f} s)"
+    one = lambda n, what: f"{n} {what}" if n == 1 else f"{n} {what}s"
+    return [f"({steps}, {calls}, {s['tokens']} tokens, {s['ms'] / 1000:.1f} s)" for steps in dict.fromkeys((f"{s['steps']} steps", one(s["steps"], "step")))
+            for calls in dict.fromkeys((f"{s['tool_calls']} tool calls", one(s["tool_calls"], "tool call")))]
 
 
 def test_gearlog_cli(fake):
@@ -61,10 +64,11 @@ def test_gearlog_cli(fake):
         if ropes_reserved() != 3:
             return r.failed("gearlog_cli", "With --yes every write is allowed, without a question: give the agent a confirm function that "
                             "always says yes.", "3 ropes reserved", f"{ropes_reserved()} ropes reserved; printed: {out[-200:]}")
-        if footer() not in out:
+        shown = next((f for f in footers() if f in out), "")
+        if not shown:
             return r.failed("gearlog_cli", "Under the answer, print the run's cost in this form, from tracelog.summary(). ms are milliseconds: "
-                            "show seconds, with one decimal.", footer(), out.strip().splitlines()[-1])
-        if out.index(footer()) < out.index("Reserved ROPE-03"):
+                            "show seconds, with one decimal.", footers()[0], out.strip().splitlines()[-1])
+        if out.index(shown) < out.index("Reserved ROPE-03"):
             return r.failed("gearlog_cli", "The line with the cost stands under the answer, not above it.", "the answer, then the cost", out[-200:])
         shutil.rmtree("state", ignore_errors=True)
         fake.reset()
