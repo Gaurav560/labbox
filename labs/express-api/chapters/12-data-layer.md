@@ -209,24 +209,37 @@ In Node there is a catch. A transaction belongs to **one connection**: Postgres 
 that sent it. `pool.query` borrows **any** free connection for each statement, so three `pool.query` calls may run on
 three different connections, and the `BEGIN` on the first protects nothing on the other two.
 
-So a transaction borrows one connection from the pool and keeps it until the end:
+So a transaction borrows one connection from the pool and keeps it until the end. Here the cooperative closes an apiary: its hives
+move to another one, and then the apiary goes. Never the one without the other:
 
 ```js
-const client = await pool.connect();   // borrow one connection
-try {
-  await client.query("BEGIN");
-  // ... every statement on client ...
-  await client.query("COMMIT");
-} catch (err) {
-  await client.query("ROLLBACK");      // undo everything since BEGIN
-  throw err;                           // or answer a 4xx, after rolling back
-} finally {
-  client.release();                    // give it back, whatever happened
+async function closeApiary(id, moveTo) {
+  const client = await pool.connect();   // borrow one connection
+  try {
+    await client.query("BEGIN");
+    await client.query("UPDATE hives SET apiary_id = $1 WHERE apiary_id = $2", [moveTo, id]);
+    await client.query("DELETE FROM apiaries WHERE id = $1", [id]);
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");      // undo everything since BEGIN
+    throw err;
+  } finally {
+    client.release();                    // give it back, whatever happened
+  }
 }
 ```
 
-`finally` runs after the `try` or the `catch`, whichever happened, even after a `return`. Without `release()`, every
-failed harvest would keep one of the pool's five connections for ever, and the sixth request would wait for ever.
+We closed Tapola Lakeside, apiary 3, twice. The first time we moved its hives to apiary 99, which does not exist, and Postgres
+refused:
+
+```text
+closeApiary(3, 99)   23503 insert or update on table "hives" violates foreign key constraint "hives_apiary_id_fkey"
+                     TL-01 in 3, TL-02 in 3 | apiaries 1 2 3
+closeApiary(3, 2)    TL-01 in 2, TL-02 in 2 | apiaries 1 2
+```
+
+`finally` runs after the `try` or the `catch`, whichever happened, even after a `return`. Without `release()`, every call that
+fails would keep one of the pool's five connections for ever, and the sixth would wait for ever.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -246,19 +259,21 @@ hardest to find, which is why Check sends requests in parallel.
 :::
 
 :::step{type=task task=harvest_tx title="Your turn: a harvest in one transaction" file="12-data-layer/routes/harvests.js" line="22-35"}
-`routes/harvests.js` (new, mounted at `/harvests`) records a harvest with two `pool.query` calls. Make them one
-transaction.
+`routes/harvests.js` (new, mounted at `/harvests`) records a harvest with two changes: the honey goes to the hive, and the harvest into
+the list. Both statements are right, and they stay as they are. What is wrong is that one of them can happen without the other. Make
+this true:
 
-- Both statements on **one** connection from `pool.connect()`, between `BEGIN` and `COMMIT`.
-- Anything fails: `ROLLBACK`. An impossible date (Postgres error code `22008`, "date/time field value out of range")
-  answers **400** with `{"error":"invalid harvest","details":[...]}`, where the detail names the path `date`. Every other
-  error goes on to chapter 9's handler.
-- No such hive (the UPDATE changed no rows): `ROLLBACK` and **404** `{"error":"hive not found"}`.
-- The connection goes back to the pool in every case.
+| The request | The answer | The database afterwards |
+|---|---|---|
+| a good harvest | **201** with the harvest, and not before both changes are saved | both changes |
+| the date is 30 February | **400** `{"error":"invalid harvest","details":[...]}`, where the detail names the path `date` | as before |
+| hive 99, which is not there | **404** `{"error":"hive not found"}` | as before |
+| any other error | chapter 9's handler gives it, a **500** | as before |
 
-The two statements themselves are right and stay as they are. What changes is who sends them, and what stands around
-them: the pattern in the step before the quiz. Watch the early way out for a missing hive. It leaves the `try` with a
-`return`, so nobody but you sends its `ROLLBACK`.
+And it stays true when six keepers send their harvests at the same moment, when a hundred of them have failed before, and even when
+the power fails right between the two changes.
+
+(For a day that does not exist, Postgres gives the error code `22008`, "date/time field value out of range".)
 
 Save, then send Friday's two requests again, the good one first:
 
@@ -292,18 +307,8 @@ back with `bash /lab/setup/hivelog.sh`, and send both again.)
 Why did zod let 30 February through? Its pattern only checks the **shape** (four digits, a dash, two, a dash, two);
 Postgres checks that the day exists. Two layers, two different checks.
 
-The usual slips:
-
-- **`BEGIN` through `pool.query`**, as in the guess above: Check sends six harvests at once and finds the total and
-  the harvests disagreeing.
-- **One statement left on `pool.query`**, after the `BEGIN`. It does not belong to the transaction. And with six harvests
-  at once Hivelog stands still: five requests hold the five connections, and each of them waits for one more.
-- **No `ROLLBACK` before the 404**: the connection goes back to the pool with its transaction still open, and the next
-  request that borrows it starts in the middle of it.
-- **No `release()`**: after a few failed harvests the pool is empty and Hivelog stops answering. Check says
-  `the pool ran out of connections`.
-
-Press **Check**.
+Then press **Check**. It sends six harvests at once, lets some of them fail, and compares every total with its list. Does Hivelog stand
+still, or does Check say `the pool ran out of connections`? The pool has five of them. Ask yourself who still holds them.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

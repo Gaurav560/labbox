@@ -387,9 +387,9 @@ chapters:
       - id: harvest_tx
         title: "POST /harvests: both changes or neither"
         hints:
-          - "A harvest with the date 2026-02-30 still adds its honey to the hive before the insert fails."
-          - "A transaction lives on one connection: borrow it with pool.connect() and send BEGIN, both statements and COMMIT on it."
-          - ROLLBACK in catch (400 for error code 22008, otherwise throw). The connection goes back to the pool in finally, whatever happened.
+          - "A harvest with the date 2026-02-30 still adds its honey to the hive before the insert fails. Which way of working takes the first change back by itself when the second one fails?"
+          - "A transaction lives on one connection: borrow it with pool.connect() and send BEGIN, both statements and COMMIT on it. A statement that goes through pool.query does not belong to it. The 201 comes after the COMMIT."
+          - "Three ways lead out: the end, an error, and the early return for a missing hive. In catch: ROLLBACK, then 400 for the code 22008, otherwise throw. The early return does not pass catch, so it needs a ROLLBACK of its own. The connection goes back in finally."
         examples:
           - call: 'POST /harvests {"hiveId":4,"date":"2026-02-30","kg":6.5}'
             gives: "400, hive 4 unchanged"
@@ -477,6 +477,19 @@ chapters:
             gives: "401"
           - call: "DELETE /hives/8 as Ravi (a keeper)"
             gives: "403"
+      - id: own_hive
+        title: "A keeper changes only their own"
+        hints:
+          - "Three facts decide: who is calling, which apiary this is about, and who looks after that apiary. Two of them come with the request. Where did requireAuth put the first one, and who knows the third?"
+          - "Write the rule once, as a function that makes a middleware, as onlyInMonths does. What differs from route to route is where the number stands: in the path, in apiaryId or in hiveId. So that is what you hand over. In the route it stands behind requireAuth."
+          - "For a hive, one query with a JOIN finds the keeper of its apiary, and idFrom (schemas.js) turns whatever a client sent into a safe number or null. No row means: go on, the route has its own answer. An admin goes on, too."
+        examples:
+          - call: "PATCH /hives/6 as Ravi"
+            gives: "403, and hive 6 is as it was"
+            note: "it stands in Meera's apiary"
+          - call: "PATCH /hives/2 as Ravi"
+            gives: "200"
+            note: "his own"
   - id: security
     title: Security headers, CORS and rate limits
     file: chapters/16-security.md
@@ -548,8 +561,8 @@ chapters:
       - id: request_id
         title: "an id for every request"
         hints:
-          - "Responses carry no X-Request-Id, and the log lines cannot be told apart."
-          - "Keep a sane incoming X-Request-Id (8 to 64 letters, digits and dashes) or make one with crypto.randomUUID(); store it in req.id."
+          - "Follow one request: it comes in, somebody decides which id it has, and then four places need this id. Three of them can be served in middleware/logger.js, before next(). Where is the fourth?"
+          - "Keep a sane incoming X-Request-Id: a pattern like the one for the names of hives, for letters, digits and dashes, 8 to 64 of them. Otherwise make one with crypto.randomUUID(). Store it in req.id."
           - "Send it back with res.set, make req.log with log.child({ reqId }), and add requestId: req.id to the 500 body in app.js."
         examples:
           - call: "GET /hives/3"

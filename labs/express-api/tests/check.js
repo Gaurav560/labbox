@@ -1917,6 +1917,7 @@ function countHashes(names = ["scrypt", "scryptSync"]) {
 
 PASS.login_token = "POST /login checks the password against its scrypt hash and hands out a signed token; a wrong email and a wrong password get the same answer, after the same work.";
 PASS.require_role = "401 when we do not know who you are, 403 when we do and you may not: anyone reads, keepers add, only admins delete.";
+PASS.own_hive = "Another number in the address opens nothing any more: a keeper changes only what stands in their own apiaries, an admin everything, and every other answer is as it was.";
 chapter("auth", "15-auth", {
   async login_token(f) {
     await freshDb();
@@ -2044,6 +2045,113 @@ chapter("auth", "15-auth", {
     expectStatus(asAdmin, 204, "DELETE /hives/:id as Asha, an admin");
     const open = await call(app, "GET", "/hives/3");
     expectStatus(open, 200, "GET /hives/3 without a token (reading stays open)");
+  },
+  async own_hive(f) {
+    await freshDb();
+    const app = await loadApp(f);
+    const as = (sub, role) => ({ Authorization: `Bearer ${tokenFor({ sub, role, exp: later() })}` });
+    const ravi = as(2, "keeper"), meera = as(3, "keeper"), asha = as(1, "admin");
+    // Without requireAuth from the task before, nobody knows who is calling.
+    const { requireAuth } = require(path.join(W, f, "auth/middleware.js"));
+    const probe = require("express")();
+    probe.get("/who", requireAuth, (req, res) => res.json(req.keeper ?? null));
+    if ((await call(probe, "GET", "/who", undefined, ravi)).body?.id !== 2) {
+      fail("This task needs requireAuth from the task before: it has to put the caller into req.keeper. Finish that one first, and then come back.");
+    }
+    // Workspaces from before chapter 10 had PUT and PATCH: their chapter 15 has only the two POST routes to close.
+    const old = !/HivePatch/.test(codeOf(f, "schemas.js"));
+    if (old) tidy = " (The files of your chapter are older than PUT and PATCH, so Check has looked at the two POST routes only.)";
+
+    /** Everything that a refused request must not touch. */
+    const records = async () => JSON.stringify([(await sql("SELECT * FROM hives ORDER BY id")).rows, (await sql("SELECT * FROM harvests ORDER BY id")).rows]);
+    const theirs = "this belongs to another keeper's apiary";
+    /** One request that the rule has to refuse, and nothing in the database may change. */
+    const refused = async (who, token, whose, method, url, body, hint = "") => {
+      const before = await records();
+      const res = await call(app, method, url, body, token);
+      const what = `${method} ${url}${/POST/.test(method) ? ` with ${JSON.stringify(body)}` : ""} as ${who}`;
+      if (res.status < 300) fail(`${what} answered ${res.status}, and ${whose}.${hint}`, 403, res.status);
+      if (res.status === 401) fail(`${what} answered 401. That says: we do not know who you are. Hivelog does know ${who}, and the answer is still no: that is 403.`, 403, 401);
+      if (res.status === 500) {
+        const noCaller = /reading '(role|id)'/.test(res.printed ?? "") ? " requireAuth puts the caller into req.keeper, so in the route it has to stand in front of your rule." : "";
+        fail(`${what} answered 500: the rule stopped with an error.${because(res)}${noCaller}`, 403, 500);
+      }
+      expectStatus(res, 403, `${what} (${whose})`);
+      expectSays(res, theirs, "The 403");
+      await new Promise((r) => setTimeout(r, 60)); // time for code that goes on after its answer
+      if ((await records()) !== before) {
+        fail(`${who} got the 403 for ${method} ${url}, and the records have changed all the same: after the answer the code went on to the route. A refusal ends the function, with return in front of it.`, "nothing has changed", "the database has changed");
+      }
+    };
+    /** One request that has nothing to do with the rule, or that the rule has to let through. */
+    const answers = async (want, who, token, method, url, body, why) => {
+      const res = await call(app, method, url, body, token);
+      const what = `${method} ${url}${body && /POST/.test(method) ? ` with ${JSON.stringify(body)}` : ""} as ${who}`;
+      if (res.status !== want) {
+        const hint = res.status === 500 ? because(res) : res.status === 404 && want !== 404 ? whose404(res) : "";
+        fail(`${what} should answer ${want}, and it answered ${res.status}. ${why}${hint}`, want, res.status);
+      }
+      return res;
+    };
+
+    const own1 = "Hive 2 stands in apiary 1, and that one is Ravi's own.", own4 = "Hive 4 stands in apiary 2, and that one is Ravi's own.";
+    const notHis = "hive 6 stands in apiary 3, which Meera looks after";
+    if (!old) {
+      await refused("Ravi", ravi, notHis, "PATCH", "/hives/6", { status: "queenless" });
+      await answers(200, "Ravi", ravi, "PATCH", "/hives/2", { status: "weak" }, own1);
+      await refused("Ravi", ravi, notHis, "PUT", "/hives/6", { name: "TL-01", species: "Apis cerana", frames: 0, status: "weak" }, " PATCH asks whose hive it is, and PUT changes the same hive.");
+      await answers(200, "Ravi", ravi, "PUT", "/hives/4", { name: "BO-01", species: "Apis mellifera", frames: 9, status: "strong" }, own4);
+      await refused("Ravi", ravi, `${notHis}. The number of an apiary that a client writes into the body proves nothing`, "PATCH", "/hives/6", { status: "weak", apiaryId: 1 });
+    }
+    await refused("Ravi", ravi, "apiary 3 is Meera's", "POST", "/hives", { name: "TL-09", apiaryId: 3 });
+    await answers(201, "Ravi", ravi, "POST", "/hives", { name: "MR-09", apiaryId: 1 }, "Apiary 1 is his own.");
+    await refused("Ravi", ravi, notHis, "POST", "/harvests", { hiveId: 6, date: "2026-12-01", kg: 4.5 });
+    await answers(201, "Ravi", ravi, "POST", "/harvests", { hiveId: 4, date: "2026-12-01", kg: 4.5 }, own4);
+    await refused("Meera", meera, "apiary 1 is Ravi's", "POST", "/hives", { name: "MR-10", apiaryId: 1 });
+    await answers(201, "Meera", meera, "POST", "/harvests", { hiveId: 6, date: "2026-12-01", kg: 2 }, "Hive 6 stands in apiary 3, and that one is Meera's own.");
+    if (!old) await answers(200, "Meera", meera, "PATCH", "/hives/6", { frames: 8 }, "Hive 6 stands in apiary 3, and that one is Meera's own.");
+    const admin = "Asha is an admin, and an admin may change everything.";
+    await answers(201, "Asha", asha, "POST", "/hives", { name: "TL-08", apiaryId: 3 }, admin);
+    await answers(201, "Asha", asha, "POST", "/harvests", { hiveId: 1, date: "2026-12-02", kg: 3 }, admin);
+    if (!old) await answers(200, "Asha", asha, "PATCH", "/hives/7", { status: "strong" }, admin);
+
+    // What was right before stays right.
+    const gone = "There is no such hive, so it belongs to nobody, and the route has its own answer for that.";
+    const odd = "The rule must not stumble over a value that makes no sense: the route has its own answer for that.";
+    const stranger = "A stranger is still asked to sign in first: the rule comes after requireAuth.";
+    if (!old) {
+      await answers(401, "a stranger", {}, "PATCH", "/hives/6", { status: "weak" }, stranger);
+      await answers(404, "Ravi", ravi, "PATCH", "/hives/999", { status: "weak" }, gone);
+      await answers(404, "Ravi", ravi, "PATCH", "/hives/abc", { status: "weak" }, odd);
+      await answers(404, "Ravi", ravi, "PATCH", "/hives/99999999999", { status: "weak" }, odd + " (Postgres's integer ends at 2147483647, and idFrom knows that.)");
+      await answers(400, "Ravi", ravi, "PATCH", "/hives/2", { status: "sleepy" }, "It is his own hive, and the body does not fit.");
+    }
+    await answers(401, "a stranger", {}, "POST", "/harvests", { hiveId: 6, date: "2026-12-01", kg: 4.5 }, stranger);
+    await answers(404, "Ravi", ravi, "POST", "/harvests", { hiveId: 999, date: "2026-12-01", kg: 4.5 }, gone);
+    await answers(400, "Ravi", ravi, "POST", "/harvests", { date: "2026-12-01", kg: 4.5 }, "The body has no hiveId. " + odd);
+    await answers(400, "Ravi", ravi, "POST", "/hives", { name: "MR-11", apiaryId: "three" }, odd);
+    await answers(400, "Ravi", ravi, "POST", "/hives", { name: "MR-11" }, "The body has no apiaryId. " + odd);
+    await answers(400, "Ravi", ravi, "POST", "/hives", { name: "MR-11", apiaryId: 99 }, "There is no apiary 99, so it belongs to nobody, and the route has its own answer for that.");
+    await answers(200, "a stranger", {}, "GET", "/hives/6", undefined, "Reading stays open for everybody.");
+    await answers(403, "Ravi", ravi, "DELETE", "/hives/2", undefined, "Hives are still deleted by an admin only, also a keeper's own.");
+    if (!old) {
+      const mine = await answers(201, "Ravi", ravi, "POST", "/apiaries", { name: "Kas Plateau", village: "Kas" }, "Every keeper may add an apiary.");
+      await answers(201, "Ravi", ravi, "POST", "/hives", { name: "KP-01", apiaryId: mine.body?.id }, "Ravi has just added this apiary, so he looks after it (keeper_id says so).");
+    }
+
+    // Both at the same moment, twenty requests: what the rule knows about one caller must not reach the other.
+    const [m, u, b] = old ? ["POST", "/harvests", { hiveId: 6, date: "2026-12-03", kg: 1 }] : ["PATCH", "/hives/6", { frames: 6 }];
+    const many = await Promise.all(Array.from({ length: 20 }, (_, i) => call(app, m, u, b, i % 2 ? ravi : meera)));
+    const mixed = many.findIndex((r, i) => (i % 2 ? r.status !== 403 : r.status >= 300));
+    if (mixed >= 0) {
+      fail(`When Ravi and Meera send ${m} ${u} at the same moment, ${mixed % 2 ? "Ravi" : "Meera"} got ${many[mixed].status}. One after the other, the answers were right: does something outside of the function remember who called, or whose it was?`, mixed % 2 ? 403 : old ? 201 : 200, many[mixed].status);
+    }
+
+    // Tomorrow Meera is on holiday, and Ravi looks after her apiary.
+    await sql("UPDATE apiaries SET keeper_id = 2 WHERE id = 3");
+    const now = "Apiary 3 has just got a new keeper, Ravi: the table apiaries decides at every request, and not what the code knew earlier.";
+    await answers(201, "Ravi", ravi, "POST", "/harvests", { hiveId: 7, date: "2026-12-04", kg: 2 }, now);
+    await refused("Meera", meera, "apiary 3 has just got a new keeper, Ravi", "POST", "/hives", { name: "TL-10", apiaryId: 3 }, " The table apiaries decides at every request, and not what the code knew earlier.");
   },
 });
 

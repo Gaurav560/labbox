@@ -1,0 +1,38 @@
+{
+ "lab": "express-api",
+ "tasks": [
+  {
+   "chapter": "auth",
+   "task": "own_hive",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "new task"
+  },
+  {
+   "chapter": "data-layer",
+   "task": "harvest_tx",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  },
+  {
+   "chapter": "config-logging",
+   "task": "request_id",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "reworded"
+  }
+ ]
+}

@@ -50,7 +50,7 @@ Their passwords for this lab are `honeycomb-42` (Asha), `waggle-dance-7` (Ravi) 
 
 :::mission
 Let keepers sign in with `POST /login` and get a signed token, then protect the routes that change data: 401 for a
-stranger, 403 for someone without the right role.
+stranger, 403 for someone without the right role, and 403 for a keeper who reaches for another keeper's hive.
 :::
 :::
 
@@ -303,7 +303,7 @@ Hivelog answers like this:
   was asked for: **403** with `{"error":"this needs the role admin"}`, with the name of that role. Otherwise the
   request goes on.
 
-(Whether a hive belongs to the keeper who changes it is not checked here. That is the next step.)
+(Whether a hive belongs to the keeper who changes it is not checked here. That comes next.)
 
 Save, and be the hiker again:
 
@@ -361,9 +361,8 @@ The usual slips:
 Press **Check**.
 :::
 
-:::step{type=try title="Whose hive is it?" file="15-auth/auth/ownership.js" line="1-24"}
-Hivelog now knows who is calling, and which role they have. One question is still open. Meera looks after the apiary
-Tapola Lakeside, and hive 6 stands there. Sign in as **Ravi**, and change her hive:
+:::step{type=try title="Whose hive is it?"}
+Hivelog now knows who is calling, and which role they have. One question is still open. Sign in as **Ravi**, and change hive 6:
 
 ```bash run
 TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
@@ -374,45 +373,69 @@ curl -X PATCH localhost:3000/hives/6 -H "Authorization: Bearer $TOKEN" -H "Conte
 {"id":6,"apiaryId":3,"name":"TL-01","species":"Apis cerana","frames":7,"status":"queenless","honeyKg":0}
 ```
 
-It worked, and it should not have. Ravi is a keeper, a keeper may change hives, and nobody asked **whose** hive this is.
-All it took was another number in the address. This hole is called **broken object level authorization**, and it has
+It worked, and it should not have. The hive stands in apiary 3. Who looks after which apiary?
+
+```bash run
+psql -c 'SELECT * FROM apiaries WHERE id <= 3'
+```
+
+```text
+ id |      name       | village | keeper_id
+----+-----------------+---------+-----------
+  1 | Manghar Ridge   | Manghar |         2
+  2 | Bhilar Orchard  | Bhilar  |         2
+  3 | Tapola Lakeside | Tapola  |         3
+(3 rows)
+```
+
+Ravi is keeper 2, and apiary 3 belongs to keeper 3, Meera. He is a keeper, a keeper may change hives, and nobody asked **whose** hive
+this is. All it took was another number in the address. This hole is called **broken object level authorization**, and it has
 stood in first place on OWASP's list of the ten most serious risks for APIs since the list began in 2019. (OWASP is a
 non-profit organisation for the security of software.) It is so common because everything looks right: there is a login,
 a token and a role.
 
-The database knows the answer: every apiary has a keeper, in the column `keeper_id`. `auth/ownership.js` asks for it, and
-the file is complete. `ownHive(idOf)` makes a middleware, as `requireRole` does, and `idOf` tells it where in the request
-the hive's number is. For another keeper's hive it answers **403**. Load it in `routes/hives.js`, below the line that loads
-`requireAuth`:
+A role says **what kind of thing** you may do, ownership says **to which record**. Every route that takes an id from a
+client needs both answers, on the server. Hiding the button in the app is not enough: the hiker had no app, only curl.
+:::
 
-```js
-const { ownHive } = require("../auth/ownership");
-```
+:::step{type=task task=own_hive title="Your turn: only your own hives" file="15-auth/auth/ownership.js" line="1-5"}
+Close the hole, everywhere it is open. The cooperative's rule is one sentence: **a keeper changes only what stands in an apiary of
+their own, and an admin may change everything.**
 
-Then name it in the PATCH route, right behind `requireAuth`, because it needs `req.keeper`:
+| Request | Ravi, in his own apiary | Ravi, in Meera's apiary | Asha, an admin |
+|---|---|---|---|
+| `PUT` and `PATCH /hives/:id` | 200 | **403** | 200 |
+| `POST /hives`, with an `apiaryId` | 201 | **403** | 201 |
+| `POST /harvests`, with a `hiveId` | 201 | **403** | 201 |
 
-```js
-router.patch("/:id", requireAuth, ownHive((req) => req.params.id), (req, res) => change(HivePatch, req, res));
-```
+The 403 says `{"error":"this belongs to another keeper's apiary"}`, and nothing in the database has changed.
 
-Save, and let Ravi try again, first with Meera's hive, then with MR-02, which is his:
+Every other answer stays as it is. A stranger gets 401, and reading is open to all. A hive that is not there is a 404, for
+`/hives/abc` as well. A body that makes no sense is a 400, and so is an apiary that nobody has. So your rule must not stumble over a
+number that does not exist, or that is no number at all.
+
+And who looks after an apiary can change from one minute to the next: tomorrow Meera is on holiday, and Ravi takes over. The table
+`apiaries` always knows it.
+
+This time you choose the way. `auth/ownership.js` is an empty place for the rule, so that you write it only once. Then try it, as Ravi:
 
 ```bash run
 TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
-curl -w "\n" -X PATCH localhost:3000/hives/6 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"status":"strong"}'
-curl -w "\n" -X PATCH localhost:3000/hives/2 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"status":"weak"}'
+AUTH="Authorization: Bearer $TOKEN"; JSON="Content-Type: application/json"
+curl -w "\n" -X PATCH localhost:3000/hives/6 -H "$AUTH" -H "$JSON" -d '{"status":"strong"}'
+curl -w "\n" -X PATCH localhost:3000/hives/2 -H "$AUTH" -H "$JSON" -d '{"status":"weak"}'
+curl -w "\n" -X POST localhost:3000/harvests -H "$AUTH" -H "$JSON" -d '{"hiveId":6,"date":"2026-12-01","kg":4.5}'
+curl -w "\n" -X PATCH localhost:3000/hives/999 -H "$AUTH" -H "$JSON" -d '{"status":"weak"}'
 ```
 
 ```text
 {"error":"this belongs to another keeper's apiary"}
 {"id":2,"apiaryId":1,"name":"MR-02","species":"Apis cerana","frames":6,"status":"weak","honeyKg":0}
+{"error":"this belongs to another keeper's apiary"}
+{"error":"hive not found"}
 ```
 
-A role says **what kind of thing** you may do, ownership says **to which record**. Every route that takes an id from a
-client needs both answers, on the server. Hiding the button in the app is not enough: the hiker had no app, only curl.
-
-(PUT, a new hive and a new harvest have the same hole. Go deeper closes them, and from chapter 16 on all of them are
-closed.)
+Then press **Check**. It plays Ravi, Meera, Asha and a stranger, and in between it gives apiary 3 another keeper.
 :::
 
 :::step{type=try title="The standard token: JWT" file="15-auth/jwt.js" line="1-38"}
@@ -484,34 +507,9 @@ tokens. Bigger systems add refresh tokens and a list of revoked tokens.
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: the other routes, jose, revoked tokens, slower hashes"}
-**Ownership in the other routes.** `ownHive` looks up the keeper of the apiary in which a hive stands, `ownApiary` the
-keeper of an apiary. Both let an admin pass. When there is no such hive, the request goes on too, because the route has its own
-answer for that, the 404. PUT has the id in the path, like PATCH. A POST has it in its body. So these three lines of
-`routes/hives.js` change:
-
-```js
-const { ownApiary, ownHive } = require("../auth/ownership");
-
-router.post("/", requireAuth, ownApiary((req) => req.body?.apiaryId), async (req, res) => {
-
-router.put("/:id", requireAuth, ownHive((req) => req.params.id), (req, res) => change(HiveUpdate, req, res));
-```
-
-`POST /harvests` still lets Ravi record honey for Meera's hive. Close it in `routes/harvests.js` in the same way; there the
-hive's number is called `hiveId`. This request shows whether it worked:
-
-```bash run
-TOKEN=$(curl -s -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"ravi@hivelog.example","password":"waggle-dance-7"}' | cut -d'"' -f4)
-curl -w "\n" -X POST localhost:3000/harvests -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"hiveId":6,"date":"2026-12-01","kg":4.5}'
-```
-
-```text
-{"error":"this belongs to another keeper's apiary"}
-```
-
-(Some APIs answer 404 here, so that a stranger cannot even find out which numbers exist. In Hivelog anyone may read the
-hives, so there is nothing to hide, and 403 is the honest answer.)
+:::step{type=deep-dive title="Go deeper: 403 or 404, jose, revoked tokens, slower hashes"}
+**403 or 404?** Some APIs answer 404 for a record that belongs to somebody else, so that a stranger cannot even find out which
+numbers exist. In Hivelog anyone may read the hives, so there is nothing to hide, and 403 is the honest answer.
 
 **A JWT with a library: jose.** The usual packages are `jose` and `jsonwebtoken`. This lab has neither; in a project of your
 own, `npm install jose`. With it, the two functions of `auth/tokens.js` become:

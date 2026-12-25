@@ -219,39 +219,47 @@ requests at once interleaves them. A **request id** ties them together: a unique
 line about it, sent back to the client in the `X-Request-Id` header, and put into the error body. A keeper reads it from
 the error screen; the team searches the log for it and finds exactly that request's lines.
 
-`crypto.randomUUID()`, from `node:crypto`, makes a random id such as `1a6598e2-e404-4122-863e-4a37e4b54586` (a
-**UUID**: 122 of its 128 bits are random, so two are practically never the same). When a request arrives with its own
-`X-Request-Id` (a proxy or another service made one), Hivelog keeps it, so the id follows the request across systems.
+A good id for this is a **UUID**, such as `1a6598e2-e404-4122-863e-4a37e4b54586`: 122 of its 128 bits are random, so two are
+practically never the same. (You know the function that makes one from chapter 4.) When a request arrives with its own
+`X-Request-Id`, because a proxy or another service made one, Hivelog keeps it, so the id follows the request across systems.
 But only if it looks sane: a header is input, and a value like `drop table; <script>` must not travel into logs and
 responses.
 
-The logger has a method for this. `log.child({ ... })` makes a new logger that adds the given fields to every line it
-writes. Stored as `req.log`, it can be used by every route and by the error handler. Here is a middleware that does all
-this for something else, the version of the phone app that sent the request:
+**Is a text sane?** For a single text you need no zod, a pattern is enough. All hives of the cooperative have names like MR-01:
+two capital letters, a dash, two digits.
 
 ```js
-app.use((req, res, next) => {
-  const version = req.get("x-app-version");
-  req.appVersion = version && /^[0-9.]{3,12}$/.test(version) ? version : "unknown";
-  res.set("X-App-Version", req.appVersion);
-  req.log = log.child({ app: req.appVersion });
-  next();
-});
+const isHiveName = (text) => /^[A-Z]{2}-[0-9]{2}$/.test(text);
 ```
 
-`/^[0-9.]{3,12}$/` describes a sane version: three to twelve characters, each a digit or a dot. `^` is the start of
-the text and `$` its end, and they matter: without them, it is enough that such a piece stands somewhere in the text,
-and `4.12.0; <b>` would pass. With them, `4.12.0` was kept and `4.12.0; <b>` became `unknown` when we tried both.
+`[A-Z]` is one capital letter, `[0-9]` is one digit, and `{2}` means twice (`{2,5}` would be two to five times). `^` is the start of
+the text and `$` its end, and they matter. We tried `MR-01; <b>`: with the two signs it was refused, and without them it passed,
+because then it is enough that such a piece stands somewhere in the text.
+
+**A logger that signs its lines.** At night a small job counts the weak hives, and its lines stand between those of the requests. Who
+wrote which? `log.child({ ... })` makes a second logger, and this one adds the given fields to every line that it writes:
+
+```js
+const nightly = log.child({ job: "weak-hives" });
+nightly.info({ apiary: 1, weak: 1 }, "counted");
+nightly.warn({ apiary: 3 }, "no inspection for 14 days");
+```
+
+```text
+{"level":30,...,"job":"weak-hives","apiary":1,"weak":1,"msg":"counted"}
+{"level":40,...,"job":"weak-hives","apiary":3,"msg":"no inspection for 14 days"}
+```
+
+Neither of the two calls names the job, and both lines have it. In Hivelog, the routes and the error handler write through `req.log`.
 :::
 
 :::step{type=task task=request_id title="Your turn: an id for every request" file="18-config-logging/middleware/logger.js" line="1-20"}
 Give every request an id in `middleware/logger.js`, and name it in the 500 body, which is made at the end of `app.js`.
 
 - **The id.** A request that brings its own `X-Request-Id` keeps it when it is sane: 8 to 64 letters, digits and
-  dashes, and nothing else. Every other request gets a new one from `crypto.randomUUID()`. The rest of the code finds
-  it in `req.id`.
+  dashes, and nothing else. Every other request gets a new UUID. The rest of the code finds it in `req.id`.
 - **The answer** carries it in the header `X-Request-Id`, also when the answer is an error.
-- **Every log line** about the request carries it, in a field called `reqId`.
+- **Every log line** about the request carries it, in a field called `reqId`, also the line of an error, with its stack.
 - **The 500 body** says it too: `{"error":"something went wrong on our side","requestId":"..."}`.
 
 Save, and look at the header of an answer:
@@ -315,8 +323,8 @@ The usual slips:
 
 - **Copying any incoming id.** Check sends `drop table; <script>` as the id, and then a good id with something behind
   it, and expects a fresh UUID back both times.
-- **Writing `reqId` by hand into the line of the request.** The line of the error, the one with the stack, then has none.
-  `log.child` puts it into every line that goes through `req.log`.
+- **The line of the request has its `reqId`, and the line of the error has none.** Then the search finds that something went wrong, and
+  not what.
 
 Press **Check**.
 :::

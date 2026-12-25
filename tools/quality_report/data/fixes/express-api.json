@@ -1110,6 +1110,24 @@
    "was": "A second answer in Node's own server, app.use(requireJson()), res.json without Express and app in a router file were told to repair or remove the line. A request without an answer had no name.",
    "now": "Each has its reason, and the message names the request.",
    "kind": "other"
+  },
+  {
+   "where": "chapter 15, new task own_hive",
+   "was": "Whose hive is it? was a scene with ready-made code: the learner pasted two lines, and the other three routes with the same hole stood in Go deeper.",
+   "now": "The scene shows the hole and who looks after which apiary; a third task states only who may do what, in a table, and the learner closes the hole in all four routes in a way of their own. Check plays Ravi, Meera, an admin and a stranger, tries missing and senseless numbers, sends twenty requests at once, and gives an apiary another keeper in between.",
+   "round": 4
+  },
+  {
+   "where": "chapter 12, harvest_tx",
+   "was": "The scene before it held the whole pattern, and the text named every step.",
+   "now": "The scene closes an apiary in one transaction, with real results of a failure and a success; the task is a table of requests, answers and what the database holds afterwards. The way stands in the hints.",
+   "round": 4
+  },
+  {
+   "where": "chapter 18, request_id",
+   "was": "The example before it was the same middleware with other names (x-app-version).",
+   "now": "Two small examples on other problems, a pattern for the names of hives and a logger that signs the lines of a nightly job; the task states only what the answer, the log and the 500 must hold.",
+   "round": 4
   }
  ],
  "not_fixed": [
@@ -1234,5 +1252,8 @@
   "test_lab": "all 21 chapters, because tests/check.js is shared, after my last change to it: exit 0, '✓ express-api: starter fails every task, solution passes every task'",
   "cmds": "migrations and testing: 14 commands, all do what their step says (one migration has to fail, and does); 19 of 30 shown lines match, and what differs are times, dates, and that the finished code has both tasks of the chapter in it",
   "answers_tried_by_hand": "The numbers for each task stand in answers_4/express-api-2.json; 'before the repair' was counted with the check as it stood in the last commit (7846ef03). The last run of each of these twelve answer files, and of the nine of the first list, ended with 'ALL AS IT SHOULD BE'. My own answer of every task passed in a real learner's machine with the Check button (24 of 24). The answers of the round before: 24 right ones tried, 0 refused. The finished chapters of the live release, all 21: 40 of 42 tasks pass; login_token and require_role are refused for DUMMY_HASH and for requireAuth on POST /apiaries, as before."
+ },
+ "tests_round_4-7": {
+  "last": "starter fails every task, solution passes every task (chapters 12, 15, 18); validate strict; 188 commands of the three lessons; all answers, also with the files of the live release"
  }
 }
