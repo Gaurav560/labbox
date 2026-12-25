@@ -53,6 +53,31 @@ test("VS Code saves again after the machine was stopped and started, and after R
   await writes("# after a reset");
 });
 
+/* A learner opens the lab and types a command while VS Code is still loading. When it was ready it took the keyboard, and the
+ * end of the command went into the chapter's file (25 December: a test of the Git course lost "og" and Enter that way). */
+test("VS Code does not take the keyboard from somebody who types in the terminal", async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const { drawn, writes, onDisk } = await open(page);
+  const terminal = page.locator(".xterm").first(), rows = page.locator(".xterm-rows").first();
+  await expect(page.locator(".status-label")).toHaveText("Running", { timeout: 180_000 });
+  await expect.poll(() => rows.innerText(), { timeout: 60_000 }).toMatch(/\$\s*$/);
+  const before = await onDisk();
+  await terminal.click();
+  let typed = "echo ";
+  await page.keyboard.type(typed);
+  const until = Date.now() + 25_000; // VS Code needs about ten seconds, and then it opens the chapter's file
+  for (let i = 100; Date.now() < until; i++) {
+    await page.keyboard.type(`${i}-`, { delay: 60 });
+    typed += `${i}-`;
+  }
+  await drawn();
+  expect(await page.evaluate(() => document.activeElement?.className)).toContain("xterm");
+  await expect.poll(async () => (await rows.innerText()).replace(/\s+/g, ""), { timeout: 10_000 }).toContain(typed.replace(/\s+/g, ""));
+  expect(await onDisk()).toBe(before);
+  await page.keyboard.press("Control+C");
+  await writes("# clicked, so the keyboard is here"); // a click into VS Code still gives it the keyboard
+});
+
 test("a lost request for VS Code is asked for again, and the learner is told", async ({ page }) => {
   let away = true;
   await page.route("**/api/labs/*/ide", (route) => (away ? route.abort("internetdisconnected") : route.continue()));

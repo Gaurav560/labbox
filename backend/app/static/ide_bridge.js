@@ -5,7 +5,12 @@
  *   { lb: "vscode", kind: "activity", detail: "typing" | "click" }    the learner is working (never what they type)
  *   { lb: "vscode", kind: "snapshot", ready, open, screen, lines }     every second, and soon after typing or scrolling
  * screen: what VS Code shows (for Jarvis); lines: each line number on screen with its box [x, y, width, height] inside
- * the frame (for Jarvis's laser); ready: the workbench is drawn in its dark theme (the page shows the frame then). */
+ * the frame (for Jarvis's laser); ready: the workbench is drawn in its dark theme (the page shows the frame then).
+ *
+ * The page sends { lb: "hello", elsewhere } and { lb: "typing", elsewhere }: the learner is typing on the page itself, in the
+ * terminal or to the tutor. VS Code calls focus() on its editor when it has loaded and when it opens a file, and that took the
+ * keyboard out of their hands: the end of a command landed in their file. So focus() waits while they type elsewhere. A click
+ * into VS Code, or Tab, ends that at once. */
 (() => {
   const me = document.currentScript;
   let allowed = [];
@@ -13,6 +18,12 @@
   allowed.push(location.origin);
   let parent = null;
   let timer = 0;
+  let elsewhere = false;
+
+  const focusElement = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (...how) { if (!elsewhere) focusElement.apply(this, how); };
+  const focusWindow = window.focus.bind(window);
+  window.focus = () => { if (!elsewhere) focusWindow(); };
 
   const top = (el) => parseFloat((el && el.style.top) || "NaN");
   const text = (el) => ((el && el.textContent) || "").replace(/ /g, " ");
@@ -95,12 +106,16 @@
   }
 
   window.addEventListener("message", (e) => {
-    if (e.source !== window.parent || allowed.indexOf(e.origin) < 0 || !e.data || e.data.lb !== "hello") return;
+    if (e.source !== window.parent || allowed.indexOf(e.origin) < 0 || !e.data) return;
+    if (e.data.lb !== "hello" && e.data.lb !== "typing") return;
+    elsewhere = !!e.data.elsewhere;
+    if (e.data.lb === "typing") return;
     parent = e.origin;
     snapshot();
   });
+  window.addEventListener("focus", (e) => { if (e.target === window) elsewhere = false; }, true); // they came in with Tab
   window.addEventListener("keydown", () => { send({ kind: "activity", detail: "typing" }); soon(); }, true);
-  window.addEventListener("pointerdown", () => { send({ kind: "activity", detail: "click" }); soon(); }, true);
+  window.addEventListener("pointerdown", () => { elsewhere = false; send({ kind: "activity", detail: "click" }); soon(); }, true);
   window.addEventListener("wheel", soon, { capture: true, passive: true });
   setInterval(snapshot, 1000);
 })();

@@ -165,6 +165,11 @@ was made: `DECISIONS.md`. Branch `quality-fixes` (and `design/ukiyo-quality-fixe
 - **A second independent reader went through all page changes of the day** and found 15 more (5 medium, none serious), each repaired with a test
   (`e2e/lab-page-review.spec.ts`): a free learner's main button led past the end of the free part into a second paywall; Check in VS Code
   was refused because of a question that only the Lite editor shows; Jarvis opened a course for the first time at the chapter of the course before.
+- **VS Code no longer takes the keyboard out of the learner's hands** (25 December; also on the live site until the next release). It took it when it
+  had loaded, some seconds after the page, and again when it opened a file. Whoever was typing in the terminal by then lost the end of the command,
+  and the letters landed in the chapter's file. A test of the Git course lost "og" and Enter that way. While somebody types on the page (the
+  terminal, a question to the tutor), VS Code's focus calls wait now; a click into it, or Tab, gives it the keyboard as before
+  (`ide_bridge.js`, `IdePane.tsx`, `e2e/vscode-returns.spec.ts`: 8 of 8 runs green in both designs, red on the old pages).
 - **A chapter's folder has its chapter's number** (25 December). In Python, JavaScript and Java from zero a chapter had joined the middle of the
   course later, and from there on chapter 13 lived in folder `12-...`, with an excuse in the lesson. The folders are renamed. A learner's own folder
   is renamed too, with everything in it, before anything new is copied in (`folder_was` in lab.yaml, `containers.follow_renames`), and the history

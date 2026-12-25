@@ -104,6 +104,8 @@ function IdeFrame({ src, login, labId, onGone }: { src: string; login: string; l
   const snap = useRef<Snapshot | null>(null);
   const lastBeat = useRef(0);
   const passFrom = useRef(Date.now());
+  const clicked = useRef(0); // when they last clicked inside VS Code
+  const elsewhere = useRef(false); // they are typing on the page itself: VS Code's bridge keeps VS Code from taking the keyboard
   const frameOrigin = new URL(src, window.location.href).origin;
   // With an IDE address, the frame opens the sign-in link first, which goes on to VS Code (the same link again after a
   // reload is fine: that address is signed in by then).
@@ -116,6 +118,7 @@ function IdeFrame({ src, login, labId, onGone }: { src: string; login: string; l
       if (e.data.kind === "activity") {
         // Typing and clicks inside VS Code do not reach the page; Jarvis needs to know they are working (never what).
         window.dispatchEvent(new CustomEvent("labbox:activity", { detail: e.data.detail === "typing" ? "typing" : "click" }));
+        if (e.data.detail === "click") clicked.current = Date.now();
         // The web server carries VS Code's messages (DECISIONS.md, 10 December), so the backend no longer sees the
         // keys: tell it, at most once a minute, so the idle reaper never stops a machine someone is working in.
         if (Date.now() - lastBeat.current > 60_000) {
@@ -136,7 +139,7 @@ function IdeFrame({ src, login, labId, onGone }: { src: string; login: string; l
     window.addEventListener("message", onMessage);
     // Say hello until the bridge answers (VS Code's page loads the bridge a little after the frame starts).
     const hello = window.setInterval(() => {
-      if (!snap.current) ref.current?.contentWindow?.postMessage({ lb: "hello" }, frameOrigin);
+      if (!snap.current) ref.current?.contentWindow?.postMessage({ lb: "hello", elsewhere: elsewhere.current }, frameOrigin);
       if (Date.now() - started > 15000) setShown(true); // no bridge (an old VS Code page): show it anyway
     }, 300);
     return () => {
@@ -144,6 +147,48 @@ function IdeFrame({ src, login, labId, onGone }: { src: string; login: string; l
       window.clearInterval(hello);
     };
   }, [frameOrigin, labId, onGone]);
+  // VS Code takes the keyboard when it has loaded, and again when it opens a file, also in the middle of a word that the learner
+  // types in the terminal or to the tutor: the rest of the command landed in their file. So its bridge hears when they type here,
+  // and VS Code waits. Should it get the keyboard all the same, it goes back to where they were typing, unless they clicked into
+  // VS Code (the bridge says so) or went there with Tab.
+  useEffect(() => {
+    const typing = (el: EventTarget | null) => (el instanceof HTMLElement && el.matches("textarea, input, [contenteditable=true]") ? el : null);
+    let field: HTMLElement | null = null, tab = false;
+    const now = (el: HTMLElement | null) => {
+      field = el;
+      if (elsewhere.current === !!el) return;
+      elsewhere.current = !!el;
+      ref.current?.contentWindow?.postMessage({ lb: "typing", elsewhere: elsewhere.current }, frameOrigin);
+    };
+    now(typing(document.activeElement)); // often they typed already while VS Code was starting
+    const onFocus = (e: FocusEvent) => now(typing(e.target));
+    const onKey = (e: KeyboardEvent) => { tab = e.key === "Tab"; };
+    const onLeave = () => window.setTimeout(() => {
+      const back = field, frame = ref.current;
+      if (!back || document.activeElement === back) return;
+      if (!frame || document.activeElement !== frame) { // they left it themselves, for a place on the page that takes no keyboard
+        if (document.hasFocus()) now(null);
+        return;
+      }
+      if (tab) return now(null);
+      const giveBack = () => {
+        if (document.activeElement !== frame) return;
+        if (back.isConnected && Date.now() - clicked.current > 500) back.focus({ preventScroll: true });
+        else now(null); // they are in VS Code now
+      };
+      // With the pointer over VS Code it may be a click: the bridge's word for it is on its way.
+      if (frame.matches(":hover")) window.setTimeout(giveBack, 60);
+      else giveBack();
+    });
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onLeave);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onLeave);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [frameOrigin]);
   // Where a line is in VS Code, for Jarvis's laser: the line on screen with that number (VS Code scrolls itself).
   usePointer((t) => {
     const frame = ref.current, s = snap.current;
