@@ -42,8 +42,13 @@ class Ch20Check {
     final Map<String, String> atTheNews = new java.util.concurrent.ConcurrentHashMap<>();
     volatile boolean looking;
 
+    /** The addresses of all resources that were announced. */
+    final List<String> announced = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     void readAtTheNews(ServerChange change) {
-        if (!looking || !(change instanceof ServerChange.ResourceUpdated news)) return;
+        if (!(change instanceof ServerChange.ResourceUpdated news)) return;
+        announced.add(news.uri());
+        if (!looking) return;
         try {
             atTheNews.put(news.uri(), java.util.concurrent.CompletableFuture.supplyAsync(() -> {
                 try {
@@ -64,6 +69,13 @@ class Ch20Check {
         return HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.ofString()).statusCode();
     }
 
+    /** What tools/list says about every tool, by name. */
+    Map<String, JsonNode> definitions(Modern m) throws Exception {
+        var all = new java.util.TreeMap<String, JsonNode>();
+        for (JsonNode t : m.call("tools/list").result().path("tools")) all.put(t.path("name").asString(), t);
+        return all;
+    }
+
     List<String> tools(Modern m) throws Exception {
         var names = new ArrayList<String>();
         for (JsonNode t : m.call("tools/list").result().path("tools")) names.add(t.path("name").asString());
@@ -74,6 +86,9 @@ class Ch20Check {
     void toolListChanged() {
         R.task("tool_list_changed", () -> {
             var m = new Modern(port);
+            var before = definitions(m);
+            // Who cannot show a form is refused before the tool runs. That belongs to the tool, not to its definition in the list.
+            var guard = m.tool("rollback_deploy", Map.of("handle", "rb_check")).error().path("code");
             try (var l = m.listen(Map.of("toolsListChanged", true))) {
                 if (l.next("notifications/subscriptions/acknowledged", 5000) == null) {
                     R.fail("tool_list_changed", "subscriptions/listen was not acknowledged.");
@@ -87,14 +102,28 @@ class Ch20Check {
                             + "each tool of CHANGE_TOOLS in removed, and take it out of the repository.", "no draft_rollback, no rollback_deploy", during.toString());
                     return;
                 }
+                var gone = new ArrayList<>(before.keySet());
+                gone.removeAll(during);
+                gone.removeAll(List.of("draft_rollback", "rollback_deploy"));
+                if (!gone.isEmpty()) {
+                    R.fail("tool_list_changed", "the change stop also took " + String.join(", ", gone) + " away. In the middle of an incident people still have to read, and to say who is on it. Only the two "
+                            + "names in CHANGE_TOOLS leave the list.", "every other tool stays", String.join(", ", during));
+                    return;
+                }
                 if (changed == null) {
                     R.fail("tool_list_changed", "the tools left the list, but the listening client heard nothing (notifications/tools/list_changed).");
                     return;
                 }
+                while (l.next("notifications/tools/list_changed", 600) != null) { }        // one for each tool that left
                 int twice = admin("POST");
                 if (twice != 200) {
                     R.fail("tool_list_changed", "the platform lead pressed the switch twice, and the second POST /admin/change-stop failed. When the change stop is "
                             + "on already, start() must do nothing.", "200", String.valueOf(twice));
+                    return;
+                }
+                if (l.next("notifications/tools/list_changed", 800) != null) {
+                    R.fail("tool_list_changed", "the platform lead pressed the switch twice, and the second press changed the list once more. For a moment the two tools were back, and a client that asked just then "
+                            + "could roll back. When the change stop is on already, start() does nothing at all.", "no change", "notifications/tools/list_changed");
                     return;
                 }
                 int ended = admin("DELETE");
@@ -106,6 +135,14 @@ class Ch20Check {
                             "DELETE answers 200; rollback_deploy and draft_rollback are back", "DELETE answered " + ended + "; " + after);
                     return;
                 }
+            }
+            var restored = definitions(m);
+            var now = m.tool("rollback_deploy", Map.of("handle", "rb_check")).error().path("code");
+            if (!restored.equals(before) || !now.equals(guard)) {
+                R.fail("tool_list_changed", "the tools are back, and they are not the same as before: " + (now.equals(guard) ? "the list describes them in another way." : "rollback_deploy no longer refuses a "
+                        + "client that cannot show a form (chapter 3).") + " Put back the very objects that find(...) gave you.", "the same tools as before",
+                        now.equals(guard) ? "another definition" : "error " + (now.isMissingNode() ? "(none)" : now));
+                return;
             }
             // The next night: the switch must work again.
             int again = admin("POST");
@@ -143,8 +180,10 @@ class Ch20Check {
                 }
                 m.tool("acknowledge_incident", Map.of("id", "INC-2044", "engineer", "check"));
                 if (l.next("notifications/resources/updated", 1500) != null) {
-                    R.fail("status_subscription", "a search incident was acknowledged, but a checkout subscriber was told checkout changed. Pass the "
-                            + "incident's own service to statusUpdates.changed(...).");
+                    var told = new java.util.TreeSet<>(announced);
+                    R.fail("status_subscription", "a search incident was acknowledged, but a checkout subscriber was told checkout changed. " + (told.size() > 1
+                            ? "StatusUpdates.changed announces several services at once: announce only the one that it is given." : "Pass the incident's own service to statusUpdates.changed(...)."),
+                            "opsdesk://status/search", String.join(", ", told));
                     return;
                 }
                 looking = true;
@@ -153,7 +192,9 @@ class Ch20Check {
                 var upd = l.next("notifications/resources/updated", 5000);
                 if (upd == null || !"opsdesk://status/checkout".equals(upd.path("params").path("uri").asString())) {
                     R.fail("status_subscription", "INC-2041 (checkout) was acknowledged, but checkout's subscriber did not hear that opsdesk://status/checkout was "
-                            + "updated. Finish StatusUpdates.changed, and call it from acknowledge_incident after the incident is acknowledged.", "notifications/resources/updated for opsdesk://status/checkout", String.valueOf(upd));
+                            + "updated. " + (announced.isEmpty() ? "Finish StatusUpdates.changed, and call it from acknowledge_incident after the incident is acknowledged."
+                            : "Opsdesk did announce something, but with another address, and a client hears only about the address that it follows, letter by letter."),
+                            "opsdesk://status/checkout", announced.isEmpty() ? "nothing was announced" : String.join(", ", new java.util.TreeSet<>(announced)));
                     return;
                 }
                 var read = m.call("resources/read", Map.of("uri", "opsdesk://status/checkout"), "opsdesk://status/checkout").result();
@@ -164,6 +205,15 @@ class Ch20Check {
                 if (atTheNews.getOrDefault("opsdesk://status/checkout", "").contains("INC-2041 SEV2 open")) {
                     R.fail("status_subscription", "checkout's subscriber got the news before the change. A fast client reads the status in this moment, still sees INC-2041 "
                             + "open, and nobody tells it again. Call statusUpdates.changed(...) after store.acknowledge(...).", "first the change, then the news", "first the news, then the change");
+                    return;
+                }
+            }
+            try (var l = m.listen(Map.of("resourceSubscriptions", List.of("opsdesk://status/checkout")))) {
+                l.next("notifications/subscriptions/acknowledged", 5000);
+                String again = Modern.text(m.tool("acknowledge_incident", Map.of("id", "INC-2041", "engineer", "somebody else")).result());
+                if (l.next("notifications/resources/updated", 1000) != null) {
+                    R.fail("status_subscription", "INC-2041 was acknowledged already, and the second call changed nothing. Its subscriber was told all the same, and read the same status again. Call "
+                            + "statusUpdates.changed(...) right after store.acknowledge(...), and nowhere else in this method.", "no news", "news, after the answer: " + again);
                     return;
                 }
             }
@@ -179,6 +229,14 @@ class Ch20Check {
                             + "Call statusUpdates.changed after deploys.rollBack has changed the version.");
                     return;
                 }
+                m.call("tools/call", Map.of("name", "rollback_deploy", "arguments", Map.of("handle", handle), "inputResponses", Map.of("confirm", Map.of("action", "decline")),
+                        "requestState", asked.result().path("requestState").asString("")), "rollback_deploy");
+                if (l.next("notifications/resources/updated", 1000) != null) {
+                    R.fail("status_subscription", "the engineer said no, storefront still runs v302, and its subscriber was told that something changed. The news belongs right after the change: below "
+                            + "deploys.rollBack(...), where it has worked.", "no news", "news about storefront");
+                    return;
+                }
+                asked = m.tool("rollback_deploy", Map.of("handle", handle));
                 looking = true;
                 m.call("tools/call", Map.of("name", "rollback_deploy", "arguments", Map.of("handle", handle),
                         "inputResponses", Map.of("confirm", Map.of("action", "accept", "content", Map.of("confirm", true))),

@@ -172,8 +172,9 @@ models have read a lot of HTML:
 
 Which one starts all the others here? Think of point 3 of the example.
 
-Press **Check**. It reads the label and the notes on INC-2044, with the alert that brings its own closing tag. Then it gives `render` a
-note of its own, with quotes in the source and a line break in the text. It calls no model.
+Press **Check**. It reads the label and the notes on INC-2044, with the alert that brings its own closing tag. Then it gives `render`
+notes of its own: tickets with quotes, tags and a line break in the source, and with a line break of Windows (`\r\n`) in the text, and a note
+of an engineer with a `<` in it, which has to stay as it is. It calls no model.
 :::
 
 :::step{type=try title="Try it: the fence, and what it cannot do"}

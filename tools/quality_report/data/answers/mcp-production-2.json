@@ -1,0 +1,49 @@
+{
+ "lab": "mcp-production",
+ "tasks": [
+  {
+   "chapter": "live-lists",
+   "task": "tool_list_changed",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: every tool taken out, or every tool that is not read-only (then nobody can acknowledge an incident), a second press that puts the tools back for a moment, and tools that come back without what they require of a client. The check compares the whole list before, during and after, and listens during the second press"
+  },
+  {
+   "chapter": "live-lists",
+   "task": "status_subscription",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: news when nothing changed: at a second acknowledgement, at a 'no' of the engineer, and in a finally after every answer. An address in capital letters, the pattern {service}, another resource and the name alone were told to finish the method that was finished; the message shows now which addresses were announced"
+  },
+  {
+   "chapter": "untrusted-text",
+   "task": "untrusted_marking",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 10,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "accepted before: a source that is escaped only for quotes (tags and a line break in it get out of the fence), \\r\\n of which only the \\n is replaced, line breaks turned into spaces or deleted, words deleted from the alert, quotes in the text left, the source in single quotes, engineers' notes escaped or without their source, and the other two hints of the tool lost. Three notes of our own now, and the lesson says which. An alert without a fence was told to escape its <"
+  },
+  {
+   "chapter": "untrusted-text",
+   "task": "identity_from_token",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 12,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "accepted before: a crash for an unknown incident (any error was enough), 'Not possible' for a resolved one, an error for one that is acknowledged already, and subscribers who hear nothing any more. The task says that all of this stays"
+  }
+ ]
+}

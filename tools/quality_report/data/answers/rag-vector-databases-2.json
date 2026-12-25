@@ -1,0 +1,93 @@
+{
+ "lab": "rag-vector-databases",
+ "tasks": [
+  {
+   "chapter": "vector-search",
+   "task": "normalize",
+   "right_tried": 9,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "accepted before: a single vector that comes back as a matrix of one row (NumPy's comparison stretches it), numbers rounded to two decimals, and signs that get lost: the examples hold only 0.6, 0.8 and 1. New matrix with thirds, sevenths and numbers below zero. Plain lists ended as an AttributeError of the check. The sum (copied from the example with the beats), the maximum and a forgotten root are named"
+  },
+  {
+   "chapter": "vector-search",
+   "task": "top_k",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "accepted before: with fewer rows than k all rows in the matrix's order, a function that stops when k is exactly the number of rows, and np.float64 (it calls itself a float). k in place of k - 1, rows alone, pairs turned round, the first k rows, rounded scores and 1 minus the score were told about something else"
+  },
+  {
+   "chapter": "hnsw",
+   "task": "recall_at_k",
+   "right_tried": 6,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "refused before: the number of hits divided by the size of the set of true ids (the lesson's table had a truth row with the same id twice, [0, 0, 9]; it is [4, 5, 9] now), and the three decimals of the lesson's own table (the page showed Expected 0.667, Got 0.667). Accepted before: the ids of all questions in one bag, np.isin(found[:, :k], truth). 15 slips have their own sentence"
+  },
+  {
+   "chapter": "hnsw",
+   "task": "tune_ef",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "accepted before: a recall rounded to whole percent, although the lesson says that a target missed by a hair is missed. The check now has such a target. It also watches every search: set after the search, only one question searched and a fixed target of 0.95 are named. Whoever measures all choices still passes, with a remark that a return saves the time"
+  },
+  {
+   "chapter": "qdrant",
+   "task": "make_store",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "accepted before: a collection in a folder (the task says in memory; the second start would stop), and something written into the chunk itself, such as the position over its id (the check compared with the changed chunk). A UUID as id, size and rows mixed up and vectors with a name were told about something else"
+  },
+  {
+   "chapter": "qdrant",
+   "task": "filtered_search",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "accepted before: all points read with scroll and compared in Python, with and without a filter: only query_points was watched. Reading the payloads of the points that a search found still passes, and so does a larger limit, with a remark. Wrong order, one dict filled again and again, a return in the loop, the point's number as id and a payload inside a dict were all told to put both conditions under must"
+  },
+  {
+   "chapter": "evaluation",
+   "task": "hit_rate",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "refused before: the share with three decimals (Expected 0.667, Got 0.667). Accepted before: a right id of any question counts, and questions without any result left out. Two new cases; 22 slips have their own sentence, chosen by all eight results"
+  },
+  {
+   "chapter": "evaluation",
+   "task": "mrr",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "refused before: three decimals, with a sentence about the ids a and b. Accepted before: only the first five results looked at (mrr has no k), a right id of any question counts, and questions without any result left out. Four new cases"
+  }
+ ]
+}

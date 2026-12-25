@@ -833,6 +833,55 @@
    "was": "a renamed argument was told that get_incident gives another answer",
    "now": "the sentence says that only the name changes, not the argument",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/live-lists/Ch20Check.java, tool_list_changed",
+   "was": "passed: all tools taken out, all tools that change something taken out, tools that are back for a moment at the second press, tools that lost their required capabilities",
+   "now": "the list and rollback_deploy's own refusal are compared before, during and after; the check listens during the second press",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/live-lists/Ch20Check.java, status_subscription",
+   "was": "passed: news although nothing changed (second acknowledgement, a 'no', a finally)",
+   "now": "both are tried, and no news may come",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/live-lists/Ch20Check.java, status_subscription",
+   "was": "a wrong address was told to finish the method",
+   "now": "the message shows the addresses that were announced",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "chapters/04-live-lists.md, task status_subscription",
+   "was": "it did not say that Check also tries what must give no news",
+   "now": "it says so",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/untrusted-text/Ch26Check.java, untrusted_marking",
+   "was": "passed: ten answers that let something out of the fence or lose something: tags and a line break in the source, half of a Windows line break, deleted line breaks and words, quotes, single quotes, changed notes of engineers, the tool's other hints",
+   "now": "two tickets and an engineer's note of our own; what stands in the fence is turned back and compared with the ticket",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "chapters/09-untrusted-text.md, task untrusted_marking",
+   "was": "'a note of its own, with quotes in the source and a line break in the text'",
+   "now": "it names all that is tried, also the \\r\\n of Windows",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/untrusted-text/Ch26Check.java, identity_from_token",
+   "was": "passed: a crash for an unknown incident, other answers for resolved and acknowledged ones, no news for subscribers",
+   "now": "the answers are compared, and a subscriber listens",
+   "kind": "check too loose"
   }
  ],
  "not_fixed": [
@@ -982,5 +1031,11 @@
   "test_lab": "9 chapters: starter 0/2 passed, solution 2/2 passed (long-jobs and oauth once more after the last two sentences); ✓ mcp-production: starter fails every task, solution passes every task",
   "cmds": "round-trips and scopes-and-tenants: 25 commands; need the real model 1; to look at 0; lost folder 0; shown output lines matched 75/86 = 87% (the rest are handles, times and sealed states)",
   "answers_tried_by_hand": "77 right and 374 wrong; after the repair every right one passes, every wrong one is refused; my own answers for all 18 tasks also went through learner check (starter refused, answer accepted)"
+ },
+ "tests_round_4-2": {
+  "validate": "✓ mcp-production / 1 of 1 labs valid",
+  "test_lab": "live-lists, untrusted-text: starter 0/2 passed, solution 2/2 passed; ✓ mcp-production: starter fails every task, solution passes every task",
+  "cmds": "live-lists: 10 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 12/12 = 100%. Not run for untrusted-text: only the text of a task changed, and its commands call the real model",
+  "answers_tried_by_hand": "17 right and 61 wrong; after the repair every right one passes, every wrong one is refused; my own answers for all 4 tasks also went through learner check"
  }
 }
