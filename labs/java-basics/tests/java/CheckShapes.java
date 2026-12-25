@@ -24,11 +24,16 @@ public class CheckShapes {
         for (double[] r : new double[][] {{3, 4, 12}, {2.5, 2, 5}}) {
             Object got = area(rect, "Rect", r[0], r[1]);
             if (!near(got, r[2])) {
-                String more = near(got, 2 * (r[0] + r[1])) ? " That is the way around the rectangle. The area is width times height." : near(got, r[0] + r[1]) ? " That is the sum. The area is width times height." : "";
+                String more = L.printed(r[2]) ? PRINTED
+                        : near(got, 2 * (r[0] + r[1])) ? " That is the way around the rectangle. The area is width times height." : near(got, r[0] + r[1]) ? " That is the sum. The area is width times height."
+                        : near(got, 0) ? " Its method area() still gives back 0." : near(got, Math.floor(r[0]) * Math.floor(r[1])) ? " The decimals are lost: a width can be 2.5, so do not make an int of it." : "";
                 throw L.no("new Rect(" + text(r[0]) + ", " + text(r[1]) + ").area() gave " + L.show(got) + ", but it should be " + r[2] + "." + more, r[2], got);
             }
         }
         if (!declares("Circle")) {
+            java.util.regex.Matcher other = Pattern.compile("\\b(?:class|record)\\s+(\\w+)").matcher(Slips.text("Circle.java"));
+            if (!Files.isRegularFile(L.folder.resolve("Circle.java"))) throw L.no("there is no file Circle.java in the folder. A class lives in a file with its own name, and that name ends in .java.");
+            if (other.find() && other.group(1).equalsIgnoreCase("Circle")) throw L.no("the class in Circle.java is called " + other.group(1) + ", and it should be Circle: Java cares about every capital letter.");
             throw L.no("Circle.java has no class Circle in it yet. Rect.java is a good model: a private field, a constructor that fills it, and the method area().");
         }
         L.Code circle = L.code("Circle.java");
@@ -37,13 +42,24 @@ public class CheckShapes {
             double want = Math.PI * radius * radius;
             Object got = area(circle, "Circle", radius);
             if (!near(got, want)) {
-                String more = near(got, 2 * Math.PI * radius) ? " That is the way around the circle (2 times pi times the radius). The area is pi times the radius squared, and squared means radius * radius."
+                String more = L.printed(want) ? PRINTED : near(got, 2 * Math.PI * radius) ? " That is the way around the circle (2 times pi times the radius). The area is pi times the radius squared, and squared means radius * radius."
                         : near(got, 0) ? " Does the constructor put the radius into the field, and does area() use that field?"
+                        : near(got, Math.PI * radius) ? " That is pi times the radius. The radius counts twice: radius * radius."
+                        : near(got, Math.pow(Math.PI * radius, 2)) ? " There pi is squared too. Only the radius is."
+                        : near(got, 3 * radius * radius) ? " There pi is 3: an int divided by an int keeps no fraction. Math.PI is ready for you."
+                        : near(got, Math.round(want * 100) / 100.0) || near(got, Math.round(want * 10) / 10.0) || near(got, Math.rint(want)) ? " That is rounded. area() gives the exact number, and the rounding comes later, once, in totalArea."
                         : got instanceof Double d && Math.abs(d - want) < 0.02 * want ? " Nearly: Math.PI knows more digits of pi than 3.14." : "";
                 throw L.no("new Circle(" + text(radius) + ").area() gave " + L.show(got) + ", but it should be about " + Math.round(want * 1000) / 1000.0 + "." + more, want, got);
             }
         }
+        L.Fn area = circle.method("area", "public double area()");
+        Object small = circle.make("Circle", 1.0), big = circle.make("Circle", 3.0);
+        if (!near(area.on(small), Math.PI) || !near(area.on(big), 9 * Math.PI)) {
+            throw L.no("one circle alone is right. But after new Circle(1) and new Circle(3), the first one says " + L.show(area.on(small)) + ". A static field belongs to the class, so all circles share one radius. Take the word static out: then every circle has its own.");
+        }
     }
+
+    static final String PRINTED = " Your code printed the right answer, but it did not give it back: whoever calls a method gets only what stands after return.";
 
     /** The interface Shape is there, and it promises a double area() that takes nothing. */
     static void promise() throws IOException {
@@ -110,11 +126,10 @@ public class CheckShapes {
         return d == Math.rint(d) ? String.valueOf((long) d) : String.valueOf(d);
     }
 
-    /** The shapes in these lists are the check's own, so totalArea is judged alone, whatever Rect and Circle say. */
-    static void totalArea() throws Exception {
-        L.Code code;
+    /** Shapes.java, or what is missing in the task before it. */
+    static L.Code shapes() throws IOException {
         try {
-            code = L.code("Shapes.java");
+            return L.code("Shapes.java");
         } catch (L.NotYet e) {
             for (String type : List.of("Shape", "Rect", "Circle")) {
                 if (!declares(type)) throw L.no("Shapes.java works with the types Shape, Rect and Circle, and there is no " + type + " in " + type + ".java yet. Finish the task before this one, and then come back.");
@@ -122,6 +137,11 @@ public class CheckShapes {
             if (!ready()) throw L.no("Shapes.java works with your Shape, Rect and Circle, and they do not fit together yet. The message of the task before this one says what is missing. Finish that task, and then come back.");
             throw e;
         }
+    }
+
+    /** The shapes in these lists are the check's own, so totalArea is judged alone, whatever Rect and Circle say. */
+    static void totalArea() throws Exception {
+        L.Code code = shapes();
         L.Fn totalArea = code.method("totalArea", "public static double totalArea(List<Shape> shapes)");
         Class<?> shape = code.type("Shape");
         if (!shape.isInterface()) throw L.no("Shape in Shape.java should be an interface: that is what every shape promises to keep.");
@@ -129,17 +149,38 @@ public class CheckShapes {
         double[] want = {15.14, 0.0, 5.0, 3.01, 27.99};
         for (int i = 0; i < areas.length; i++) {
             double[] list = areas[i];
-            totalArea.gives(want[i], got -> {
+            double right = want[i];
+            try {
+                totalArea.gives(right, got -> {
                 double g = got instanceof Number n ? n.doubleValue() : 0;
                 double sum = Arrays.stream(list).sum();
                 double each = Arrays.stream(list).map(a -> Math.round(a * 100) / 100.0).sum();
+                if (g == 0 && sum > 0 && asksForTheKind()) return KINDS;
                 if (list.length > 1 && g == sum) return " Round the total to two decimals.";
                 if (list.length > 1 && g == each) return " Add up the exact areas first, and round once, at the end.";
                 if (list.length > 1 && g == Math.floor(sum)) return " The decimals are gone. Is total a double? (An int drops everything after the point.) And do you divide by 100.0, not by 100?";
                 if (list.length > 1 && Math.abs(g - list[list.length - 1]) < 0.01) return " That is only the last shape: add each area to the total.";
                 if (list.length > 1 && Math.abs(g - list[0]) < 0.01) return " That is only the first shape: is there a return inside the loop?";
+                if (list.length > 1 && g == Math.round(sum * 10) / 10.0) return " That is one decimal, and the task wants two: times 100 before Math.round, and divided by 100.0 after it.";
+                if (g < right && right - g < 0.011) return " The rest was cut off there: (int) only cuts. Math.round goes to the nearest number, and that is up.";
                 return "";
-            }, Arrays.stream(list).mapToObj(a -> make(shape, a)).toList());
+                }, Arrays.stream(list).mapToObj(a -> shape.isSealed() ? code.make("Rect", a, 1.0) : make(shape, a)).toList());
+            } catch (L.Threw e) {
+                if (!(e.getCause() instanceof ClassCastException)) throw e;
+                L.OUT.print(L.trace(e.getCause()));
+                throw L.no(e.call + " stopped with a ClassCastException" + L.learnerLine(e.getCause().getStackTrace()) + "." + KINDS);
+            }
+        }
+    }
+
+    static final String KINDS = " The shapes in this list are of kinds that your file has never heard of. Do not ask what kind a shape is: every Shape has an area(), so ask each of them for that.";
+
+    /** Does totalArea look at the kind of a shape? */
+    static boolean asksForTheKind() {
+        try {
+            return Pattern.compile("\\binstanceof\\b|\\bcase\\b|getClass|\\((Rect|Circle)\\)").matcher(L.body(L.source("Shapes.java"), "totalArea")).find();
+        } catch (IOException e) {
+            return false;
         }
     }
 

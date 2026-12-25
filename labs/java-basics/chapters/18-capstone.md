@@ -214,7 +214,7 @@ In `Report.java`, make `monthly(path)` give back a `MonthlyReport` with:
 | `count` | how many good rows |
 | `average` | total divided by count, rounded to 2 decimals, or `0` when there are none |
 | `perCategory` | the total per category, rounded to 2 decimals |
-| `badLines` | the line numbers of the rows with an empty category or a bad amount. A blank line is skipped, not reported, but it still counts as a line |
+| `badLines` | the line numbers of the rows with an empty category or a bad amount, each number once. A blank line is skipped, not reported, but it still counts as a line |
 
 For the five lines in "Guess first", it gives a total of `18120.0`, a count of `2`, an average of `9060.0` and bad
 lines `[3, 4]`. Right now the starter prints zeros, `null` and `[]`. On the real file:
@@ -288,8 +288,9 @@ and `Files.write` puts four lines into it. The third one is blank, so the bad ro
 cd /workspace/17-testing && mvn -o -q test
 ```
 
-Silence means green. Now make sure that this test **can** fail. In the copy, `17-testing/src/main/java/shelf/Report.java`,
-make the line number one too small, and run the tests again. The test must say
+Silence means green. (Is a test called `noThirdRenewal` red? It belongs to chapter 18: its first task is still waiting for
+you.) Now make sure that your new test **can** fail. In the copy, `17-testing/src/main/java/shelf/Report.java`, make the line
+number one too small, and run the tests again. The test must say
 `expected: <[4]> but was: <[3]>`. Put it back, and your report is guarded.
 
 Want to go on? Write a second test on your own: a file with only the header. What should `count` and `average` be?

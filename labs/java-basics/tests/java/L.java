@@ -72,6 +72,8 @@ public class L {
     /** The learner's code threw something the check did not ask for. */
     static class Threw extends RuntimeException {
         final String call;
+        /** What the call should have given, as text, when the check knows it. */
+        String want;
 
         Threw(String call, Throwable cause) {
             super(cause);
@@ -153,11 +155,11 @@ public class L {
             long cpu = times.getThreadCpuTime(thread.threadId());
             boolean busy = t.cpu() > 0 && cpu > t.cpu() * 1_000_000_000L;
             if (thread.isAlive() && (busy || System.nanoTime() - start > t.wall() * 1_000_000_000L)) {
-                String where = learnerLine(thread.getStackTrace());
+                String where = learnerLine(thread.getStackTrace()), slip = slipWhere(thread.getStackTrace());
                 GIVEN_UP.add(thread);
                 freshLine();
-                T.fail(t.id(), (now.isEmpty() ? "your code" : now) + " never came back: after a few seconds it was still running" + where
-                        + ". Does something change on every lap of the loop, so that its condition becomes false in the end?");
+                T.fail(t.id(), (now.isEmpty() ? "your code" : now) + " never came back: after a few seconds it was still running" + where + "."
+                        + (slip.isEmpty() ? " Does something change on every lap of the loop, so that its condition becomes false in the end?" : slip));
                 return;
             }
         }
@@ -171,11 +173,24 @@ public class L {
         } else if (e instanceof Threw w) {
             Throwable c = w.getCause();
             OUT.print(trace(c));
-            T.fail(t.id(), w.call + " stopped with " + name(c) + learnerLine(c.getStackTrace()) + "." + hint(c));
+            String slip = slipWhere(c.getStackTrace());
+            T.fail(t.id(), w.call + " stopped with " + name(c) + learnerLine(c.getStackTrace()) + (w.want == null ? "." : ", but it should give " + w.want + ".") + (slip.isEmpty() ? hint(c) : slip));
         } else {
             e.printStackTrace(OUT);
             T.fail(t.id(), "the check itself could not finish (that is not your mistake): " + name(e) + ". Press Check again; if it stays, the message is in Output.");
         }
+    }
+
+    /** What Slips finds in the learner's method, or constructor, that stopped or never came back. */
+    static String slipWhere(StackTraceElement[] trace) {
+        for (StackTraceElement s : trace) {
+            if (!isLearners(s) || s.getFileName() == null) continue;
+            String source = Slips.text(s.getFileName()), type = s.getClassName().replaceAll(".*[.$]", "");
+            if (!s.getMethodName().equals("<init>")) return Slips.legal(body(source, s.getMethodName()));
+            String made = body(source, type);
+            return Slips.legal(made.isEmpty() ? source : made);  // the short constructor of a record has no brackets to find it by
+        }
+        return "";
     }
 
     /** System.exit in the learner's code ends the check too: say so, instead of nothing at all. */
@@ -198,6 +213,8 @@ public class L {
         static final int MOST = 3000;
         static volatile int left = MOST;
         static volatile int last = '\n';
+        /** What was printed since the last call began, for the message about an answer that was printed and not given back. */
+        static final ByteArrayOutputStream SAID = new ByteArrayOutputStream();
 
         @Override
         public void write(int b) {
@@ -207,6 +224,7 @@ public class L {
         @Override
         public void write(byte[] b, int from, int length) {
             if (GIVEN_UP.contains(Thread.currentThread())) throw new IllegalStateException("stopped by the check");
+            if (SAID.size() < 20_000) SAID.write(b, from, length);
             if (left <= 0 || length == 0) return;
             int n = Math.min(left, length);
             OUT.write(b, from, n);
@@ -216,6 +234,19 @@ public class L {
                 OUT.println("\n... (your code printed more; the rest is left out)");
                 last = '\n';
             }
+        }
+    }
+
+    /** Did the call that just ran print this value as its last word? Then the learner has the right answer, and only return is missing. */
+    static boolean printed(Object want) {
+        String text = want == null ? "" : String.valueOf(want).strip();
+        String last = Capped.SAID.toString(StandardCharsets.UTF_8).strip().lines().map(String::strip).reduce("", (a, b) -> b);
+        if (text.isEmpty()) return false;
+        if (last.equals(text) || last.endsWith(" " + text) || last.endsWith("=" + text) || last.endsWith(":" + text)) return true;
+        try {
+            return want instanceof Double w && w != 0 && Math.abs(Double.parseDouble(last.replaceAll("^.*[ =:]", "")) - w) < 1e-9;
+        } catch (NumberFormatException e) {
+            return false;
         }
     }
 
@@ -375,7 +406,11 @@ public class L {
                 k.setAccessible(true);
                 return invoke(call, () -> k.newInstance(given));
             }
-            throw no("could not make " + call + ": the class " + type + " has no constructor (or record header) that takes " + kinds(args) + ".");
+            boolean method = Arrays.stream(c.getDeclaredMethods()).anyMatch(m -> m.getName().equals(type));
+            String have = Arrays.stream(c.getDeclaredConstructors()).filter(k -> k.getParameterCount() > 0)
+                    .map(k -> type + "(" + String.join(", ", Arrays.stream(k.getParameterTypes()).map(Class::getSimpleName).toList()) + ")").reduce((x, y) -> x + ", " + y).orElse("");
+            throw no("could not make " + call + ": the class " + type + " has no constructor (or record header) that takes " + kinds(args) + "."
+                    + (method ? " There is a method called " + type + ". A constructor has no type in front of its name, not even void: take that word out." : have.isEmpty() ? "" : " It has this one: " + have + "."));
         }
     }
 
@@ -453,6 +488,7 @@ public class L {
                         : "could not find the method " + name + " in " + code.file + ". It should start with: " + shape);
             }
             calls++;
+            Capped.SAID.reset();
             answer = match.getReturnType();
             Method m = match;
             Object[] g = given;
@@ -477,8 +513,15 @@ public class L {
             String text = text(args);
             Object[] again = copy(args);
             long before = System.nanoTime();
-            Object got = look(call(args));
+            Object got;
+            try {
+                got = look(call(args));
+            } catch (Threw e) {
+                e.want = show(want);
+                throw e;
+            }
             boolean slow = System.nanoTime() - before > 1_000_000_000L;
+            boolean printed = printed(want);
             if (answer == void.class) throw no(name + " gives nothing back: its first line says void. It should start with: " + shape + ", and hand its answer back with return.");
             if (same(got, want)) return;
             if (calls > 1) {
@@ -494,9 +537,32 @@ public class L {
                             + "a variable outside the method still holds the value of the call before. Make that variable inside the method.", want, got);
                 }
             }
-            String more = why == null ? "" : why.apply(got);
+            if (printed) {
+                throw no(text + " gave " + show(got) + ", but it should be " + show(want) + ". Your code printed the right answer, but it did not give it back: "
+                        + "whoever calls a method gets only what stands after return.", want, got);
+            }
+            if (got instanceof String && (want instanceof Number || want instanceof Boolean)) {
+                throw no(text + " gave the text " + show(got) + ", but it should give " + show(want) + ", and that is no text. The method should start with: " + shape + ".", want, got);
+            }
+            String more = slip();
+            if (more.isEmpty() && why != null) more = why.apply(got);
+            if (more.isEmpty() && Slips.has(inside(), "[=!]=\\s*\"\"|\"\"\\s*[=!]=")) more = " == asks whether two texts are one and the same object. To compare what they say, write equals.";
             if (slow && more.isEmpty()) more = " It also took very long: does the loop count in the right direction?";
             throw no(text + " gave " + show(got) + ", but it should be " + show(want) + "." + more, want, got);
+        }
+
+        /** The learner's lines in this method, or an empty text. */
+        private String inside() {
+            try {
+                return body(source(code.file), name);
+            } catch (IOException e) {
+                return "";
+            }
+        }
+
+        /** Something in the method that compiles and is not what it looks like, or an empty text. */
+        private String slip() {
+            return Slips.legal(inside());
         }
 
         /** Calls the method, which must refuse with this exception; returns what it threw. instead: a sentence for the message. */
@@ -533,6 +599,15 @@ public class L {
         return Files.readString(folder.resolve(file)).replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("\"(\\\\.|[^\"\\\\\\n])*\"", "\"\"").replaceAll("//.*", " ");
     }
 
+    /** The learner's file as it is, or an empty text. */
+    static String raw(String file) {
+        try {
+            return Files.readString(folder.resolve(file));
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
     /** The text between the braces of a method, or an empty text when it cannot be found. */
     static String body(String source, String method) {
         Matcher m = Pattern.compile("\\b" + method + "\\s*\\([^)]*\\)[^;{}]*\\{").matcher(source);
@@ -548,7 +623,7 @@ public class L {
     }
 
     static String article(String type) {
-        return ("AEIOU".indexOf(type.charAt(0)) >= 0 ? "an " : "a ") + type;
+        return ("AEIOUaeiou".indexOf(type.charAt(0)) >= 0 ? "an " : "a ") + type;
     }
 
     /** Compiles one file of the chapter, and only that one (with the files it uses). */
@@ -652,13 +727,20 @@ public class L {
         if (first.equals("cannot find symbol") && sym.find(m.end())) {
             first += " (" + sym.group(1) + ")";
             Matcher at = Pattern.compile("\\R\\s+location: +(?:variable (\\w+) of type|class|interface) (.*)").matcher(text).region(sym.end(), text.length());
-            if (at.lookingAt()) hint = placeHint(sym.group(1), at.group(1) == null ? "" : at.group(1), at.group(2));
+            boolean placed = at.lookingAt();
+            String it = placed && at.group(1) != null ? at.group(1) : "";
+            hint = Slips.inLine(first, line, m.group(1));
+            if (hint.isEmpty() && placed) hint = placeHint(sym.group(1), it, at.group(2));
             if (hint.isEmpty()) hint = newHint(file, sym.group(1), line);
+            if (hint.isEmpty()) hint = ownerHint(file, sym.group(1), line);
+            if (hint.isEmpty()) hint = Slips.below(m.group(1), Integer.parseInt(m.group(2)), sym.group(1));
             if (hint.isEmpty()) hint = bracesHint(file, sym.group(1));
+            if (hint.isEmpty() && (placed || sym.group(1).startsWith("class "))) hint = Slips.name(m.group(1), Integer.parseInt(m.group(2)), sym.group(1), it, placed ? at.group(2) : "", line);
             if (hint.isEmpty() && sym.group(1).matches("variable [a-z]\\w*") && line.matches(sym.group(1).substring("variable ".length()) + "\\s*=[^=].*")) {
                 hint = " The first time, a variable needs its type in front of its name, like int " + sym.group(1).substring("variable ".length()) + ".";
             }
         }
+        if (hint.isEmpty()) hint = Slips.inLine(first, line, m.group(1));
         if (hint.isEmpty()) hint = slipHint(first, line, own, text);
         Matcher split = Pattern.compile("(?!return |throw |else |case |new )(?:final )?[\\w<>\\[\\]]+ ([a-z]\\w*) (\\w+)\\s*[=;].*").matcher(line);
         if (first.contains("';' expected") && split.matches()) {
@@ -689,11 +771,12 @@ public class L {
         if (!call && type.equals("String") && Set.of("isEmpty", "isBlank", "strip", "trim", "toUpperCase", "toLowerCase").contains(what)) {
             return " " + what + "() is a method: write it with brackets.";
         }
-        if (!call && type.equals("Integer") && what.equals("sum")) return " To hand over a method, write two colons: Integer::sum.";
+        if (!call && type.matches("Integer|Double|Long") && what.equals("sum")) return " To hand over a method, write two colons: " + type + "::sum.";
         if (call && what.matches("get[A-Z]\\w*") && isRecord(type)) {
             String value = what.substring(3, 4).toLowerCase() + what.substring(4);
             return " " + type + " is a record: its getters have the plain names of its values, so " + value + "() and not " + what + "().";
         }
+        if (!call && type.matches("[A-Z]\\w*") && hasMethod(type, what)) return " " + what + "() is a method: write it with brackets.";
         if (type.equals("Object") && !name.isEmpty()) {
             return " Java does not know what " + name + " is here. In front of thenComparing or reversed, write a method reference (String::length) instead of a lambda.";
         }
@@ -712,6 +795,15 @@ public class L {
 
     /** The methods of a stream that beginners look for on the list itself. */
     static final Set<String> STATIONS = Set.of("filter", "map", "mapToInt", "sorted", "limit", "collect", "toList", "findFirst", "count", "distinct", "reduce", "anyMatch", "allMatch");
+
+    /** Does the file of this type have a method of that name? */
+    static boolean hasMethod(String type, String name) {
+        try {
+            return folder != null && !name.isEmpty() && Files.isRegularFile(folder.resolve(type + ".java")) && Pattern.compile("\\w " + name + "\\s*\\(\\s*\\)").matcher(source(type + ".java")).find();
+        } catch (IOException e) {
+            return false;
+        }
+    }
 
     static boolean isRecord(String type) {
         Path file = folder == null ? null : folder.resolve(type.replaceAll("\\W.*", "") + ".java");
@@ -735,7 +827,25 @@ public class L {
         } catch (IOException e) {
             // then we only know the names above
         }
+        if (Slips.has(Slips.text(name + ".java"), "\\benum\\s+" + name + "\\b")) return " " + name + " is an enum, and its values are there already: " + name + ".valueOf( ) finds the one with that name.";
         return known ? " " + name + " is a class. To make an object of it, write new in front of it." : "";
+    }
+
+    /** readTotals(...) without the name of the class it belongs to. */
+    static String ownerHint(String file, String symbol, String line) {
+        Matcher m = Pattern.compile("method (\\w+)\\(.*").matcher(symbol);
+        if (folder == null || !m.matches() || line.contains("." + m.group(1) + "(")) return "";
+        try (var all = Files.list(folder)) {
+            for (Path p : all.filter(f -> f.toString().endsWith(".java") && !f.endsWith(file)).sorted().toList()) {
+                String type = p.getFileName().toString().replace(".java", "");
+                if (Pattern.compile("\\bstatic [^;{}()=]*\\b" + m.group(1) + "\\s*\\(").matcher(source(p.getFileName().toString())).find()) {
+                    return " " + m.group(1) + " belongs to the class " + type + ": write " + type + " and a dot in front of it.";
+                }
+            }
+        } catch (IOException e) {
+            return "";
+        }
+        return "";
     }
 
     /** A variable that is made inside other braces, for example those of a try or of another method. */
@@ -752,6 +862,11 @@ public class L {
 
     /** Slips that javac describes in words a beginner cannot read. line: the source line it shows; own: its lines about this error; all: its whole text. */
     static String slipHint(String first, String line, String own, String all) {
+        if (line.matches("[^\"]*=<[^\"]*")) return " Smaller or equal is written <=, with the = behind.";
+        if (first.contains("cannot override")) {
+            return own.contains("return type") ? " What replaces a method from above gives back the same type as that one: hashCode an int, toString a String, equals a boolean."
+                    : own.contains("weaker access") ? " What replaces a method from above stays public: write public in front of it." : "";
+        }
         if (first.startsWith("unexpected type")) {
             return own.contains("required: reference") ? " Between angle brackets stands a class: Integer for int, Double for double."
                     : " One = stores a value, and what stands on its left cannot hold one. To compare, write ==.";
@@ -766,12 +881,19 @@ public class L {
             if (sign.equals("^")) return " ^ does not mean \"to the power of\" in Java: write d * d, or Math.pow(d, 2).";
             if (sign.matches("&&|\\|\\|")) return " " + sign + " joins two questions, and each of them is true or false.";
             if (sign.matches("[=!]=") && (a.equals("char") && b.equals("String") || a.equals("String") && b.equals("char"))) return " One character stands in single quotes, like 'a'.";
+            if (sign.matches("[-+*/%]") && (a.equals("boolean") || b.equals("boolean"))) return " true and false are no numbers. Ask with an if, and do the sum inside it.";
             if (sign.matches("[-*/%]|[<>]=?") && (a.equals("String") || b.equals("String"))) return " A text is no number, even when it is made of digits: Integer.parseInt turns it into one.";
+            String object = a.matches("[A-Z]\\w*") && !a.matches("String|Integer|Double|Long|Object") ? a : b.matches("[A-Z]\\w*") && !b.matches("String|Integer|Double|Long|Object") ? b : "";
+            if (sign.matches("[-+*/%]|[<>]=?") && !object.isEmpty()) return " " + article(object) + " is no number. Ask the object for the number that you need, with one of its methods.";
             if (a.equals("Object") || b.equals("Object")) return " Java does not know what is in there: name the types in angle brackets, like Map<String, Integer>.";
         }
+        if (first.startsWith("char cannot be dereferenced") && line.contains(".equals(")) return " A char has no methods. Compare it with ==, and write the other one in single quotes, like 'a'.";
+        if (first.startsWith("char cannot be dereferenced") && line.contains(".toLowerCase(")) return " A char has no methods. Give it to Character.toLowerCase( ), and you get the small letter back.";
         if (first.startsWith("char cannot be dereferenced")) return " A char has no methods. Take the letter as a text, with substring(0, 1), or use Character.toUpperCase( ).";
         Matcher plain = Pattern.compile("(int|double|long|boolean) cannot be dereferenced").matcher(first);
-        if (plain.find()) return " A plain " + plain.group(1) + " is no object: it has no methods, so nothing can follow it with a dot.";
+        if (plain.find() && line.contains(".equals(")) return " A plain " + plain.group(1) + " has no methods. Compare it with ==.";
+        if (plain.find(0) && line.contains(".toString(")) return " A plain " + plain.group(1) + " has no methods. String.valueOf( ) makes a text of it.";
+        if (plain.find(0)) return " A plain " + plain.group(1) + " is no object: it has no methods, so nothing can follow it with a dot.";
         if (first.startsWith("unclosed character literal")) return " A text stands in double quotes. Single quotes are for exactly one character.";
         if (first.startsWith("'(' expected")) {
             if (line.contains("catch")) return " catch wants to know what it should catch: catch (NumberFormatException e).";
@@ -785,24 +907,38 @@ public class L {
         }
         if (first.startsWith("illegal start of expression")) {
             if (line.startsWith("throws ")) return " Inside a method the word is throw. throws only stands in its first line.";
-            if (line.contains("=>")) return " The arrow of a lambda is ->.";
+            if (line.contains("=>")) return " Java has no =>. Larger or equal is written >=, and the arrow of a lambda is ->.";
             if (line.matches(".*[=!]=\\s*\\[\\s*\\].*")) return " Java has no [] for an empty array: ask whether its length is 0.";
             if (line.matches(".*[^=!<>]=\\s*\\[.*")) return " Java writes the values of a new array in braces: {1, 2, 3}.";
             if (line.matches("(public|private|static)\\b.*")) return " A method cannot stand inside another one: is a closing } missing in the method above?";
         }
         if (first.startsWith("'void' type not allowed")) return " That method gives nothing back (its first line says void), so there is nothing to print. Let it return its answer.";
+        if (first.startsWith("invalid compact constructor")) {
+            return own.contains("return") ? " A compact constructor cannot end early with return. To refuse a value, throw an exception." : own.contains("throws") ? " A compact constructor has no throws in its first line." : "";
+        }
+        if (first.startsWith("unreported exception Exception") && line.contains("throw new Exception")) {
+            return " Exception is the general kind, and Java wants every caller to deal with it. Throw the kind that the task names.";
+        }
         if (first.startsWith("array dimension missing")) return " Say how many slots the new array has: new int[numbers.length].";
         if (first.startsWith("unreachable statement")) return " Java can never get to that line: what stands above it always ends the method. (Is there a semicolon right behind the brackets of an if?)";
-        if (first.startsWith("'else' without 'if'")) return " Something ends the if too early: a semicolon right behind its brackets, or one } too many.";
+        if (first.startsWith("'else' without 'if'")) return " In front of else stands exactly one }, the one that closes the if. Is it missing there, or is there one too many? Or does a semicolon stand right behind the brackets of the if?";
         if (first.startsWith("'try' without")) return " After the closing } of try comes catch (NumberFormatException e) { }.";
         if (first.contains("is never thrown in body of corresponding try statement")) return " Nothing inside this try can throw that exception: the risky line belongs between its braces.";
         if (first.contains("local variables referenced from a lambda expression")) return " A lambda may read a variable of its method only if that variable never changes. To count or to add up, a stream has count() and sum().";
+        if (first.startsWith("Out has private access in System")) return " Java cares about capital letters: it is System.out, with a small o.";
         if (first.contains("has private access in")) return " private: only code inside that class may touch it. From outside, ask with one of its methods.";
         if (first.startsWith("no suitable constructor found")) return " No constructor of that class takes these values: compare the brackets of the call with the brackets of the constructors.";
         if (first.startsWith("no suitable method found for assertThrows(")) return " JUnit has to make the call itself, so hand it over as a lambda: write () -> in front of it.";
         if (first.matches("no suitable method found for assertEquals\\([^,]*\\)")) return " assertEquals wants two values: first the one you expect, then the call.";
         if (first.startsWith("no suitable method found for comparing(")) return " comparing wants to know a method, not an answer: String::length, with two colons and without brackets.";
         if (first.startsWith("no suitable method found for add(")) return " The type in the angle brackets says what may go in, and this is something else.";
+        if (first.startsWith("for-each not applicable to expression type")) {
+            return own.contains("found:    String") ? " This loop walks through an array or a list, and a text is neither. text.toCharArray() makes an array of its characters."
+                    : own.contains("found:    int") ? " This loop walks through an array or a list, and a number is neither. To count up to it, write for (int i = 0; i < n; i++)."
+                    : own.matches("(?s).*found: +\\w*Map<.*") ? " This loop walks through an array or a list. A map has keySet() for its keys and entrySet() for its pairs." : "";
+        }
+        if (first.matches("no suitable method found for print(ln)?\\(.*,.*")) return " println takes one thing. Put two pieces together with a + between them.";
+        if (first.startsWith("no suitable method found for round(")) return " Math.round takes one number and gives a whole one. To keep decimals, multiply before it, and divide after it.";
         String type = conversion(first, line, all);
         if (!type.isEmpty()) return type;
         if (first.contains("cannot be applied to given types")) {
@@ -810,6 +946,9 @@ public class L {
             if (own.contains("bad return type in lambda expression")) {
                 return own.contains("boolean cannot be converted to int") ? " A comparator answers with a number (negative, 0 or positive), not with true or false."
                         : own.contains("cannot be converted to boolean") ? " This lambda has to answer with true or false." : "";
+            }
+            if (first.startsWith("method contains in class String") && own.matches("(?s).*found: +char\\b.*")) {
+                return " contains wants a text, and this is one single character. indexOf takes a character: it gives its position, or -1 when it is not there.";
             }
             Matcher call = Pattern.compile("required: +([\\w<>, ]{1,40})\\R\\s*found: +([\\w<>, ]{1,40})\\R").matcher(own);
             if (call.find()) return " It wants " + call.group(1).replace(",", ", ") + ", and this call gives it " + call.group(2).replace(",", ", ") + ".";
@@ -826,7 +965,15 @@ public class L {
         if (again.find() && line.matches("(final )?[\\w<>\\[\\]]+ " + again.group(1) + " = .*\\b" + again.group(1) + "\\b.*")) {
             return " The type in front makes a new variable. If you mean the " + again.group(1) + " that is there already, leave the type out.";
         }
+        if (first.startsWith("')' or ',' expected")) {
+            if (line.matches(".*;\\s*\\)+\\s*;?")) return " The semicolon comes last, behind the closing bracket.";
+            if (line.matches(".*\\bprint(ln)?\\([^\"]*")) return " A text stands in double quotes, and between two pieces stands a +.";
+            if (plusMissing(line)) return " Is a + missing? Java puts the pieces of a text together with + between them.";
+        }
         if (first.contains("';' expected")) {
+            if (line.matches("for ?\\([^;]*,.*")) return " The three parts of a for loop are kept apart by semicolons, not by commas.";
+            if (line.matches(".*;\"?\\)")) return " The semicolon comes last, behind the closing bracket. Inside the quotes it is only text.";
+            if (plusMissing(line)) return " Is a + missing? Java puts the pieces of a text together with + between them.";
             if (line.matches("return \\w+, *\\+.*")) return " A text stands in double quotes.";
             if (line.matches("return [\\w.()]+, *[\\w.()]+;?")) return " A method gives back one thing. For two, make one object that holds both.";
         }
@@ -840,6 +987,12 @@ public class L {
         return "";
     }
 
+    /** A text in quotes with a name right beside it, as in "Hello, " name or name "!". */
+    static boolean plusMissing(String line) {
+        String bare = line.replaceAll("\"(\\\\.|[^\"\\\\])*\"", "\"\"").replaceAll("\\b(return|case|else|yield)\\b", "");
+        return bare.matches(".*\"\"\\s*[\\w(].*") || bare.matches(".*[\\w)]\\s*\"\".*");
+    }
+
     /** "incompatible types: A cannot be converted to B", for the pairs that beginners meet. */
     static String conversion(String first, String line, String all) {
         if (!first.startsWith("incompatible types: ")) return "";
@@ -847,11 +1000,14 @@ public class L {
         if (t.startsWith("unexpected return value")) return " The first line of that method says void: it gives nothing back, so no value can follow return.";
         if (t.startsWith("void cannot be converted")) return " That method gives nothing back (void), so there is nothing to store or to return. Call it on a line of its own.";
         if (t.matches("(Int)?Stream(<.*>)? cannot be converted to List<.*")) return " That is still a stream. End it with toList(), and you get a list.";
+        if (t.matches("no instance.*Stream<\\w+> conforms to (double|int|long|Double|Integer|Long)")) return " That is still a stream, and one number belongs here. mapToDouble( ) makes a stream of numbers, and sum() adds them up.";
         if (t.startsWith("List<Boolean> cannot be converted to List<")) return " map turned every item into true or false. To keep some items and drop the others, use filter.";
         if (t.matches("List<(Map\\.)?Entry<.*")) return " These are still entries, a key and a value each: .map(Map.Entry::getKey) turns every entry into its key.";
         if (t.startsWith("char cannot be converted to String")) return " Single quotes make a char. A text stands in double quotes, also when it is one letter long.";
-        if (t.startsWith("int cannot be converted to boolean")) {
-            return line.matches(".*[^=!<>]=[^=].*") ? " One = stores a value. To compare, write ==." : " A condition is a question, and its answer is true or false.";
+        if (t.matches("(int|long|double|char|String) cannot be converted to boolean")) {
+            if (line.matches("(final )?boolean \\w+ ?=.*")) return " A boolean holds true or false, and nothing else.";
+            if (!line.matches(".*[^=!<>]=[^=].*")) return " A condition is a question, and its answer is true or false.";
+            return t.startsWith("String") ? " One = stores a value. To compare two texts, write one.equals(other)." : " One = stores a value. To compare, write ==.";
         }
         if (t.matches("(\\S+)\\[\\] cannot be converted to \\1")) return " That is a whole array, and one single value belongs here.";
         if (t.matches("String cannot be converted to (int|long|double)")) {
@@ -912,9 +1068,14 @@ public class L {
         if (text.contains("non-static")) return " The word static is missing in the method's first line.";
         if (text.contains("illegal character")) return " Quotes copied from a document are other characters: type them on your keyboard.";
         if (text.contains("unclosed string literal")) return " A text is missing its closing quote.";
-        if (text.contains("does not override abstract method")) return " The class must keep every promise of its interface.";
+        if (text.contains("method does not override or implement")) {
+            return " @Override says that this method keeps a promise, or replaces a method from above, and Java finds none of that name there. Is its name misspelt, or a capital letter wrong? Or is implements missing behind the name of the class?";
+        }
+        if (text.contains("no interface expected here")) return " A class extends another class, and it implements an interface: that is the word you want here.";
+        if (text.contains("interface expected here")) return " Only an interface can stand behind implements.";
+        if (text.contains("does not override abstract method")) return " The class must keep every promise of its interface: the same name, the same brackets, and the same type in front.";
         if (text.contains("<identifier> expected")) return " Java wanted a name there. Does that line stand outside every method? Instructions belong inside one, between its { and its }.";
-        if (text.contains("class, interface") || text.contains("'module' or 'open' expected")) return " That line stands outside every method. Instructions belong inside one, between its { and its }.";
+        if (text.contains("class, interface") || text.contains("'module' or 'open' expected")) return " That line stands outside every method. Is there one } too many above it? Instructions belong inside a method, between its { and its }.";
         return "";
     }
 
@@ -1002,6 +1163,7 @@ public class L {
 
     static String name(Throwable e) {
         String m = e.getMessage();
+        if (e instanceof ClassCastException && m != null) m = m.replaceAll(" \\(.*", "").replaceAll("class \\S*\\$Proxy\\d+", "this object");  // the rest is about modules and loaders
         return e.getClass().getSimpleName() + (m == null ? "" : ": " + (m.length() > 200 ? m.substring(0, 200) + "..." : m));
     }
 
@@ -1034,7 +1196,7 @@ public class L {
         return switch (e) {
             case StackOverflowError _ -> " The method calls itself again and again and never stops.";
             case OutOfMemoryError _ -> " The program filled all its memory: a loop that keeps adding and never ends does that.";
-            case ArrayIndexOutOfBoundsException x when String.valueOf(x.getMessage()).endsWith("for length 0") -> " That array is empty: it has no positions at all.";
+            case ArrayIndexOutOfBoundsException x when String.valueOf(x.getMessage()).endsWith("for length 0") -> " It is empty: it has no positions at all.";
             case ArrayIndexOutOfBoundsException _ -> " Positions start at 0, and the last one is the length minus 1.";
             case IndexOutOfBoundsException x when x.getStackTrace().length > 0 && Arrays.stream(x.getStackTrace()).limit(5).anyMatch(s -> s.getMethodName().equals("remove")) ->
                     " remove with a plain number means a position. To take out the value itself, write remove(Integer.valueOf(...)).";
@@ -1042,10 +1204,13 @@ public class L {
             case NullPointerException x when String.valueOf(x.getMessage()).contains("Map.get(") -> " get gives null for a key that is not in the map: getOrDefault(key, 0) gives 0 instead.";
             case NullPointerException _ -> " Something is null there: no object at all.";
             case StringIndexOutOfBoundsException _ -> " That position is not in the text: is the text empty, or shorter than you think?";
+            case NumberFormatException _ -> " That text is not written like a number of this kind.";
             case UnsupportedOperationException _ -> " That list may not be changed. Make your own copy first: new ArrayList<>(...).";
             case ArithmeticException _ -> " Nothing can be divided by 0: look at that case first.";
+            case ClassCastException _ -> " A cast only says what an object is, it cannot change it, and this one is something else.";
             case java.util.IllegalFormatConversionException x when x.getConversion() == 'd' -> " %d takes whole numbers only, and it was given something else.";
             case java.util.IllegalFormatConversionException x when x.getConversion() == 'f' -> " %f takes a number with a decimal point (a double), and it was given something else.";
+            case java.util.IllegalFormatPrecisionException _ -> " A whole number (%d) has no decimals to count. %02d fills it up with zeros to two digits.";
             case java.util.MissingFormatArgumentException _ -> " The pattern has more places (%) than there are values behind it.";
             default -> "";
         };

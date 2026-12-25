@@ -191,7 +191,7 @@ like `Dune: shelf 13`.
 Open `Expenses.java` and make `readTotals(path)` give back a map of each category to its total amount, rounded to two
 decimals:
 
-- skip the header, blank lines, rows without three pieces, rows with no category, and amounts that
+- skip the header, blank lines, rows that do not have exactly three pieces, rows with no category, and amounts that
   `Double.parseDouble` cannot read (chapter 13's try and catch);
 - round each total when it is finished, after the last row, because sums of decimals can grow a tail: `0.1 + 0.2` is
   `0.30000000000000004` (chapter 3), and a total must say `0.3`;

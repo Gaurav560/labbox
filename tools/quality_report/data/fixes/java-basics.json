@@ -1050,6 +1050,188 @@
    "where": "chapters/14-lambdas-and-streams.md, a question",
    "was": "\"Open method\" is not a term that Java uses, and the lesson never explains it.",
    "now": "Where an interface with one method to fill in is expected"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckShapes.java, total_area",
+   "was": "A right answer was refused: with public sealed interface Shape permits Rect, Circle (the lesson's own step Go deeper shows that line) Check itself broke off: IllegalArgumentException: Shape is a sealed interface",
+   "now": "When Shape is sealed, Check adds up the learner's own Rects; three sealed answers pass, one with a switch over the kinds",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckFirst.java, hello_shelf and fix_first_errors",
+   "was": "A space or an empty line in front of the first sentence passed, although the task says exactly these two lines",
+   "now": "What stands in front counts; only what nobody can see (spaces at a line's end, empty lines at the very end) does not",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckTypes.java, format_rupees",
+   "was": "paise / 100f and a double cut down with (int) passed: every test amount was small",
+   "now": "123456789 paise is tried too: whole numbers and %.2f of a double pass, the other two are refused with the reason",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckLoops.java, sum_to",
+   "was": "An answer with only the four values of the lesson and the card written in passed",
+   "now": "sumTo(4) is tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckShapes.java, areas",
+   "was": "private static double radius passed: only one circle existed at a time",
+   "now": "Two circles at once; the message says what static does",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckModern.java, genre_enum",
+   "was": "text.contains(\"science\") passed, so science alone was a genre",
+   "now": "science and fantasy books must be refused too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckModern.java, loan_record",
+   "was": "title.replace(\" \", \"\") in place of strip() passed: the only title had one word",
+   "now": "The title The Hobbit with spaces at its ends is tried; the space between the words has to stay",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckFiles.java, read_totals; chapters/15-files-and-cli.md; lab.yaml, second hint",
+   "was": "A row with four pieces was added up by an answer with parts.length < 3; the task said rows without three pieces",
+   "now": "The task and the hint say exactly three (as the worked example does with != 3), and Check tries such a row",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckFiles.java, summary_cli",
+   "was": "A program that always ends with System.exit(1) passed",
+   "now": "The exit code of a good run has to be 0, as the lesson explains",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckCapstone.java, monthly_report; chapters/18-capstone.md",
+   "was": "A row with neither category nor number, noted twice in badLines, passed",
+   "now": "Such a row is tried; the table of the task says each number once",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckMaven.java, package_catalog",
+   "was": "Check said that Catalog.java is not in src/main/java/shelf/catalog/ or anywhere else in the project, while it stood in shelf/catalog/ or src/main/shelf/catalog/; for a file called catalog.java it said that the folders are written wrong",
+   "now": "It names the place where the file is, or the wrong name",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/L.java, every chapter",
+   "was": "An answer that printed the right value and gave back another got a guess about something else, for example that two ints were divided",
+   "now": "Your code printed the right answer, but it did not give it back: whoever calls a method gets only what stands after return (the Go course says the same)",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/L.java, every chapter",
+   "was": "An exception where a value was wanted was told without that value",
+   "now": "... stopped with ..., but it should give 0",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/L.java, compile errors in every chapter",
+   "was": "No sentence, or one that leads away: System.Out (it spoke of private), a ; inside the brackets or the quotes, a text without quotes, a forgotten +, commas in a for, =< and =>, for (char c : text), contains(c), c = 'a' in an if, Math.round(x, 1), println with a comma, extends for implements, @Override on a misspelt name, void in front of a constructor, a method of another class without its name, return in a compact constructor, a stream where one number is wanted",
+   "now": "One plain sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/Slips.java (new), called by tests/java/L.java; every chapter",
+   "was": "Habits from other languages and single typing slips got only javac's own words, or a sentence that leads away: elif, for ... in and int total == 0 (An instruction ends with a semicolon), a # comment (Quotes copied from a document), println(total; (between two pieces stands a +), and, or, not, a misspelt name, print( ), len( ), int(x), Math.pi, valueof, implement Shape, a constructor with a small letter, names of an enum in quotes, skip; for continue",
+   "now": "One plain sentence for each: what Java writes there, or the name that was probably meant (Did you mean total?)",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/L.java and Slips.java, every chapter",
+   "was": "Code that compiles and does something else than it looks like got a guess from the number, or nothing: a switch with colons and without break, a semicolon right behind if ( ), count = count++, total =+ i; also when i = i++ made the loop endless",
+   "now": "Each is named; two texts compared with == too, when nothing else explains the answer",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckLoops.java, count_vowels",
+   "was": "Untrue guesses: a switch without break gives 8 for Hello World and was told that it counts the characters that are no vowels; substring(...) == \"a\" was asked for a return inside the loop; a sum of indexOf values was told Not counted: i",
+   "now": "Check asks the method a second question before it says so, and the three have their own sentences",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckShapes.java, areas",
+   "was": "public class circle in Circle.java, or a file called Circle.txt: Circle.java has no class Circle in it yet",
+   "now": "It says that the class is called circle, or that there is no file Circle.java",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "chapters/18-capstone.md, step One more round",
+   "was": "The lesson says that silence means green, but the chapter 18 test noThirdRenewal is red for everybody who has not solved that task yet",
+   "now": "One sentence says where that red comes from",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckLoops.java, both tasks",
+   "was": "total++ was told that only the last number is left; a missing vowel or a loop that starts at 1 got no word",
+   "now": "The number of laps is named too; Check says which vowel is not counted, or that the first or last character is never looked at",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckFines.java, fix_total_fines",
+   "was": "total = fines[i] gives 30 and was told that the last fine is missing",
+   "now": "A second question tells the two apart; a for-each value used as a position has its own sentence",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckTypes.java, both tasks",
+   "was": "33.0 was always explained with 10 in place of 10.0, also when two ints were divided; cut, two decimals, total / scored, %2d and lost paise got no word",
+   "now": "Both reasons, and a sentence for each of the others",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckShapes.java, both tasks",
+   "was": "28.27 was told to use Math.PI, though it was only rounded; a cast to Circle ended in a line about modules and loaders",
+   "now": "Rounded areas and answers that ask for the kind of a shape are named as such",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckModern.java, genre_enum",
+   "was": "Texts compared with == were told that valueOf needs capitals",
+   "now": "== asks whether two texts are one and the same object",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckFiles.java, both tasks",
+   "was": "Compare the lines, for a wrong order, numbered lines, the whole map, everything on one line; a fixed file name was told that Summary printed nothing",
+   "now": "A sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/java/CheckCapstone.java, both tasks",
+   "was": "A list in a static field and Integer.parseInt were told something about the blank line; a wrong hashCode was told that there is none",
+   "now": "Each has its own sentence",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -1119,5 +1301,11 @@
    "cmds": "01-methods to 07-classes-and-objects: 25 commands, to look at 0, shown output lines matched 29/29 = 100%. 09-collections to testing: 27 commands, to look at 1 (the test that the lesson makes red on purpose; only its times differ), shown output lines matched 44/44 = 100%",
    "answers_tried_by_hand": "174 small programs of mine (right and wrong answers, starters, solutions) against the changed checks: all as wanted. In the real lab machine: my own answer, a second right answer and the typical wrong ones for chapters 7, 9, 11, 13, 14 and 18"
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ java-basics, 1 of 1 labs valid",
+  "test_lab": "✓ java-basics: starter fails every task, solution passes every task (whole lab, 19 chapters)",
+  "cmds": "12-files-and-cli,13-capstone: 18 commands; to look at 1 (mvn test of chapter 18, red because its first task is unsolved in that machine: the lesson says so now); lost folder 0; shown output lines matched 45/45 = 100%",
+  "answers_tried_by_hand": 1060
  }
 }

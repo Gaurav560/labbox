@@ -60,6 +60,9 @@ public class CheckFirst {
             String first = err.lines().filter(l -> l.contains("Exception") || l.contains("Error")).findFirst().orElse("exit code " + r.code());
             throw L.no(file + " stopped while it was running: " + first.replace("Exception in thread \"main\" ", "") + ".");
         }
+        if (r.out().isBlank() && !err.isBlank() && Files.readString(L.folder.resolve(file)).contains("System.err")) {
+            throw L.no(file + " prints with System.err. That way is for messages about errors. Write System.out.");
+        }
         return r.out();
     }
 
@@ -86,8 +89,9 @@ public class CheckFirst {
         }
     }
 
+    /** The lines as they stand on the screen. What nobody can see there, spaces at the end of a line and empty lines at the end, does not count. */
     static List<String> lines(String s) {
-        return s.strip().isEmpty() ? List.of() : s.strip().lines().map(String::stripTrailing).toList();
+        return s.isBlank() ? List.of() : s.stripTrailing().lines().map(String::stripTrailing).toList();
     }
 
     static L.Text text(List<String> lines) {

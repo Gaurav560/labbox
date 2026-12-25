@@ -495,7 +495,8 @@ chapters:
     title: 'Expenses.java: readTotals(path)'
     hints:
     - Files.readAllLines(path) reads the whole file; it throws NoSuchFileException for a missing file.
-    - Skip the header, blank lines, rows without three parts and amounts Double.parseDouble cannot read.
+    - Skip the header, blank lines, rows that do not have exactly three parts, rows without a category, and amounts
+      Double.parseDouble cannot read.
     - Add each good amount to its category with merge(category, amount, Double::sum), then round.
     examples:
     - call: "readTotals(Path.of(\"expenses.csv\")).get(\"rent\")"

@@ -50,6 +50,10 @@ public class CheckMaven {
         if (lost.find()) {
             String name = lost.group(1);
             String why = name.endsWith(".java") || name.endsWith(".class") ? " Name the class, not its file: leave out what comes after its name."
+                    : name.startsWith("Main-Class") ? " Maven writes the word Main-Class by itself. Between the two tags stands only the full name of the class."
+                    : name.startsWith("\"") ? " Between the two tags stands only the name, without quotes."
+                    : name.endsWith(".main") ? " Name only the class: Java looks for main in it by itself."
+                    : name.equalsIgnoreCase("shelf.App") ? " Java cares about every capital letter: compare it with the package line and the class line of App.java."
                     : !name.contains(".") ? " That is only the short name. A class in a package has a longer full name: its package comes first."
                     : " No class in the jar has that full name. Look at the package line of the file with main.";
             throw L.no("<mainClass> says " + name + ", and java -jar cannot find a class with that name." + why);
@@ -58,6 +62,9 @@ public class CheckMaven {
         // The task is about the jar. Who added a book of their own to App gets another number, and that is fine.
         if (!run.out().strip().startsWith("Shelf 1.0:")) {
             throw L.no("the jar starts, but it should print \"" + WANT + "\".", new L.Text(WANT), new L.Text((run.out() + err).strip()));
+        }
+        if (Pattern.compile("<mainClass>\\s*\\w+/").matcher(Files.readString(L.folder.resolve("pom.xml"))).find()) {
+            L.note = "One tip: the full name of a class is written with a dot, shelf.App. java -jar forgives the slash, but other tools do not.";
         }
     }
 
@@ -78,7 +85,12 @@ public class CheckMaven {
         Path right = src.resolve("shelf/catalog/Catalog.java");
         if (!Files.isRegularFile(right)) {
             Path at = find(src);
+            if (at == null) at = find(L.folder);
             if (at == null) throw L.no("could not find Catalog.java in src/main/java/shelf/catalog/, or anywhere else in the project.");
+            if (!at.startsWith(src)) {
+                throw L.no("Catalog.java is in " + L.folder.relativize(at).getParent() + "/. Maven takes your code only from src/main/java/, so the whole way to it is src/main/java/shelf/catalog/.");
+            }
+            if (!at.endsWith("Catalog.java")) throw L.no("the file is called " + at.getFileName() + ". A public class lives in a file with exactly its own name, capital letters included: Catalog.java.");
             String folder = src.relativize(at).getParent() == null ? "" : src.relativize(at).getParent() + "/";
             String why = folder.isEmpty() ? (packageLine(at) == null ? "" : " Its package line is there. Now the file has to follow: ") + (packageLine(at) == null ? " It belongs in " : "move it to ") + "src/main/java/shelf/catalog/."
                     : folder.equalsIgnoreCase("shelf/catalog/") ? " Capital letters matter: the folders are shelf/catalog/."
@@ -87,6 +99,19 @@ public class CheckMaven {
             throw L.no("Catalog.java is in src/main/java/" + folder + "." + why);
         }
         String line = packageLine(right);
+        String text = Files.readString(right), code = noComments(right);
+        if (Pattern.compile("^\\s*package\\s+[\\w.]+\\s*/").matcher(code).find()) {
+            throw L.no("the package line in Catalog.java has a slash in it. The folders are written with slashes, and the package with dots: shelf.catalog.");
+        }
+        if (line == null && Pattern.compile("(?m)^\\s*package\\s+\\w").matcher(code).find()) {
+            throw L.no("Catalog.java has a package line, but it does not stand at the top. It has to be the first line of code, above the imports.");
+        }
+        if (line == null && Pattern.compile("import\\s+shelf\\.catalog\\s*;").matcher(code).find()) {
+            throw L.no("Catalog.java is in the right folder. But import brings something in from another place. The line that says where this class lives begins with the word package.");
+        }
+        if (line == null && Pattern.compile("//\\s*package\\s+[\\w.]+\\s*;").matcher(text).find()) {
+            throw L.no("the package line in Catalog.java stands behind //, so it is only a note for people. Take the // away.");
+        }
         if (line == null) throw L.no("Catalog.java is in the right folder. It still needs its package line, above the imports: the package has the same name as the folders, with a dot between them.");
         if (!line.equals("shelf.catalog")) throw L.no("Catalog.java is in the right folder, but its package line says " + line + ". The folders say shelf.catalog.", "shelf.catalog", line);
         Matcher end = PACKAGE.matcher(noComments(right));
@@ -108,7 +133,7 @@ public class CheckMaven {
     static Path find(Path src) throws IOException {
         if (!Files.isDirectory(src)) return null;
         try (Stream<Path> all = Files.walk(src)) {
-            return all.filter(p -> p.getFileName().toString().equalsIgnoreCase("Catalog.java")).findFirst().orElse(null);
+            return all.filter(p -> p.getFileName().toString().equalsIgnoreCase("Catalog.java") && !p.toString().contains("/target/")).findFirst().orElse(null);
         }
     }
 
@@ -150,7 +175,9 @@ public class CheckMaven {
         if (m.find()) {
             Matcher sym = Pattern.compile("(?m)^\\s+symbol: +(.*)$").matcher(s);
             String what = m.group(3).equals("cannot find symbol") && sym.find(m.end()) ? "cannot find symbol (" + sym.group(1) + ")" : m.group(3);
-            return m.group(1).replaceAll("^.*/", "") + ", line " + m.group(2) + ": " + what + "." + L.compileHint(what);
+            String more = what.endsWith("(class Catalog)") ? " App lives in another package, so its import line has to name Catalog in full: import shelf.catalog.Catalog;"
+                    : what.contains("is not public in") ? " What another package uses has to be public: public class Catalog." : L.compileHint(what);
+            return m.group(1).replaceAll("^.*/", "") + ", line " + m.group(2) + ": " + what + "." + more;
         }
         Matcher tag = Pattern.compile("Unrecognised tag: '([\\w.-]+)'.*?line (\\d+)").matcher(said);
         if (tag.find()) {
