@@ -121,6 +121,12 @@ labs/<lab>/
   ```
 
   Then write the typical wrong answers into a copy of the solution and check that each fails with its lesson.
+- Then let somebody who does not know the checks answer them (25 December). Two people, one after the other:
+  1. *many answers*: for each task four right ones that differ in kind and six wrong ones; every right one must pass, every wrong one must be
+     refused with a message that leads to the cause;
+  2. *a blind learner*: reads only the lesson and the starter, never `tests/` or `solution/`, and writes two right answers and one slip for ten
+     tasks drawn by lot. In our 27 courses the first person had made some checks too strict; the second one, and a last reading of every
+     refusal from the learner's side, found those.
 
 ## 5. Writing the chapters
 

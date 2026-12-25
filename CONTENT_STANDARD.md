@@ -209,6 +209,12 @@ In this order (one idea per step, each a complete lesson; see the Spring chapter
 10. **Go deeper** (`deep-dive`): optional depth for experienced engineers.
 11. **Recap** (`recap`): four lines to remember.
 
+**The last chapter of every course also has "On your own"** (`try`, after the last task; 25 December). People who took our tasks without
+knowing the labs praised them, and gave one complaint again and again: everything is guided, so the learner never designs anything alone.
+So the people of the course's story have one more wish. The scene says what must come out (a table of situations and results, with the odd
+cases that a careful engineer thinks of), how the learner sees alone whether it works, and never how to do it. There is no Check and no TODO.
+"One way to do it", tried in the lab, stands in "Go deeper". Models: SQL from zero 14, Git without fear 14, Rust from zero 28.
+
 ## 3. Explain, do not just state
 
 The owner's verdict on the first Go course: "a little straight, just to the point, very difficult for
@@ -367,10 +373,25 @@ Rules from the full quality test (24 December), each one a fault that real teste
 - **A try-out line at the bottom of the file** that stops the program gets its own message: the error's text and its line.
 - **Every chapter works alone**: opened first from the course page, or after Reset lab. A chapter that builds on an earlier
   one gets that state from its setup.
+- **A quiz question makes sense to somebody who has not read the lesson**, or it stays out of quiz battles (`tools/authoring/quiz_alone.py`).
 - **Quiz options have the same length and tone.** The right one is not the longest, and its place changes.
 - **A model does not know what day it is.** A lab about dates tells the model the date in the prompt, or its answers change
   with the calendar.
 - **Quoted model answers name nothing that the learner's run must repeat.** Say which parts change from run to run.
+
+Rules from the second day of that test (25 December), when every task of every lab met many answers of other people's making:
+
+- **Try every task with many answers**: at least four right ones that differ in kind (a beginner's long way, an experienced developer's way,
+  another library function, another order) and six wrong ones that learners really hand in. Values that the lesson does not show, and that
+  change from one Check to the next, tell a solution from typed-in results.
+- **A refusal is fair only when** the learner could know the demand before pressing Check (the task's text, its card, the lesson so far), or the
+  answer gives a wrong result for something that belongs to the job, or it is dangerous in a way that the lesson has taught. Everything else
+  passes, and the pass message says what could be better: one key more, an old file left over, `100` for `100.0`, a list in place of a pair.
+- **A sentence of the learner's own is judged by its idea.** A word list refused 66 of 152 sensible prompts. Try sixty wordings; when a sentence
+  cannot be judged surely, it passes.
+- **A second paid call, a second query, a second copy** is a demand like any other: say "in one call" in the task when Check insists on it.
+- **A check that waits gives a busy computer time**: 15 seconds, not 5, where speed is not the subject.
+- **A demand on the text of a message starts with what is right**, then says what is missing.
 
 ## 6. Done means
 
