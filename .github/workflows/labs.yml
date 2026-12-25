@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  # By hand, on any branch, without putting anything live: Actions, labs, Run workflow, or `gh workflow run labs.yml --ref <branch>`.
+  workflow_dispatch:
   # The Deploy workflow runs these same checks on the commit it is about to put live.
   workflow_call:
     inputs:
@@ -72,8 +74,8 @@ jobs:
         working-directory: frontend
 
   which-labs:
-    # Every lab that differs from what is there already: from the live site's commit (a deploy), from the pull request's
-    # base, or from what the branch held before the push.
+    # Every lab that differs from what is there already: from the live site's commit (a deploy, or a run by hand), from the
+    # pull request's base, or from what the branch held before the push.
     runs-on: ubuntu-24.04
     outputs:
       labs: ${{ steps.list.outputs.labs }}
@@ -86,6 +88,7 @@ jobs:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           BASE="${BEFORE:-HEAD~1}"
+          [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || DEPLOY="${DEPLOY:-HEAD}"
           if [ -n "$DEPLOY" ] && git rev-parse -q --verify origin/production >/dev/null; then BASE=origin/production; fi
           git merge-base "$BASE" HEAD >/dev/null 2>&1 || BASE=HEAD~1  # a new or rewritten branch
           labs="$(BASE="$BASE" PYTHON=python3 scripts/ci_changed_labs.sh --list)"
