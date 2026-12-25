@@ -758,7 +758,8 @@
    "task_mark": 4.5,
    "world_class": "yes",
    "praise": "You really attack a working agent and then close the hole, with real model run counts that keep you honest (compared with PortSwigger Web Security Academy's LLM attacks, which has no defence building).",
-   "complaint": "Chapter 21 (detectors) is very long: after the two tasks come the real model, a false-fact email, a model guardrail and a NeMo Guardrails section before the recap, and I lost the thread."
+   "complaint": "Chapter 21 (detectors) is very long: after the two tasks come the real model, a false-fact email, a model guardrail and a NeMo Guardrails section before the recap, and I lost the thread.",
+   "answer": "The complaint was that chapter 21 lost its thread after the two tasks: its second half answers three questions now, one after the other."
   },
   {
    "lab": "evals-and-observability",
@@ -766,7 +767,8 @@
    "task_mark": 4.5,
    "world_class": "yes",
    "praise": "One product followed from the first bad answer to a ship-or-hold decision, with real recorded numbers you can reproduce, further hands-on than Husain and Shankar's AI Evals course materials that I know.",
-   "complaint": "Chapter 14 (error bars) and chapter 23 (feedback and A/B) pack paired errors, McNemar, power, chi-square and z-tests very tightly right before the task, and a learner without statistics has to read them twice or more."
+   "complaint": "Chapter 14 (error bars) and chapter 23 (feedback and A/B) pack paired errors, McNemar, power, chi-square and z-tests very tightly right before the task, and a learner without statistics has to read them twice or more.",
+   "answer": "The complaint was that chapters 14 and 23 packed their statistics tightly: they begin with a coin now, and each scene has one idea."
   },
   {
    "lab": "langchain",

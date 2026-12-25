@@ -1,0 +1,729 @@
+{
+ "tasks": [
+  {
+   "lab": "langgraph",
+   "chapter": "agentic-rag",
+   "task": "grade_documents",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "decided by relevant alone, no rewrite count",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "deep-agents",
+   "task": "deep_agent",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no backend",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "durable",
+   "task": "retry_sms",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "RetryPolicy without retry_on",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "interrupts",
+   "task": "resume_with_decision",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "plain dict instead of Command",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "long-chats",
+   "task": "trim_history",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "messages[-KEEP:]",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "long-chats",
+   "task": "summarise_old",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "removed every message, not only old",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "multi-agent",
+   "task": "supervisor_route",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "no FINISH branch, goto route.next",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "patterns",
+   "task": "evaluator_loop",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "drafts <= MAX_DRAFTS (off by one)",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "send-command",
+   "task": "fan_out",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "wrong key complaint instead of text",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "langgraph",
+   "chapter": "threads",
+   "task": "thread_memory",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "my slip",
+     "why": "First try broke the task text (\"Use the phone number itself as the id\"): refused, rightly. Passed after using the phone number.",
+     "code": "app.invoke({\"messages\": [(\"user\", text)]}, config={\"configurable\": {\"thread_id\": f\"phone-{phone}\"}})",
+     "message": "Not yet: The chats are separate, but no thread is called 98220. Use the phone number itself as the id: main.py looks the chat up under it. Expected 4 messages in thread 98220 | Got 0 messages"
+    }
+   ],
+   "slip": {
+    "what": "compiled with a new InMemorySaver instead of the given checkpointer",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "why-rag",
+   "task": "keyword_search",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot to drop sections with score 0",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "hybrid",
+   "task": "bm25_scores",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "repeated query word counted twice",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "hybrid",
+   "task": "rrf_fuse",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "enumerate from 0 (rank starts at 0)",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "ivf",
+   "task": "ivf_search",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "returned position among candidates as row",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "quantization",
+   "task": "quantize_int8",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "astype without rounding first",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "rerank",
+   "task": "rerank",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "wrote score into the input chunks",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "grounded-answers",
+   "task": "grounded_prompt",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "enumerate from 0",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "grounded-answers",
+   "task": "refuse_unsure",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "sources[0] checked before the empty list",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "capstone",
+   "task": "search_endpoint",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "did not pass k to find()",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "rag-vector-databases",
+   "chapter": "capstone",
+   "task": "ask_endpoint",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "passed body instead of body.question",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "opsdesk-today",
+   "task": "desk_overview",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "left out cacheScope",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "opsdesk-today",
+   "task": "clean_start",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "forgot to delete RollbackConfirmation.java",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "handles",
+   "task": "draft_handle",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "base64url without withoutPadding()",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "oauth",
+   "task": "audience_check",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "audiences=http://localhost:8080 without /mcp",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "observability",
+   "task": "otel_spans",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": "my slip",
+     "why": "First try did not compile; passed after adding a default branch.",
+     "code": "return switch (response) { case McpSyncResponse.Streaming<McpSchema.CallToolOutcome> s -> ...; case McpSyncResponse.Result<McpSchema.CallToolOutcome> r -> ...; };",
+     "message": "Not yet: the project does not compile: com/opsdesk/ToolTracing.java:[51,20] the switch expression does not cover all possible input values."
+    }
+   ],
+   "slip": {
+    "what": "span ended in finally when the handler returned (streaming tools)",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "observability",
+   "task": "trace_context",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "put traceparent on the span as a tag instead of extracting it",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "scopes-and-tenants",
+   "task": "tool_scopes",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "compared the Mcp-Name header without decoding it",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "scopes-and-tenants",
+   "task": "team_isolation",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "owner check in draft_status only, not rollback_deploy",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "ship-it",
+   "task": "server_json",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "version field inside the oci package",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  },
+  {
+   "lab": "mcp-production",
+   "chapter": "ship-it",
+   "task": "deprecated_alias",
+   "right": [
+    {
+     "way": "beginner",
+     "passed": true,
+     "verdict": ""
+    },
+    {
+     "way": "experienced",
+     "passed": true,
+     "verdict": ""
+    }
+   ],
+   "slip": {
+    "what": "old tool registered without annotations",
+    "refused": true,
+    "leads_to_cause": "yes",
+    "message": ""
+   }
+  }
+ ],
+ "labs": [
+  {
+   "lab": "langgraph",
+   "lesson_mark": 4.7,
+   "task_mark": 4.4,
+   "world_class": "almost",
+   "praise": "Every claim comes with a real run and its failures (the bill held twice, the grader that never says yes), which the official LangGraph docs and LangChain Academy's Introduction to LangGraph do not show as honestly.",
+   "complaint": "The tasks are mostly three to ten lines that the preceding step's example nearly spells out (chapter 6 fan_out, chapter 9 retry_sms with its table of values), so passing them asks little design from the learner.",
+   "answer": "The complaint was that the tasks leave little to design: the course ends with a wish that the learner builds alone now."
+  },
+  {
+   "lab": "rag-vector-databases",
+   "lesson_mark": 4.8,
+   "task_mark": 4.4,
+   "world_class": "almost",
+   "praise": "You build BM25, IVF, quantization and reranking by hand and every number in the lesson is one you can reproduce, which Pinecone's Learning Center and the DeepLearning.AI RAG short courses do not make you do.",
+   "complaint": "The later tasks are glue of a few lines whose exact layout is dictated (chapter 11 grounded_prompt line by line, chapter 13 the two endpoints), so the capstone asks no real design from the learner.",
+   "answer": "The complaint was that the last tasks leave little to design: the course ends with a wish that the learner builds alone now."
+  },
+  {
+   "lab": "mcp-production",
+   "lesson_mark": 4.8,
+   "task_mark": 4.7,
+   "world_class": "yes",
+   "praise": "It teaches what the official MCP documentation and the Spring AI reference leave you to find out (the base64 Mcp-Name hole, a streaming tool's span, the audience check) with captured runs, and the checks attack your code the way a real caller would.",
+   "complaint": "Chapter 10's worked example says there are two kinds of McpSyncResponse, but a switch over exactly those two does not compile without a default, and the chapters are very long to read before the task (6, 7, 10 and 11).",
+   "answer": "The complaint was a sentence about two kinds of answers that the compiler does not accept so simply: it says more now."
+  }
+ ]
+}

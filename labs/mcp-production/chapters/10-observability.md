@@ -124,7 +124,8 @@ export_logs: the work was done after 492 ms
 2. **The handler** is the code that runs for a call. The new one calls the original and hands its answer on.
 3. **There are two kinds of answer.** Most tools answer with a `Result`: the work is done, and `result()` gives you the **outcome**, the
    thing that the caller will see. Tools that report their progress, such as `export_logs`, answer with a `Streaming`. That is not the work,
-   it is a **body** that MCP runs afterwards. After 0 ms the handler had returned, and nothing was exported yet.
+   it is a **body** that MCP runs afterwards. After 0 ms the handler had returned, and nothing was exported yet. (The compiler does not
+   take it for granted that these two are all: a `switch` over them needs a `default`.)
 4. So the wrapper returns a new stream. Its body runs the original body. When that comes back with the outcome, the work really is done.
 :::
 
