@@ -20,7 +20,7 @@ def date_form(about):
     """Do these descriptions say that a date is written 2026-12-05? "yes", "perhaps" (year, month, day, and nothing about what stands between them), or "no"."""
     if re.search(r"yyyy[-\u2010-\u2015]mm[-\u2010-\u2015]dd|(?<!\d)\d{4}[-\u2010-\u2015]\d\d[-\u2010-\u2015]\d\d(?!\d)|\biso\b|%y-%m-%d", about, re.I):
         return "yes"
-    parts = re.search(r"yyyy(\W{1,3})mm(\W{1,3})dd|\byear\b([^.]{1,25})\bmonth\b([^.]{1,25})\bday\b", about, re.I)
+    parts = re.search(r"yyyy(\W{1,3})mm(\W{1,3})dd|\byear\b([^.]{1,25})\bmonth\b([^.]{1,25})\bday\b|\byear first\b", about, re.I)
     if not parts or re.search(r"[/.]", "".join(x or "" for x in parts.groups())):  # another form: 2026/12/05
         return "no"
     return "yes" if re.search(r"hyphen|dash|year[-\u2010-\u2015]month|\s[-\u2010-\u2015]\W*$|[\"'`(][-\u2010-\u2015][\"'`)]", about, re.I) else "perhaps"
