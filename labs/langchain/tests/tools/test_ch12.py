@@ -11,12 +11,15 @@ def test_loan_tool():
         if not isinstance(crop_loan_limit, BaseTool):
             return r.failed("loan_tool", "crop_loan_limit is still a plain function. Put @tool on the line above def, so that it becomes a tool object.")
         about = crop_loan_limit.description or ""
-        if not re.search(r"50[ ,._]?000|50 ?k\b|fifty thousand|(0\.5|half a) lakh", about.lower()):
+        says = " ".join(about.lower().split())  # the docstring is the learner's own text: any words for the three things will do
+        if not re.search(r"(?<!\d)(?<!\d[,.])(?:50[ ,._]?000(?!\d)|50[ -]?(?:k|thousand|hazaa?r)\b)|fifty[ -]?thousand|(?:0?\.5|half(?: an?| of an?)?) ?lakh", says):
             return r.failed("loan_tool", "the docstring must tell the model the co-op's rule: Rs 50,000 per acre.", "...(Rs 50,000 per acre).", about)
-        if not any(word in about.lower() for word in ("loan", "borrow", "lend", "credit")):
+        if "acre" not in says:
+            return r.failed("loan_tool", "the docstring names the 50,000, and not that it counts for each acre. The model would take it for the limit of every loan, whatever a member farms.", "...(Rs 50,000 per acre).", about)
+        if not re.search(r"loan|\blone\b|borrow|\blen[dt]|credit|financ|advance|fund|debt|karz", says) and not ("crop" in says and re.search(r"amount|money|limit|max|most|sum\b|get", says)):
             return r.failed("loan_tool", "the docstring must say what the tool gives back: the most crop loan a member can get.", "a sentence about the crop loan", about)
-        if not re.search(r"rupee|\brs(?![a-z])|\binr\b|\u20b9", about.lower()):
-            return r.failed("loan_tool", "the docstring must say in which unit the number comes back: rupees. Without the unit the model has to guess it.", "a sentence with the word rupees", about)
+        if not re.search(r"rup[ae]|\brs(?![a-z])|\binr\b|\u20b9", says):
+            return r.failed("loan_tool", "the docstring must say in which unit the number comes back: rupees. Without the unit the model has to guess it.", "the unit of the number", about)
         if crop_loan_limit.args.get("acres", {}).get("type") != "number":
             return r.failed("loan_tool", "keep the type hint acres: float, so that the model is told to send a number.", "acres: number", crop_loan_limit.args)
         for acres, want in ((2.5, 125000), (3, 150000), (0.75, 37500)):
