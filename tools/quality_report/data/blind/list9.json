@@ -468,7 +468,8 @@
    "task_mark": 4.8,
    "world_class": "almost",
    "praise": "Every idea is tied to a real incident with numbers you can reproduce (compared with Redis University and Redis in Action, it explains more gently and checks harder).",
-   "complaint": "Chapter 4 (sets and sorted sets, file 05) ends with two long try steps, the second bringing JSON documents and search with many new commands at once that no task uses."
+   "complaint": "Chapter 4 (sets and sorted sets, file 05) ends with two long try steps, the second bringing JSON documents and search with many new commands at once that no task uses.",
+   "answer": "The complaint was a long search scene with many new commands: it shows one command now, and the rest stands in Go deeper."
   },
   {
    "lab": "rate-limiter",
@@ -476,7 +477,8 @@
    "task_mark": 4.8,
    "world_class": "yes",
    "praise": "You build every limiter yourself and Check attacks it with bursts, races and a paused Redis; deeper and more hands-on than the rate limiter chapter of Alex Xu's System Design Interview.",
-   "complaint": "Chapters 9 and 10 (and the chapter 8 quota task) are very long walls of text: chapter 10's file is about 24,000 characters and each task card lists many conditions before you can type."
+   "complaint": "Chapters 9 and 10 (and the chapter 8 quota task) are very long walls of text: chapter 10's file is about 24,000 characters and each task card lists many conditions before you can type.",
+   "answer": "The complaint was the length of chapters 8 to 10: there is up to a third less to read before their tasks now."
   }
  ]
 }

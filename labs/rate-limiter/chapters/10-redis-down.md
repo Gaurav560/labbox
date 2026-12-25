@@ -1,12 +1,10 @@
 :::step{type=story title="The limiter is down. Is Pinpoint?"}
-Every limit you built lives in Redis now: buckets, quotas, the sign-in code logs. That made them shared and exact.
-It also made Redis a part of every single request. So here is the question every system design review eventually
-asks: **what happens when Redis stops answering?**
+Every limit you built lives in Redis now: buckets, quotas, the sign-in code logs. So Redis is a part of every single request, and
+here is the question every system design review eventually asks: **what happens when Redis stops answering?**
 
-Not "Redis crashes cleanly", which is the easy case: connections are refused at once and errors come back fast. The
-hard case is a Redis that is **slow** or **stuck**: busy with a long command, its server swapping memory, a network
-problem that drops packets. Requests are sent and no answer comes. A program that waits politely for that answer
-waits for as long as the trouble lasts.
+A Redis that crashes cleanly is the easy case: connections are refused at once, and errors come back fast. The hard case is a
+Redis that is **slow** or **stuck**, busy with a long command, or behind a network that drops packets. Requests are sent, and no
+answer comes. A program that waits politely for that answer waits for as long as the trouble lasts.
 
 Pinpoint's limiter protects Pinpoint. It must never be the thing that takes Pinpoint down.
 
@@ -27,9 +25,9 @@ Redis has a command made for exactly this test: **`CLIENT PAUSE milliseconds ALL
 commands for that long. Connections stay open and commands are accepted, but no answer comes until the pause ends:
 the "stuck Redis" case.
 
-The next command does four things. It deletes the messages and the sign-in code counts from before, so that they do not disturb
-the test. It pauses Redis for 3 seconds. It sends a lookup and a sign-in code request at the same moment (`&` runs the first
-`curl` in the background, `wait` waits for it). And it counts the messages that were sent:
+The next command clears the messages and the sign-in code counts from before, so that they do not disturb the test. Then it pauses Redis
+for 3 seconds, and sends a lookup and a sign-in code request at the same moment (`&` runs the first `curl` in the background, `wait`
+waits for it). At the end it counts the messages that were sent:
 
 ```bash run
 redis-cli DEL sms:outbox $(redis-cli --scan --pattern "otp:*"); redis-cli CLIENT PAUSE 3000 ALL; curl -s -o /dev/null -w "lookup: %{http_code} in %{time_total}s\n" -H "X-API-Key: calm" http://lb:8080/pin/411001 & curl -s -o /dev/null -w "code:   %{http_code} in %{time_total}s\n" -H "Content-Type: application/json" -d '{"phone": "+919833333333"}' http://lb:8080/otp; wait; sleep 1; redis-cli LLEN sms:outbox
@@ -48,17 +46,12 @@ lookup: 200 in 3.061705s
 The first line is the number of keys that were deleted; yours will differ. `OK` is the pause, and the last line is the number of
 messages sent.
 
-Both requests simply **waited**: 3 seconds, the whole pause, then carried on as if nothing had happened. That
-sounds harmless. It is not:
+Both requests simply **waited**: 3 seconds, the whole pause, then carried on as if nothing had happened. That sounds harmless. It is not.
+Every other request to Pinpoint waits too: at 50 lookups a second, 150 of them pile up in these 3 seconds, each holding memory and a
+connection. And the partners' own programs give up, **try again**, and add even more.
 
-- In those 3 seconds, every request to Pinpoint waits too. At 50 lookups a second, 150 requests pile up in the two
-  servers, each holding memory and a connection. A pause of a minute would mean thousands.
-- The partners' own code waits, and usually times out and **retries**, adding even more requests.
-- The sign-in code was sent once Redis woke up. Here that was fine. But had Redis come back with its data lost, the
-  limits would have started from zero, mid-attack.
-
-And had the pause been longer, both would have gone on waiting. Lines 7 to 9 of `limiter.py`: the Redis client is created without a
-word about how long it may wait, so it uses its own ideas about that.
+With a longer pause, both would have gone on waiting. Lines 7 to 9 of `limiter.py` create the Redis client without a word about how
+long it may wait, so it uses its own ideas about that.
 :::
 
 :::step{type=concept title="Timeouts: decide how long to wait"}
@@ -69,7 +62,7 @@ Every call over a network needs one, because the network can always be slower th
 does something helpful: when a call fails, it **tries the call again**, up to 10 more times, with a short pause before each new
 try. For most programs that is a good idea, because a small hiccup repairs itself and nobody notices.
 
-For a limiter that runs before every request, it is a disaster. Eleven tries of 5 seconds each: measured in this lab with a Redis
+For a limiter that runs before every request, it is a disaster: eleven tries of 5 seconds each. Measured in this lab with a Redis
 that stayed silent for a minute and a half, one call gave up after **58.7 seconds**.
 
 So three settings together decide how long a call can take:
@@ -80,14 +73,11 @@ So three settings together decide how long a call can take:
 | `socket_timeout` | the wait for each answer, once connected | 5 s | 0.2 s |
 | `retry` | how often a failed call is tried again, and the pauses before that | 10 more times, pauses of up to 1 s | not again: one try |
 
-Why 0.2 seconds? A healthy Redis answers Pinpoint's script in well under a millisecond (chapter 6 measured about 15 to 30
-microseconds of Redis time per call). 0.2 seconds is hundreds of times longer than normal, so it hardly ever fires by
-accident, and short enough that a partner barely notices when it does.
+**Why 0.2 seconds?** A healthy Redis answers Pinpoint's script in well under a millisecond. 0.2 seconds is hundreds of times longer, so
+it hardly ever fires by accident, and short enough that a partner barely notices when it does.
 
-And why only one try? Because tries **multiply** the timeout. With both timeouts at 0.2 seconds and the third setting left alone, the
-same silent Redis cost between 5.1 and 6.6 seconds a call, measured four times: eleven tries of 0.2 seconds, and growing pauses
-between them. A timeout is only as short as the number of tries allows. (Older versions of redis-py did not try again by
-themselves, so much advice on the web speaks of the two timeouts only.)
+**Why only one try?** Because tries **multiply** the timeout. With both timeouts at 0.2 seconds and the third setting left alone, the
+same silent Redis still cost 5.1 to 6.6 seconds a call: eleven tries of 0.2 seconds, and growing pauses between them.
 
 Here are all three settings on another client. This code is **only to read; it is not in your project**. A game shows its list of
 high scores from Redis, and can wait a little longer:
@@ -116,19 +106,9 @@ TimeoutError: Timeout reading from redis:6379 after 1.70 s
 
 Check yourself: what do 0.2 seconds, one more try and no pause cost at most? (2 x 0.2 = 0.4 seconds.)
 
-With Pinpoint's three settings, a stuck Redis no longer makes requests wait. It makes them **fail**, after 0.2 seconds. This is a
-lookup during a pause with the settings in place and nothing else changed, and the end of the app's log after it:
-
-```text
-Internal Server Error 500 in 0.203406s
-```
-
-```text
-redis.exceptions.TimeoutError: Timeout reading from redis:6379
-```
-
-Fast, but a 500: still down, just quicker. The timeout turns "waiting" into "an error you can handle". The next step
-is deciding **what to do** with that error.
+With Pinpoint's three settings, a stuck Redis no longer makes requests wait. It makes them **fail**. A lookup during a pause then ends
+after 0.2 seconds, with a `500 Internal Server Error`: still down, just quicker. The timeout turns "waiting" into "an error you can
+handle". The next step is deciding **what to do** with that error.
 :::
 
 :::step{type=concept title="Fail open, fail closed"}
@@ -145,20 +125,8 @@ Neither is right in general. The question is: **what does a mistake cost?**
 | `POST /otp` codes | an attacker sends thousands of paid messages | partners wait a minute to sign in | **closed** |
 
 For lookups, the limiter exists to keep Pinpoint healthy, and failing closed would do the very thing it was meant to
-prevent. For sign-in codes, the limiter exists to protect money, and an unlimited minute can cost real money. Stripe's
-example code for its 2017 post, for instance, lets requests through when Redis errors: for its API, staying available
-was the right default.
-
-These names come from engineering. A **fail-safe** design picks the safe state for when something breaks. An electrical
-**circuit breaker** cuts the power when a circuit draws too much current: it fails **open** (in electrical terms, an
-open circuit carries no current), because a fire is worse than darkness.
-
-:::photo{src="/lesson-images/rate-limiter/breaker.webp" alt="An open white electrical cabinet on a wall, showing a row of black and white circuit breakers with small switches" credit="Dmitry G" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AFuse_box_fixing_is_ready.JPG"}
-Circuit breakers in a home's electrical cabinet. Each one picks a safe state when something goes wrong.
-:::
-
-Careful with the words: an electrical breaker that "opens" stops the current, while a limiter that "fails open" lets
-requests through. The words are the same, the meanings opposite. Think about what each one lets **through**.
+prevent. For sign-in codes, the limiter exists to protect money, and an unlimited minute can cost real money. (Stripe's example code
+from 2017 fails open: for its API, staying available was the right default.)
 
 In code, the choice is a `try` with an `except` for Redis's errors. Here it is for the game's high scores, with the client `board` from
 the last step. This code is again **only to read; it is not in your project**:
@@ -197,22 +165,15 @@ away.
 :::
 
 :::step{type=task task=fail_open title="Your turn: lookups survive"}
-Make lookups keep working, quickly, while Redis is not answering. There are two places to work in: the Redis client in
-`limiter.py` (the TODO on line 7), and `guard()` in `app.py` (the TODO on line 71).
+Make lookups keep working, quickly, while Redis is not answering. There are two places to work in:
 
-When you are done, all of this is true:
-
-- a call to a Redis that does not answer is given up after 0.2 seconds: 0.2 for opening a connection, 0.2 for an answer, and one
-  try. The two imports that the third setting needs go to the top of `limiter.py`;
-- when Redis cannot answer, `guard()` lets the lookup through, and writes a **warning** with the key and the error to the log;
-- `guard()` catches `redis.RedisError` and nothing wider;
-- while Redis answers, everything is as before. A partner over its limit still gets its 429.
+1. **The Redis client** in `limiter.py` (the TODO on line 7) gets the three settings: 0.2 seconds for opening a connection, 0.2 for an
+   answer, and one try. The two imports that the third one needs go to the top of the file.
+2. **`guard()`** in `app.py` (the TODO on line 71) catches `redis.RedisError`. Then it writes a **warning** with the key and the error to
+   the log, and lets the lookup through.
 
 `app.py` has two things ready for you: line 13 imports `redis`, for the name of the error, and line 21 makes `log`, a logger. For
 example, `log.warning("no answer for %s: %s", key, error)` writes one line, with the two values in the places of the two `%s`.
-
-The usual slip: catching every `Exception`. It looks safer, and it switches your limits off for good. The 429 that `guard()` raises
-is an exception too: it would be caught, and the refused request would go through, also on days when Redis is healthy.
 
 Save both files and restart both copies:
 
@@ -248,24 +209,26 @@ grep -h "calm" /tmp/pinpoint-800*.log | tail -1
 limiter unavailable, letting calm through: Timeout reading from redis:6379
 ```
 
+The usual slip: catching every `Exception`. It looks safer, and it switches your limits off for good. The 429 that `guard()` raises
+is an exception too: it would be caught, and the refused request would go through, also on days when Redis is healthy.
+
 Press **Check**. It pauses Redis for 2.5 seconds, times a lookup, and looks for its key and the error in the app's log. Then, with Redis
-healthy again, it makes sure that the limits still refuse. A pause cannot show every setting, so Check also reads the three in
-`limiter.py`.
+healthy again, it makes sure that a partner over its limit still gets its 429. A pause cannot show every setting, so Check also reads the
+three in `limiter.py`.
 :::
 
 :::step{type=task task=fail_closed title="Your turn: no codes without limits"}
-Make `POST /otp` refuse, quickly and clearly, when its limits cannot be checked, and send nothing. The TODO is in `send_code`,
-below its first line.
+Make `POST /otp` refuse, quickly and clearly, when its limits cannot be checked. The TODO is in `send_code`, below its first line. What
+happens depends on the two checks:
 
-When you are done, all of this is true:
+| The two checks | What `send_code` does |
+|---|---|
+| both ran, and both said yes | it makes the code and sends it, as before |
+| one said no | it answers 429, as before. After a no for the address it does not ask about the number |
+| Redis cannot answer (`redis.RedisError`) | it answers **503 Service Unavailable**, and sends nothing |
 
-- when Redis cannot answer, the answer is **503 Service Unavailable**, with a detail that a person can read and a `Retry-After`
-  header. 60 seconds is reasonable: trouble with Redis rarely clears in less;
-- the log gets a line about it, this time as an **error**, because partners cannot sign in now;
-- no code is made and no SMS is sent unless both checks really ran and both said yes;
-- while Redis answers, everything is as before: a check that says no is still a 429, and the number is asked about only when the
-  address was fine;
-- again, only `redis.RedisError` counts as "Redis cannot answer".
+The 503 has a detail that a person can read, and a `Retry-After` header: 60 seconds is reasonable, because trouble with Redis rarely
+clears in less. And the log gets a line about it, this time as an **error**, because partners cannot sign in now.
 
 Save the file and restart both copies:
 
@@ -309,8 +272,18 @@ for a new number, and that number must stay untouched.
 :::
 
 :::step{type=history title="Release It!, and circuit breakers in software"}
+An electrical **circuit breaker** cuts the power when a circuit draws too much current. It picks the safe state for when something goes
+wrong, because a fire is worse than darkness. Engineers call such a design **fail-safe**.
+
+:::photo{src="/lesson-images/rate-limiter/breaker.webp" alt="An open white electrical cabinet on a wall, showing a row of black and white circuit breakers with small switches" credit="Dmitry G" license="Public domain" source="https://commons.wikimedia.org/wiki/File%3AFuse_box_fixing_is_ready.JPG"}
+Circuit breakers in a home's electrical cabinet. Each one picks a safe state when something goes wrong.
+:::
+
+Careful with the words: an electrical breaker that "opens" stops the current, while a limiter that "fails open" lets
+requests through. The words are the same, the meanings opposite. Think about what each one lets **through**.
+
 In 2007 Michael Nygard, a software architect, published **Release It!**, a book of patterns from production failures he
-had seen. One became famous: the **circuit breaker** for software. When calls to a dependency (a database, another
+had seen. One became famous: the circuit breaker for software. When calls to a dependency (a database, another
 service, Redis) keep failing or timing out, the breaker "trips": for a while, the program stops calling it at all and
 goes straight to its fallback, instead of paying a timeout on every request. Every so often it lets one call through to
 test whether the dependency has recovered.
@@ -415,21 +388,18 @@ What real teams add around a limiter like Pinpoint's:
 
 - **A local fallback.** Each server keeps chapter 4's in-memory token bucket as a second line: used only while Redis is
   away, with the limit divided by the number of servers. Not exact, but a flood is still stopped.
-- **A circuit breaker** around Redis calls, so a long outage costs one timeout, not one per request.
 - **One more try, sometimes.** With a single try, one lost packet is enough for a warning in the log. Some teams allow a second try
-  at once, and accept that a stuck Redis then costs 0.4 seconds a call instead of 0.2.
+  at once, and accept that a stuck Redis then costs 0.4 seconds a call instead of 0.2. (Older versions of redis-py did not try again by
+  themselves, so much advice on the web speaks of the two timeouts only.)
 - **A place for all the counts.** A monitoring system such as Prometheus collects the counters of every server, draws them as graphs
   and sends the alerts. "Fail open" that nobody notices is the same as having no limiter.
 - **Replicas.** A second Redis server, a **replica**, keeps a copy of everything. When the first one dies, Sentinel (a watcher that comes
-  with Redis) or the company that runs your Redis makes the copy the new main server, so outages are shorter. The copy is always a
+  with Redis) or the company that runs your Redis makes the copy the new main server, so outages are shorter. (Without a copy, a
+  Redis that comes back empty starts every limit from zero, perhaps in the middle of an attack.) The copy is always a
   moment behind, so limits lose their last counts in a switch, which is acceptable; quotas used for billing are also written to a
   database (chapter 8).
 - **Load tests for every change.** The k6 checks you ran in this course are the kind of test that a company runs automatically whenever
   somebody changes the code (CI, continuous integration). It catches the bugs of chapters 5 and 6 before production does.
-
-You have now built, from a dict to a production design, the same kinds of limiter that Stripe, Cloudflare and GitHub
-describe in their own engineering writing: fixed and sliding windows, token buckets in Redis with Lua, layers and
-plans, quotas and headers, limits chosen for money, and a plan for when the limiter itself fails.
 :::
 
 :::step{type=recap}
@@ -442,5 +412,6 @@ You can now:
 - try a new limit without refusing anybody, count what it would do, and switch it off at once when its number is wrong.
 
 That is the whole course: one dict at the start, and at the end a shared, atomic, layered limiter with quotas,
-headers, abuse limits and a failure plan, every part measured with real load.
+headers, abuse limits and a failure plan, every part measured with real load. Stripe, Cloudflare and GitHub describe the same kinds of
+limiter in their own engineering writing.
 :::

@@ -283,48 +283,23 @@ Read the command from left to right: search in `riders:free`, from this longitud
 nearest first (`ASC`, for "ascending"), and show the distance too (`WITHDIST`). r7 is 844 metres away, r12 a bit more than
 3.6 kilometres. The other two are too far away and do not appear.
 
-Riders move. Each rider's phone sends its place every few seconds, and the app writes it with the same `GEOADD`. A member
-that is already there simply gets its new place:
+What is this doing in a chapter about sorted sets? Ask Redis what kind of key it is:
 
 ```bash run
-redis-cli GEOADD riders:free 73.8131 18.5030 r9
-redis-cli GEOSEARCH riders:free FROMLONLAT 73.8120 18.5010 BYRADIUS 5 km ASC COUNT 1 WITHDIST
-```
-
-```text
-(integer) 0
-1) 1) "r9"
-   2) "0.2509"
-```
-
-`0` means "no new member". r9 has come over from Baner and is now 251 metres away. With `COUNT 1`, "only the first one",
-r9 is the whole answer. r9 takes the order, and is no longer free:
-
-```bash run
-redis-cli ZREM riders:free r9
 redis-cli TYPE riders:free
 ```
 
 ```text
-(integer) 1
 zset
 ```
 
-`ZREM`, a command for sorted sets? Yes, because this **is** a sorted set. Redis turns longitude and latitude into **one**
-number, in such a way that places near each other mostly get numbers near each other, and stores that number as the score.
-So a search reads only the members in the area around the customer, not every rider in the country. And what you know about
-sorted sets works here too: `ZCARD riders:free` counts the free riders, and `ZREM` takes one out.
+It **is** a sorted set. Redis turns longitude and latitude into **one** number, in such a way that places near each other mostly get
+numbers near each other, and stores that number as the score. So a search reads only the members in the area around the customer, not
+every rider in the country. And what you know about sorted sets works here too: `ZCARD riders:free` counts the free riders, and `ZREM`
+takes one out. (Go deeper follows a rider who moves.)
 
-Two things to be careful about:
-
-- **Longitude first.** Maps and most apps show the latitude first: `18.5074, 73.8077`. Type it like that, and Redis puts
-  your rider into the sea north of Norway, about 7,000 kilometres away. There is no error, and that rider never gets an
-  order.
-- **The distance is a straight line**, worked out as if the earth were a perfect ball. That can be wrong by up to half a
-  percent, and streets are longer. Use it to find the two or three riders worth asking. The route comes from a map service.
-
-**Try it:** the next customer lives beside the Baner store, at `73.7868 18.5590`. With 5 km the answer is `(empty array)`.
-How big must the circle be before the first rider appears? (7 km is enough: r7, at 6.1 kilometres.)
+**Careful: longitude first.** Maps and most apps show the latitude first: `18.5074, 73.8077`. Type it like that, and Redis puts your
+rider into the sea north of Norway, about 7,000 kilometres away. There is no error, and that rider never gets an order.
 :::
 
 :::step{type=try title="Find an order by what is in it"}
@@ -378,113 +353,18 @@ of the old ones. Forget it in one place, and the answers are wrong from then on.
 question, and of which type? (For example `orders:waiting`, a sorted set with the time as the score: `ZADD` when an order
 comes in, `ZREM` when it is packed. The list of chapter 4 works too, as long as orders leave it only at the end.)
 
-Since version 8, Redis can keep an index for you. The rest of this step shows how that looks. It brings several new commands at
-once, and you do not have to remember them: no task asks for them. What counts is to know that it exists.
-
-Redis has to look into the orders for that, so we store each one as a
-**JSON document** (JSON is the text form of data that web APIs send, very close to a Python dict):
-
-```bash run
-redis-cli JSON.SET order:o101 '$' '{"customer": "asha", "items": ["rice", "dal"], "total": 180}'
-redis-cli JSON.SET order:o102 '$' '{"customer": "ravi", "items": ["rice", "mangoes"], "total": 360}'
-redis-cli JSON.SET order:o103 '$' '{"customer": "asha", "items": ["dal", "eggs", "bread"], "total": 249}'
-```
+**Redis can take over that care.** Since version 8 it keeps such an index itself. You store each order as a **JSON document** (JSON is the
+text form of data that web APIs send, very close to a Python dict), and say once by which parts of it you want to search. From then on,
+one command finds the orders with rice in them:
 
 ```text
-OK
-OK
-OK
-```
-
-After the key comes a **path**, the place in the document that you mean. `$` is the whole document, and `$.total` is its
-field `total`. (The single quotes stop the terminal from changing the `$` and the double quotes.) Unlike a hash, a document
-can hold a list, such as `items`. Unlike a plain string with JSON in it, Redis can read and change one part of it.
-
-Now describe the index:
-
-```bash run
-redis-cli FT.CREATE idx:orders ON JSON PREFIX 1 order: SCHEMA '$.customer' AS customer TAG '$.items[*]' AS item TAG '$.total' AS total NUMERIC SORTABLE
-```
-
-```text
-OK
-```
-
-- `idx:orders` is the name of the index. (`FT` stands for "full text", the search this part of Redis began with.)
-- `ON JSON PREFIX 1 order:` says what belongs in it: every JSON document whose key begins with `order:`. The `1` is the
-  number of prefixes that follow.
-- `SCHEMA` lists what you want to search by. `'$.items[*]' AS item` takes every entry of the list `items`, under the name
-  `item`.
-- `TAG` is for words that must match exactly. `NUMERIC` is for numbers, which you search by their size, and `SORTABLE`
-  lets you sort by them.
-
-Which orders have rice in them?
-
-```bash run
-redis-cli FT.SEARCH idx:orders '@item:{rice}' NOCONTENT
-```
-
-```text
+> FT.SEARCH idx:orders '@item:{rice}' NOCONTENT
 1) (integer) 2
 2) "order:o101"
 3) "order:o102"
 ```
 
-First the number of matches, then their keys. (`NOCONTENT` leaves out the documents themselves.) The keys come in no particular
-order, and yours may stand the other way round. If the order matters, ask for one, for example with `SORTBY total` at the end of
-the command. (An order is missing? Redis fills a new index in the background. Search once more, and it is there.)
-
-Two conditions beside each other must both be true. These are Asha's orders of 200 rupees or more, where `inf` means "no upper
-end":
-
-```bash run
-redis-cli FT.SEARCH idx:orders '@customer:{asha} @total:[200 inf]' RETURN 1 total
-```
-
-```text
-1) (integer) 1
-2) "order:o103"
-3) 1) "total"
-   2) "249"
-```
-
-Now the part that needed care when you did it by hand: an order changes. Asha adds a loaf of bread, 45 rupees, to o101.
-Then ask who has bread:
-
-```bash run
-redis-cli JSON.ARRAPPEND order:o101 '$.items' '"bread"'
-redis-cli JSON.NUMINCRBY order:o101 '$.total' 45
-redis-cli FT.SEARCH idx:orders '@item:{bread}' NOCONTENT
-```
-
-```text
-1) (integer) 3
-"[225]"
-1) (integer) 2
-2) "order:o103"
-3) "order:o101"
-```
-
-Each command changed one part of the document, in one step: the list has 3 entries now, the total is 225. Nobody told the
-index, and o101 is found under bread at once. Redis brings the index up to date as a part of every write.
-
-That work is also the cost. Every write does a little more, and the index lives in memory beside your data. So use it for
-what is in Redis anyway and is asked for all the time: today's open orders, carts, a product list. Last year's orders
-belong in Postgres, where the same question is one `WHERE`.
-
-Put the example away again, the index and (because of `DD`) its documents:
-
-```bash run
-redis-cli FT.DROPINDEX idx:orders DD
-```
-
-```text
-OK
-```
-
-In Python the same commands are `r.json().get("order:o101")`, which gives a dict, and
-`r.ft("idx:orders").search("@item:{rice}")`. One warning: before version 8, JSON and search were separate modules that
-somebody had to add. An older server without them answers `(error) ERR unknown command 'JSON.SET'`.
+This is only to read. No task asks for it, and the index `idx:orders` does not exist yet: Go deeper builds it, with today's three orders.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}
@@ -514,8 +394,32 @@ Meera has 65 points. You run `ZADD points 10 meera`. What is her score now?
 :::
 :::
 
-:::step{type=deep-dive title="Go deeper: counting a billion visitors in 12 KB"}
-A set of unique visitors stores every member. For a big site that is millions of IDs, and many megabytes, just to
+:::step{type=deep-dive title="Go deeper: a rider who moves, and a billion visitors in 12 KB"}
+**A rider who moves.** Each rider's phone sends its place every few seconds, and the app writes it with the same `GEOADD`. A member
+that is already there simply gets its new place. Here r9 comes over from Baner, gets the order, and is no longer free:
+
+```bash run
+redis-cli GEOADD riders:free 73.8131 18.5030 r9
+redis-cli GEOSEARCH riders:free FROMLONLAT 73.8120 18.5010 BYRADIUS 5 km ASC COUNT 1 WITHDIST
+redis-cli ZREM riders:free r9
+```
+
+```text
+(integer) 0
+1) 1) "r9"
+   2) "0.2509"
+(integer) 1
+```
+
+`0` means "no new member". With `COUNT 1`, "only the first one", r9 is the whole answer, 251 metres away.
+
+The distance is a straight line, worked out as if the earth were a perfect ball. That can be wrong by up to half a percent, and streets
+are longer. Use it to find the two or three riders worth asking. The route comes from a map service.
+
+**Try it:** the next customer lives beside the Baner store, at `73.7868 18.5590`. With 5 km the answer is `(empty array)`.
+How big must the circle be before the first rider appears? (7 km is enough: r7, at 6.1 kilometres.)
+
+**A billion visitors.** A set of unique visitors stores every member. For a big site that is millions of IDs, and many megabytes, just to
 answer "how many?".
 
 Redis has a structure made for exactly that question, the **HyperLogLog**. It never stores the members, only a
@@ -548,6 +452,110 @@ many apps use them for "trending" lists, with a score that combines likes and ti
 as scores is also a neat way to find "everything in the last hour", with `ZRANGE ... BYSCORE`.
 :::
 
+:::step{type=deep-dive title="Go deeper: a search index that Redis keeps itself"}
+In "Find an order by what is in it" you wrote every order into its keys by hand. Here Redis does that work, for the same three orders. It
+takes several new commands at once, and you do not have to remember them. What counts is to know that they exist.
+
+**The orders, as JSON documents:**
+
+```bash run
+redis-cli JSON.SET order:o101 '$' '{"customer": "asha", "items": ["rice", "dal"], "total": 180}'
+redis-cli JSON.SET order:o102 '$' '{"customer": "ravi", "items": ["rice", "mangoes"], "total": 360}'
+redis-cli JSON.SET order:o103 '$' '{"customer": "asha", "items": ["dal", "eggs", "bread"], "total": 249}'
+```
+
+```text
+OK
+OK
+OK
+```
+
+After the key comes a **path**, the place in the document that you mean. `$` is the whole document, and `$.total` is its
+field `total`. (The single quotes stop the terminal from changing the `$` and the double quotes.) Unlike a hash, a document
+can hold a list, such as `items`. Unlike a plain string with JSON in it, Redis can read and change one part of it.
+
+**The index.** Say once what you want to search by:
+
+```bash run
+redis-cli FT.CREATE idx:orders ON JSON PREFIX 1 order: SCHEMA \
+  '$.customer' AS customer TAG \
+  '$.items[*]' AS item TAG \
+  '$.total' AS total NUMERIC SORTABLE
+```
+
+```text
+OK
+```
+
+- `idx:orders` is the name of the index. (`FT` stands for "full text", the search this part of Redis began with.)
+- `ON JSON PREFIX 1 order:` says what belongs in it: every JSON document whose key begins with `order:`. The `1` is the
+  number of prefixes that follow.
+- `SCHEMA` lists what you want to search by. `'$.items[*]' AS item` takes every entry of the list `items`, under the name
+  `item`.
+- `TAG` is for words that must match exactly. `NUMERIC` is for numbers, which you search by their size, and `SORTABLE`
+  lets you sort by them.
+
+**Two questions.** Which orders have rice in them? And which of Asha's orders cost 200 rupees or more? Two conditions beside each other
+must both be true, and `inf` means "no upper end":
+
+```bash run
+redis-cli FT.SEARCH idx:orders '@item:{rice}' NOCONTENT
+redis-cli FT.SEARCH idx:orders '@customer:{asha} @total:[200 inf]' RETURN 1 total
+```
+
+```text
+1) (integer) 2
+2) "order:o101"
+3) "order:o102"
+1) (integer) 1
+2) "order:o103"
+3) 1) "total"
+   2) "249"
+```
+
+First the number of matches, then their keys. `NOCONTENT` leaves out the documents themselves, and `RETURN 1 total` shows one field of
+them. (The keys come in no particular order. If it matters, ask for one, for example with `SORTBY total` at the end. An order is missing?
+Redis fills a new index in the background. Search once more, and it is there.)
+
+**An order changes.** That was the part that needed care when you did it by hand. Asha adds a loaf of bread, 45 rupees, to o101.
+Then ask who has bread:
+
+```bash run
+redis-cli JSON.ARRAPPEND order:o101 '$.items' '"bread"'
+redis-cli JSON.NUMINCRBY order:o101 '$.total' 45
+redis-cli FT.SEARCH idx:orders '@item:{bread}' NOCONTENT
+```
+
+```text
+1) (integer) 3
+"[225]"
+1) (integer) 2
+2) "order:o103"
+3) "order:o101"
+```
+
+The list has 3 entries now, and the total is 225. Nobody told the index, and o101 is found under bread at once: Redis brings the index up
+to date as a part of every write.
+
+**What it costs.** Every write does a little more, and the index lives in memory beside your data. So use it for what is in Redis anyway
+and is asked for all the time: today's open orders, carts, a product list. Last year's orders belong in Postgres, where the same question
+is one `WHERE`.
+
+Put the example away again, the index and (because of `DD`) its documents:
+
+```bash run
+redis-cli FT.DROPINDEX idx:orders DD
+```
+
+```text
+OK
+```
+
+In Python the same commands are `r.json().get("order:o101")`, which gives a dict, and
+`r.ft("idx:orders").search("@item:{rice}")`. One warning: before version 8, JSON and search were separate modules that
+somebody had to add. An older server without them answers `(error) ERR unknown command 'JSON.SET'`.
+:::
+
 :::step{type=recap}
 You can now:
 
@@ -556,7 +564,7 @@ You can now:
 - build a leaderboard that sorts itself with `ZADD`, `ZINCRBY` and `ZRANGE ... REV WITHSCORES`;
 - store places with `GEOADD` (longitude first) and find the nearest with `GEOSEARCH`;
 - plan your keys from the questions the app will ask, and build a look-up by hand with sets and sorted sets;
-- keep an order as a JSON document, and let an index find it by its customer, its items or its total;
+- say what a search index of Redis 8 takes off your hands;
 - choose a HyperLogLog when you only need to count something enormous.
 
 That completes Part 1. Next, chapter 6: Redis from a real Python app, and why round trips matter.
