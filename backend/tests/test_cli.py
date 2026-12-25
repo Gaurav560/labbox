@@ -442,3 +442,12 @@ def test_password_command(monkeypatch, capsys):
     assert cli.main(["password", "no-such-account-x"]) == 1
     with Session(engine) as s:
         assert auth.authenticate(s, name, "new-secret-1").username == name
+
+
+def test_two_test_runs_of_one_lab_share_nothing():
+    """Two test-labs of the same live lab at the same time were both user 0, on one network, and found each other's database."""
+    from app import services
+    from app.models import Workspace
+
+    nets = {services.network_name(Workspace(user_id=cli._test_user(), lab_id="redis-in-practice", container_name="x", volume_path="/x")) for _ in range(20)}
+    assert len(nets) == 20

@@ -578,6 +578,15 @@ def terminal_loses(image: str) -> list[str]:
     return sorted(set(r.stdout.split())) if r.returncode == 0 else [f"(could not look into {image}: {r.stderr.strip()[-200:]})"]
 
 
+def _test_user() -> int:
+    """A number of its own for each test run. All runs were user 0 before, and shared one network for each lab: two tests of the same
+    lab at the same time found each other's database, and a right answer could fail (25 December)."""
+    import uuid
+
+    return 1_000_000_000 + uuid.uuid4().int % 1_000_000_000
+
+
+
 @contextmanager
 def _throwaway(lab: LabConfig):
     """A test user's own folder, network and services for one lab. Everything is removed at the end."""
@@ -596,7 +605,7 @@ def _throwaway(lab: LabConfig):
     vol = tmp / "workspace"
     vol.mkdir()
     workspace_files.chown(vol)
-    ws = Workspace(user_id=0, lab_id=f"{lab.id}", container_name=f"labtest-{short}-{lab.id}", volume_path=str(vol))
+    ws = Workspace(user_id=_test_user(), lab_id=f"{lab.id}", container_name=f"labtest-{short}-{lab.id}", volume_path=str(vol))
     try:
         yield ws, vol
     finally:
