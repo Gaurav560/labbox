@@ -342,18 +342,20 @@ slept through is there in the morning. This is what the server wrote about tonig
 properly):
 
 ```bash run
-psql -tAc "SELECT pg_read_file('log/postgresql.log')" | grep -B 3 "STATEMENT:  ALTER TABLE wallets" \
-  | grep -E "LOG:  process|Wait queue" | tail -3
+psql -tAc "SELECT pg_read_file('log/postgresql.log')" > /tmp/server.log
+grep -B 3 "STATEMENT:  ALTER TABLE wallets" /tmp/server.log | grep "LOG:  process" | tail -2
+grep -B 3 "STATEMENT:  UPDATE wallets .* + 50000" /tmp/server.log | grep "Wait queue" | tail -1
 ```
 
 ```text
-2026-12-23 22:03:42.706 UTC [96] LOG:  process 96 still waiting for AccessExclusiveLock on relation 16434 of database 16385 after 1000.042 ms
-2026-12-23 22:03:42.706 UTC [96] DETAIL:  Process holding the lock: 94. Wait queue: 96, 99, 100, 101.
-2026-12-23 22:03:48.608 UTC [96] LOG:  process 96 acquired AccessExclusiveLock on relation 16434 of database 16385 after 6901.912 ms
+2026-12-25 00:15:37.370 UTC [115] LOG:  process 115 still waiting for AccessExclusiveLock on relation 16434 of database 16385 after 1002.129 ms
+2026-12-25 00:15:56.685 UTC [115] LOG:  process 115 acquired AccessExclusiveLock on relation 16434 of database 16385 after 20317.328 ms
+2026-12-25 00:15:38.300 UTC [119] DETAIL:  Process holding the lock: 113. Wait queue: 115, 120, 118, 119.
 ```
 
-The first two lines were written one second after the migration began to wait. `Wait queue` is the queue from the picture:
-the migration in front, the three recharges behind it. The last line came when you ended the forgotten session.
+The first line was written one second after the migration began to wait, the second one when you ended the forgotten session.
+The third is from one of the recharges, which had to wait too. `Wait queue` is the queue from the picture: the migration in
+front, the three recharges behind it.
 
 **Row locks.** UPDATEs of the same row wait for each other too (chapter 11). They show the `wait_event` `transactionid`
 instead of `relation`. `pg_blocking_pids` follows both kinds.

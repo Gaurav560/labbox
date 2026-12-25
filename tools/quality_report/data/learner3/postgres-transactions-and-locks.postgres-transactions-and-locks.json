@@ -1,0 +1,942 @@
+{
+ "lab": "postgres-transactions-and-locks",
+ "job": "postgres-transactions-and-locks",
+ "chapters": [
+  {
+   "id": "inside-a-table",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 4,
+   "compared_with": "PostgreSQL 14 Internals (Egor Rogov), part 1, and the manual's chapter Database Physical Storage. Rogov goes deeper into the row header flags and HOT chains; for a first look at pages, versions and TOAST this chapter is easier and every number in it is measured.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "low",
+     "where": "02-inside-a-table.md:245 (task page_count)",
+     "quote": "Run it with `psql -f pages.sql` in `/workspace/02-inside-a-table`.",
+     "what_happens": "A correct pages.sql with \\timing on at the top is refused: 'pages.sql has a psql command (a line starting with a backslash). Keep only SQL in this file.' The message helps, but nothing in the lesson says so, and the same chapter talks about \\timing on (line 393).",
+     "fix": "Say in the task text that the file holds only SQL, no psql commands."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "02-inside-a-table.md:1",
+     "quote": "title=\"Why is meters 26 MB?\"",
+     "what_happens": "The title says 26 MB, the first paragraph 23 MB. Why both are right is explained only at line 306 (23 MB is the table with its TOAST, 26 MB with the indexes too).",
+     "fix": "Use the 23 MB of \\dt+ in the title, or say at once which number counts what."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "page_count",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "toast_size",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "page_count",
+     "what": "One CTE with VALUES, meters first, the page size from current_setting('block_size'), 1.0 * n / pages cast to numeric(10,1); also a version with UNION, to_char and double precision; also ANALYZE first and then pg_class, which is true by then.",
+     "accepted": true,
+     "message": "PASS: Pages and rows measured now, not estimated: about 117 recharges fit on one 8 kB page."
+    },
+    {
+     "task": "toast_size",
+     "what": "VACUUM (FULL, ANALYZE) meters, the older name; and DROP COLUMN IF EXISTS with REPACK (CONCURRENTLY, VERBOSE).",
+     "accepted": true,
+     "message": "PASS: The reports are gone and their 20 MB of TOAST is back on the disk."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "page_count",
+     "what": "relpages and reltuples from pg_class; then whole-number division (117.0); then pg_total_relation_size instead of the table's own file.",
+     "refused": true,
+     "message": "For recharges these are pg_class's relpages and reltuples: estimates from the last VACUUM or ANALYZE ... Measure: pg_relation_size(...) / 8192 and count(*). / rows_per_page for recharges is rows / pages, rounded to one decimal. / recharges fills 1746 pages of 8192 bytes right now.",
+     "helps": true
+    },
+    {
+     "task": "toast_size",
+     "what": "DROP COLUMN and a plain VACUUM; UPDATE ... SET diagnostics = NULL and VACUUM; REPACK without dropping the column.",
+     "refused": true,
+     "message": "The column is gone, but its reports still fill the disk: dropping a column only marks it dropped, and plain VACUUM keeps the space. REPACK writes a fresh copy of meters without them (older name: VACUUM FULL). / meters still has its diagnostics column.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "wal",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The WAL chapters of PostgreSQL 14 Internals (Egor Rogov) and the manual's Reliability and the Write-Ahead Log. Reading the four records of one insert with pg_walinspect and a real crash with 609 lost commits is more than most courses show.",
+   "problems": [
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "03-wal.md:167 (task wal_bytes, the check's message)",
+     "quote": "| `role` | who ran it, by name |",
+     "what_happens": "A learner who writes userid instead of userid::regrole has the three right statements in the right order, but Check says: 'Order the statements by wal_bytes, the most first (the number, not the readable text).' The order is right; the role column is wrong, and the message never says so.",
+     "fix": "Name the role column when only the role differs: role should be the name, userid::regrole."
+    },
+    {
+     "kind": "unexplained word",
+     "severity": "low",
+     "where": "starter/03-wal/measure.sql:3 and 03-wal.md:56",
+     "quote": "SELECT pg_current_wal_insert_lsn() AS before \\gset",
+     "what_happens": "The step opens measure.sql in the editor. \\gset and :'before' are used there and explained only in chapter 9.",
+     "fix": "One sentence: \\gset keeps a query's result in a psql variable, and :'before' puts it into a later query."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "03-wal.md:18",
+     "quote": "Chapter 2 showed that a change goes into a page in **shared buffers**, in memory.",
+     "what_happens": "Chapter 2 showed that an UPDATE writes a new row version on a page; it never said that this happens in memory first. That is new here and deserves its own sentence.",
+     "fix": "Say that the change first happens in the copy of the page in shared buffers."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "03-wal.md:345",
+     "quote": "which is why last night's took 0.43 seconds",
+     "what_happens": "The 0.43 s were measured in the lab's own crash (docker kill, line 237), not in last night's crash of the story. The reader looks for a number that was never given.",
+     "fix": "Say that the recovery you saw above took 0.43 seconds."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "03-wal.md:152",
+     "quote": " postgres     |     6 |     6 | SELECT pg_current_wal_insert_lsn() AS before",
+     "what_happens": "After the two runs of measure.sql that the lesson asks for, the count is 4, not 6.",
+     "fix": "Show 4, or say that it is two for each run of measure.sql."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "wal_bytes",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "commit_setting",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "wal_bytes",
+     "what": "pg_stat_statements joined to pg_roles, row_number() in a CTE, substring() and round(); and a grouped version with pg_get_userbyid, floor() (217 instead of 218) and FETCH FIRST 3 ROWS.",
+     "accepted": true,
+     "message": "PASS: You found who writes the WAL: one UPDATE of 50,000 wallets wrote more than everything else together."
+    },
+    {
+     "task": "commit_setting",
+     "what": "ALTER DATABASE gridpay SET synchronous_commit = on with ALTER ROLE meter_feed IN DATABASE gridpay SET ... off; and SET ... TO DEFAULT with ALTER USER. Running the file twice passes too.",
+     "accepted": true,
+     "message": "PASS: Recharges and billing are durable again; only the meter feed trades safety for speed, on purpose."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "wal_bytes",
+     "what": "ORDER BY wal (the readable text); ORDER BY calls; no LIMIT; raw bytes in wal; the query not cut; userid without ::regrole.",
+     "refused": true,
+     "message": "Order the statements by wal_bytes, the most first (the number, not the readable text). / Three rows: the three statements that wrote the most WAL (LIMIT 3). / The wal column should be pg_size_pretty(wal_bytes). / The query column should hold the first 60 characters of the statement: left(query, 60). For userid without ::regrole it is the message about the order, which does not help.",
+     "helps": true
+    },
+    {
+     "task": "commit_setting",
+     "what": "ALTER SYSTEM SET synchronous_commit = on; only the RESET, the feed forgotten; the money roles set to on and the database left off; a plain SET in the file.",
+     "refused": true,
+     "message": "The gridpay database still sets synchronous_commit = off for everyone. ALTER SYSTEM changes the server's default, but a setting on the database wins over it. / The meter feed may keep its speed: set synchronous_commit = off on its role (ALTER ROLE meter_feed ...).",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "01-slow-checkout",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "Use The Index, Luke! (Markus Winand), the chapters on the where clause and on sorting. That book goes further into range conditions and joins; this chapter covers one query and one report completely, on a live table, with INVALID indexes and time zones, which the book does not.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "05-slow-recharge.md:189 (task add_index)",
+     "quote": "it has them in the page's order already, newest first, so the plan needs no `Sort`",
+     "what_happens": "CREATE INDEX CONCURRENTLY ... (meter_id, created_at DESC NULLS LAST) passes Check, but psql -f history.sql still shows a Sort node (DESC alone means NULLS FIRST, so the orders differ). The learner is told all is well although the third thing the task asks for is missing.",
+     "fix": "Look at the plan itself: refuse any plan of the History query that still contains a Sort, and say why."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "05-slow-recharge.md:300 (task plan_read)",
+     "quote": "Rewrite the WHERE of `daily.sql` so that the index on `created_at` can be used.",
+     "what_happens": "With daily.sql untouched and an index on the expression ((created_at AT TIME ZONE 'Asia/Kolkata')::date) Check passes and says 'a range on the column, not a function of it', which is not what happened.",
+     "fix": "Ask that the plan uses recharges_created_at_idx, and say that an expression index is chapter 7's tool."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "05-slow-recharge.md:301 (the check's message)",
+     "quote": "successful recharges only",
+     "what_happens": "If the learner loses status = 'success' while rewriting the WHERE (5559 | 3185500), Check only says: 'The answer changed: yesterday in India time had other totals.' It does not name the lost filter.",
+     "fix": "Recognise the total without the status filter and name it."
+    }
+   ],
+   "commands": {
+    "ran": 12,
+    "worked": 12,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "add_index",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "plan_read",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "add_index",
+     "what": "An ascending index (meter_id, created_at) with another name and IF NOT EXISTS, which Postgres reads backwards; and a covering index with INCLUDE (Index Only Scan).",
+     "accepted": true,
+     "message": "PASS: The history page reads a few index pages instead of the whole table: under a millisecond."
+    },
+    {
+     "task": "plan_read",
+     "what": "AT TIME ZONE on the constant with an interval; the limits written in UTC with the conditions in another order; BETWEEN with the last microsecond; the range operator <@ tstzrange(...).",
+     "accepted": true,
+     "message": "PASS: The morning report uses the index now, with the same totals: a range on the column, not a function of it."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "add_index",
+     "what": "A plain CREATE INDEX; an index on meter_id only; the columns the other way round; the statement between BEGIN and COMMIT; an INVALID index left behind by a cancelled build.",
+     "refused": true,
+     "message": "recharges_meter_created_idx is the right index, but it was built with a plain CREATE INDEX, and while that runs no recharge can be stored. / Fast, but the plan still has a Sort ... One index can do both jobs. / The history page still reads the whole recharges table (Seq Scan) for one meter. / The index ... is marked invalid: a CREATE INDEX CONCURRENTLY did not finish. Drop it and build it again.",
+     "helps": true
+    },
+    {
+     "task": "plan_read",
+     "what": "A range without the offset; the status filter lost; the day ended at 23:59; created_at::date.",
+     "refused": true,
+     "message": "The answer changed: yesterday in India time had other totals. That is 27 November in UTC, the server's time zone: from 05:30 to 05:30 India time. Write the limits with their offset, such as '2026-11-27 00:00+05:30'.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "reading-plans",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 4,
+   "task": 5,
+   "compared_with": "The planner chapters of The Art of PostgreSQL (Dimitri Fontaine) and the manual's Row Estimation Examples. The manual shows the arithmetic, this chapter shows the same arithmetic on a real outage list and then the cure, with every plan measured.",
+   "problems": [
+    {
+     "kind": "check too strict",
+     "severity": "medium",
+     "where": "06-reading-plans.md:178 (task fix_estimate; seen while repairing)",
+     "quote": "`dependencies` measures **functional dependencies**",
+     "what_happens": "CREATE STATISTICS without a word in brackets (the manual's first form, every kind) or with mcv passes or fails by luck. It passed for me twice, and later it was refused twice with 'The planner still multiplies the two conditions as if they were unrelated', although the object was there and filled. Measured over all 200 feeders: right for exactly 100 of them, 12 rows for the other 100, because the planner asks the list of 100 common pairs first.",
+     "fix": "Let Check try several feeders, so that luck plays no part, and explain the list in the message and in the lesson."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "06-reading-plans.md:178 (task fix_estimate, the check's message)",
+     "quote": "that a feeder tells you its substation",
+     "what_happens": "Two likely slips get an untrue message. CREATE STATISTICS ... (ndistinct) with ANALYZE, and statistics on the wrong columns (tariff, feeder_id) with ANALYZE, are both told: 'The statistics object ... exists but is still empty: extended statistics are filled by ANALYZE'. The learner did run ANALYZE, runs it again, and gets the same sentence.",
+     "fix": "Look at what the object holds: filled but the wrong kind (ndistinct does not help this WHERE), filled but on other columns, or really empty."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "06-reading-plans.md:381 (task join_plan)",
+     "quote": "the same 250 meters, in the order of their serial",
+     "what_happens": "Without ORDER BY m.serial the query passes, because tonight's plan happens to sort for the GROUP BY. With another plan the list comes out in any order.",
+     "fix": "Test the order under a second plan (hash aggregate), or say in the message that only ORDER BY promises an order."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "06-reading-plans.md:69",
+     "quote": "Heap Blocks: exact=251",
+     "what_happens": "The table has 250 meters on the feeder, but the plan says exact=251 and rows=251.00 in the index scan. The text never says that one of them is an old row version (chapter 2).",
+     "fix": "One sentence after the plan."
+    }
+   ],
+   "commands": {
+    "ran": 11,
+    "worked": 11,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "fix_estimate",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "join_plan",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "fix_estimate",
+     "what": "CREATE STATISTICS ... (mcv) on the columns the other way round with ANALYZE VERBOSE; and a nameless CREATE STATISTICS without a kind, filled by VACUUM (ANALYZE).",
+     "accepted": true,
+     "message": "PASS: The planner now knows a feeder belongs to one substation: it expects about 250 meters, not 12."
+    },
+    {
+     "task": "join_plan",
+     "what": "The maximum per meter in a CTE first, then LEFT JOIN; DISTINCT ON with NULLS LAST; RIGHT JOIN with GROUP BY on the primary keys.",
+     "accepted": true,
+     "message": "PASS: recharges is read once, and the outage list comes back in milliseconds instead of seconds."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "fix_estimate",
+     "what": "No ANALYZE after CREATE STATISTICS; only a higher statistics target; an index on the two columns; ndistinct only; statistics on tariff and feeder_id.",
+     "refused": true,
+     "message": "The statistics object ... exists but is still empty: extended statistics are filled by ANALYZE, like the ordinary ones. / The planner still multiplies the two conditions as if they were unrelated. For ndistinct and for the wrong columns the first message is untrue.",
+     "helps": false
+    },
+    {
+     "task": "join_plan",
+     "what": "JOIN instead of LEFT JOIN; LATERAL; r.created_at IS NOT NULL in the WHERE; a column forgotten in GROUP BY. (ORDER BY forgotten was accepted.)",
+     "refused": true,
+     "message": "Some meters are missing. A meter with no recharge must stay: LEFT JOIN, not JOIN. / recharges is still read once per meter (a Seq Scan with loops above 1), for example through LATERAL. / last_recharge.sql stops with an error: column \"c.name\" must appear in the GROUP BY clause ...",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "top-queries",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The pg_stat_statements chapter of PostgreSQL Query Optimization (Dombrovskaya, Novikov, Bailliekova) and the usual blog posts on N+1. The twin queryids of one lookup, the travel time that the view cannot show and auto_explain on one role are more than those give.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "08-top-queries.md:302 (task fix_n_plus_1)",
+     "quote": "**no `ORDER BY`** (rows come back in whatever order the join produced). Check compares your rows with the page's.",
+     "what_happens": "The lesson names this slip and says that Check finds it. A query without ORDER BY passes: the join happens to read the meters in the order of their serial, so the rows look right by luck.",
+     "fix": "Refuse a query without any ORDER BY: the order is right tonight by luck, nothing in the query asks for it."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "08-top-queries.md:137",
+     "quote": "37,065 calls of `SELECT balance_paise FROM wallets WHERE meter_id = $1` in a day with five page views.",
+     "what_happens": "Five views of 7,414 lookups are 37,070 (the ranking above even shows rows 37070 for the list query). The reader looks for a mistake of their own. The last lookup of each view is missing because page.py ends without closing its transaction, and Postgres counts a statement when it is finished (measured: 7,413 more calls per run, 7,414 with conn.commit()).",
+     "fix": "Say so in one sentence."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "08-top-queries.md:102 (task top_query)",
+     "quote": "`mean_ms`: its execution time per call, with 3 decimals;",
+     "what_happens": "mean_exec_time without any rounding (0.04199526204999998) passes, although the task asks for 3 decimals.",
+     "fix": "Accept at most 3 decimals."
+    },
+    {
+     "kind": "wrong fact",
+     "severity": "low",
+     "where": "08-top-queries.md:432",
+     "quote": "prepared statements plan once",
+     "what_happens": "By default (plan_cache_mode = auto) the first five executions of a prepared statement are planned anew, and only then may one generic plan be kept.",
+     "fix": "Say that a prepared statement can keep its plan after the first five runs."
+    }
+   ],
+   "commands": {
+    "ran": 11,
+    "worked": 11,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "top_query",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "fix_n_plus_1",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "top_query",
+     "what": "The total in a CTE with CROSS JOIN, rank() and casts to numeric(12,3) and numeric(5,1); and a version grouped by the text, which puts the two twins of the wallet lookup into one line (37065).",
+     "accepted": true,
+     "message": "PASS: You can rank where the server's time goes, and see that the busiest statement is a cheap one."
+    },
+    {
+     "task": "fix_n_plus_1",
+     "what": "Low wallets in a CTE and the circle found by its name; and comma joins with EXISTS and a scalar subquery for the balance.",
+     "accepted": true,
+     "message": "PASS: One query instead of 7,415: the page asks the database once, and the round trips are gone."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "top_query",
+     "what": "Sorted by the mean; the share of the calls; the share as a fraction; round() without ::numeric; no LIMIT. (The mean without rounding was accepted, and so was a share among the five lines only, which differs by half a per cent.)",
+     "refused": true,
+     "message": "Order by total_exec_time, the most first. You ordered by the mean: the slowest single statement is not the one that uses the most time. / share is 100 * this statement's total_exec_time / the total of all statements (sum(total_exec_time) OVER () gives that total on every row). / Five rows: the five statements with the most total time (LIMIT 5).",
+     "helps": true
+    },
+    {
+     "task": "fix_n_plus_1",
+     "what": "The balance test left to Python; the circle forgotten; rupees instead of paise; the columns in another order. (No ORDER BY was accepted, see problems.)",
+     "refused": true,
+     "message": "A different number of meters than the page shows: Satara (circle 3), balance under 5000 paise. / Same meters, but not the same rows: serial, name, phone, balance_paise, ordered by serial.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "partitioning",
+   "clarity": 5,
+   "depth": 4,
+   "interest": 4,
+   "task": 3,
+   "compared_with": "The manual's chapter 5.12 Table Partitioning and the partitioning chapter of Mastering PostgreSQL (Hans-Juergen Schoenig). The time zone of the bounds and the price of the DELETE are better here; default partitions, attaching and primary keys get only a few lines.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "high",
+     "where": "09-partitioning.md:255-256 (task partition_readings)",
+     "quote": "A month starts at midnight **in India**;",
+     "what_happens": "Bounds without the offset stop with 'no partition ... (2026-08-31 18:30:00+00)'. A beginner adds a partition for August to calm the error, and then Check says PASS, although every month now starts at 05:30 in India (readings_2026_11 has 1,333,000 rows instead of 1,344,000). The next task then drops September: 11,000 readings of 1 October are lost for good, both tasks turn to FAIL, and the messages (Some October or November readings are missing from the new table. / October and November must stay complete.) never name the cause.",
+     "fix": "Check the bounds of the partitions themselves: each month from 18:30 UTC of the day before (midnight in India) to the next, and no partition for August. Name the offset in the message."
+    },
+    {
+     "kind": "unclear",
+     "severity": "medium",
+     "where": "09-partitioning.md:259 (task partition_readings; seen while repairing)",
+     "quote": "`ANALYZE readings;` at the end gives the planner its numbers.",
+     "what_happens": "A learner who forgets this last line and presses Check within a minute is told 'give the partitioned table chapter 7's BRIN index on read_at', although the index is there. Without numbers the planner chose a Seq Scan. A minute later autovacuum has been there and the same file passes.",
+     "fix": "Say that the index is there and ANALYZE is missing."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "09-partitioning.md:345 (task drop_old)",
+     "quote": "September's partition leaves `readings` and is deleted;",
+     "what_happens": "DETACH PARTITION without DROP TABLE passes, and Check praises 'a dropped partition'. The 1.44 million rows still lie on the disk as an ordinary table that nobody reads.",
+     "fix": "Refuse as long as the table readings_2026_09 exists, and say that DETACH only turned it into an ordinary table."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "09-partitioning.md:257 (task partition_readings)",
+     "quote": "and then chapter 7's index on `read_at`: a BRIN index;",
+     "what_happens": "A B-tree index on read_at passes, although the task asks for BRIN and the reason (the size) was the point of chapter 7.",
+     "fix": "Accept only BRIN, and say how much bigger the B-tree is."
+    },
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "09-partitioning.md:321 and 332",
+     "quote": "for less than 6 kB of WAL",
+     "what_happens": "My run wrote 106 kB for the same two statements, because a checkpoint had just run (full-page images of the catalog's pages, chapter 3). The text explains the time that varies, not the WAL.",
+     "fix": "Add that right after a checkpoint it is about 100 kB, and that this does not depend on the number of rows either."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "partition_readings",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "drop_old",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "partition_readings",
+     "what": "CREATE TABLE ... (LIKE readings INCLUDING ALL), the bounds written in UTC ('2026-08-31 18:30Z'), INSERT ... TABLE readings, the swap inside a DO block.",
+     "accepted": true,
+     "message": "PASS: readings is partitioned by month: an hour of November reads one partition, and December has a home."
+    },
+    {
+     "task": "drop_old",
+     "what": "DETACH PARTITION ... CONCURRENTLY and one DROP TABLE IF EXISTS for both tables; and DROP TABLE of the partition without DETACH.",
+     "accepted": true,
+     "message": "PASS: September left in milliseconds: a dropped partition writes no row-by-row WAL and leaves no dead rows."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "partition_readings",
+     "what": "Bounds without the offset (stops with an error, as the lesson says); December forgotten; the rows not copied; no swap; no index. Bounds without the offset plus an August partition was ACCEPTED (see problems).",
+     "refused": true,
+     "message": "The partitioned table is empty: the INSERT ... SELECT failed. \"no partition of relation found for row\" with 2026-08-31 18:30:00+00 means the bounds are UTC midnights; write them in India time, with +05:30. / A reading from 15 December has nowhere to go: create December's partition before the month starts. / The hour reads its whole partition: give the partitioned table chapter 7's BRIN index on read_at.",
+     "helps": true
+    },
+    {
+     "task": "drop_old",
+     "what": "A DELETE; readings_old forgotten; September not touched. DETACH without DROP was ACCEPTED (see problems).",
+     "refused": true,
+     "message": "readings_2026_09 is still attached and still takes September readings: a DELETE emptied it (and wrote about 100 MB of WAL, leaving dead rows behind). Detach and drop the partition instead. / Everything is in the partitioned table now: drop readings_old to free its 213 MB.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "02-checkout-frozen",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The well-known articles on lock queues and safe migrations (GoCardless, Citus) and the manual's chapter Explicit Locking. Here the learner has the queue on their own server, sees that even a SELECT waits, and ends the right session; I know no course that does it better.",
+   "problems": [
+    {
+     "kind": "output differs",
+     "severity": "low",
+     "where": "12-recharges-frozen.md:351 and 355-356",
+     "quote": "Process holding the lock: 94. Wait queue: 96, 99, 100, 101.",
+     "what_happens": "On my machine the line about the migration says 'Wait queue: 162.', with nobody behind it: the recharges came 1.2 seconds after the migration, and the line is written after 1 second. The text then explains three recharges that the learner does not see.",
+     "fix": "Show a line that always has the whole queue: the last 'Wait queue' line that the waiting recharges wrote."
+    }
+   ],
+   "commands": {
+    "ran": 9,
+    "worked": 9,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "kill_blocker",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "idle_timeout",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "kill_blocker",
+     "what": "The root found without its name: sessions that appear in another session's pg_blocking_pids and wait for nobody themselves.",
+     "accepted": true,
+     "message": "PASS: The forgotten transaction is gone: the migration finished, and every recharge behind it went through."
+    },
+    {
+     "task": "idle_timeout",
+     "what": "TO 60000 (milliseconds); and ALTER SYSTEM SET ... = '60s' with pg_reload_conf().",
+     "accepted": true,
+     "message": "PASS: Forgotten transactions now end on their own, and release their locks."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "kill_blocker",
+     "what": "The migration ended instead of the root; then the root ended too, without the migration's work done; only the three recharges ended (they come back); only a cancel.",
+     "refused": true,
+     "message": "Recharges go through again, but the forgotten transaction is still open: the session you ended was itself waiting. / ... the migration was ended too, before it could do its work ... run its statement again: ALTER TABLE wallets ADD COLUMN ... / The waiting sessions are the victims: follow blocked_by to the root ... (Cancelling only stops a running query, and it has none.)",
+     "helps": true
+    },
+    {
+     "task": "idle_timeout",
+     "what": "A plain SET; 60 without a unit; idle_session_timeout instead; only the role postgres.",
+     "refused": true,
+     "message": "Set it on the database: a plain SET ends with the session that ran it. / A new session gets idle_in_transaction_session_timeout = 60ms, which is far too short to work with. A number without a unit means milliseconds. / Only the role postgres gets this timeout, and the next forgotten transaction may belong to another role.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "deadlocks",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The manual's section 13.3.4 Deadlocks and the locking chapter of PostgreSQL 14 Internals. Making a deadlock, reading its report line by line and then curing the same function is a better path than either.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "13-deadlocks.md:172 and 192 (task ordered_updates)",
+     "quote": "The list `IN (20, 10)` alone would promise nothing. Without `ORDER BY`, rows are locked in the order in which the plan finds them.",
+     "what_happens": "PERFORM 1 FROM wallets WHERE meter_id IN (p_from, p_to) FOR UPDATE, without ORDER BY, passes, and Check says 'every worker locks in the same order'. This is the very thing that the step before calls a promise of nothing; it works tonight only because the index happens to be read in order.",
+     "fix": "When one statement locks both rows and has no ORDER BY, refuse it with that reason."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "13-deadlocks.md:125 (task read_deadlock)",
+     "quote": "one row with two numbers, `meter_a` the smaller id and `meter_b` the larger one",
+     "what_happens": "SELECT 3388 AS meter_a, 1207 AS meter_b passes.",
+     "fix": "Say: the right two wallets, but meter_a is the smaller id."
+    }
+   ],
+   "commands": {
+    "ran": 7,
+    "worked": 7,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "read_deadlock",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "ordered_updates",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "read_deadlock",
+     "what": "The two ids cut out of the log with regexp_match, least() and greatest(), as one computed row.",
+     "accepted": true,
+     "message": "PASS: You read the deadlock report: two settle() calls on wallets 1207 and 3388, in opposite directions."
+    },
+    {
+     "task": "ordered_updates",
+     "what": "Two single locks, least(p_from, p_to) and then greatest(...), FOR NO KEY UPDATE; and a FOR ... LOOP over = ANY(ARRAY[...]) ORDER BY meter_id FOR UPDATE.",
+     "accepted": true,
+     "message": "PASS: Settlements on the same pair now queue instead of deadlocking: every worker locks in the same order."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "read_deadlock",
+     "what": "The two amounts; the clerks' ids 10 and 20; two rows instead of one; only the log query. (The larger id first was accepted.)",
+     "refused": true,
+     "message": "Those are not the wallets in the deadlock report. Look for the lines 'Process NNN: SELECT settle(...)'. / The last row should be two meter ids: meter_a, meter_b.",
+     "helps": true
+    },
+    {
+     "task": "ordered_updates",
+     "what": "Locks in the order of the arguments; ORDER BY without FOR UPDATE; the whole table locked; SELECT instead of PERFORM; the signs swapped. (IN without ORDER BY was accepted, see problems.)",
+     "refused": true,
+     "message": "Two workers settling 1207 and 3388 in opposite directions still deadlock: each locks its first wallet and waits for the other's. Lock both wallets first, ordered by meter_id. / While two workers settled 1207 and 3388, a third settlement on two other wallets had to wait too. Lock only the rows of p_from and p_to. / settle no longer moves the money ...",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "vacuum",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 4,
+   "compared_with": "The manual's chapter 24.1 Routine Vacuuming and the vacuum part of PostgreSQL 14 Internals. The learner sees '400000 are dead but not yet removable', finds the session behind it and gives the space back while pgbench writes; the manual only describes all this.",
+   "problems": [
+    {
+     "kind": "check too loose",
+     "severity": "medium",
+     "where": "14-vacuum.md:109 (task find_bloat)",
+     "quote": "one decimal; an empty table must not stop the report",
+     "what_happens": "Without nullif(..., 0) the report passes, because no table of Gridpay is empty tonight. The first new, empty table then stops the whole report with 'division by zero', which is exactly what the task forbids and what the step before teaches.",
+     "fix": "Run the learner's report once more in a transaction with one empty table in it (rolled back afterwards), and say what happened."
+    },
+    {
+     "kind": "check too loose",
+     "severity": "low",
+     "where": "14-vacuum.md:111 (task find_bloat)",
+     "quote": "| `last_autovacuum` | when autovacuum last cleaned it |",
+     "what_happens": "A sixth column with last_vacuum (the last VACUUM run by hand) passes. The point of the column is to see that autovacuum did come.",
+     "fix": "Compare the column with last_autovacuum."
+    }
+   ],
+   "commands": {
+    "ran": 8,
+    "worked": 8,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "find_bloat",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "vacuum_blocker",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "find_bloat",
+     "what": "A CTE with live + dead, CASE WHEN ... = 0 THEN 0, a cast to numeric(5,1), a filter on the schema public.",
+     "accepted": true,
+     "message": "PASS: A bloat report: wallets carried eight dead versions for every live row."
+    },
+    {
+     "task": "vacuum_blocker",
+     "what": "The oldest snapshot found by age(backend_xmin) without the export's name, pg_terminate_backend(pid, 5000), then VACUUM (VERBOSE, ANALYZE).",
+     "accepted": true,
+     "message": "PASS: The oldest snapshot is gone, and VACUUM removed the dead versions it had been protecting."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "find_bloat",
+     "what": "Whole-number division (88.0); dead divided by live (800.0); the size with indexes. (No nullif and last_vacuum were accepted, see problems.)",
+     "refused": true,
+     "message": "dead_pct for wallets should be the dead as a percentage of live and dead together. (Only whole numbers? Then the division dropped everything after the point: multiply by 100.0 first.) / size for wallets should be the table's own file in readable form: pg_relation_size, without the indexes, in pg_size_pretty.",
+     "helps": true
+    },
+    {
+     "task": "vacuum_blocker",
+     "what": "VACUUM before the export is ended; pg_cancel_backend instead of pg_terminate_backend; REPACK while the export is still open.",
+     "refused": true,
+     "message": "The export is gone, but wallets still carries its dead row versions. Run VACUUM wallets (autovacuum would get there within a minute or two). / The nightly export (pid 134) still holds the oldest snapshot, idle in transaction. VACUUM ran, and could not remove them: the export's snapshot might still need them.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "backups",
+   "clarity": 5,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The manual's chapter 25.1 SQL Dump and the backup chapter of Mastering PostgreSQL. Neither lets you find a dump without rows in it, nor compares the copy row by row; the GitLab story is told correctly (checked against their own postmortem).",
+   "problems": [
+    {
+     "kind": "broken",
+     "severity": "medium",
+     "where": "16-backups.md:106 (task dump_restore, the check)",
+     "quote": "The new database is `gridpay_restore`.",
+     "what_happens": "If the restore went into gridpay by mistake (pg_restore --dbname=gridpay, the very mistake of the step before), or only one table was dumped, gridpay_restore exists without the tables and Check itself falls over: 'The check could not finish: UndefinedTable: relation \"circles\" does not exist'. A learner reads this as a fault of the platform.",
+     "fix": "Catch it: gridpay_restore has no table circles, so the restore did not go into it, or the dump holds only some tables; name --dbname=gridpay_restore."
+    },
+    {
+     "kind": "unclear",
+     "severity": "low",
+     "where": "16-backups.md:334 (task restore_check, the check)",
+     "quote": "Use `custom` or `directory` for real backups.",
+     "what_happens": "A script that writes the directory format into nightly.dump is told 'Run the fixed script once ... Got missing', although nightly.dump is there, as a folder that pg_restore --list can read.",
+     "fix": "Accept a folder, or say that this file must stay one file because cron copies it."
+    }
+   ],
+   "commands": {
+    "ran": 14,
+    "worked": 14,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "dump_restore",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "restore_check",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "dump_restore",
+     "what": "pg_dump -Fc -v gridpay > gridpay.dump, CREATE DATABASE ... TEMPLATE template0 in psql, pg_restore -1 -d (one transaction, no jobs).",
+     "accepted": true,
+     "message": "PASS: A backup, restored into a new database, with every row and every paisa: now you know it works."
+    },
+    {
+     "task": "restore_check",
+     "what": "Short options, a temporary file and mv, and a comment that still names the old option; and --format=c with the output redirected.",
+     "accepted": true,
+     "message": "PASS: Last night's backup was tested, found to have no recharges, and the script that made it is fixed."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "dump_restore",
+     "what": "The plain format with psql -f; dumped but not restored; last night's dump used for it; restored into gridpay itself; only one table (the last two make Check itself fail, see problems).",
+     "refused": true,
+     "message": "gridpay.dump is not a custom-format dump that pg_restore can read. Use --format=custom (or -Fc). / There is no database gridpay_restore yet. createdb gridpay_restore, then pg_restore into it. / gridpay.dump has no data for recharges: back up everything. / The check could not finish: UndefinedTable: relation \"circles\" does not exist",
+     "helps": false
+    },
+    {
+     "task": "restore_check",
+     "what": "The script fixed but not run; --exclude-table instead of --exclude-table-data; --schema-only; last night's backup never restored.",
+     "refused": true,
+     "message": "Run the fixed script once (bash nightly_backup.sh, from the chapter's folder) to prove it works. / the nightly script still leaves data out / 16-backups/nightly.dump still has no data for recharges. Run the fixed script again. / Test last night's backup first: restore /tmp/gridpay-backups/nightly.dump into a new database, gridpay_nightly.",
+     "helps": true
+    }
+   ]
+  },
+  {
+   "id": "replication",
+   "clarity": 4,
+   "depth": 5,
+   "interest": 5,
+   "task": 5,
+   "compared_with": "The manual's chapter 26 High Availability and the replication chapters of PostgreSQL 14 Internals and of Mastering PostgreSQL. A replica of your own, a report cancelled on purpose, WAIT FOR LSN, a split brain and pg_rewind in one chapter is more than any of them lets you do yourself. It is also the longest of my chapters; with every block run it fills the hour.",
+   "problems": [],
+   "commands": {
+    "ran": 20,
+    "worked": 20,
+    "model_calls": 0
+   },
+   "tasks": [
+    {
+     "id": "replica_query",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    },
+    {
+     "id": "standby_feedback",
+     "first_try": true,
+     "tries": 1,
+     "why_failed": "",
+     "fault": "",
+     "used_hints": false
+    }
+   ],
+   "different_answers": [
+    {
+     "task": "replica_query",
+     "what": "The slot made with pg_create_physical_replication_slot, pg_basebackup --slot without -C, port and socket folder written into postgresql.auto.conf instead of -o.",
+     "accepted": true,
+     "message": "PASS: A streaming replica on your machine: read-only, and caught up with the primary."
+    },
+    {
+     "task": "standby_feedback",
+     "what": "hot_standby_feedback = on written into the replica's postgresql.auto.conf before it starts, instead of ALTER SYSTEM and a reload.",
+     "accepted": true,
+     "message": "PASS: The replica tells the primary which rows its queries still need: long reports are no longer cancelled."
+    }
+   ],
+   "wrong_answers": [
+    {
+     "task": "replica_query",
+     "what": "Built without a slot; built without -R (it starts as a second primary); nothing running on 5433.",
+     "refused": true,
+     "message": "The replica streams, but not through a slot named reports_replica, so the primary will not keep WAL for it when it is switched off. Build it again; pg_basebackup can make the slot itself (-C -S). / The server on port 5433 is not a replica: it is not in recovery ... build it again with pg_basebackup -R. / Nothing answers on your machine's port 5433. Is the replica built, and is it running?",
+     "helps": true
+    },
+    {
+     "task": "standby_feedback",
+     "what": "Set on the primary; set on the replica without a reload; a plain SET on the replica.",
+     "refused": true,
+     "message": "hot_standby_feedback is still off on the replica. You set it on the primary, where it does nothing. Connect to port 5433 for this one. / It is in the replica's postgresql.auto.conf already: the replica has not reloaded its configuration yet.",
+     "helps": true
+    }
+   ]
+  }
+ ],
+ "best_thing": "Every chapter gives the learner a real, broken database and lets them see the fault with their own eyes before the cure: 400000 dead versions that VACUUM may not touch, a lock queue behind one forgotten SELECT, a report cancelled on the replica. The outputs in the lessons are real: of about 120 commands that I ran, every one worked and printed what the lesson shows, apart from times and ids.",
+ "weakest_thing": "Several checks believe too much, and one depended on luck. The worst: partitions that start at midnight UTC instead of midnight in India pass, and the next task then destroys 11,000 readings. A missing ORDER BY, a missing nullif, a detached but not deleted partition and an index in the wrong order pass as well, although the lesson names some of these slips itself and says that Check finds them.",
+ "world_class": "almost",
+ "why": "The teaching is as good as the best books on Postgres and more practical than any course I know: 22 of 22 tasks worked at the first try from the lesson alone. What is missing for world class is a Check that is as careful as the lessons: it must see the mistakes that the lessons warn about, and the messages that name a wrong cause, or none (The check could not finish), must go."
+}

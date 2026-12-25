@@ -81,6 +81,9 @@ psql -f outage.sql
 
 `rows=13`, `actual ... rows=250.00`: twenty times off. Each condition alone is estimated well (2,510 for the substation,
 which has 2,500; 250 for the feeder, which has 250); only the combination is wrong.
+
+(The inner node found 251 entries, and the table gave 250 rows. One of the meters was updated, and the index still has an
+entry for its old row version, chapter 2. Postgres looked at that version and left it out.)
 :::
 
 :::step{type=concept title="Why a wrong estimate matters"}
@@ -155,8 +158,8 @@ DROP TABLE
 100, exactly. The last result says why: column 2 (`pin_code`) determines column 3 (`town`) with degree 1.0, which means
 always. The other way round it says nothing, and rightly: a town does not tell you the PIN code.
 
-Two other kinds exist: `ndistinct` (how many distinct *combinations*, for GROUP BY estimates) and `mcv` (the most common
-combinations). They help with other questions about the same pair.
+Two other kinds exist: `ndistinct` (how many distinct *combinations*, for GROUP BY estimates) and `mcv` (a list of the most
+common combinations). They help with other questions about the same pair. Without a word in brackets, Postgres builds all three.
 :::
 
 :::step{type=predict title="Guess first"}
@@ -187,10 +190,15 @@ Then `psql -f outage.sql` should begin like this:
    Recheck Cond: ((substation_id = 5) AND (feeder_id = 41))
 ```
 
-250 expected, 250 found (249 or 251 are as good: the sample again). With a third condition the dependency still helps:
+250 expected, 250 found (a few more or less are as good: the sample again). With a third condition the dependency still helps:
 `AND tariff = 'commercial'` is now estimated at 36 rows, and there are 36.
 
-The usual slip: **stopping after the statistics object is created**. It exists, and holds nothing yet; Check says so.
+The usual slips:
+
+- **Stopping after the statistics object is created.** It exists, and holds nothing yet.
+- **Leaving out the word in brackets.** Then the object also gets the list of common pairs, and the planner asks that list
+  first. It has room for 100 pairs, and there are 200 feeders: we measured all of them, and for exactly half the planner still
+  expected 12. Whether feeder 41 is on the list is a matter of luck, so Check tries 20 feeders.
 
 Press **Check**.
 :::
@@ -414,9 +422,12 @@ The plan is long, and has no `SubPlan`. Look for these lines in it:
 45 ms instead of 5,266: more than 100 times faster, with no new index. ("Right join" is the hash join's way of saying that it keeps
 every meter from the hashed side, even without a recharge.)
 
-The usual slips, each caught by Check: **`JOIN` instead of `LEFT JOIN`** (GP00000160 disappears from the outage
-list, and its consumer gets no SMS), and **a subquery inside `LATERAL`**, which looks like a join but still runs once per
-meter (`loops=250`).
+The usual slips, each caught by Check:
+
+- **`JOIN` instead of `LEFT JOIN`**: GP00000160 disappears from the outage list, and its consumer gets no SMS.
+- **A subquery inside `LATERAL`**: it looks like a join, and still runs once per meter (`loops=250`).
+- **`ORDER BY` lost on the way**: tonight the list still comes out in order, because this plan sorts the rows for the
+  `GROUP BY`. Another plan would not. Only `ORDER BY` promises an order.
 
 Press **Check**. It compares your rows and reads your plan.
 :::

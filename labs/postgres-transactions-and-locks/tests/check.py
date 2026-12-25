@@ -77,12 +77,21 @@ def learner_file(rel):
     return p
 
 
+# psql commands that change only what the learner sees (\timing on at the top, \x, a heading with \echo): the answer is the
+# same without them, so Check leaves these lines out.
+DISPLAY = re.compile(r"\s*\\(timing|x|a|t|pset|echo|qecho)(\s[^;]*)?")
+
+
+def sql_text(rel):
+    return "\n".join("" if DISPLAY.fullmatch(line) else line
+                     for line in learner_file(rel).read_text(errors="replace").splitlines())
+
+
 def run_sql_file(rel, dbname="gridpay"):
     """Runs the SQL of a learner's .sql file, read-only, and returns the rows of its last result as lists of texts.
-    The SQL goes to the server through psycopg: psql's own backslash commands are refused, so nothing in the file
-    runs in this checker."""
-    p = learner_file(rel)
-    text = p.read_text(errors="replace")
+    The SQL goes to the server through psycopg: psql's own backslash commands are refused (all but the display ones), so
+    nothing in the file runs in this checker."""
+    text = sql_text(rel)
     if any(line.lstrip().startswith("\\") for line in text.splitlines()):
         fail(f"{rel} has a psql command (a line starting with a backslash). Keep only SQL in this file.")
     if not text.strip() or all(not line.strip() or line.lstrip().startswith("--") for line in text.splitlines()):
@@ -249,8 +258,11 @@ def toast_size():
     total = one("SELECT pg_total_relation_size('meters')")
     toast = one("SELECT pg_relation_size(reltoastrelid) FROM pg_class WHERE relname = 'meters'")
     if toast > 1024 * 1024 or total > 10 * 1024 * 1024:
-        fail("The column is gone, but its reports still fill the disk: dropping a column only marks it dropped, and "
-             "plain VACUUM keeps the space. REPACK writes a fresh copy of meters without them (older name: VACUUM FULL).",
+        what = ("its reports still fill the disk: dropping a column only marks it dropped, and plain VACUUM keeps the space."
+                if toast > 1024 * 1024 else
+                "the main file is twice as big as it must be: an UPDATE of every row left the old versions behind, and plain "
+                "VACUUM keeps their space.")
+        fail(f"The column is gone, but {what} REPACK writes a fresh copy of meters without them (older name: VACUUM FULL).",
              "about 6 MB in total", f"{total // 1024} kB in total, {toast // 1024} kB of TOAST")
     sql = re.sub(r"--[^\n]*", "", learner_file("02-inside-a-table/reclaim.sql").read_text(errors="replace"))
     if not re.search(r"pg_\w*_size\s*\(", sql, re.I):
@@ -275,6 +287,10 @@ def wal_bytes():
         fail("Three rows: the three statements that wrote the most WAL (LIMIT 3).", 3, len(got))
     if any(len(r) != 5 for r in got):
         fail("Five columns, please: role, calls, wal, wal_per_call, query.", 5, len(got[0]))
+    if [r[1] for r in got] == [w[1] for w in want] and [r[0] for r in got] != [w[0] for w in want]:
+        fail("The right three statements, in the right order. The role column should hold the name of each role, and userid is "
+             "its number: userid::regrole turns one into the other.", ", ".join(w[0] for w in want),
+             ", ".join(r[0] or "nothing" for r in got))
     if [r[0] for r in got] != [w[0] for w in want] or [r[1] for r in got] != [w[1] for w in want]:
         fail("Order the statements by wal_bytes, the most first (the number, not the readable text).",
              ", ".join(f"{w[0]} ({w[1]} calls)" for w in want), ", ".join(f"{r[0]} ({r[1]} calls)" for r in got))
@@ -419,8 +435,10 @@ def add_index():
             seq |= any(n["Node Type"] == "Seq Scan" and n.get("Relation Name") == "recharges" for n in plan_nodes(plan["Plan"]))
     metric("history_ms", round(worst, 2), 5.0, "lower")
     if seq:
-        fail("The history page still reads the whole recharges table (Seq Scan) for one meter.",
-             "an index scan", f"Seq Scan, {worst:.1f} ms")
+        inside = re.search(r"^\s*(begin|start\s+transaction)\b", sql_text("05-slow-recharge/index.sql"), re.I | re.M)
+        fail("The history page still reads the whole recharges table (Seq Scan) for one meter." + (
+             " index.sql puts its statement between BEGIN and COMMIT, and CREATE INDEX CONCURRENTLY refuses to run there: take "
+             "both out and run the file again." if inside else ""), "an index scan", f"Seq Scan, {worst:.1f} ms")
     if worst > 5.0:
         fail(f"It uses an index now, but the page takes {worst:.1f} ms.", "< 5 ms", f"{worst:.1f} ms")
     history_index()
@@ -429,31 +447,45 @@ def add_index():
 def history_index():
     """The index behind the History page (chapters 5 and 20): it must keep a meter's recharges in the page's order, and
     it must have been built without blocking. A plain CREATE INDEX writes all its catalog rows in one transaction;
-    CONCURRENTLY marks the index valid in a later one, so the rows carry different transaction ids."""
-    found = rows("""SELECT c.relname, i.xmin::text <> a.xmin::text FROM pg_index i
+    CONCURRENTLY marks the index valid in a later one, so the rows carry different transaction ids. indoption says how the
+    second column is sorted: 0 (ASC, NULLS LAST) read backwards and 3 (DESC, NULLS FIRST) give the page's order."""
+    found = rows("""SELECT c.relname, i.xmin::text <> a.xmin::text, i.indoption[1] IN (0, 3) FROM pg_index i
                     JOIN pg_class c ON c.oid = i.indexrelid
                     JOIN pg_attribute a ON a.attrelid = i.indexrelid AND a.attnum = 1
-                    WHERE i.indrelid = 'recharges'::regclass AND i.indisvalid AND i.indpred IS NULL
+                    WHERE i.indrelid = 'recharges'::regclass AND i.indisvalid AND i.indpred IS NULL AND i.indnkeyatts >= 2
                       AND pg_get_indexdef(i.indexrelid, 1, true) = 'meter_id'
                       AND pg_get_indexdef(i.indexrelid, 2, true) = 'created_at'""")
     if not found:
         fail("Fast, but the plan still has a Sort: your index finds the meter's recharges and keeps them in no order, so "
              "every page sorts them again. One index can do both jobs: find the meter, and hold its recharges by time.",
              "an index that needs no Sort", "Sort in the plan")
-    if not any(online for _, online in found):
-        fail(f"{found[0][0]} is the right index, but it was built with a plain CREATE INDEX, and while that runs no "
+    fits = [f for f in found if f[2]]
+    if not fits:
+        fail(f"{found[0][0]} has the right columns, and the plan still has a Sort. The page asks for ORDER BY created_at DESC, and "
+             "for Postgres that means DESC NULLS FIRST. An index with the NULLs at the other end is another order, even when no "
+             "time is NULL. Build it again without any word about NULLS.", "an index that needs no Sort", "Sort in the plan")
+    if not any(online for _, online, _ in fits):
+        fail(f"{fits[0][0]} is the right index, but it was built with a plain CREATE INDEX, and while that runs no "
              "recharge can be stored. Drop it (DROP INDEX) and build it again the way a live server needs.",
              "built with CONCURRENTLY", "built with a plain CREATE INDEX")
 
 
 def _single_statement(rel):
-    text = re.sub(r"--[^\n]*", "", learner_file(rel).read_text(errors="replace"))  # without its comments
+    text = re.sub(r"--[^\n]*", "", sql_text(rel))  # without its comments
     text = text.strip().rstrip(";").strip()
     if not text:
         fail(f"{rel} has no query.")
     if ";" in text:
         fail(f"Keep one query in {rel}.")
     return text
+
+
+def _asks_for_order(rel, column):
+    """Without ORDER BY the rows may still come in the right order, because of the plan that Postgres happens to choose."""
+    if not re.search(r"\border\s+by\b", re.sub(r"--[^\n]*", "", sql_text(rel)), re.I):
+        fail("The rows are right and in the right order, but only by luck: the order comes from the plan that Postgres chose this "
+             f"time, and nothing in your query asks for it. Another plan gives another order. End the query with ORDER BY {column}.",
+             f"ORDER BY {column}", "no ORDER BY")
 
 
 def _no_explain(rel):
@@ -478,6 +510,11 @@ def plan_read():
         if got and [str(v) for v in got[0][:2]] == [str(v) for v in utc]:
             hint = (" That is 27 November in UTC, the server's time zone: from 05:30 to 05:30 India time. Write the "
                     "limits with their offset, such as '2026-11-27 00:00+05:30'.")
+        every = rows("""SELECT count(*), sum(amount_paise) / 100 FROM recharges
+                        WHERE created_at >= '2026-11-27 00:00+05:30' AND created_at < '2026-11-28 00:00+05:30'""")[0]
+        if got and [str(v) for v in got[0][:2]] == [str(v) for v in every]:
+            hint = (" The day is right, but the failed and the refunded recharges are in the report now: status = 'success' has to "
+                    "stay in the WHERE.")
         fail("The answer changed: yesterday in India time had other totals." + hint, f"{want[0]} | {want[1]}", actual)
     with connect() as c:
         plan = c.execute("EXPLAIN (FORMAT JSON) " + _single_statement("05-slow-recharge/daily.sql")).fetchone()[0][0]["Plan"]
@@ -485,6 +522,11 @@ def plan_read():
         fail("Same answer, but the plan still reads every recharge (Seq Scan). An index on created_at cannot help when "
              "the WHERE puts created_at inside a function or a cast; compare created_at itself with a range.",
              "Index Scan using recharges_created_at_idx", "Seq Scan on recharges")
+    if not re.search(r"\bcreated_at >=? ", " ".join(n.get("Index Cond", "") for n in plan_nodes(plan))):
+        fail("Fast, and the same answer, but the WHERE still computes a value from created_at: an index of your own on that "
+             "expression answers it. Such an index is a tool of chapter 7. This task is about the WHERE: compare created_at itself "
+             "with a range, and the index that is there already is enough.",
+             "Index Scan using recharges_created_at_idx", ", ".join(sorted(_used_indexes({"Plan": plan}))) or "no index")
 
 
 PASS["add_index"] = "The history page reads a few index pages instead of the whole table: under a millisecond."
@@ -495,15 +537,43 @@ chapter("01-slow-checkout", add_index=add_index, plan_read=plan_read)
 # ---------- chapter 6: reading plans ----------
 
 def fix_estimate():
+    # 20 of the 200 feeders, 41 among them (feeders 1 to 10 belong to substation 1, and so on). One feeder alone would be a matter
+    # of luck: statistics with a list of common pairs (mcv) are right for the 100 pairs in the list, and wrong for the other 100.
+    expects = {}
     with connect() as c:
-        plan = c.execute("EXPLAIN (FORMAT JSON) SELECT * FROM meters WHERE substation_id = 5 AND feeder_id = 41").fetchone()[0][0]["Plan"]
-    est = plan["Plan Rows"]
-    stats = rows("""SELECT s.stxname, d.stxddependencies IS NOT NULL FROM pg_statistic_ext s
-                    LEFT JOIN pg_statistic_ext_data d ON d.stxoid = s.oid WHERE s.stxrelid = 'meters'::regclass""")
-    if not (125 <= est <= 500):
-        if stats and not any(filled for _, filled in stats):
-            fail(f"The statistics object {stats[0][0]} exists but is still empty: extended statistics are filled by "
+        for feeder in range(1, 201, 10):
+            plan = c.execute("EXPLAIN (FORMAT JSON) SELECT * FROM meters WHERE substation_id = %d AND feeder_id = %d"
+                             % (1 + (feeder - 1) // 10, feeder)).fetchone()[0][0]["Plan"]
+            expects[feeder] = plan["Plan Rows"]
+    est, wrong = expects[41], [f for f, n in expects.items() if not 125 <= n <= 500]
+    stats = rows("""SELECT s.stxname, d.stxdndistinct IS NOT NULL OR d.stxddependencies IS NOT NULL OR d.stxdmcv IS NOT NULL,
+                           (SELECT array_agg(a.attname::text ORDER BY a.attnum) FROM pg_attribute a
+                            WHERE a.attrelid = s.stxrelid AND a.attnum = ANY (s.stxkeys)),
+                           d.stxddependencies IS NOT NULL OR d.stxdmcv IS NOT NULL, d.stxdmcv IS NOT NULL
+                    FROM pg_statistic_ext s LEFT JOIN pg_statistic_ext_data d ON d.stxoid = s.oid
+                    WHERE s.stxrelid = 'meters'::regclass ORDER BY s.oid DESC""")
+    if wrong:
+        pair = [s for s in stats if {"feeder_id", "substation_id"} <= set(s[2] or [])]
+        if pair and not any(s[1] for s in pair):
+            fail(f"The statistics object {pair[0][0]} exists but is still empty: extended statistics are filled by "
                  "ANALYZE, like the ordinary ones.", "about 250 rows", f"rows={est}")
+        with_list = [s for s in pair if s[4]]
+        if with_list:
+            example = 41 if 41 in wrong else wrong[0]
+            fail(f"The planner is right about some feeders and not about others: for feeder {example} it still expects "
+                 f"{expects[example]} meters. {with_list[0][0]} also holds the kind mcv, a list of the most common pairs (without a word in "
+                 "brackets Postgres builds every kind). The planner asks that list first, and it has room for 100 pairs, while there "
+                 "are 200 feeders. Drop it (DROP STATISTICS) and create it with (dependencies) alone.",
+                 "about 250 rows for every feeder", f"rows={expects[example]} for {len(wrong)} of the 20 feeders that Check tried")
+        if pair and not any(s[3] for s in pair):
+            fail(f"The statistics object {pair[0][0]} is on the right two columns and is filled, but its kind does not help here: "
+                 "ndistinct counts the different combinations, for GROUP BY. For two conditions in a WHERE the planner needs to "
+                 "know that a feeder tells you its substation: dependencies. Drop it (DROP STATISTICS) and create it with that kind.",
+                 "about 250 rows", f"rows={est}")
+        if stats and not pair:
+            fail(f"The statistics object {stats[0][0]} is on {', '.join(stats[0][2] or ['an expression'])}. The query in outage.sql "
+                 "filters by the substation and the feeder together, so the statistics must be on those two columns.",
+                 "statistics on substation_id, feeder_id", ", ".join(stats[0][2] or ["an expression"]))
         fail("The planner still multiplies the two conditions as if they were unrelated.", "about 250 rows", f"rows={est}")
 
 
@@ -536,6 +606,7 @@ def join_plan():
              "Join and GROUP BY instead.", "loops=1", f"loops={repeated[0]['Actual Loops']}")
     if plan["Execution Time"] > 1000:
         fail("Same rows, but it still takes too long.", "well under a second", f"{plan['Execution Time']:.0f} ms")
+    _asks_for_order(rel, "m.serial")
 
 
 PASS["fix_estimate"] = "The planner now knows a feeder belongs to one substation: it expects about 250 meters, not 12."
@@ -631,7 +702,11 @@ def top_query():
         fail("Five rows: the five statements with the most total time (LIMIT 5).", 5, len(got))
     if any(len(r) != 5 for r in got):
         fail("Five columns, please: calls, total_ms, mean_ms, share, query.", 5, len(got[0]))
-    first = [int(float(r[0])) for r in got]
+    try:
+        first = [int(float(r[0])) for r in got]
+    except ValueError:
+        fail("The first column should be calls, a number. The task's order: calls, total_ms, mean_ms, share, query.",
+             "calls, total_ms, mean_ms, share, query", " | ".join(got[0]))
     if first[:2] != [w[0] for w in want][:2]:
         slow = one("SELECT calls FROM pg_stat_statements ORDER BY mean_exec_time DESC LIMIT 1")
         hint = (" You ordered by the mean: the slowest single statement is not the one that uses the most time."
@@ -646,18 +721,24 @@ def top_query():
         fail("share is 100 * this statement's total_exec_time / the total of all statements "
              "(sum(total_exec_time) OVER () gives that total on every row).", want[0][1], got[0][3])
     for r, (calls, _, total, mean, text) in zip(got[:2], want):  # nothing runs these two any more: their numbers stand still
-        for column, shown, real, slack, source in (("total_ms", r[1], total, 1, "total_exec_time, in whole milliseconds"),
-                                                   ("mean_ms", r[2], mean, 0.0011, "mean_exec_time, with 3 decimals")):
-            if not re.fullmatch(r"\d*\.?\d+", shown) or abs(float(shown) - real) > slack:
+        for column, shown, real, slack, form, source in (
+                ("total_ms", r[1], total, 1, r"\d+(\.0)?", "total_exec_time, rounded to whole milliseconds: round(total_exec_time)"),
+                ("mean_ms", r[2], mean, 0.0011, r"\d*\.?\d{1,3}", "mean_exec_time with 3 decimals: round(mean_exec_time::numeric, 3)")):
+            if not re.fullmatch(form, shown) or abs(float(shown) - real) > slack:
                 fail(f"{column} of the statement with {calls} calls should be its {source}.",
                      round(real) if column == "total_ms" else f"{real:.3f}", shown or "nothing")
         if r[4] != text:
             fail("The query column should hold the first 60 characters of the statement: left(query, 60).", text,
                  r[4] or "nothing")
+    if any(not re.fullmatch(r"\d+(\.\d)?", r[3].strip()) for r in got):
+        fail("The share is right, and the task wants it with 1 decimal: round(...::numeric, 1).", want[0][1], got[0][3])
 
 
 def fix_n_plus_1():
     rel = "08-top-queries/low_balance.sql"
+    if any(DISPLAY.fullmatch(line) for line in learner_file(rel).read_text(errors="replace").splitlines()):
+        fail("low_balance.sql has a psql command (a line starting with a backslash). page.py sends this file to the server as "
+             "it is, and the server does not know such commands: keep only SQL in this file.")
     got = run_sql_file(rel)
     if not got:
         fail("low_balance.sql has no query yet. Write it below the TODO.")
@@ -673,6 +754,7 @@ def fix_n_plus_1():
              " | ".join(want[0]), " | ".join(got[0]))
     if any(len(r) != 4 for r in got):
         fail("Right rows, with more columns than the page shows: serial, name, phone, balance_paise.", 4, len(got[0]))
+    _asks_for_order(rel, "m.serial")
 
 
 PASS["top_query"] = "You can rank where the server's time goes, and see that the busiest statement is a cheap one."
@@ -701,12 +783,44 @@ def _lands_in(when):
     def insert(c):
         try:
             with c.transaction():
-                return c.execute("INSERT INTO readings VALUES (42, %s, 0.4) RETURNING tableoid::regclass::text, (SELECT "
-                                 "pg_get_expr(relpartbound, oid) = 'DEFAULT' FROM pg_class WHERE oid = readings.tableoid)",
-                                 (when,)).fetchone()
+                return c.execute("INSERT INTO readings (meter_id, read_at, kwh) VALUES (42, %s, 0.4) "
+                                 "RETURNING tableoid::regclass::text, (SELECT pg_get_expr(relpartbound, oid) = 'DEFAULT' "
+                                 "FROM pg_class WHERE oid = readings.tableoid)", (when,)).fetchone()
         except psycopg.Error:
             return None
     return trial(insert)
+
+
+# Bounds without +05:30 are UTC midnights, and that is 05:30 in India: the first 11 half hours of every month (1,000 meters each)
+# then lie in the partition of the month before, and September's partition takes the start of 1 October with it.
+FIRST_HOURS = 11_000
+
+
+def _start_over():
+    """How to get the plain table back: from readings_old, as long as it is there, or by building the chapter again."""
+    if one("SELECT to_regclass('public.readings_old')") is not None:
+        return ("Put the old table back (DROP TABLE readings; and then ALTER TABLE readings_old RENAME TO readings;), correct the "
+                "bounds, and run the file again.")
+    return AGAIN + " Correct the bounds before you run the file again."
+
+
+def _lost_hours(count):
+    return (" What is missing is the start of 1 October in India, five and a half hours: it went with September's partition, whose "
+            "bounds were UTC midnights, without +05:30. " + _start_over()) if OCT_NOV - count == FIRST_HOURS else ""
+
+
+def _months_in_india():
+    """The first and the last minute of a month, India time, must lie in one partition."""
+    for month, start, end in (("September", "2026-09-01 00:00", "2026-09-30 23:59"), ("October", "2026-10-01 00:00", "2026-10-31 23:59"),
+                              ("November", "2026-11-01 00:00", "2026-11-30 23:59"), ("December", "2026-12-01 00:00", "2026-12-31 23:59")):
+        first, last = _lands_in(start + "+05:30"), _lands_in(end + "+05:30")
+        if (first or last) and first != last:
+            august = _lands_in("2026-08-15 12:00+05:30")
+            hides = f" A{' DEFAULT partition' if august[1] else ' partition for August'} only hides the error message." if august else ""
+            fail(f"{month} is cut in the wrong place: its first minute in India lands in {first[0] if first else 'no partition'}, and its last "
+                 f"in {last[0] if last else 'no partition'}. A month starts at midnight in India, so the bounds need their offset, "
+                 f"+05:30.{hides} {_start_over()}", f"{month} in one partition, from midnight in India",
+                 f"{first[0] if first else 'refused'}, then {last[0] if last else 'refused'}")
 
 
 def partition_readings():
@@ -718,7 +832,7 @@ def partition_readings():
              "with 2026-08-31 18:30:00+00 means the bounds are UTC midnights; write them in India time, with +05:30. "
              "(" + AGAIN + ")", OCT_NOV, 0)
     if oct_nov != OCT_NOV:
-        fail("Some October or November readings are missing from the new table.", OCT_NOV, oct_nov)
+        fail("Some October or November readings are missing from the new table." + _lost_hours(oct_nov), OCT_NOV, oct_nov)
     sept = one("SELECT count(*) FROM readings WHERE read_at < '2026-10-01 00:00+05:30'")
     if sept not in (0, SEPTEMBER):
         fail("September's readings are only partly there. Months in India time: write the bounds with +05:30.",
@@ -731,6 +845,7 @@ def partition_readings():
     if december[1]:
         fail(f"A reading from 15 December lands in {december[0]}, the DEFAULT partition, together with everything else that "
              "fits nowhere. Create a partition for December.", "a December partition", december[0])
+    _months_in_india()
     names = {r[0] for r in rows("SELECT inhrelid::regclass::text FROM pg_inherits WHERE inhparent = 'readings'::regclass")}
     if not {"readings_2026_10", "readings_2026_11", "readings_2026_12"} <= names:
         fail("The months are right. The task gives their partitions names, readings_2026_09 to readings_2026_12, so that "
@@ -741,9 +856,21 @@ def partition_readings():
     scanned = {n.get("Relation Name") for n in plan_nodes(plan) if n.get("Relation Name")}
     if len(scanned) != 1:
         fail("One hour of November should read only November's partition.", "1 partition", f"{len(scanned)}: {', '.join(sorted(scanned))}")
+    kinds = dict(rows("""SELECT a.amname, pg_size_pretty(pg_relation_size(c.oid)) FROM pg_index i
+                         JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_am a ON a.oid = c.relam
+                         WHERE i.indrelid = to_regclass(%s)""", (next(iter(scanned)),)))
     if not any(n["Node Type"].startswith("Bitmap") or "Index" in n["Node Type"] for n in plan_nodes(plan)):
+        if "brin" in kinds:
+            fail("The BRIN index is there, but the hour still reads its whole partition. The planner has no numbers about the new "
+                 "table yet: run ANALYZE readings; (the end of the task's fourth point). Autovacuum would do it within a minute or two.",
+                 "a BRIN index scan", "Seq Scan")
         fail("The hour reads its whole partition: give the partitioned table chapter 7's BRIN index on read_at.",
              "a BRIN index scan", "Seq Scan")
+    if kinds and "brin" not in kinds:
+        kind, size = next(iter(kinds.items()))
+        fail(f"Fast, but the index on read_at is a {kind} index: {size} for November alone, and every new reading must update it. "
+             "The readings arrive in time order, so a BRIN index does the job in a few kB (chapter 7): drop this one and create "
+             "it USING brin.", "USING brin", kind)
 
 
 def drop_old():
@@ -758,7 +885,11 @@ def drop_old():
              "WAL, leaving dead rows behind). Detach and drop the partition instead.", "no September partition", still[0])
     total = one("SELECT count(*) FROM readings")
     if total != OCT_NOV:
-        fail("October and November must stay complete.", OCT_NOV, total)
+        fail("October and November must stay complete." + _lost_hours(total), OCT_NOV, total)
+    if one("SELECT to_regclass('public.readings_2026_09')") is not None:
+        fail("September has left readings, but its rows are still on the disk: DETACH turned readings_2026_09 into an ordinary table. "
+             "Now delete that table (DROP TABLE).", "no table readings_2026_09",
+             "readings_2026_09, " + one("SELECT pg_size_pretty(pg_total_relation_size('public.readings_2026_09'))"))
     if one("SELECT to_regclass('public.readings_old')") is not None:
         fail("Everything is in the partitioned table now: drop readings_old to free its 213 MB.", "no readings_old", "readings_old")
 
@@ -1070,6 +1201,9 @@ def read_deadlock():
     if pair != [1207, 3388]:
         fail("Those are not the wallets in the deadlock report. Look for the lines 'Process NNN: SELECT settle(...)'.",
              "the two meters in settle(...)", " | ".join(answer))
+    if int(float(answer[0])) != pair[0]:
+        fail("The right two wallets, but the other way round: meter_a is the smaller id.", "the smaller id first",
+             " | ".join(answer))
 
 
 def ordered_updates():
@@ -1128,7 +1262,9 @@ def ordered_updates():
         if any(e.startswith("40P01") for e in errs):
             fail("Two workers settling 1207 and 3388 in opposite directions still deadlock: each locks its first wallet "
                  "and waits for the other's. Lock both wallets first, ordered by meter_id.", "both settle", errs[0])
-        fail(f"A settlement failed: {errs[0]}")
+        perform = (" In PL/pgSQL a SELECT whose rows you do not need is written with PERFORM in the place of SELECT."
+                   if "no destination" in errs[0] else "")
+        fail(f"A settlement failed: {errs[0]}.{perform}")
     if third and third.startswith("55P03"):
         fail("While two workers settled 1207 and 3388, a third settlement on two other wallets had to wait too. Lock only the "
              "rows of p_from and p_to: otherwise every settlement of the month end stands in one queue.",
@@ -1140,6 +1276,16 @@ def ordered_updates():
         fail("settle no longer moves the money. settle(2002, 4004, 100) should take 100 paise from wallet 2002 and add them to "
              "4004: keep the two UPDATEs as they were.", "2002: -100, 4004: +100",
              f"2002: {moved.get(others[0]):+d}, 4004: {moved.get(others[1]):+d}")
+    # Two rows locked by one statement without ORDER BY: tonight's plan finds them in order, and nothing promises that.
+    code = re.sub(r"--[^\n]*", "", one("SELECT prosrc FROM pg_proc WHERE oid = to_regprocedure('settle(integer,integer,integer)')"))
+    a_lock = r"\b(?:perform|select)\b(?:(?!\b(?:perform|select)\b)[^;])*?\bfor\s+(?:no\s+key\s+)?update\b"
+    for lock in re.findall(a_lock, code, re.I):
+        words = set(re.findall(r"\w+", lock.lower()))
+        if ({"p_from", "p_to"} <= words and not re.search(r"\border\s+by\b", lock, re.I)
+                and not words & {"least", "greatest", "min", "max", "case"}):
+            fail("No deadlock this time, but only by luck: one statement locks both rows and does not say in which order, so Postgres "
+                 "takes them as its plan finds them. Another plan can turn the order round. Put ORDER BY meter_id before FOR UPDATE.",
+                 "ORDER BY meter_id", " ".join(lock.split())[:120])
 
 
 PASS["read_deadlock"] = "You read the deadlock report: two settle() calls on wallets 1207 and 3388, in opposite directions."
@@ -1151,8 +1297,10 @@ chapter("deadlocks", read_deadlock=read_deadlock,
 # ---------- chapter 14: vacuum and bloat ----------
 
 def find_bloat():
-    cleaned = {r[0] for r in rows("SELECT relname FROM pg_stat_user_tables WHERE last_autovacuum IS NOT NULL")}
+    by_autovacuum = "SELECT relname FROM pg_stat_user_tables WHERE last_autovacuum IS NOT NULL"
+    cleaned = {r[0] for r in rows(by_autovacuum)}
     got = run_sql_file("14-vacuum/bloat.sql")
+    cleaned_since = {r[0] for r in rows(by_autovacuum)}  # autovacuum may come while the report runs
     if not got:
         fail("bloat.sql printed no rows yet. Write the query below the TODO.")
     if any(len(r) != 6 for r in got):
@@ -1189,6 +1337,26 @@ def find_bloat():
         if r[0] in cleaned and not r[5].strip():
             fail(f"last_autovacuum is empty for {r[0]}, and autovacuum has been there: show the view's column last_autovacuum.",
                  "a time", "nothing")
+        if r[0] not in cleaned_since and re.search(r"\d", r[5]):
+            fail(f"The last column shows a time for {r[0]}, but autovacuum has never cleaned that table. Is it last_vacuum, the last "
+                 "VACUUM that someone ran by hand? The report needs last_autovacuum.", "nothing", r[5])
+    _asks_for_order("14-vacuum/bloat.sql", "n_dead_tup DESC")
+
+    def with_an_empty_table(c):
+        """The same report in a database with one new, empty table. The transaction is rolled back."""
+        c.execute("CREATE TABLE labbox_empty (x integer)")
+        c.execute("SET LOCAL transaction_read_only = on")
+        try:
+            with c.transaction():
+                c.execute(sql_text("14-vacuum/bloat.sql"))
+        except psycopg.Error as e:
+            return str(e).splitlines()[0]
+    stops = trial(with_an_empty_table)
+    if stops:
+        zero = (" 0 live and 0 dead rows make a division by zero. The step before shows what helps: nullif(..., 0) around the number "
+                "you divide by." if "division by zero" in stops else "")
+        fail("Right for tonight's tables. But Check also ran your report in a database with one new, empty table (and took that table "
+             f"away again), and there it stops.{zero}", "a row with an empty dead_pct", stops)
 
 
 def vacuum_blocker():
@@ -1202,7 +1370,8 @@ def vacuum_blocker():
              "no session holding a snapshot from before the updates", f"pid {old[0][0]}, nightly-export")
     if dead is None or dead > 50000:
         fail("The export is gone, but wallets still carries its dead row versions. Run VACUUM wallets (autovacuum would "
-             "get there within a minute or two).", "fewer than 50000 dead", dead)
+             "get there within a minute or two). If your file has both statements in the right order, VACUUM began before the "
+             "session was really gone: run the file again.", "fewer than 50000 dead", dead)
 
 
 PASS["find_bloat"] = "A bloat report: wallets carried eight dead versions for every live row."
@@ -1294,7 +1463,7 @@ COUNTS = """SELECT (SELECT count(*) FROM circles), (SELECT count(*) FROM consume
 def _toc(rel):
     import subprocess
     p = W / rel
-    if not p.is_file():
+    if not p.exists():
         return None
     r = subprocess.run(["pg_restore", "--list", str(p)], capture_output=True, text=True, timeout=60)
     return r.stdout if r.returncode == 0 else ""
@@ -1304,6 +1473,12 @@ def _db_exists(name):
     return one("SELECT count(*) FROM pg_database WHERE datname = %s", (name,), dbname="postgres") == 1
 
 
+def _tables_missing(name):
+    """Which of Gridpay's tables a restored database does not have."""
+    have = {r[0] for r in rows("SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace", dbname=name)}
+    return [t for t in ("circles", "consumers", "meters", "recharges", "wallets") if t not in have]
+
+
 def dump_restore():
     toc = _toc("16-backups/gridpay.dump")
     if toc is None:
@@ -1311,6 +1486,9 @@ def dump_restore():
     if not toc:
         fail("gridpay.dump is not a custom-format dump that pg_restore can read. Use --format=custom (or -Fc).")
     kind = re.search(r"^;\s+Format: (\w+)", toc, re.M)
+    if kind and kind.group(1) == "DIRECTORY":
+        fail("gridpay.dump is a folder: that is the directory format. The task asks for one file: --format=custom (or -Fc).",
+             "custom", "directory")
     if kind and kind.group(1) != "CUSTOM":
         fail(f"gridpay.dump is in the format {kind.group(1).lower()}. Make it again in the custom format, which is compressed "
              "and lets pg_restore work on several tables at once: --format=custom (or -Fc).", "custom", kind.group(1).lower())
@@ -1318,6 +1496,13 @@ def dump_restore():
         fail("gridpay.dump has no data for recharges: back up everything.", "TABLE DATA public recharges", "missing")
     if not _db_exists("gridpay_restore"):
         fail("There is no database gridpay_restore yet. createdb gridpay_restore, then pg_restore into it.")
+    missing = _tables_missing("gridpay_restore")
+    if missing:
+        fail(f"The database gridpay_restore is there, but it has no table {missing[0]}. " + (
+             "It is empty: did pg_restore write into another database? Its target is the name after --dbname=, and here that is "
+             "gridpay_restore." if len(missing) == 5 else
+             "The dump holds only some of the tables: make it without any --table option, then start again (dropdb gridpay_restore)."),
+             "all five tables in gridpay_restore", "missing: " + ", ".join(missing))
     want = rows(COUNTS)[0]
     got = rows(COUNTS, dbname="gridpay_restore")[0]
     if got != want:
@@ -1328,6 +1513,11 @@ def dump_restore():
 def restore_check():
     if not _db_exists("gridpay_nightly"):
         fail("Test last night's backup first: restore /tmp/gridpay-backups/nightly.dump into a new database, gridpay_nightly.")
+    missing = _tables_missing("gridpay_nightly")
+    if missing:
+        fail(f"The database gridpay_nightly is there, but it has no table {missing[0]}. Restore last night's file into it: pg_restore "
+             "with --dbname=gridpay_nightly and /tmp/gridpay-backups/nightly.dump.", "all five tables in gridpay_nightly",
+             "missing: " + ", ".join(missing))
     nightly = rows("SELECT (SELECT count(*) FROM wallets), (SELECT count(*) FROM recharges)", dbname="gridpay_nightly")[0]
     if nightly[0] != 50000:
         fail("gridpay_nightly should hold last night's backup, restored: 50,000 wallets.", 50000, nightly[0])

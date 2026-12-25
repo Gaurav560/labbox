@@ -134,9 +134,10 @@ Press **Check**.
 :::
 
 :::step{type=concept title="The N+1 pattern"}
-37,065 calls of `SELECT balance_paise FROM wallets WHERE meter_id = $1` in a day with five page views. That shape,
-"one query for a list, then one more query for every item in it", is called **N+1**. `page.py`, in this chapter's
-folder, is the office's page. Its core:
+37,065 calls of `SELECT balance_paise FROM wallets WHERE meter_id = $1` in a day with five page views. (Five times 7,414
+meters would be 37,070. The last lookup of each view is missing: `page.py` ends without closing its transaction, and
+Postgres counts a statement only when it is finished.) That shape, "one query for a list, then one more query for every item
+in it", is called **N+1**. `page.py`, in this chapter's folder, is the office's page. Its core:
 
 ```python
 meters = conn.execute("""SELECT m.id, m.serial, c.name, c.phone FROM meters m JOIN consumers c ON c.id = m.consumer_id
@@ -280,7 +281,8 @@ Write the page's single query in `low_balance.sql`. Its answer must be exactly w
 - in the order of the serial.
 
 `page.py`, above, has both queries that it must replace, and the test on the balance. Run your query first, then the page: it
-switches to your query as soon as the file holds one.
+switches to your query as soon as the file holds one. (It sends the file to the server as it is, so keep psql's own commands,
+such as `\timing`, out of it.)
 
 ```bash
 cd /workspace/08-top-queries
@@ -299,8 +301,9 @@ The query prints 249 rows, and the page:
 
 7 ms instead of 486, with the database on the same computer. On a real network the difference is seconds.
 
-The usual slips: **leaving the balance test to Python** (one query, but 7,414 rows travel to show 249), and **no `ORDER BY`**
-(rows come back in whatever order the join produced). Check compares your rows with the page's.
+The usual slips: **leaving the balance test to Python** (one query, but 7,414 rows travel to show 249), and **no `ORDER BY`**.
+Without it the rows come back in whatever order the join produced. Tonight that happens to be the order of the serial, and
+nothing promises it for tomorrow. Check looks for both.
 
 Press **Check**.
 :::
@@ -397,14 +400,14 @@ objects for a related object, one at a time, quietly sends one query each; most 
 
 :::step{type=predict title="Quick check (1 of 2)"}
 :::question
-Statement A: 1 call, 2,000 ms. Statement B: 400,000 calls, 0.02 ms each. Which one costs the server more?
+The monthly report: 1 call, 2,000 ms. The balance query: 400,000 calls, 0.02 ms each. Which one costs the server more?
 :::
-- [x] B: 8,000 ms in all, four times as much as A
-- [ ] A: each call of A is 100,000 times slower than a call of B
+- [x] The balance query: 8,000 ms in all, four times as much
+- [ ] The report: its one call is 100,000 times slower than the other's
 - [ ] Neither: a slow rare statement and a fast busy one cost about the same
 :::explain
-Total time is calls × mean. A busy cheap statement often dominates. A matters to the one person waiting two seconds;
-B matters to everyone.
+Total time is calls × mean. A busy cheap statement often dominates. The report matters to the one person waiting two
+seconds; the balance query matters to everyone.
 :::
 :::
 
@@ -429,7 +432,8 @@ every hour) and compare them, or reset before a test: `SELECT pg_stat_statements
 buffers: candidates for an index or more memory.
 
 **Planning time.** `pg_stat_statements.track_planning = on` adds `total_plan_time`, useful for very short, very frequent
-statements whose planning costs as much as running them; prepared statements plan once.
+statements whose planning costs as much as running them. A prepared statement can save most of it: after five runs with a
+fresh plan each, Postgres may keep one plan for all the runs that follow.
 
 **The rest of the picture.** `pg_stat_user_tables` (sequential against index scans per table), `pg_stat_io` (reads and
 writes by kind), and in the application, tracing: a record of each request with every query it sent, where N+1 is hard to miss.

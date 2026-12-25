@@ -127,8 +127,8 @@ Run it with `psql -f bloat.sql` in `/workspace/14-vacuum`. The order of the tabl
 `last_autovacuum` is filled for `wallets` as soon as the chapter has been open for a minute or two: autovacuum notices the
 400,000 dead versions, comes every minute, and still does not remove any. The next step shows why.
 
-Press **Check**. You can run the report again after the next task: the numbers change, and Check always compares them with
-the live statistics.
+Press **Check**. It runs your report twice, the second time with one new, empty table among the others. You can run the report
+again after the next task: the numbers change, and Check always compares them with the live statistics.
 :::
 
 :::step{type=try title="The horizon: why VACUUM removed nothing"}
@@ -287,6 +287,11 @@ number of failed transactions: 0 (0.000%)
 No recharge failed, and the table and its index are small again. Know its limits before you use it at work: the table needs a
 primary key, there must be room on the disk for the second copy, it cannot run inside a transaction, and it is slower than
 the plain one.
+
+And look for old snapshots before you start it. A transaction whose snapshot is older than the swap finds the new table
+**empty**, and gets no error. We tried it: in a `REPEATABLE READ` transaction that had begun before,
+`SELECT count(*) FROM wallets` gave 0 afterwards, and 50,000 in a new one. For a nightly export, that is a file without
+wallets. The plain `REPACK` does not do this.
 :::
 
 :::step{type=concept title="Wraparound: why vacuum is not optional"}

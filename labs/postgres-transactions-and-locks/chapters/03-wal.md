@@ -15,10 +15,11 @@ losing a little data is truly harmless.
 :::
 
 :::step{type=concept title="Write-ahead logging"}
-Chapter 2 showed that a change goes into a page in **shared buffers**, in memory. Writing every changed 8 kB page to its
-table file at every commit would be slow: a recharge touches a table page, an index page and a wallet page, scattered
-across files. So Postgres keeps a **write-ahead log (WAL)**: before any changed page may reach the table file, a short
-**record** describing the change is appended to the log, one file after another, in order.
+Chapter 2 showed that a change writes a new row version into a page. That happens in memory first: Postgres changes the
+copy of the page in **shared buffers** (chapter 1), and the table's file on disk is behind for a while. Writing every
+changed 8 kB page to its file at every commit would be slow: a recharge touches a table page, an index page and a wallet
+page, scattered across files. So Postgres keeps a **write-ahead log (WAL)**: before any changed page may reach the table
+file, a short **record** describing the change is appended to the log, one file after another, in order.
 
 :::diagram{name="pg-wal"}
 The change goes to a page in memory and a WAL record; at commit the WAL is flushed to disk before the client is told; pages are written later at a checkpoint; after a crash the WAL is replayed.
@@ -54,7 +55,8 @@ checkpoint: renamed, and filled again.
 
 :::step{type=try title="One recharge, in the WAL" file="03-wal/measure.sql"}
 `measure.sql` in this chapter's folder notes the WAL position, inserts one recharge, notes it again, and reads the
-records in between with the `pg_walinspect` extension. Run it **twice**:
+records in between with the `pg_walinspect` extension. (Two things in the file are psql's own: `\gset` at the end of a query
+keeps its result in a variable instead of printing it, and `:'before'` puts that value into a later query.) Run it **twice**:
 
 ```bash run
 cd /workspace/03-wal
@@ -149,13 +151,13 @@ psql -c "SELECT userid::regrole AS role, calls, rows, left(query, 60) AS query F
 --------------+-------+-------+--------------------------------------------------------------
  recharge_api |  2000 |  2000 | INSERT INTO recharges (meter_id, amount_paise, channel, stat
  meter_feed   |   200 | 50000 | INSERT INTO readings SELECT $1 + ($2 * $3 + g) % $4, timesta
- postgres     |     6 |     6 | SELECT pg_current_wal_insert_lsn() AS before
+ postgres     |     4 |     4 | SELECT pg_current_wal_insert_lsn() AS before
 (3 rows)
 ```
 
 `userid` is the role's internal id, and `::regrole` turns it into the name (chapter 1's `::`, with another `reg` type).
 `$1`, `$2`: pg_stat_statements replaces constants with placeholders, so all 2,000 recharges count as one statement. The
-last line is you: `measure.sql`.
+last line is you: `measure.sql` asks for the position twice in each run.
 :::
 
 :::step{type=task task=wal_bytes title="Your turn: who wrote the most WAL?" file="03-wal/wal.sql" line="4-5"}
@@ -342,7 +344,7 @@ follow: write-ahead logging, redo of everything after the last checkpoint, then 
 :::
 
 Postgres needs no undo step: thanks to row versions (chapter 2), an unfinished transaction's rows are simply never
-visible. Redo is all a recovery has to do, which is why last night's took 0.43 seconds.
+visible. Redo is all a recovery has to do, which is why the one in the log above took 0.43 seconds.
 :::
 
 :::step{type=predict title="Quick check (1 of 2)"}

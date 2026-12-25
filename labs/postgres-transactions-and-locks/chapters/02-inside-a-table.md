@@ -1,4 +1,4 @@
-:::step{type=story title="Why is meters 26 MB?"}
+:::step{type=story title="Why is meters 23 MB?"}
 Your second night. Nothing is on fire, so Nandini gives you homework from yesterday's size report: "`meters` has
 fifty thousand rows of a serial number, a tariff and a date. Yesterday it was 6 MB. Tonight `\dt+` says 23 MB. Find
 out where the space went, and whether we can have it back."

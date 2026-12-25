@@ -290,7 +290,11 @@ If it stops half way, correct the file and remove what was already made with `DR
 it), then run the file again. If `readings` itself is lost, open another chapter and come back: that builds this chapter's
 database again and keeps your files.
 
-Press **Check**. It counts October and November, tries a December reading, and reads the hour's plan.
+The usual slip: **bounds without the offset, and then a partition for August to quiet the error**. The copy goes through, and
+every month begins at 05:30 in India. In the next task September would take the first 11,000 readings of October with it.
+
+Press **Check**. It counts October and November, looks where the first and the last minute of each month land, and reads the
+hour's plan.
 :::
 
 :::step{type=concept title="Retention by dropping a partition"}
@@ -331,9 +335,10 @@ DROP TABLE
 
 86,400 rows are gone without one of them being touched, for less than 6 kB of WAL. `DETACH` turns the partition into an
 ordinary table, and `DROP TABLE` deletes its file: the disk space is free at once, and there are no dead rows for VACUUM. The
-work does not depend on the number of rows. (The time does depend on the disk, which must confirm each step. With other work
-going on, we also saw 100 ms.) Between the two steps you could archive the table (`pg_dump -t api_log_nov26`,
-chapter 16).
+work does not depend on the number of rows. (Your numbers may be higher, for two reasons that have nothing to do with the rows.
+Right after a checkpoint the WAL holds copies of the whole catalog pages that change, chapter 3: we also saw 106 kB. And the
+disk must confirm each step: with other work going on we also saw 250 ms.) Between the two steps you could archive the table
+(`pg_dump -t api_log_nov26`, chapter 16).
 
 `DETACH` briefly takes a strong lock on the partitioned table. On a busy system, `DETACH PARTITION ... CONCURRENTLY`
 avoids blocking queries, at the cost of two steps (and it cannot run inside a transaction).
@@ -363,8 +368,9 @@ The oldest reading is now from midnight on 1 October in India:
 We measured these two statements on September's partition as well: 1.1 ms and 5.5 ms, and 4 kB of WAL, for 1.44 million rows.
 The DELETE at the start of this chapter took 0.9 seconds and 93 MB.
 
-The usual slip: **a DELETE on the partitioned table**, `WHERE read_at < ...`. It works, slowly, writes all that WAL, and leaves
-an empty September partition behind. Check notices that `readings` still takes September readings.
+The usual slips: **a DELETE on the partitioned table**, `WHERE read_at < ...`. It works, slowly, writes all that WAL, and leaves
+an empty September partition behind. And **stopping after `DETACH`**: then `readings` is right, and September's rows still fill
+the disk, in a table that nobody reads. Check notices both.
 
 Press **Check**.
 :::

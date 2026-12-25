@@ -473,6 +473,230 @@
    "was": "Nothing said that Postgres 18 and older need wal_level = logical.",
    "now": "Said, with what version 19 does by itself (tried on 19.0).",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "kind": "quiz",
+   "where": "chapters/08-top-queries.md, a question",
+   "was": "The statements were called A and B, like the options, but crosswise.",
+   "now": "The monthly report: 1 call, 2,000 ms. The balance query: 400,000 calls, 0.02 ms each. Which one costs the server more?"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, partition_readings (chapter 9)",
+   "was": "Partitions that start at midnight UTC passed as soon as a partition for August (or a DEFAULT one) quieted the error. The next task then destroyed the first 11,000 readings of 1 October, both tasks turned to FAIL and no message named the cause.",
+   "now": "Check looks where the first and the last minute of each month, India time, land. Wrong bounds are refused before anything is lost, with the reason (+05:30), what the extra partition hides, and the shortest way back (readings_old gets its name again).",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, partition_readings and drop_old (chapter 9)",
+   "was": "'Some October or November readings are missing from the new table.' and 'October and November must stay complete.', without a reason: the learner was stuck.",
+   "now": "When exactly those 11,000 readings are missing, the message says which hours they are, why they went with September, and how to start again.",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, drop_old (chapter 9)",
+   "was": "DETACH PARTITION without DROP TABLE passed, and Check praised a dropped partition; 72 MB stayed on the disk.",
+   "now": "Refused as long as the table readings_2026_09 exists: DETACH turned it into an ordinary table, now delete it.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, partition_readings (chapter 9)",
+   "was": "A B-tree index on read_at passed, although the task asks for BRIN.",
+   "now": "Only BRIN passes; the message gives the size of the B-tree.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, add_index (chapter 5; history_index is also used by chapter 20)",
+   "was": "An index on (meter_id, created_at DESC NULLS LAST), or meter_id with INCLUDE (created_at), passed although the plan still sorts.",
+   "now": "Only an index whose order the page can use passes (DESC, or ascending read backwards); the message explains NULLS FIRST.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, add_index (chapter 5)",
+   "was": "The lesson says that Check looks for a statement between BEGIN and COMMIT; Check said only that the page still reads the whole table.",
+   "now": "It names BEGIN and COMMIT in index.sql.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, plan_read (chapter 5)",
+   "was": "daily.sql untouched passed with an index on the expression, praised as 'a range on the column, not a function of it'. A lost status filter got no reason.",
+   "now": "The plan must have an Index Cond on created_at itself; a lost status = 'success' is named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, fix_estimate (chapter 6)",
+   "was": "Statistics of the kind ndistinct, or on the wrong columns, were called 'still empty' although ANALYZE had filled them.",
+   "now": "Three true messages: empty (ANALYZE), the wrong kind (dependencies is needed), the wrong columns.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, fix_estimate (chapter 6) and chapters/06-reading-plans.md, steps 3 and 5",
+   "was": "Pass or fail was luck: CREATE STATISTICS without a word in brackets (every kind), or with mcv, was accepted or refused depending on the sample. Measured over all 200 feeders: right for exactly 100, still 12 rows for the other 100, because the planner asks the list of 100 common pairs first.",
+   "now": "Check tries 20 feeders, so the result is always the same, and the message explains the list. The lesson says that without the brackets Postgres builds all three kinds, and names it as a slip. (dependencies), alone or with ndistinct, passes.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, partition_readings (chapter 9)",
+   "was": "Whoever forgot ANALYZE readings; and pressed Check within a minute was told to create the BRIN index, which was there.",
+   "now": "The message says that the index is there and ANALYZE is missing.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, join_plan (6), fix_n_plus_1 (8), find_bloat (14)",
+   "was": "A query without ORDER BY passed, because tonight's plan happens to give the right order. Chapter 8's lesson even said that Check finds it.",
+   "now": "Refused, with the reason: right by luck, nothing in the query asks for the order.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, top_query (chapter 8)",
+   "was": "mean_ms, total_ms and share passed without any rounding; with the columns in another order Check itself fell over (could not finish: ValueError).",
+   "now": "Whole milliseconds, 3 decimals and 1 decimal as the task says; the wrong order of columns is named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, wal_bytes (chapter 3)",
+   "was": "userid instead of the role's name got the message 'Order the statements by wal_bytes', although the order was right.",
+   "now": "The message names the role column and userid::regrole.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, ordered_updates (chapter 13)",
+   "was": "IN (p_from, p_to) FOR UPDATE without ORDER BY passed, with 'every worker locks in the same order': the very thing that the lesson calls a promise of nothing.",
+   "now": "One statement that locks both rows needs ORDER BY; least/greatest, IF branches and loops still pass. SELECT in the place of PERFORM gets a hint.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, read_deadlock (chapter 13)",
+   "was": "The larger id as meter_a passed.",
+   "now": "'The right two wallets, but the other way round: meter_a is the smaller id.'",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, find_bloat (chapter 14)",
+   "was": "A report without nullif passed, although the task says that an empty table must not stop it; last_vacuum passed as last_autovacuum.",
+   "now": "Check runs the report a second time with one new, empty table (rolled back); a time for a table that autovacuum never cleaned is refused.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, vacuum_blocker (chapter 14)",
+   "was": "On a busy machine VACUUM can begin before the ended session is gone (it happened to me with the right file); the message did not say so.",
+   "now": "The message says: run the file again.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, dump_restore and restore_check (chapter 16)",
+   "was": "A restore into the wrong database, a dump of one table or an empty gridpay_nightly made Check fall over: 'The check could not finish: UndefinedTable'.",
+   "now": "It says that the database has no such table and what probably happened (--dbname=, --table).",
+   "kind": "stuck"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, restore_check (chapter 16)",
+   "was": "A nightly.dump in the directory format was called missing.",
+   "now": "Accepted (pg_restore --list reads it); for gridpay.dump the task asks for one file, and the message says so.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, every task that is a .sql file with a query",
+   "was": "A right answer with \\timing on, \\x or \\echo in the file was refused, and no lesson said why.",
+   "now": "psql's display commands are left out; all other backslash commands are refused as before. low_balance.sql stays strict, because page.py sends it as it is; the lesson says so now.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 3,
+   "where": "tests/check.py, toast_size (chapter 2)",
+   "was": "After UPDATE ... SET NULL and DROP COLUMN the message said that the reports still fill the disk, with 0 bytes of TOAST.",
+   "now": "It names the old row versions in the main file.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/02-inside-a-table.md, step 1",
+   "was": "Title 'Why is meters 26 MB?', text 23 MB.",
+   "now": "The title says 23 MB, as the story does.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-wal.md, steps 2 and 3",
+   "was": "'Chapter 2 showed that a change goes into a page in shared buffers' (it did not); \\gset and :'before' in measure.sql unexplained until chapter 9.",
+   "now": "Both explained where they are needed.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/03-wal.md, steps 4 and 10",
+   "was": "A count of 6 after two runs (it is 4); 'last night's took 0.43 seconds' (it was the lab's own crash).",
+   "now": "4, and 'the one in the log above'.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/06-reading-plans.md, steps 2 and 9",
+   "was": "251 entries for 250 meters, unexplained; the lost ORDER BY not among the slips.",
+   "now": "One sentence on the old row version; the slip is named.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-top-queries.md, steps 5 and 8",
+   "was": "37,065 calls for five views of 7,414 meters, unexplained; Check 'finds' a missing ORDER BY.",
+   "now": "The missing five are explained (measured: page.py never closes its transaction); the slip is described truly.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/08-top-queries.md, deep dive",
+   "was": "'prepared statements plan once'",
+   "now": "Five runs with a fresh plan, then perhaps one plan for all.",
+   "kind": "untrue"
+  },
+  {
+   "round": 3,
+   "where": "chapters/09-partitioning.md, steps 6, 7 and 8",
+   "was": "'less than 6 kB of WAL' with no word on a run right after a checkpoint (106 kB); the two real slips not named.",
+   "now": "Both numbers with the reason; the August partition and the forgotten DROP are named as slips.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/12-recharges-frozen.md, deep dive",
+   "was": "The log command could show a wait queue of one, and the text explained four.",
+   "now": "The command shows a line of a waiting recharge, which always has the whole queue; output pasted from a run.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/13-deadlocks.md, step 9",
+   "was": "IN without ORDER BY not among the slips of the task.",
+   "now": "Named, and the step says that Check reads how the function locks.",
+   "kind": "other"
+  },
+  {
+   "round": 3,
+   "where": "chapters/14-vacuum.md, step 9",
+   "was": "The limits of REPACK (CONCURRENTLY) left out the dangerous one: a transaction with an older snapshot finds the table empty, without an error.",
+   "now": "Added, with what we measured (0 rows against 50,000) and that the plain REPACK does not do it.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -500,6 +724,21 @@
    "where": "five topics of the syllabus",
    "what": "Locks in memory (LWLock), pgBackRest and Barman, Patroni with etcd and HAProxy, fair benchmarking, rich data types.",
    "why": "See gaps_left in coverage_after/postgres-transactions-and-locks.json."
+  },
+  {
+   "where": "chapter 8, task top_query",
+   "what": "A share computed among the five lines only (instead of all statements) passes.",
+   "why": "It differs by about half a per cent, less than the numbers move between two runs, because Check's own statements are counted too."
+  },
+  {
+   "where": "chapter 14, task vacuum_blocker",
+   "what": "On a very busy machine the two right statements in one file can leave the 400,000 dead versions, because VACUUM begins before the ended session is gone.",
+   "why": "This is how Postgres works. The lesson explains it with its cure (a timeout as second argument), and the message now says: run the file again."
+  },
+  {
+   "where": "chapter 18",
+   "what": "The longest of my chapters: with every block run it fills the hour.",
+   "why": "Nothing in it is wrong or superfluous, and steps may not be added or removed."
   }
  ],
  "report_was_wrong": [],
@@ -563,5 +802,13 @@
    20
   ]
  },
- "model_spend_note": "Not an AI lab: no model was called, no money spent."
+ "model_spend_note": "Not an AI lab: no model was called, no money spent.",
+ "tests_round_3": {
+  "postgres-transactions-and-locks": {
+   "validate": "✓ postgres-transactions-and-locks / 1 of 1 labs valid (strict); no em dash in the lab",
+   "test_lab": "14 chapters (my 11, and on-call, configuration and capstone, which use the changed helpers): every starter 0/2, every solution 2/2, '✓ postgres-transactions-and-locks: starter fails every task, solution passes every task'. After the last two changes again for reading-plans and partitioning: starter 0/2, solution 2/2 each, ✓.",
+   "cmds": "86 commands of the 10 changed chapters: 43 (shown lines matched 350/376 = 93%) and 43 (271/300 = 90%). What differs is times, ids, pids and planner estimates. One command ends with exit 1 by the tool's way of working: it applies the finished files before the step 'TOAST', where the column diagnostics is still needed; a learner has it there (I ran it in the lesson's order). One more exit 1 is the lock timeout that the lesson shows.",
+   "answers_tried_by_hand": "For every changed check on real machines: my own answer from part 1, at least one other right answer and the typical wrong ones, about 100 trials; also the way back after wrong bounds that the new message names, and a run without ANALYZE. In part 1: 22 tasks, 22 passed at the first try."
+  }
+ }
 }

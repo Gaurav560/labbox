@@ -214,11 +214,15 @@ Both finish (each prints an empty line, because `settle` returns nothing). One n
 one takes about twice as long, because it had to queue. Before your change, the same lines end with
 `ERROR:  deadlock detected` for one of the two: run them first if you want to see it.
 
-The usual slip: **locking in the order of the arguments**, one `FOR UPDATE` for `p_from` and then one for `p_to`. That is the
-same opposite order as before, only one statement earlier.
+The usual slips:
+
+- **Locking in the order of the arguments**, one `FOR UPDATE` for `p_from` and then one for `p_to`. That is the same opposite
+  order as before, only one statement earlier.
+- **`IN (p_from, p_to)` without `ORDER BY`.** It may settle a hundred times without a deadlock, because tonight's plan finds the
+  rows in the order of the index. Nothing promises that.
 
 Press **Check**. It lets two settlements cross, with a third one on two other wallets at the same time (which must not wait),
-and puts the balances back afterwards.
+and puts the balances back afterwards. It also reads how your function locks the two rows.
 :::
 
 :::step{type=try title="A queue, not a cycle"}
