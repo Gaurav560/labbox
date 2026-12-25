@@ -1,0 +1,221 @@
+{
+ "labs": [
+  {
+   "lab": "linux-on-call",
+   "messages_read": 232,
+   "looked_at": 137,
+   "changed": [
+    {
+     "where": "tests/check.py, hidden_file, deep_file, count_observations",
+     "task": "hidden_file, deep_file, count_observations",
+     "what_was_refused": "The right word, name or number stands in its file twice, because the learner used >> (which is taught only in chapter 4)",
+     "now": "passes with a remark",
+     "proof": "The old check refused it, the new one passes it through the real Check button on a learner's machine. Another word in the second line is still refused. 65 answers of why-linux and 37 of reading-files as they should be"
+    },
+    {
+     "where": "tests/check.py, count_observations",
+     "task": "count_observations",
+     "what_was_refused": "1,248 with a comma, as people write it",
+     "now": "passes with a remark",
+     "proof": "The old check refused it, the new one passes it through the real Check button on a learner's machine. 1249 (the header counted) and a sum that was not worked out are still refused"
+    },
+    {
+     "where": "tests/check.py, last_lines",
+     "task": "last_lines",
+     "what_was_refused": "The right 20 lines, saved from an editor: the last one without its line end, or an empty line behind them",
+     "now": "passes with a remark",
+     "proof": "The old check refused it, the new one passes it through the real Check button on a learner's machine. 19 lines, 40 lines and the first 20 are still refused"
+    },
+    {
+     "where": "tests/check.py, find_big",
+     "task": "find_big",
+     "what_was_refused": "The three right files with paths from inside the folder server",
+     "now": "passes with a remark",
+     "proof": "The old check refused it, the new one passes it through the real Check button on a learner's machine. cache.bin in the list, or one of the three missing, is still refused. 41 answers of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py, find_big",
+     "task": "find_big",
+     "what_was_refused": "Only the names, all paths on one line, more than the path on a line, one file too many: the message named only the demand",
+     "now": "message reworded",
+     "proof": "The message begins with what is right now: 'The right three files, but these are only their names. A path also says in which folder a file lies.'"
+    },
+    {
+     "where": "tests/check.py, find_secret",
+     "task": "find_secret",
+     "what_was_refused": "The right file with its path from inside the folder server",
+     "now": "passes with a remark",
+     "proof": "The old check refused it, the new one passes it through the real Check button on a learner's machine. Two files, or the line behind the path, are still refused"
+    },
+    {
+     "where": "tests/check.py, free_disk",
+     "task": "free_disk",
+     "what_was_refused": "The disk task done, and then the config folder closed by a slip in the next task (chmod 600): the check itself stopped with a PermissionError",
+     "now": "passes",
+     "proof": "The answer passes now; a copy of the big log under another name is still found and refused. 60 answers of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py, path_tool",
+     "task": "path_tool",
+     "what_was_refused": "The bin folder at the end of PATH: tara-status answers from everywhere and ls still works, which is what 'You are done when' asks for",
+     "now": "passes with a remark",
+     "proof": "The old check refused it, the new one passes it through the real Check button on a learner's machine. A relative path, at the front or at the end, is still refused. 60 answers of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py: what was late is measured once or twice more before it counts",
+     "task": "stop_hog, run_background, health_check",
+     "what_was_refused": "Right scripts on a computer that stands still for a moment: 'it waits longer than needed', 'the time limit of your script is shorter'",
+     "now": "passes",
+     "proof": "The check machine frozen for 2.5 seconds again and again: the old check refused a right stop.sh in 3 of 4 runs and a right health.sh in 1 of 4, the new one never. A script that always waits too long is still refused: 61 answers of the processes chapter as they should be"
+    }
+   ]
+  },
+  {
+   "lab": "mcp-servers",
+   "messages_read": 148,
+   "looked_at": 68,
+   "changed": [
+    {
+     "where": "tests/deprecated/Ch13Check.java",
+     "task": "summarise_logs, no_roots",
+     "what_was_refused": "The tool works for any client, and the unused McpSyncRequestContext is still a parameter of the method",
+     "now": "passes with a remark",
+     "proof": "Real Check button: both pass; a method that still asks the context for sampling is refused. The old check refused both"
+    },
+    {
+     "where": "tests/lock-the-door/Ch22Check.java",
+     "task": "api_key",
+     "what_was_refused": "The key compared with MessageDigest.isEqual, but in a class of its own (the check read only ApiKeyFilter.java)",
+     "now": "passes",
+     "proof": "Real Check button: isEqual in Keys.java passes, Arrays.equals in Keys.java is refused"
+    },
+    {
+     "where": "chapters/01-on-the-wire.md; tests/on-the-wire/Ch01Check.java",
+     "task": "first_tool",
+     "what_was_refused": "The method returns a list, and Spring AI writes it as JSON on one line",
+     "now": "the text asks for it; message reworded",
+     "proof": "Text: 'It returns one text, a `String`, with one line per incident'. The message begins with 'the incidents are there'. Refused as before, with the new message"
+    },
+    {
+     "where": "tests, 8 files",
+     "task": "first_tool and the others that call the app",
+     "what_was_refused": "Nothing seen: a request of the check had 10 seconds, now 20, and a notification 3 seconds, now 10",
+     "now": "a busy computer has more time",
+     "proof": "test of all chapters green"
+    },
+    {
+     "where": "chapters/07-elicitation.md",
+     "task": "url_approval",
+     "what_was_refused": "An answer without the request's id, or without the words that it is open and nothing was changed yet: the text did not ask for them",
+     "now": "the text asks for it",
+     "proof": "Text: 'The answer names the request by its id, and says that it is open and that nothing was changed yet.'"
+    }
+   ]
+  },
+  {
+   "lab": "redis-in-practice",
+   "messages_read": 346,
+   "looked_at": 178,
+   "changed": [
+    {
+     "where": "tests/check.py, profile_api, bulk_import, price_cache",
+     "task": "profile_api, bulk_import, price_cache",
+     "what_was_refused": "One more field in the JSON answer, such as \"cached\": true or \"ms\": 27",
+     "now": "passes with a remark",
+     "proof": "Real Check button: all three pass. An extra field together with a wrong type is still refused. 54 and 66 answers of the two chapters as they should be"
+    },
+    {
+     "where": "tests/check.py, fresh_snapshot",
+     "task": "fresh_snapshot",
+     "what_was_refused": "The three pairs of the schedule and a fourth one",
+     "now": "passes with a remark",
+     "proof": "Real Check button: passes. Four pairs with one of the three missing are refused. 41 answers of the chapter as they should be"
+    },
+    {
+     "where": "chapters/07-caching.md",
+     "task": "price_cache",
+     "what_was_refused": "The price kept in a hash or a list (kept): the text did not say one plain value",
+     "now": "the text asks for it",
+     "proof": "Text: 'store the price as one plain value (`SET`) under `price:<item>`'"
+    },
+    {
+     "where": "chapters/08-cache-savings.md",
+     "task": "hit_counter",
+     "what_was_refused": "Counters with a lifetime (kept): the text did not say that they get none",
+     "now": "the text asks for it",
+     "proof": "Text: 'And only the price has a lifetime. The two counters get none: Redis would delete them when it is over, and the count would be lost.'"
+    },
+    {
+     "where": "tests/check.py: 15 seconds for an answer (25 where the app itself waits), once more on a slow computer; lab.yaml: 150 seconds for the whole check",
+     "task": "stampede_lock, book_once, replica_sync and every task that calls the app",
+     "what_was_refused": "Right answers on a computer that stands still for a moment: 'no answer in 15 seconds. The wait needs an end', 'your app let the customer wait 1.6 s'",
+     "now": "passes, or the message says that the computer is very busy",
+     "proof": "The learner's machine frozen for 6 seconds again and again (docker pause): the old check said 'The wait needs an end' to a right stampede_lock, the new one says that the computer is very busy, and passes all others. 634 answers of twelve chapters: right ones pass; the wrong ones are refused, but for three that pass with a remark by design"
+    }
+   ]
+  },
+  {
+   "lab": "rate-limiter",
+   "messages_read": 215,
+   "looked_at": 102,
+   "changed": [
+    {
+     "where": "lab.yaml, card",
+     "task": "per_key_limit",
+     "what_was_refused": "Nothing wrongly: the text gives the counter's name rl:<api key>:<second> and that _counts goes, keys_expire's text gives the 2 seconds. The card did not show the name",
+     "now": "the text asks for it",
+     "proof": "New first example on the card: 'one lookup by alice' gives 'the counter rl:alice:1764748801 goes up by 1'"
+    },
+    {
+     "where": "tests/check.py, dict_left",
+     "task": "per_key_limit",
+     "what_was_refused": "The count from Redis kept in a local variable called _counts: 'each copy also keeps one more entry in its own memory', which was not true",
+     "now": "passes",
+     "proof": "Real Check button: passes. Redis decides, but the dict is still filled: refused. 43 answers of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py, comes_back",
+     "task": "count_per_key",
+     "what_was_refused": "A comment or a print with time.time() % 60 beside the right code",
+     "now": "passes",
+     "proof": "Real Check button: passes. A window named by the second of the minute is refused. 58 answers of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py, answer_429",
+     "task": "answer_429",
+     "what_was_refused": "A JSON text as the detail, {\"error\": ..., \"limit\": 5}: taken for a forgotten f in front of the text",
+     "now": "passes",
+     "proof": "Real Check button: passes. '{limiter.LIMIT}' in the detail is refused"
+    },
+    {
+     "where": "tests/check.py, atomic_bucket",
+     "task": "atomic_bucket",
+     "what_was_refused": "A comment that names the other order of the arguments",
+     "now": "passes",
+     "proof": "Real Check button: passes. The wrong order in the code is refused. 40 answers of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py, client_settings",
+     "task": "fail_open",
+     "what_was_refused": "The three settings given to a connection pool",
+     "now": "passes",
+     "proof": "Real Check button: passes (served in 0.23 s). A pool without timeouts, or with one more try, is refused. 46 answers of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py, came_apart (finding of the coordinator)",
+     "task": "otp_per_phone, keys_expire, daily_quota",
+     "what_was_refused": "The other way round: a script that counts, while the app sends EXPIRE as a command of its own, went through although the text asks for one step",
+     "now": "refused now: the text asks for it",
+     "proof": "Seven new wrong answers are refused, also EXPIRE in front of the count (a number that asks once keeps its key for ever). Three harmless ones pass: EXPIRE once more behind a right script, script and EXPIRE in one transaction"
+    },
+    {
+     "where": "tests/check.py: 15 seconds for an answer, once more on a slow computer; lab.yaml: 180 seconds for the whole check (finding of the coordinator)",
+     "task": "all tasks",
+     "what_was_refused": "Right answers on a computer that stands still for a moment: 'did not answer a request within 5 seconds. A request seems to be stuck in your code', 'alice only got 6.7 a second through', 'now nobody is limited any more'",
+     "now": "passes, or the message says that the computer is very busy",
+     "proof": "The learner's machine frozen for 6 seconds again and again, and Redis for 0.4: the old check accused right answers in 8 of 10 chapters, the new one in none. 'Very busy' is said only on evidence that a wrong answer does not give: a limiter that sleeps is still named as the reason. 453 answers of all ten chapters: as they should be, but for two wrong ones that only the chapter's second task can see (known)"
+    }
+   ]
+  }
+ ]
+}

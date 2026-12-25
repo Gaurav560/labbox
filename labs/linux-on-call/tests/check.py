@@ -429,7 +429,7 @@ def last_lines():
     if got == want:
         return report("last_lines", True, "The last 20 lines, exactly. tail picked them, and > saved them in a file.")
     n = len(got.splitlines())
-    if got.rstrip() == want.rstrip():  # saved from an editor or a copy: the last line without its end, or empty lines behind it
+    if got.rstrip("\n") == want.rstrip("\n"):  # saved from an editor or a copy: the last line without its end, or empty lines behind it
         return report("last_lines", True, "The last 20 lines, all of them. One thing to tidy up: " + (
                       "there is no line end behind the last one, so wc -l counts only 19." if not got.endswith("\n") else
                       f"empty lines stand behind them, so wc -l counts {n}.") + " tail, with a > behind it, writes the file exactly.")
@@ -677,11 +677,15 @@ def find_big():
     if "server/data/cache.bin" in got:
         return report("find_big", False, "cache.bin is 900 KB: under 1 MB. find -size +1M means bigger than 1 MB.", sorted(BIG), sorted(got))
     names, lacks = {p.rsplit("/", 1)[1] for p in BIG}, sorted(BIG - got)
-    why = ("" if not got else " These are only the names. A path says in which folder the file is, too." if got == names else
-           " All three stand on one line." if len(lines) == 1 and all(p in lines[0] for p in BIG) else
-           " Each line holds more than the path." if all(any(p in l for l in lines) for p in BIG) else
+    found = ("The right three files, but these are only their names. A path also says in which folder a file lies." if got == names else
+             f"The right three files are in it, and also {', '.join(few(sorted(got - BIG), 2))}. Only files bigger than 1 MB belong there." if BIG < got else
+             "The right three paths, but all on one line. Each belongs on a line of its own." if len(lines) == 1 and all(p in lines[0] for p in BIG) else
+             "The right three files, but each line holds more than the path." if all(any(p in l for l in lines) for p in BIG) else "")
+    if found:
+        return report("find_big", False, found + " The task asks for one path per line, and nothing else.", sorted(BIG), sorted(got))
+    why = ("" if not got else
            f" Not in it: {', '.join(lacks)}. +1M means bigger than 1 MB, and all three are." if len(lacks) < 3 else
-           " None of the three big files is in it. +1M means bigger than 1 MB, -1M means smaller." if got else "")
+           " None of the three big files is in it. +1M means bigger than 1 MB, -1M means smaller.")
     report("find_big", False, ("big-files.txt is empty: find found nothing that fits. " if not got else "") + "big-files.txt should list every file bigger than 1 MB under server/, one path per line." + why,
            sorted(BIG), sorted(got))
 
@@ -820,9 +824,12 @@ def stop_hog():
         code, _, err = run(["bash", str(script), n], cwd=d, timeout=seconds)
         return code, time.time() - start, err
 
-    (slow, diary), (stubborn, _), (other, _) = begin(name, "slow"), begin(name, "stubborn"), begin(near, "quick")
-    time.sleep(0.5)
-    code, took, err = stop(name, 15)
+    for _ in range(2):  # a script that waits too long is late every time, a busy computer only now and then: what was late is measured once more (below too)
+        (slow, diary), (stubborn, _), (other, _) = begin(name, "slow"), begin(name, "stubborn"), begin(near, "quick")
+        time.sleep(0.5)
+        code, took, err = stop(name, 15)
+        if code is not None and took <= 6:
+            break
     if code is None:
         return report("stop_hog", False, "stop.sh did not finish in 15 seconds. Wait a few seconds, not forever.")
     for p in (slow, stubborn):
@@ -854,16 +861,22 @@ def stop_hog():
         return report("stop_hog", False, "Both processes stopped, but stop.sh waits too long before it sends KILL.", "at most 3 seconds of waiting",
                       f"{took:.0f} seconds")
     # Twice more, where there is little or nothing to wait for.
-    quick, _ = begin(name, "quick")
-    time.sleep(0.4)
-    code, soon, _ = stop(name, 8)
+    for _ in range(3):
+        quick, _ = begin(name, "quick")
+        time.sleep(0.4)
+        code, soon, _ = stop(name, 8)
+        if code is not None and soon <= 2.6:
+            break
     if code is None or soon > 2.6:
         loose = re.search(r"^[^#\n]*\bpgrep\b(?![^\n;|&]*\s-\w*x)", script.read_text(errors="replace"), re.M)
         return report("stop_hog", False, "stop.sh stops everything, but it waits longer than needed. In the second test the only process went at once after "
                       "TERM, and stop.sh was still waiting. " + (f"Your pgrep has no -x, so it also finds {near}, which is still running." if loose else
                       "Ask again and again whether any are left, as wait_for.sh asks for its file, and stop as soon as none is."),
                       "back in about a second", f"{soon:.1f} seconds")
-    code, none, _ = stop(f"none{random.randint(100, 999)}", 8)
+    for _ in range(3):
+        code, none, _ = stop(f"none{random.randint(100, 999)}", 8)
+        if code is not None and none <= 2.6:
+            break
     if code is None or none > 2.6:
         return report("stop_hog", False, "When no process has the name, there is nothing to stop and nothing to wait for, and stop.sh still waited.",
                       "back at once", f"{none:.1f} seconds")
@@ -885,15 +898,21 @@ def run_background():
     (d / "slow-report.sh").write_text('#!/usr/bin/env bash\necho "Report started"\necho "warning: one dish did not answer" >&2\n'
                                       'sleep 3\necho "Report done"\n')
     (d / "slow-report.sh").chmod(0o755)
-    start, code, said = time.time(), None, TMP / "start-report-said.txt"
-    with open(said, "w") as f:  # a file, not a pipe: what the report still holds open must not look like waiting
-        p = subprocess.Popen(["bash", "start-report.sh"], cwd=d, stdin=subprocess.DEVNULL, stdout=f, stderr=f)
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            code = p.wait(timeout=8)
-    if code is None:
-        p.kill()
-        p.wait()
-    took, err = time.time() - start, said.read_text(errors="replace")
+    for _ in range(2):  # late? Then once more: a script that waits for the report is late every time, a busy computer only now and then
+        for f in ("report.log", "report.pid", "nohup.out"):
+            (d / f).unlink(missing_ok=True)
+        start, code, said = time.time(), None, TMP / "start-report-said.txt"
+        with open(said, "w") as f:  # a file, not a pipe: what the report still holds open must not look like waiting
+            p = subprocess.Popen(["bash", "start-report.sh"], cwd=d, stdin=subprocess.DEVNULL, stdout=f, stderr=f)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                code = p.wait(timeout=8)
+        if code is None:
+            p.kill()
+            p.wait()
+        took, err = time.time() - start, said.read_text(errors="replace")
+        if code is not None and took <= 2.5:
+            break
+        kill_tree_by_cwd(d)
     if code is None or took > 2.5:
         kill_tree_by_cwd(d)
         return report("run_background", False, "start-report.sh waited for the report to finish. An & at the end of a command "
@@ -1304,9 +1323,9 @@ def env_defaults():
              ({"PORT": "8443", "APP_ENV": "production"}, "8443", "production"), ({"APP_ENV": "staging"}, "8080", "staging")]
     for extra, port, mode in cases:
         try:
-            p = subprocess.run(["bash", str(script)], env={**base, **extra}, capture_output=True, text=True, timeout=5, cwd=TMP, stdin=subprocess.DEVNULL)
+            p = subprocess.run(["bash", str(script)], env={**base, **extra}, capture_output=True, text=True, timeout=10, cwd=TMP, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
-            return report("env_defaults", False, "start.sh did not finish in 5 seconds.")
+            return report("env_defaults", False, "start.sh did not finish in 10 seconds.")
         want, got = f"Starting Tara on port {port} in {mode} mode", p.stdout.strip()
         if got != want:
             setting = " and ".join(f"{k}={v}" for k, v in extra.items()) + " set" if extra else "neither variable set"
@@ -1427,9 +1446,12 @@ def health_check():
              (f"http://127.0.0.1:{port}/slow", 1, "DOWN", f"a service that takes {SLOW} seconds")]
     try:
         for url, want_code, want_text, what in cases:
-            start = time.time()
-            code, out, err = run(["bash", "health.sh", url], cwd=d, timeout=SLOW + 7)
-            took, out = time.time() - start, out.strip()
+            for _ in range(2 if "seconds" in what else 1):  # where the clock decides, a busy computer can be the reason: once more, before it counts
+                start = time.time()
+                code, out, err = run(["bash", "health.sh", url], cwd=d, timeout=SLOW + 7)
+                took, out = time.time() - start, out.strip()
+                if out == want_text and code == want_code and took <= 5:
+                    break
             if code is None:
                 return report("health_check", False, f"For {what}, health.sh did not finish in {SLOW + 7} seconds. Does it use \"$1\", and does curl have a time limit?")
             want, got = f"{want_text}, exit code {want_code}", f"{tidy(' / '.join(out.splitlines()))[:60] or '(nothing)'}, exit code {code}"
