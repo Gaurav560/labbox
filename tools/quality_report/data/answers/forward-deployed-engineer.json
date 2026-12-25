@@ -1,0 +1,203 @@
+{
+ "lab": "forward-deployed-engineer",
+ "tasks": [
+  {
+   "chapter": "the-role",
+   "task": "baseline_days",
+   "right_tried": 6,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Refused: an answer that asks for the status `pending`, which is right for the whole export; Check handed over rows without a status, and hands over whole rows now. Accepted: days_to_decide rounded to one place, and `if days`, which drops a claim decided at once (0.0 days). Messages: received minus decided, None, the empty time, the file's average for any claims."
+  },
+  {
+   "chapter": "the-role",
+   "task": "adjuster_hours",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "The number as a text was answered with 'Expected 10.8, Got 10.8'. All FDE checks now say when an answer looks the same and has another type. Also: minutes in place of hours, //, a missing return."
+  },
+  {
+   "chapter": "discovery",
+   "task": "classify_email",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 5,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "Accepted: new claim before status, and complaint before documents, against the order of the table; and rules without `attach`, `complaint` or `unhappy`, words of the table that Check never tried. All are tried now. The message names the word of the table, None, a wrong name, and split()."
+  },
+  {
+   "chapter": "discovery",
+   "task": "costliest_kind",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted: 'photos' typed in. An inbox in which another kind wins is tried now. Messages: the share first, the share as a text, max without a key."
+  },
+  {
+   "chapter": "messy-data",
+   "task": "parse_amount",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 15,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Judged rightly. Messages: the result of replace not kept, a missing return, 'None' as a text (shown with quotes now)."
+  },
+  {
+   "chapter": "messy-data",
+   "task": "clean_export",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted: a copy counted only when the whole row is the same, although the text says `a claim id already seen`, and an answer in which the values of the last copy win. An eighth row (claim A with another date and amount) stands in the task's table and in the check now. Messages: the two lists swapped, pairs turned round, reasons in other words."
+  },
+  {
+   "chapter": "extraction",
+   "task": "extract_claim",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: json.loads in front of the class (another error for a refusal), an error caught and None given back, an object built without a check. The task asks for pydantic's ValidationError; Check tries a refusal and a missing field now. Message: no client passed."
+  },
+  {
+   "chapter": "extraction",
+   "task": "safe_extract",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 13,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: the name APIConnectionError typed in, and an except for connection errors alone. A TimeoutError is tried now."
+  },
+  {
+   "chapter": "policy-lookup",
+   "task": "find_clauses",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "Accepted: every repetition of a word counted. A clause that says one word four times is tried now. Messages: ties, the lowest score first, k, scores or texts in place of ids, clauses without a shared word."
+  },
+  {
+   "chapter": "policy-lookup",
+   "task": "cited_answer",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted: all clauses in one line, although the task says one per line. Messages: ids with their brackets, \\d for \\d+."
+  },
+  {
+   "chapter": "tools",
+   "task": "policy_tool",
+   "right_tried": 11,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 28,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 8,
+   "repaired": true,
+   "note": "Accepted: a description without the unit (the task names rupees; it was only a remark), and a run_tool that calls any function of the file by the name the model sends. Both refused now. Eight free wordings of the description pass. Messages: which part of the tool is wrong, a dict in place of a list, an exception for an unknown tool."
+  },
+  {
+   "chapter": "tools",
+   "task": "tool_loop",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: get_policy called directly, once with a dict as the content of the tool message (OpenAI refuses that) and once as a text. The content has to be a text now, and a tool that is not there is tried. Message: the same tool_call_id for both results."
+  },
+  {
+   "chapter": "privacy",
+   "task": "redact_pii",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Judged rightly, seven right patterns and sixteen wrong ones. Messages: a text that comes back unchanged, a missing return, a plus sign without its backslash."
+  },
+  {
+   "chapter": "privacy",
+   "task": "instruction_guard",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "Judged rightly. The same sentence was said to nine different mistakes; each has its own now (patterns, match objects, findall, re.match, True, one flag only, a missing key)."
+  },
+  {
+   "chapter": "handover",
+   "task": "settings_from_env",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Judged rightly. Message: a function that reads os.environ and not env."
+  },
+  {
+   "chapter": "handover",
+   "task": "smoke_test",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Judged rightly. When the day was not handed on, Check itself stopped with a TypeError."
+  },
+  {
+   "chapter": "second-customer",
+   "task": "from_konkan",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 23,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Judged rightly. A plate with a dot and a slash is tried too (`only letters and digits`). Message: empty columns."
+  },
+  {
+   "chapter": "second-customer",
+   "task": "customer_rules",
+   "right_tried": 4,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: nothing more after `unknown policy`, although step 3 does not need a policy. Tried now, and a config with Deccan Shield's pattern has a claim of its own."
+  }
+ ]
+}

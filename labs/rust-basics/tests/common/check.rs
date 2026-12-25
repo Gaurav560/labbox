@@ -61,6 +61,21 @@ pub fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-3
 }
 
+/// A file of the learner's library (in src/), without its comments. Empty when there is no such file.
+pub fn source(file: &str) -> String {
+    let mut text = std::fs::read_to_string(format!("{}/src/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap_or_default();
+    while let Some(a) = text.find("/*") {
+        let b = text[a..].find("*/").map_or(text.len(), |n| a + n + 2);
+        text.replace_range(a..b, "");
+    }
+    text.lines().map(|line| line.split("//").next().unwrap_or("")).collect::<Vec<_>>().join("\n")
+}
+
+/// Is `struct Reading` or `fn parse_line` written in this source? A longer name (`struct ReadingLog`) is something else.
+pub fn defines(source: &str, item: &str) -> bool {
+    source.match_indices(item).any(|(at, _)| !source[at + item.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+}
+
 /// A right answer needs far less than this, so whatever still runs then never ends.
 const LIMIT_SECONDS: u64 = 20;
 
@@ -108,6 +123,10 @@ pub fn task(name: &str, check: impl FnOnce() -> Result<String, Fail>) {
                 let loan = if text.starts_with("RefCell already") {
                     " Another loan of the same RefCell was not over yet. A loan with a name lasts until the end of its block, even when you \
                      do not use the name again. Do without the name, or end the loan with drop()."
+                } else if text.contains("subtract with overflow") {
+                    " The result would be below zero, and this type of number has none below zero."
+                } else if text.contains("multiply with overflow") || text.contains("add with overflow") {
+                    " The result is too large for this type of number. Convert to a larger type, or to f64, before you calculate."
                 } else {
                     ""
                 };

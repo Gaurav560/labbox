@@ -12,6 +12,7 @@ use tower::ServiceExt;
 fn send(app: &Router, request: Request<Body>) -> Result<(StatusCode, String), Fail> {
     let app = app.clone();
     let what = format!("{} {}", request.method(), request.uri());
+    trying(what.clone());
     let (answer, answers) = mpsc::channel();
     let handle = std::thread::spawn(move || {
         let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -55,6 +56,9 @@ fn labbox_checks() {
             ("T12", 13.0, 2500.0, 201, "Exactly 2,500 kW is full power, and that is a good reading."),
             ("T12", 2.0, 0.0, 201, "A turbine that stands still makes 0 kW, and that is a good reading, too."),
             ("T07", 12.4, 2100.0, 201, "This is a good reading, from another turbine."),
+            ("T12", 13.0, 2500.5, 422, "That is more than 2,500 kW, by a small fraction."),
+            ("T12", 2.0, -0.5, 422, "That is below 0, by a small fraction."),
+            ("T31", 9.0, 9999.0, 422, "No turbine of this farm can make more than 2,500 kW."),
         ];
         for (turbine, wind_ms, power_kw, want, why) in cases {
             let got = post(&app, turbine, wind_ms, power_kw)?;
@@ -68,7 +72,7 @@ fn labbox_checks() {
         }
         let store = store.lock().unwrap();
         let kept = |id: &str| -> Vec<f64> { store.get(id).map(|list| list.iter().map(|r| r.power_kw).collect()).unwrap_or_default() };
-        let (mut t12, t07) = (kept("T12"), kept("T07"));
+        let (t12, t07) = (kept("T12"), kept("T07"));
         if t12 == [0.0] {
             return Err(differs(
                 "T12 sent three good readings, and only the last one is still in the store. A new reading joins the turbine's list. It must \
@@ -77,17 +81,23 @@ fn labbox_checks() {
                 t12,
             ));
         }
-        t12.sort_by(f64::total_cmp);
-        if t12 != [0.0, 140.0, 2500.0] {
+        if t12 != [140.0, 2500.0, 0.0] {
             let msg = if t12.contains(&9999.0) || t12.contains(&-50.0) {
-                "A reading that is refused must not be stored. The powers kept for T12, sorted:"
+                "A reading that is refused must not be stored. The powers kept for T12:"
+            } else if t12.len() == 3 && t12.contains(&140.0) && t12.contains(&2500.0) {
+                "All three good readings of T12 are kept, but not in the order in which they came. A new one goes to the end of the list. The powers kept \
+                 for T12:"
             } else {
-                "T12 sent three good readings, and each of them belongs in the list under \"T12\". The powers kept there, sorted:"
+                "T12 sent three good readings, and each of them belongs in the list under \"T12\". The powers kept there:"
             };
-            return Err(differs(msg, [0.0, 140.0, 2500.0], t12));
+            return Err(differs(msg, [140.0, 2500.0, 0.0], t12));
         }
         if t07 != [2100.0] {
             return Err(differs("T07 sent one good reading. The powers kept under \"T07\":", [2100.0], t07));
+        }
+        if store.contains_key("T31") {
+            return Err(fail("T31 sent one reading, and it was refused. But now the store has an empty list for T31, and the summary of an empty list is \
+                nonsense. Refuse first, and ask for the turbine's entry after that."));
         }
         Ok("Every good reading is kept under its turbine, and the other ones were refused with 422.".into())
     });
@@ -112,11 +122,11 @@ fn labbox_checks() {
                 return Err(fail("summary still answers 501 Not Implemented. Write your code in place of the two lines below the TODO."));
             }
             if status != StatusCode::OK {
-                return Err(differs(&format!("{id} has sent {readings} readings. The status of GET /turbines/{id}/summary:"), "200 OK", format_args!("{status}")));
+                return Err(differs(&format!("{id} has sent {readings} readings. The status of GET /turbines/{id}/summary:"), format_args!("200 OK"), format_args!("{status}")));
             }
             let json: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
             let number = |field: &str| json[field].as_f64().unwrap_or(-1.0);
-            let want = format!("{{\"turbine\":\"{id}\",\"readings\":{readings},\"average_kw\":{average},\"underperforming\":{weak}}}");
+            let want = format!("{{\"turbine\":\"{id}\",\"readings\":{readings},\"average_kw\":{average:?},\"underperforming\":{weak}}}");
             if json["turbine"] != id || number("readings") != readings as f64 {
                 return Err(differs(&format!("The summary has to be about {id} alone, and count its {readings} readings."), format_args!("{want}"), format_args!("{body}")));
             }
@@ -136,7 +146,7 @@ fn labbox_checks() {
         }
         let (status, _) = get_summary(&app, "T99")?;
         if status != StatusCode::NOT_FOUND {
-            return Err(differs("T99 has never sent a reading. The status of GET /turbines/T99/summary:", "404 Not Found", format_args!("{status}")));
+            return Err(differs("T99 has never sent a reading. The status of GET /turbines/T99/summary:", format_args!("404 Not Found"), format_args!("{status}")));
         }
         Ok("The control room's question is answered as JSON, and a turbine nobody has heard from is a 404.".into())
     });

@@ -161,7 +161,8 @@ Finish `Reading::from_line(line)`. It gets one line of the log and returns a `Re
 | `T31,2026-11-24 10:10, 25.6 , 0` | `T31` | `2026-11-24 10:10` | 25.6 | 0.0 |
 
 The first line of the function is written already: `parts` holds the pieces between the commas, as `&str`. Your part is
-the `Reading` itself. Look at the types of its fields, at the top of the file, to see what each piece has to become.
+the `Reading` itself. Look at the types of its fields, at the top of the file, to see what each piece has to become. Both
+numbers can have a fraction.
 
 Look at the second row, too. Some turbines put spaces around their numbers, and `parse()` cannot read a space. Without
 cleaning, the program stops there with `ParseFloatError { kind: Invalid }`.

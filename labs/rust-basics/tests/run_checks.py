@@ -3,6 +3,7 @@ workspace of its own (so another chapter's unfinished code, or a project the lea
 matters), then either runs the chapter's programs and compares their output ("run"), or adds a hidden integration test
 and runs it ("test"). Every task always gets one @@RESULT line. The compiler's own messages are shown in Output when
 the code does not compile: they are the best help Rust gives."""
+import glob
 import json
 import os
 import re
@@ -11,7 +12,7 @@ import signal
 import subprocess
 import time
 
-W, T = "/check/workspace", "/check/tests"
+W, T, SCRATCH = "/check/workspace", "/check/tests", "/tmp/check/ws"
 
 # chapter id, folder, mode, tasks
 CHAPTERS = [
@@ -68,22 +69,48 @@ def first_error(log: str) -> tuple[str, str, int]:
         semicolon = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*- help: remove this semicolon to return this value", m.group(2), re.M)
         if semicolon:
             text, line = f"{text}. {SEMICOLON}", int(semicolon.group(1))
-    moved = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*value moved here", m.group(2), re.M)
-    if moved and "of moved value" in text:
+    # A semicolon too few: the compiler notices it at the next word, which can stand many lines further down.
+    missing = re.search(r"^ *(\d+) \|[^\n]*\n" + NO_SEMICOLON, m.group(2), re.M)
+    if missing:
+        line = int(missing.group(1))
+    moved = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*value (?:partially )?moved here", m.group(2), re.M)
+    if moved and re.search("of (?:partially )?moved value", text):
         text += f". It moved away in line {moved.group(1)}"
     return (text, at.group(1), line) if at else (text, "", 0)
 
 
 SEMICOLON = "The semicolon at the end of this line throws its value away, so nothing comes back. Remove the semicolon."
+NO_SEMICOLON = r"[^\n]*- expected one of [^\n]*`;`"
 
 
 def advice(log: str) -> str:
     """The compiler's own advice under its first error, when it gives a usable one: " The compiler's advice: consider borrowing here."."""
     first = re.split(r"\n(?=error|warning)", log[re.search(r"^error", log, re.M).start():])[0]
+    if re.search(r"\n" + NO_SEMICOLON, first):
+        return " A semicolon is missing at the end of this line."
     if "you might have meant to compare for equality" in first:  # its first advice there is about patterns, which is something else
         return " One `=` stores a value. To ask whether two values are equal, write `==`."
     if "expected `&str` because of return type" in first and "found `String`" in first:
         return ""  # it advises to borrow the new String, and then refuses that as well: the String is gone when the function ends
+    if "expected `String`, found `&String`" in first:
+        return " A reference only lends the text. `.clone()` makes a text of its own."
+    if re.search(r"expected `String`, found `&+str`", first):
+        return " `.to_string()` makes a String out of a `&str`."
+    if "store this in the heap by calling `Box::new`" in first:
+        return " The type wants a box here: `Box::new(...)` around the value makes one."
+    if "cannot borrow data in dereference of `Ref<" in first:
+        return " `.borrow()` lends the value for reading only. For a change there is `.borrow_mut()`."
+    if re.search(r"no field `\w+` on type `&+Vec<", first):
+        return " This is still the whole list, and not one item of it. Is a `?` missing, where the list came out of an Option or a Result?"
+    if re.search(r"no field `\w+` on type `Rc<RefCell<", first):
+        return " The value is inside two wrappers. Ask the `RefCell` for it first, and then name the field."
+    if re.search(r"--> [^\n]*src/main\.rs", first) and "as mutable, as it is not declared as mutable" in first:
+        return " Either a `mut` is missing here, or a function in lib.rs asks for `&mut self` now, where the starter has `&self`."
+    fields = re.search(r"no field `\w+` on type .*?available fields? (?:are|is): ([^\n]+)", first, re.S)
+    if fields:
+        return f" The fields are {fields.group(1)}."
+    if "expected `&str`, found `String`" in first:
+        return " A `&` in front of a String lends it as a `&str`."
     if "non-exhaustive patterns" in first:
         return " Every case needs an arm: add one for what is not covered."
     if "cannot be applied to type `&mut " in first:
@@ -93,13 +120,70 @@ def advice(log: str) -> str:
     if re.search(r"`(?:f64|T): Ord` is not satisfied", first):
         return (" `max`, `min` and `sort` need a complete order (`Ord`), and decimal numbers have none, because of NaN. Compare two values "
                 "at a time with `>`. For sorting there is `total_cmp` (chapter 13).")
-    m = re.search(r"(?:^|- )help: ((?:consider|try|use|add|remove|you might have meant to use the available field)\b[^\n]*?):?$", first, re.M)
+    if re.search(r"expected `&str`, found (?:floating-point number|integer)", first):
+        return " A text and a number cannot be compared. Make a number out of the text first, or use the one that you have."
+    if re.search(r"cannot (?:multiply|divide|add|subtract|calculate)[^\n]*(?:integer|[iu](?:8|16|32|64|128|size))\b", first) and re.search(r"float|f64|f32", first):
+        return " Rust does not mix a whole number and a decimal number: turn the whole one into a decimal first."
+    if re.search(r"expected `f64`, found (?:`[iu](?:8|16|32|64|128|size)`|integer)", first):
+        return " A whole number stands where a decimal number has to be: turn it into one, with `as f64` or with a point (60.0)."
+    if "missing an `else` clause" in first:
+        return " When the condition is false, this `if` gives nothing back. Say in an `else` what comes back then."
+    if "you might have meant to return this value" in first or re.search(r"^ *\d+ \|\s*(?:Err|Ok)\(.*\);$\n[^\n]*declared on the enum `Result`", first, re.M):
+        return " This line makes a value, and then nothing happens with it. To leave the function with it, put `return` in front."
+    if re.search(r"consider importing this (?:tuple |unit )?variant", first):
+        return " A variant is reached through its enum: the name of the enum, two colons, the variant."
+    trait = re.search(r"trait `(\w+)` which provides `\w+` is implemented but not in scope", first)
+    if trait:
+        return f" It comes with the trait `{trait.group(1)}`, and a `use` line at the top of the file has to bring that in."
+    if "conflicting implementations of trait `Debug`" in first:
+        return " The `derive` line has written `Debug` already. For printing with {} it is the trait `Display` that you write yourself."
+    if "cannot find derive macro `Display`" in first:
+        return " `derive` cannot write this one: only you know how your type should read for people. Take the word out, and write an `impl` block."
+    if "has an incompatible type for trait" in first:
+        return " The first line of a method is the same as in the trait: what goes in, and what comes back."
+    if "is not a member of trait" in first:
+        return " The trait says which methods there are and what they are called. Yours has another name."
+    if "not all trait items implemented" in first:
+        return " Every method of the trait that has no body there needs its code here."
+    if re.search(r"expected trait, found (?:struct|enum)", first):
+        return " The order is always the same: `impl`, the trait, `for`, the type."
+    if "visibility qualifiers are not permitted here" in first:
+        return " In a block for a trait there is no `pub`: its methods are as open as the trait."
+    if "expected `Result<(), Error>`, found `String`" in first:
+        return " `format!` makes a new text. Here the text has to go into `f`, and `write!(f, ...)` does that."
+    if "format argument must be a string literal" in first:
+        return (" `write!` has to know first where the text goes: `f` stands in front of the quotes." if "write!(" in first else
+                " First comes a text in quotes, with a gap {} for each value, and then the values.")
+    if "you might have meant to use the available field" in first:
+        return " It is a field of the value itself, so `self.` stands in front of it."
+    if "found `()`" in first:
+        return " `()` means nothing: no value comes back here. The value itself has to stand last, without a semicolon. (println! and `push` give nothing back.)"
+    if re.search(r"no field `\d+` on type `\(", first):
+        return " The parts of a tuple are counted from 0."
+    if first.startswith("error[E0753]"):
+        return " A comment that begins with `//!` stands at the very top of a file, above all code."
+    if "unexpected closing delimiter" in first:
+        return " There is one closing bracket too many, or the bracket that opens it is missing further up."
+    m = re.search(r"(?:^|- )help: ((?:consider|try|use|add|remove|if you meant to write a string literal)\b[^\n]*?):?$", first, re.M)
+    if not m and "cannot find value" in first:
+        return " Is the name spelled as in its `let` line, and does that line stand further up?"
     return f" The compiler's advice: {m.group(1)}." if m else ""
 
 
 def open_it(text: str) -> str:
     """What to do about "function `x` is private"."""
-    return "Write `pub` in front of its `mod` line." if text.startswith("module ") else "Write `pub` in front of it, in the file where it is defined."
+    if text.startswith("module "):
+        return "Write `pub` in front of its `mod` line."
+    half = " `pub(crate)` is not enough: it opens a name only inside the library." if "pub(crate)" in learners_code() else ""
+    if text.endswith("are private"):
+        return f"Write `pub` in front of each of them, in the file where they are defined.{half}"
+    return f"Write `pub` in front of it, in the file where it is defined.{half}"
+
+
+def learners_code(file: str = "*") -> str:
+    """The learner's library without its comments: one file of src/, or all of them."""
+    files = sorted(glob.glob(f"{SCRATCH}/*/src/{file}.rs"))
+    return "\n".join(re.sub(r"//.*", "", open(path, encoding="utf-8", errors="replace").read()) for path in files)
 
 
 # The compiler's words for "this code stands outside every function".
@@ -111,17 +195,63 @@ NO_READING = ("the library has no module `reading` yet. The first two moves: the
               "lib.rs names that file.")
 
 
-def stopped_by(log: str, blocked: str = "") -> str:
+def modules_help(file: str, text: str) -> str:
+    """What is missing when a path leads nowhere (chapter 12). Nothing, when the compiler's words say enough."""
+    if text.startswith("file not found for module"):
+        return ("A `mod` line names a file, and in src/ there is none with this name." if file in ("src/lib.rs", "src/main.rs") else
+                "A `mod` line looks for the file next to lib.rs only when it stands in lib.rs. Move the line there.")
+    moved = learners_code("reading")
+    if text.startswith("unresolved import") and "reading" in text and re.search(r"\bmod\s+reading\b", moved):
+        return ("In reading.rs there is a `mod reading { ... }` around the code, and that is one module too many: the file is the module already. "
+                "Take that line and its last bracket away.")
+    if re.match(r"unresolved import `(?:ch12_modules|crate)::reading::", text) and not re.search(r"\b(?:struct|fn)\b", moved):
+        return "The module `reading` is there, and it is empty: the code has to move from lib.rs into src/reading.rs."
+    if file == "src/lib.rs" and text == "unresolved import `reading`":
+        return "`use` brings in a name from a module that the library knows already. A `mod` line makes the file reading.rs such a module."
+    if file == "src/lib.rs" and text.startswith(("unresolved import `farm_summary`", "the name `report` is defined multiple times")):
+        return "The line has to say which function, and where it stands: the module, two colons, and the function's name."
+    if file == "src/report.rs" and (text == "unresolved import `reading`" or "module or crate `ch12_modules`" in text):
+        return "Inside the library, the path to another module starts with `crate`."
+    return ""
+
+
+def open_quote(log: str) -> str:
+    """A quote that is never closed turns text into code and code into text, so the compiler complains about a later line that is
+    right. The line where the open text begins: "src/main.rs, line 2", or nothing."""
+    m = re.search(r"^error[^\n]*unterminated double quote string\n\s*--> ([^\s:]+):\d+:", log, re.M)
+    if m and os.path.isfile(f"{SCRATCH}/{m.group(1)}"):
+        for n, line in enumerate(open(f"{SCRATCH}/{m.group(1)}", encoding="utf-8", errors="replace"), 1):
+            code = re.sub(r"//.*", "", re.sub(r'"(?:\\.|[^"\\])*"', "", line))
+            if '"' in code.replace("'\"'", ""):
+                return f"{m.group(1).split('/', 1)[1]}, line {n}"
+    return ""
+
+
+# What to do with a line that does not compile. In some tasks every wrong line is one to repair, and none to remove.
+TRY = "Fix that line, or remove it if it was only a try of yours."
+REPAIR = {"fix_first_errors": "Repair that line, and run the program again: the next message may be about another line."}
+
+
+def stopped_by(log: str, blocked: str = "", then: str = TRY) -> str:
     """Which line stops the build, and what to do about it. Often it is a line that the learner added to try something."""
     text, file, line = first_error(log)
     if not file:
         return f"Cargo could not build your code: {text}. The full message is in Output."
+    if open_quote(log):
+        return f"{open_quote(log)}: the text that begins here never ends, because its second quote is missing. The full message is in Output."
+    if "unclosed delimiter" in text or "mismatched closing delimiter" in text:
+        opened = re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*- this delimiter might not be properly closed", log, re.M) or \
+            re.search(r"^ *(\d+) \|[^\n]*\n[^\n]*- unclosed delimiter", log, re.M)
+        return (f"{file}, line {opened.group(1) if opened else line}: the bracket that opens here is never closed. Look for the closing one that "
+                "is missing further down, often at the end of a function. The compiler's full message is in Output.")
     if text.startswith(OUTSIDE):
         inside = "one of your test functions" if file.startswith("tests/") else "`main`" if "main" in file or "bin" in file \
             else "`main` in src/main.rs"
         what = (f"{file}, line {line}, stands outside every function ({text}). Move that line into {inside}, or remove it.")
-    elif text.endswith("is private"):
+    elif text.endswith(("is private", "are private")):
         what = f"{file}, line {line}, may not use this: {text}. {open_it(text)}"
+    elif modules_help(file, text):
+        what = f"{file}, line {line}, does not compile: {text}. {modules_help(file, text)}"
     elif text.endswith(SEMICOLON):
         what = f"{file}, line {line}, does not compile: {text}"
     elif "Handler<" in text:  # axum's message points at the route, and the mistake is in the function
@@ -136,7 +266,7 @@ def stopped_by(log: str, blocked: str = "") -> str:
         what = (f"{file}, line {line}, asks for a name that is not there: {text}. Does it have the name from the task, and does it "
                 "stand in the right place?")
     else:
-        what = f"{file}, line {line}, does not compile: {text}.{advice(log)} Fix that line, or remove it if it was only a try of yours."
+        what = f"{file}, line {line}, does not compile: {text}.{advice(log)} {then}"
     return f"{what}{blocked if file != 'src/lib.rs' else ''} The compiler's full message is in Output."
 
 
@@ -155,16 +285,24 @@ def out_of_reach(task: str, text: str) -> str:
     no_trait = re.search(r"doesn't implement|the trait bound .* is not satisfied", text)
     if task in TRAITS and no_trait:
         return TRAITS[task]
+    if task == "re_export" and text.endswith("is private") and "pub(crate)" in learners_code("lib"):
+        return "`pub(crate)` opens the name only inside this library. Other programs need the plain word `pub`."
     if task == "re_export" and text.endswith("is private"):
         return ("lib.rs knows the name `farm_summary` now, but only for itself: a plain `use` is private, like everything else. Which word "
                 "opens it for others?")
     if task == "re_export" and text.startswith("unresolved import"):
         return ("there is no `farm_summary` at the top of the library yet, only the one inside `report`. The second path takes one line in "
-                "lib.rs.")
+                "lib.rs, and the name stays the same.")
+    if task == "make_public" and text == "struct `Reading` is private" and not re.search(r"\bstruct\s+Reading\b", learners_code("reading")):
+        return "`parse_line` has moved, and `Reading` has not: the struct belongs in src/reading.rs too, with the two lines above it."
     if task == "make_public" and text.startswith("unresolved import `ch12_modules::reading`"):
         return NO_READING
-    if text.endswith("is private"):
+    if text.endswith(("is private", "are private")):
         advice = open_it(text)
+    elif re.search(r"variant `[^`]+` has no field named", text):
+        advice = "Data with a name stands in curly brackets behind the variant: the name of the task, a colon, the type."
+    elif task == "error_enum" and text.startswith("mismatched types"):
+        advice = "The field `kw` has to be an f64: a power can have a fraction."
     elif re.search(r"unresolved import|cannot find|could not find|no .* (?:named|found)|has no field", text):
         advice = "Compare the names with the task, and look whether each of them stands in the right place."
     elif text.startswith("mismatched types") or "argument" in text:
@@ -201,7 +339,7 @@ edition = "2024"
 
 
 def scratch(folder: str) -> str:
-    work = "/tmp/check/ws"
+    work = SCRATCH
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     with open(f"{work}/Cargo.toml", "w") as f:
@@ -219,13 +357,12 @@ def trimmed(text: str) -> list[str]:
     return [line.rstrip() for line in text.rstrip().splitlines()]
 
 
-# A program that only prints the finished text is not the repaired one: run it once more with another number.
-# task: (the number in the learner's program, the new number, what it must print then, why)
+# A program that only prints the finished text is not the repaired one: run it once more with other numbers.
+# task: ([(name, its number in the learner's program, the new number)], what it must print then, why it is not right yet)
 AGAIN = {
-    "fix_first_errors": (r"(\blet\s+(?:mut\s+)?turbines\s*(?::\s*\w+\s*)?=\s*)40\b", r"\g<1>20",
-                         "Turbines: 20\nCapacity: 50 MW\n",
-                         "your program prints the right text for 40 turbines, but not for 20. Keep 40 in `turbines` and "
-                         "2.5 in `rated_mw`, and let the program calculate the capacity from them."),
+    "fix_first_errors": ([("turbines", "40", "20"), ("rated_mw", "2.5", "3.5")], "Turbines: 20\nCapacity: 70 MW\n",
+                         "for 40 turbines of 2.5 MW the text is right. Check ran your program once more, with 20 turbines of 3.5 MW, "
+                         "and then it is not. Does a number stand in a println!, where the name `turbines` or `rated_mw` should be?"),
 }
 
 
@@ -245,31 +382,44 @@ def run_mode(cid, folder, tasks, work, pkg):
         p = run(task)
         got, lines = trimmed(p.stdout), trimmed(want)
         more = [line for line in got if line not in lines]
+        joined = p.stdout.replace("\n", "") == want.replace("\n", "")
         if p.returncode != 0 and "could not compile" in p.stderr:
             show_errors(folder, p.stderr)
-            result(task, False, stopped_by(p.stderr))
+            result(task, False, stopped_by(p.stderr, then=REPAIR.get(task, TRY)))
         elif p.returncode != 0:
             print(p.stderr[-2000:])
             at = panic_line(p.stderr)
             result(task, False, f"src/bin/{task}.rs stops at {at}. Fix that line, or remove it if it was only a try of "
                                 "yours." if at else f"src/bin/{task}.rs did not run to its end. The message is in Output.")
+        elif not p.stdout.strip():
+            result(task, False, "the program runs, but it prints nothing. Rust starts in `main`: is there a println! in it, and do its "
+                                "lines stand without // in front?", want.strip(), "")
+        elif joined and (len(got) < len(lines) or p.stdout + "\n" == want):
+            result(task, False, "the text is right, but a line does not end where it should. `println!` ends its line, and `print!` does "
+                                "not.", want.strip(), p.stdout.strip())
         elif p.stdout != want and trimmed(p.stdout) == trimmed(want):
             result(task, False, "the text is right, but there is a space too many or an empty line at the end of what "
                                 "the program prints. Look inside the quotes.", want.strip(), p.stdout.strip())
         elif more and [line for line in got if line in lines] == lines:
-            result(task, False, f"the right lines are there, but your program also prints: {more[0]!r}. Remove what prints "
-                                "it.", want.strip(), p.stdout.strip())
+            result(task, False, f"the right lines are there, but your program also prints {repr(more[0]) if more[0].strip() else 'an empty line'}. "
+                                "Remove what prints it.", want.strip(), p.stdout.strip())
         elif p.stdout != want:
             result(task, False, messages["wrong"], want.strip(), p.stdout.strip())
         elif task in AGAIN:
-            find, put, want2, why = AGAIN[task]
-            code, n = re.subn(find, put, open(src).read(), count=1)
+            numbers, want2, why = AGAIN[task]
+            code, lost = open(src).read(), []
+            for name, old, new in numbers:  # `let turbines = 40`, also with a type (`: i32`, 40u32, 40.0)
+                code, n = re.subn(rf"(\blet\s+(?:mut\s+)?{name}\s*(?::\s*\w+\s*)?=\s*){re.escape(old)}(?!\d)", rf"\g<1>{new}", code, count=1)
+                lost += [] if n else [f"`let {name} = {old};`"]
             with open(src, "w") as f:
                 f.write(code)
             p = run(task)
-            passed = n == 1 and p.stdout == want2
-            result(task, passed, messages["passed"] if passed else why, want2.strip() if not passed else None,
-                   p.stdout.strip() if not passed else None)
+            passed = not lost and p.stdout == want2
+            if lost:
+                why = (f"the text is right. Check also runs your program with two other numbers, and it does not find the line {' or '.join(lost)} "
+                       "for that. Keep both numbers where they were, and let the program calculate the capacity from them.")
+            result(task, passed, messages["passed"] if passed else why, want2.strip() if not passed and not lost else None,
+                   p.stdout.strip() if not passed and not lost else None)
         else:
             result(task, True, messages["passed"])
 

@@ -263,7 +263,8 @@ cd /workspace/01-why-rust && cargo run --bin fix_first_errors
 ```
 
 Keep the two numbers where they are, 40 in `turbines` and 2.5 in `rated_mw`, and let the program calculate the
-capacity from them. Check also runs your program with 20 turbines, and then it must say 50 MW.
+capacity from them. Check also runs your program with two other numbers, 20 turbines of 3.5 MW each, and then it must
+say 70 MW.
 
 Press **Check**.
 

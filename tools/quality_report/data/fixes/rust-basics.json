@@ -678,6 +678,146 @@
    "was": "'Polars and Ruff are ... called from Python': Ruff is not called from Python.",
    "now": "Says what each of the two is.",
    "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, AGAIN['fix_first_errors']",
+   "was": "`let turbines = 40u32;` and `40_f64` were refused with 'prints the right text for 40 turbines, but not for 20'.",
+   "now": "The two numbers are found with a type behind them too. When a line is not there, the message says which line Check looks for.",
+   "kind": "check too strict"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, AGAIN['fix_first_errors']; chapters/01-why-rust.md, task fix_first_errors",
+   "was": "`turbines as f64 * 2.5` passed, with rated_mw left unused, although the task says to calculate from both.",
+   "now": "Check changes both numbers: 20 turbines of 3.5 MW have to give 70 MW. The lesson says so.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, run_mode",
+   "was": "print! on the last line was called 'a space too many'; an extra empty line was shown as ''; a program that prints nothing 'prints something else'; planted mistakes were to be removed 'if it was only a try of yours'.",
+   "now": "A sentence for each: println! ends its line, an empty line, nothing is printed, repair and run again.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, first_error, open_quote, stopped_by",
+   "was": "A missing second quote was reported as 'prefix `MW` is unknown' one line further down, with the advice to insert a space; a missing bracket at the last line of the file; a missing semicolon at the next comment, with advice about that comment.",
+   "now": "The line with the open quote, the open bracket or the missing semicolon is named.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, advice",
+   "was": "Many compiler messages came without a word a beginner can use, or with an advice that leads the wrong way ('consider specifying the generic arguments' for a missing return).",
+   "now": "Own words for about 30 more messages, each seen with a real wrong answer: whole and decimal numbers, a missing return, no value given back, String and &str, a variant without its enum, a trait that is not brought in, borrow for borrow_mut, a box, &mut self in place of &self, fields that are not there. Compared on the 26 outputs of round 3: the same or better for each. It works for all 28 chapters.",
+   "kind": "stuck"
+  },
+  {
+   "round": 4,
+   "where": "tests/types/check.rs, energy_kwh; chapters/03-types.md",
+   "was": "The table said 13.33 kWh, and an answer rounded to 13.33 was refused with 'is 13.33 kWh', Got 13.33.",
+   "now": "The table says 13.3333..., the text says not to round, and a rounded answer, whole hours (10 / 60 is 0) and the rest have their own messages.",
+   "kind": "task"
+  },
+  {
+   "round": 4,
+   "where": "tests/types/check.rs, energy_kwh; tests/common/check.rs; chapters/03-types.md, table of the task",
+   "was": "(power_kw * minutes) as f64 / 60.0 passed. The task says to convert both inputs, and in whole numbers the product stops with an overflow for the whole farm in 30 days (4.32 billion).",
+   "now": "The table and Check have that row, and the text says why each number is converted before the multiplication. A panic by overflow is explained in every chapter.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/types/check.rs, describe",
+   "was": "'0040 kW' passed: both powers tried had four digits. Wind and power swapped were answered with 'Round the wind'.",
+   "now": "A reading with 40 kW is tried; the message names the part of the text that is wrong.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/structs/check.rs, from_line; chapters/09-structs.md",
+   "was": "A power read as a whole number passed.",
+   "now": "A line with 140.8 kW is tried, and the task says that both numbers can have a fraction. A time without its space or its date has a message.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/structs/check.rs, underperforming",
+   "was": "A guard from 3.0 m/s on, or up to 25.0 m/s, passed, although the curve expects 0 kW at both, and so did a percentage in whole numbers, which divides by zero at 3.5 m/s.",
+   "now": "The three winds are tried; the message says what the curve expects and how much 80 percent of it is.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/modules/check_re_export.rs",
+   "was": "farm_summary moved into lib.rs, or copied into it, passed with 'Yours is a second function that calls the first one'.",
+   "now": "Both are refused, each with its reason. A function that really calls the first one passes, with a word about pub use.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/run_checks.py, modules_help and out_of_reach; tests/modules/check_make_public.rs",
+   "was": "Nine mistakes of the move got a message about something else, for example 'write pub in front of Reading' when Reading had not moved at all. A remark behind a mod line that names struct Reading would have been refused.",
+   "now": "Each has its own message; comments at the end of a line do not count as code.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/vec-and-string/check.rs",
+   "was": "All wrong averages got the same sentence, and a rounded one 'there is one average'. 'Two ids have no comma' was said to T07andT12.",
+   "now": "The usual wrong lists are recognised (sum not reset, not divided, chunks, last run missing, one too many); the message for the sentence names its wrong part. A window of 1 is tried.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/error-types/check_error_enum.rs",
+   "was": "A message with 9999 typed in passed, and so did a test of the power before the wind, which gives a broken line another error than before.",
+   "now": "A second power (3000 kW) and the line `T12,10:30,windy,9999` are tried. Exactly 2,500 kW is compared with the whole reading.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/error-types/check_load_with_context.rs",
+   "was": "`data/t12.log line 3` and `data/t12.log: line 3` passed, although the task says that Check looks for its words.",
+   "now": "The file, a comma and the line, as in the task; the message says it. split on the line break is named.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/traits/check_impl_display.rs, check_impl_sensor.rs",
+   "was": "'The wind has one decimal, the power has none' was said to a missing comma, to quotes and to a power cut off in place of rounded.",
+   "now": "A message for each.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/smart-pointers/check.rs, build_chain",
+   "was": "Arms written out for one, two and three contacts passed.",
+   "now": "A chain of five contacts is tried.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/check.rs, post_reading; chapters/28-capstone.md",
+   "was": "Passed: the newest reading put first, a limit of 9998 kW, a power judged as a whole number, and an entry with an empty list left behind for a refused turbine (its summary is then a 200 with null).",
+   "now": "The order of the list, 2500.5 kW, -0.5 kW and a turbine with only a refused reading are tried. The task says that a refused reading leaves nothing behind, and how many readings Check sends.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/capstone/check.rs, summary_route",
+   "was": "A panic did not say for which request; Expected showed 154 for 154.0.",
+   "now": "The request is named, and the expected JSON is as the service prints it.",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests: praises of types, structs, vec-and-string",
+   "was": "'u32 to f64 with `as`', 'taken apart into three names', 'pushed onto a new Vec' were also said to other right ways.",
+   "now": "Sentences that are true for every right answer.",
+   "kind": "untrue"
   }
  ],
  "not_fixed": [
@@ -775,5 +915,11 @@
    "cmds": "76 commands of the 8 chapters, 0 that fail or mislead; what differs is times, colour codes and thread numbers",
    "answers_tried_by_hand": "Against the repaired checks: testing 8 right and 13 wrong tests, threads 5 right and 9 wrong (the wrong order 8 times, the right code 5 times more), iterators 7 right and 11 wrong, speed 4 right and 5 wrong, lifetimes 3 right and 2 wrong, async 3 right and 4 wrong, closures 2 right and 2 wrong. In part 1: 16 of 16 tasks passed at the first try without a hint; for each task at least one clearly different right answer and at least three typical mistakes."
   }
+ },
+ "tests_round_4": {
+  "validate": "✓ rust-basics / 1 of 1 labs valid (strict). No em dash in the lab.",
+  "test_lab": "All 28 chapters, because run_checks.py and common/check.rs are shared: '✓ rust-basics: starter fails every task, solution passes every task'. My nine: starter 0/2, solution 2/2 in each.",
+  "cmds": "why-rust, types, structs, capstone: 'rust-basics: 55 commands; need the real model 0; to look at 0; lost folder 0; shown output lines matched 123/133 = 92%'. What differs is times, dates, a thread number and colour codes; the one command with an error is meant to have it (the overflow).",
+  "answers_tried_by_hand": "507 answers for 18 tasks against the final checks: 146 right ones accepted, 361 wrong ones refused, none judged wrongly. They ran the lab's own check command in a container of its image with the limits of a check, read by checker.parse_results. My own answer for each task also went through Check in a learner's machine: 18 of 18 passed. The new messages were compared with the old ones on the 26 real compiler outputs of round 3."
  }
 }

@@ -1,0 +1,203 @@
+{
+ "lab": "rust-basics",
+ "tasks": [
+  {
+   "chapter": "why-rust",
+   "task": "hello_windwatch",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 25,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "The text asks for two println! calls; one call with a line break in the text prints the same two lines and passes too. Messages repaired: a quote or a bracket that is never closed (the compiler blamed a later line), print! on the last line ('a space too many'), an empty line shown as '', a program that prints nothing, single quotes."
+  },
+  {
+   "chapter": "why-rust",
+   "task": "fix_first_errors",
+   "right_tried": 12,
+   "right_refused_before_repair": 2,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Refused: let turbines = 40u32 and 40_f64. Accepted: turbines as f64 * 2.5, with rated_mw left unused. Check now changes both numbers (20 turbines of 3.5 MW, 70 MW) and finds them with a type behind them too; the lesson says so. No longer 'remove that line if it was only a try' for the planted mistakes."
+  },
+  {
+   "chapter": "types",
+   "task": "energy_kwh",
+   "right_tried": 10,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 20,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted: (power_kw * minutes) as f64 / 60.0, which stops with an overflow for the whole farm (100000 kW for 30 days is more than a u32 holds). The task's table and Check have that row now. Rounded to 13.33 as the table showed it: 'is 13.33 kWh' against a 13.33. The table says 13.3333..., the text says not to round, and whole hours (10 / 60 is 0) and rounding have messages of their own."
+  },
+  {
+   "chapter": "types",
+   "task": "describe",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted: the power padded to four digits (0040 kW). A third reading with 40 kW is tried now. Each part of the text has its own message (T and two digits, wind and power swapped, plain quotes, an empty text)."
+  },
+  {
+   "chapter": "structs",
+   "task": "from_line",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: the power read as a whole number. A line with 140.8 kW is tried now, and the task says that both numbers can have a fraction."
+  },
+  {
+   "chapter": "structs",
+   "task": "underperforming",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 18,
+   "wrong_accepted_before_repair": 3,
+   "misleading_messages_before_repair": 1,
+   "repaired": true,
+   "note": "Accepted: a guard on the wind from 3.0 m/s on or up to 25.0 m/s (nothing is expected at either), and a percentage in whole numbers (divides by zero at 3.5 m/s). All three are tried now; the message says what the curve expects there and how much 80 percent of it is."
+  },
+  {
+   "chapter": "modules",
+   "task": "make_public",
+   "right_tried": 14,
+   "right_refused_before_repair": 1,
+   "wrong_tried": 26,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "Refused: a remark behind the mod line that names `struct Reading` (the starter has such remarks). Messages repaired: a mod line without its semicolon (the compiler advised to change a comment five lines below), only parse_line moved, pub(crate), use in place of mod, a path without crate, a mod line in report.rs, an empty reading.rs, a mod { } around the file, a //! comment in the middle."
+  },
+  {
+   "chapter": "modules",
+   "task": "re_export",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 14,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 4,
+   "repaired": true,
+   "note": "Accepted, with the praise 'a second function that calls the first one': the function moved into lib.rs (the long path is gone) and copied into lib.rs. Both are refused now. A real wrapper passes, with a word about pub use."
+  },
+  {
+   "chapter": "vec-and-string",
+   "task": "moving_average",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "All wrong answers got the same sentence about the runs. Now: the sum that is not reset, not divided, divided by the whole log, chunks, the last run missing, one run too many, rounded, printed, given back inside the loop. A window of 1 is tried too."
+  },
+  {
+   "chapter": "vec-and-string",
+   "task": "as_sentence",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 7,
+   "repaired": true,
+   "note": "'two ids have no comma' was said to answers without any comma. The message now names the part of the sentence that is wrong."
+  },
+  {
+   "chapter": "error-types",
+   "task": "error_enum",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 27,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 6,
+   "repaired": true,
+   "note": "Accepted: 9999 typed into the message in place of the field, and the power judged before the wind (a line that was broken before got another error). Both are tried now. Messages: Err without return, Err(...); alone, a variant without its enum, the type and the name of the field."
+  },
+  {
+   "chapter": "error-types",
+   "task": "load_with_context",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 22,
+   "wrong_accepted_before_repair": 2,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Accepted: 'data/t12.log line 3' and 'data/t12.log: line 3', although the task says to use its words because Check looks for them. Messages: the missing use anyhow::Context, split on the line break."
+  },
+  {
+   "chapter": "traits",
+   "task": "impl_display",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 19,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 9,
+   "repaired": true,
+   "note": "All right and wrong answers were judged rightly; nine messages did not lead to the cause (the comma, the quotes, a power cut off and not rounded, Debug by hand, derive(Display), format! for write!, write! without f, another method name, the first line of fmt)."
+  },
+  {
+   "chapter": "traits",
+   "task": "impl_sensor",
+   "right_tried": 5,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 5,
+   "repaired": true,
+   "note": "Judged rightly. Messages: a method with another type than the trait's, a method forgotten, trait and type in the wrong order, pub inside the block, a wrong field name."
+  },
+  {
+   "chapter": "smart-pointers",
+   "task": "build_chain",
+   "right_tried": 8,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 16,
+   "wrong_accepted_before_repair": 1,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Accepted: the arms written out for one, two and three contacts. A chain of five is tried now. Messages: no box, a variant without its enum, no arm for one contact."
+  },
+  {
+   "chapter": "smart-pointers",
+   "task": "shared_crew",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 17,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 3,
+   "repaired": true,
+   "note": "Judged rightly. Messages: borrow in place of borrow_mut, straight to the jobs, &mut self (Check had sent the learner to main.rs)."
+  },
+  {
+   "chapter": "capstone",
+   "task": "post_reading",
+   "right_tried": 7,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 24,
+   "wrong_accepted_before_repair": 4,
+   "misleading_messages_before_repair": 0,
+   "repaired": true,
+   "note": "Accepted: the newest reading first, a limit of 9998 kW, the power judged as a whole number, an empty list left behind for a refused turbine. The order, 2500.5 kW, -0.5 kW and a turbine with only a refused reading are tried now; the task says that a refused reading leaves nothing behind."
+  },
+  {
+   "chapter": "capstone",
+   "task": "summary_route",
+   "right_tried": 6,
+   "right_refused_before_repair": 0,
+   "wrong_tried": 21,
+   "wrong_accepted_before_repair": 0,
+   "misleading_messages_before_repair": 2,
+   "repaired": true,
+   "note": "Judged rightly. Messages: a panic now names the request that caused it, and a missing ? after ok_or is named."
+  }
+ ]
+}

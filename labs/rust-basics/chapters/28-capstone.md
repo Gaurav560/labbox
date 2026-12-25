@@ -229,7 +229,8 @@ Finish `add_reading`. A turbine sends one reading, and the service either keeps 
 | 9,999 kW | `422 Unprocessable Entity` | not kept: no turbine of this farm makes more than 2,500 kW |
 | -50 kW | `422 Unprocessable Entity` | not kept: this service counts only power that a turbine makes, from 0 up |
 
-(The idle turbine of chapter 9, whose meter showed -5 kW, has to send 0 here.)
+(The idle turbine of chapter 9, whose meter showed -5 kW, has to send 0 here.) A refused reading leaves nothing behind in the
+store, not even an empty list for its turbine.
 
 The key in the store is the turbine's id, and the list holds the whole `Reading`. Every name that you need is in the example's
 `deliver`. The two lines below the TODO only let the starter run: `let _ = ...` tells the compiler that the values are not used
@@ -259,7 +260,7 @@ The usual slips, tried on this lab's machine:
 - **The store is locked twice.** If the handler calls `lock()` again while it still has the first guard, it waits for itself, and
   `curl` never gets an answer. Lock once, and keep the guard in a variable.
 
-Press **Check**. It sends six readings from two turbines and then looks into the store.
+Press **Check**. It sends nine readings from three turbines and then looks into the store.
 :::
 
 :::step{type=history title="From one web page to a web of services"}

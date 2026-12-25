@@ -9,7 +9,7 @@ fn labbox_checks() {
         let one = chain(&["duty phone"]);
         if one.is_none() {
             return Err(fail("a chain of one contact, [\"duty phone\"], gave None. A list with one contact also fits a pattern \
-                for \"the first and the rest\", with an empty rest. Which of your arms is tried first?"));
+                for \"the first and the rest\", with an empty rest. So a list of exactly one needs an arm of its own, and that arm has to be tried first."));
         }
         if one != Some(Escalation::Call("duty phone".into())) {
             return Err(differs("With one contact the chain is only that person, and nobody comes after.", Some(Escalation::Call("duty phone".into())), one));
@@ -20,10 +20,16 @@ fn labbox_checks() {
         if got.as_ref() != Some(&want) {
             return Err(differs("With three contacts the first two are each followed by the rest of the chain, in the order of the list.", Some(&want), got.as_ref()));
         }
+        let five = ["phone", "engineer", "manager", "hotline", "coast guard"];
+        trying(format!("chain(&{five:?})"));
+        let got = chain(&five).map(|chain| chain.people());
+        if got.as_ref().is_none_or(|people| *people != five) {
+            return Err(differs("a chain can have any length. With five contacts, these are the people in the chain, first called first.", five, got.unwrap_or_default()));
+        }
         trying("chain(&[])");
         let none = chain(&[]);
         if none.is_some() {
-            return Err(differs("Without any contact there is no chain.", "None", none));
+            return Err(differs("Without any contact there is no chain.", None::<Escalation>, none));
         }
         Ok("A chain that contains itself, one Box at a time.".into())
     });

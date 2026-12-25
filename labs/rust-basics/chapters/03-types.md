@@ -69,17 +69,20 @@ hour has 60 of them.
 |---|---|---|
 | 2100 kW | 10 minutes | 350.0 kWh |
 | 2500 kW | 1440 minutes (a day) | 60000.0 kWh |
-| 40 kW | 20 minutes | 13.33 kWh |
+| 40 kW | 20 minutes | 13.3333... kWh |
+| 100000 kW (the whole farm) | 43200 minutes (30 days) | 72000000.0 kWh |
 
-Both inputs are `u32`, so convert them, as the example did. Then run the program. Its first two lines are the first two
-rows of the table. After them it stops at the `todo!` of the next task, which is fine for now.
+Both inputs are `u32`, so convert them, as the example did: each of them, before you multiply. (Multiplied as `u32`, the two
+numbers of the last row would give 4,320,000,000, and a `u32` ends at 4,294,967,295.) Do not round the answer. Then run the
+program. Its first two lines are the first two rows of the table. After them it stops at the `todo!` of the next task, which
+is fine for now.
 
 ```bash run
 cd /workspace/03-types && cargo run -q
 ```
 
 The usual slip, tried on this lab's machine: doing the whole calculation in whole numbers and converting the result. It
-compiles, and most answers even look right, but 40 kW for 20 minutes gave `13.0` instead of 13.33. Check tries that
+compiles, and most answers even look right, but 40 kW for 20 minutes gave `13.0` instead of 13.3333... Check tries that
 case.
 
 Press **Check**.
