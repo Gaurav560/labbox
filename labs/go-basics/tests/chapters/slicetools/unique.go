@@ -13,6 +13,7 @@ func unique() {
 		{[]string{"box", "tape", "box", "label", "tape"}, []string{"box", "tape", "label"}},
 		{[]string{"a", "a", "a"}, []string{"a"}},
 		{[]string{"b", "a"}, []string{"b", "a"}},
+		{[]string{"Goa", "goa", "Goa"}, []string{"Goa", "goa"}},
 		{[]string{"Pune", "Goa", "Agra", "Goa", "Surat", "Kochi", "Delhi", "Pune", "Nashik", "Indore"}, []string{"Pune", "Goa", "Agra", "Surat", "Kochi", "Delhi", "Nashik", "Indore"}},
 	} {
 		call := kit.Call("Unique(%q)", c.items)
@@ -24,6 +25,14 @@ func unique() {
 			why := ""
 			if slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(c.want))) {
 				why = "The items are right, but they must stay in the order in which each one first came. (A map does not keep an order.)"
+			} else if len(got) == 0 {
+				why = "Nothing was kept. An item is new when it is not in the set yet: is the question the wrong way round?"
+			} else if len(got) > len(c.want) {
+				why = "Some came more than once. The set has to remember every item that was there, not only the one before."
+			} else if c.items[0] == "Goa" {
+				why = "Goa and goa are two texts: keep them as they are."
+			} else if len(got) < len(c.want) {
+				why = "Every item comes back once, also the one that is there several times."
 			}
 			kit.Fail(c.want, got, "%s gave %q, but it should be %q. %s", call, got, c.want, why)
 		}

@@ -30,7 +30,7 @@ func total() {
 				why = "That is only the first price. Does the function return inside the loop, in the first lap?"
 			case c.prices[n-1]:
 				if till.Total([]int{1, 2, 4}) == 6 { // 2000 of 1500 and 2000 can be both: the last one alone, or the first one missing
-					why = "The first price is missing: it stands at position 0."
+					why = "The first price is missing: it is at position 0."
 					break
 				}
 				why = "That is only the last price. Does the total start again in every lap? And = puts a new number in place of the old one, while += adds to it."

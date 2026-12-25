@@ -185,7 +185,7 @@ chapters:
     title: 'loops.go: CountVowels(text)'
     hints:
     - "CountVowels gives 0 for every text at the moment. The worked example counts parcels that fit a rule. Here you count characters that fit a rule."
-    - "Make a count before the loop, then range over text: for _, r := range text gives you one rune in each lap. Give the count back after the loop."
+    - "Make a count before the loop, then range over text. Each lap gives you a position and one rune, and you need only the rune, so put _ in the place of the position. Give the count back after the loop."
     - "In the loop, make the rune small with unicode.ToLower, then ask whether it is one of the five vowels: a switch with one case that lists them, or strings.ContainsRune."
     examples:
     - call: "CountVowels(\"Hello World\")"
@@ -233,7 +233,7 @@ chapters:
     xp: 20
     hints:
     - "Total gives 0 for every slice at the moment. For the prices 1500 and 2000, write down the total after each lap of the loop."
-    - "Make a total that starts at 0, before the loop. for _, p := range prices gives you one price in each lap."
+    - "Make a total that starts at 0, before the loop. Range over prices: each lap gives you a position and one price, and you need only the price, so put _ in the place of the position."
     - "Add the price to the total inside the loop with +=, and give the total back after the loop."
     examples:
     - call: "Total([]int{1250, 700})"
@@ -322,7 +322,7 @@ chapters:
     xp: 20
     hints:
     - "CountByItem gives nil at the moment. For two boxes, one tape and one more box the answer is map[box:3 tape:1]. Which two receipt lines have to land under the same key?"
-    - "Make an empty map before the loop. Go over the orders with for _, o := range orders, and use o.Item as the key."
+    - "Make an empty map before the loop. Range over the orders, one order in each lap, and use the Item of that order as the key."
     - "The worked example adds 1 for each parcel with ++. Here each line brings o.Qty pieces: use += with that number instead."
     examples:
     - call: "two boxes, one tape and one more box"

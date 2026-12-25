@@ -23,6 +23,12 @@ func clean_name() {
 			why = " The words came back as they were typed. The variable of a range loop is only a copy: put the tidy word back into the slice, at its position."
 		} else if got == "élan Rao" {
 			why = " A small é has a capital letter too. Take the first letter from a []rune, as in the worked example."
+		} else if want == "" {
+			why = " A name of only spaces has no words, so an empty text comes back."
+		} else if strings.HasPrefix(got, "[") {
+			why = " That is how Go prints a whole slice. strings.Join makes one text of it."
+		} else if letters := len(strings.ReplaceAll(got, " ", "")); letters < len(strings.ReplaceAll(want, " ", "")) && strings.Contains(got, " ") {
+			why = " Some letters are missing. Positions start at 0, so the rest of a word begins at 1: r[1:]."
 		}
 		kit.Fail(want, got, "%s gave %q, but it should be %q.%s", call, got, want, why)
 	}

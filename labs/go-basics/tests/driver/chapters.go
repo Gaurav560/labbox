@@ -63,7 +63,7 @@ var chapters = []chapter{
 		{id: "swap", calls: "Swap(a, b *int)"}}},
 	{"09-methods-and-interfaces", "12-methods-and-interfaces", "shapes", "shapes.go", []task{
 		{id: "areas", calls: "Area() float64", own: own{"(c Circle) Area() float64",
-			"Rect is right. Circle has no method Area yet, so it is no Shape. Write the whole method: func, a receiver of type Circle, the name, the brackets and the type of the result."}},
+			"Rect is right. Circle has no method Area yet, so it is not a Shape. Write the whole method: func, a receiver of type Circle, the name, the brackets and the type of the result."}},
 		{id: "total_area", calls: "TotalArea(shapes []Shape) float64", own: own{"(c Circle) Area() float64",
 			"TotalArea met a Circle, and Circle has no method Area yet. That is your other task in this file. Finish it first."}}}},
 	{"10-errors-in-depth", "13-errors-in-depth", "bank", "bank.go", []task{

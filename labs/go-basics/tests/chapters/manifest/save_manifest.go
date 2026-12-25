@@ -2,6 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	manifest "labbox/lab/14-packages-and-json"
 	"labbox/lab/check/kit"
@@ -27,6 +31,8 @@ func save_manifest() {
 		why := ""
 		if _, ok := got[key[1]]; ok {
 			why = "It is there as \"" + key[1] + "\", the name of the field in Go. A json tag on the field gives it the other name."
+		} else if len(got) > 0 {
+			why = "Its keys are " + strings.Join(slices.Sorted(maps.Keys(got)), ", ") + ". Compare the tags with the task, and look whether every field is filled."
 		} else if string(data) == "{}" {
 			why = "It is empty: the package json sees only fields that begin with a capital letter. Leave the names Van, Count and Parcels, and give each field a tag."
 		}
@@ -36,7 +42,9 @@ func save_manifest() {
 	parcels, _ := got["parcels"].([]any)
 	switch {
 	case got["van"] != "Van 7":
-		kit.Fail(want, string(data), "\"van\" is %v in the JSON, but SaveManifest was called with \"Van 7\".", got["van"])
+		kit.Fail(want, string(data), "\"van\" is %q in the JSON, but SaveManifest was called with \"Van 7\".", fmt.Sprint(got["van"]))
+	case got["count"] == "2":
+		kit.Fail(want, string(data), "\"count\" is the text \"2\" in the JSON, and it should be the number 2. Take ,string out of its tag.")
 	case got["count"] != 2.0:
 		kit.Fail(want, string(data), "\"count\" is %v in the JSON, but there are 2 parcels. The function has to count them.", got["count"])
 	case len(parcels) != 2:
@@ -46,6 +54,12 @@ func save_manifest() {
 		if p, _ := parcels[i].(map[string]any); p["id"] != id {
 			kit.Fail(want, string(data), "parcel %d of the JSON should have the id %q. Leave the struct Parcel and its tags as they were.", i+1, id)
 		}
+	}
+	kit.Call("SaveManifest(\"Van 8\", nil)")
+	data, err = manifest.SaveManifest("Van 8", nil)
+	empty := map[string]any{}
+	if json.Unmarshal(data, &empty); err != nil || len(empty) < 3 {
+		kit.Fail(`"van", "count" and "parcels"`, string(data), "for a van without any parcels, SaveManifest gave %s, but its JSON has all three keys too, with a count of 0. (omitempty in a tag leaves out what is 0 or empty.)", string(data))
 	}
 	kit.Pass("The JSON has the right keys, the right count and every parcel. The struct tags chose the names.")
 }

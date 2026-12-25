@@ -19,6 +19,8 @@ func percent() {
 		}
 		why := ""
 		switch {
+		case c.total == 0 && !math.IsNaN(got) && !math.IsInf(got, 0):
+			why = "The task wants 0 when total is 0."
 		case c.total == 0:
 			why = "Nothing can be divided by 0, so a total of 0 needs an answer of its own, before the division."
 		case got == 0 && numbers.Percent(50, 50) != 0: // 50 / 50 is 1 for two ints as well
@@ -31,6 +33,10 @@ func percent() {
 			why = "That is rounded to a whole number. The task asks for one decimal."
 		case c.want == 66.7 && math.Abs(got-66.6) < 1e-9:
 			why = "The exact number is 66.666..., and the rest was cut off there. math.Round goes to the nearest number, and that is up."
+		case float32(got) == float32(c.want):
+			why = "That number went through a float32, which keeps only about 7 digits. Use float64 all the way."
+		case c.scored > 0 && math.Abs(got-100*float64(c.total)/float64(c.scored)) < 0.06:
+			why = "That is total divided by scored. The part goes before the /, and the whole after it."
 		case math.Abs(got-c.want) < 0.06:
 			why = "The percentage is right. Now round it to one decimal."
 		}

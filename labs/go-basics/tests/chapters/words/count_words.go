@@ -3,6 +3,7 @@ package main
 import (
 	words "labbox/lab/08-strings"
 	"labbox/lab/check/kit"
+	"strings"
 )
 
 func count_words() {
@@ -17,6 +18,12 @@ func count_words() {
 		}
 		why := ""
 		switch {
+		case got > 0 && (got == len(c.text) || got == len(strings.ReplaceAll(c.text, " ", ""))):
+			why = "That is the number of characters. Take the text apart into its words, and count those."
+		case c.text == "Go is fun" && got == 2:
+			why = "That is one too few. Three words have two gaps between them: count the words."
+		case c.text == "" && got > 1:
+			why = "An empty text has no words."
 		case c.text == "" && got == 1:
 			why = "An empty text has no words, but strings.Split still gives one empty piece."
 		case c.text == "  lots   of   spaces  " && got > 3:

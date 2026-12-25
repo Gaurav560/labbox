@@ -9,7 +9,7 @@ import (
 )
 
 func withdraw() {
-	for _, c := range [][3]int{{500, 200, 300}, {500, 500, 0}} {
+	for _, c := range [][3]int{{500, 200, 300}, {500, 500, 0}, {9000, 5000, 4000}} {
 		balance, amount, want := c[0], c[1], c[2]
 		call := kit.Call("Withdraw(%d, %d)", balance, amount)
 		got, err := bank.Withdraw(balance, amount)
@@ -17,11 +17,19 @@ func withdraw() {
 			why := ""
 			if balance == amount {
 				why = " Taking out everything is allowed."
+			} else if errors.Is(err, bank.ErrInsufficientFunds) {
+				why = " There is enough money: is the comparison the wrong way round?"
 			}
 			kit.Fail(fmt.Sprint(want, " and nil"), fmt.Sprint(got, " and an error"), "%s gave the error %q, but it should give %d and nil.%s", call, err, want, why)
 		}
 		if got != want {
-			kit.Fail(want, got, "%s gave %d, but it should be %d.", call, got, want)
+			why := ""
+			if got == balance+amount {
+				why = " The amount leaves the balance: take it away."
+			} else if got == balance {
+				why = " The new balance is what is left: balance - amount."
+			}
+			kit.Fail(want, got, "%s gave %d, but it should be %d.%s", call, got, want, why)
 		}
 	}
 

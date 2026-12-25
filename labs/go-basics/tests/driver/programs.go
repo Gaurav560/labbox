@@ -153,6 +153,8 @@ func whyItGaveUp(p process, right bool) string {
 		return "The path in it is empty: flag.Arg(0) knows the file only after flag.Parse()."
 	case strings.HasPrefix(said, "File not found: ") && !strings.Contains(said, "month.csv"):
 		return "That is another file. The path that the user typed is in flag.Arg(0)."
+	case said == "File not found: month.csv":
+		return "The message names the right file. Does ReadTotals get the same path, or a fixed name?"
 	}
 	return "What it says there is the place to look."
 }
@@ -217,5 +219,9 @@ func summaryCLI(c chapter, t task) (*result, []remark) {
 	default:
 		return fail("%s printed %s and ended with exit code %d. It should print the line %q to os.Stderr and end with exit code 1.%s", call, saidFirst(p), p.code, want, kit.Differ(want, firstLine(p.stderr+p.stdout))).boxes(want+" (exit code 1)", fmt.Sprintf("%s (exit code %d)", strings.TrimSpace(p.stderr+p.stdout), p.code)), remarks
 	}
-	return &result{passed: true, message: "A real command-line tool: the flag works, the output is clean, and a missing file gets one friendly line and exit code 1."}, remarks
+	tip := ""
+	if lines := strings.Split(strings.TrimSpace(p.stderr), "\n"); len(lines) > 1 {
+		tip = fmt.Sprintf(" One idea: for the missing file it also prints %s. The person who made a typo needs only the friendly line.", quoted(lines[len(lines)-1]))
+	}
+	return &result{passed: true, message: "A real command-line tool: the flag works, the output is clean, and a missing file gets one friendly line and exit code 1." + tip}, remarks
 }

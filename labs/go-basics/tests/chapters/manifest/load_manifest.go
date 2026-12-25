@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 
 	manifest "labbox/lab/14-packages-and-json"
 	"labbox/lab/check/kit"
@@ -12,10 +13,14 @@ func load_manifest() {
 	want := []manifest.Parcel{{ID: "P-1", Weight: 4, City: "Pune"}, {ID: "P-2", Weight: 9, City: "Goa"}}
 	got, err := manifest.LoadManifest([]byte(`{"van":"Van 9","count":2,"parcels":[{"id":"P-1","weight_kg":4,"city":"Pune"},{"id":"P-2","weight_kg":9,"city":"Goa"}]}`))
 	if err != nil {
-		kit.Fail(want, err, "LoadManifest gave the error %q for good JSON with two parcels.", err)
+		why := ""
+		if strings.Contains(err.Error(), "cannot unmarshal object into Go value of type []") {
+			why = " The JSON is a whole manifest, in braces, and not only its list. Unmarshal it into a Manifest, and give back its Parcels."
+		}
+		kit.Fail(want, err, "LoadManifest gave the error %q for good JSON with two parcels.%s", err, why)
 	}
 	if !slices.Equal(got, want) {
-		kit.Fail(want, got, "for JSON with the parcels P-1 and P-2, LoadManifest gave %v, but it should be %v.", got, want)
+		kit.Fail(want, got, "for JSON with the parcels P-1 and P-2, LoadManifest gave %v, but it should be %v. After json.Unmarshal all of them are in the field Parcels of your manifest.", got, want)
 	}
 
 	kit.Call("LoadManifest for broken JSON")

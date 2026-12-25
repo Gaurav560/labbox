@@ -289,7 +289,7 @@ cd /workspace/04-decisions && go run run.go
 The second line is about the years 2024, 1900 and 2000. With the first sentence alone it reads `true true true`. With the
 second it becomes `true false false`. When all three are in, it reads `true false true`, and that is right.
 
-Then press **Check**. It also tries 2023, 2100, 1600 and 2019.
+Then press **Check**. It also tries 2023, 2100, 1600, 2019 and a few more.
 
 The usual slip, tried on this lab's machine: stopping after the first exception. 1900 is right then (`false`), but 2000
 comes out `false` too, and it was a leap year. Always test the 400 rule.

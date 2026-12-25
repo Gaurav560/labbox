@@ -46,7 +46,7 @@ func depot_report() {
 	if !slices.Equal(blank.BadLines, []int{4}) {
 		why := "A blank line is not a bad line, but it still counts as a line."
 		if len(blank.BadLines) == 0 {
-			why = "The row on line 4 has nothing behind its last comma. So its minutes are no number, and that makes it a bad line."
+			why = "The row on line 4 has nothing after its last comma. So its minutes are not a number, and that makes it a bad line."
 		}
 		kit.Fail("[4]", blank.BadLines, "for a file with a blank line before a bad row, BadLines is %v, but it should be [4]. %s", blank.BadLines, why)
 	}

@@ -41,7 +41,7 @@ func total_minutes() {
 		why := ""
 		switch {
 		case hours == wantMinutes && minutes == wantHours:
-			why = "Both numbers are right, but they stand the wrong way round. The hours come first."
+			why = "Both numbers are right, but they are the wrong way round. The hours come first."
 		case minutes >= 60:
 			why = fmt.Sprintf("%d minutes are at least one more full hour: only what is left over stays with the minutes.", minutes)
 		case hours == wantHours && minutes == total:

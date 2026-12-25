@@ -18,7 +18,7 @@ func greeting() {
 		case name == "":
 			why = " With an empty name the comma, the space and the exclamation mark are still there."
 		case got == "Hello, name!":
-			why = " There name stands inside the quotes, so it is only a word. Take it out of them, and join the pieces with +."
+			why = " There name is inside the quotes, so it is only a word. Take it out of them, and join the pieces with +."
 		case got == "Hello, Asha!":
 			why = " Asha was only the example. The name that comes in is in the parameter, name."
 		}

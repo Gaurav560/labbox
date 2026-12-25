@@ -44,19 +44,29 @@ func mostAtOnce(texts []string) int {
 func word_counts() {
 	call := kit.Call("CountWords([]string{\"go go\", \"Go fast\"})")
 	small := map[string]int{"go": 3, "fast": 1}
+	body := kit.Body("16-goroutines/concurrent.go", "CountWords")
 	before := goroutinesCreated()
 	if got := concurrent.CountWords([]string{"go go", "Go fast"}); !maps.Equal(got, small) {
+		nothing := len(got) == 0 // now: goroutines that nobody waited for may still write into it
+		shown := "map[]"
+		if !nothing {
+			shown = fmt.Sprint(got)
+		}
 		why := ""
 		switch {
-		case len(got) == 0 && goroutinesCreated()-before >= 2:
+		case shown == fmt.Sprint(small):
+			shown, why = "too little", "The numbers came in only after it had come back. Wait for all of its goroutines first."
+		case nothing && strings.Count(body, "map[string]int{}")+strings.Count(body, "make(map[string]int") > 1:
+			why = "There are two maps: the := inside the goroutine makes a new one, and nobody ever sees it again. Count in the map that you give back."
+		case nothing && goroutinesCreated()-before >= 2:
 			why = "It came back before its goroutines had counted anything. Wait for all of them first."
-		case len(got) == 0:
+		case nothing:
 		case got["Go"] > 0:
 			why = "\"Go\" and \"go\" are the same word here: turn the text into small letters first."
 		case maps.Equal(got, map[string]int{"go": 1, "fast": 1}):
 			why = "A word that comes again must be added to its count."
 		}
-		kit.Fail(small, got, "%s gave %v, but it should be %v. %s", call, got, small, why)
+		kit.Fail(small, shown, "%s gave %s, but it should be %v. %s", call, shown, small, why)
 	}
 
 	kit.Call("CountWords for 200 texts")

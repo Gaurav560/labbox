@@ -55,11 +55,11 @@ func count_vowels() {
 		case hello && got == len(c.text):
 			why = "That is the number of all characters. Add 1 only when the character is a vowel."
 		case hello && got == len(c.text)-c.want:
-			why = "Those are all the characters that are no vowels: the question is the wrong way round."
+			why = "Those are all the characters that are not vowels: the question is the wrong way round."
 		case hello && got == 1:
 			why = "Only the first vowel was counted. Does something end the loop there, a return or a break?"
 		case hello && got == 2:
-			why = "Every vowel counts each time it comes: the letter o stands there twice."
+			why = "Every vowel counts each time it comes: the letter o is there twice."
 		default:
 			why = lost(body)
 		}

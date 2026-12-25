@@ -38,26 +38,29 @@ var slips = func() []struct{ text, line, sentence string } {
 		{`^invalid character U\+0023`, ``, "A comment begins with // in Go."},
 		{`^invalid character U\+003F`, ``, "Go has no question with ? and :. Write an if."},
 		{``, `[²³]`, "Go has no small 2 for a square. Multiply: x * x."},
-		{syntax, `^struct \w+`, "In Go the name stands in the middle: type Name struct {"},
+		{syntax, `^struct \w+`, "In Go the name goes in the middle: type Name struct {"},
 		{syntax, `^(?:class|record|type \w+ class)\b`, "Go has no classes. What belongs together goes into a struct: type Name struct {"},
 		{syntax, `\bimplements\b`, "Go has no word implements: a type keeps a promise by having the methods, and nobody has to say so."},
-		{`unexpected \{ in type declaration`, `^type \w+\s*\{`, "Between the name and the { stands the word struct: type Name struct {"},
-		{`comma in struct type`, ``, "Every field of a struct stands on a line of its own, without a comma behind it."},
-		{`expected field name or embedded type`, `^func\b`, "A method stands outside of the struct. " + receiver},
-		{`unexpected :, expected type|unexpected : in parameter list`, `(\w+)\s*:\s*(\w+)`, "Between a name and its type stands only a space: $1 $2."},
+		{`unexpected \{ in type declaration`, `^type \w+\s*\{`, "The word struct goes between the name and the {: type Name struct {"},
+		{`comma in struct type`, ``, "Every field of a struct goes on a line of its own, without a comma after it."},
+		{`expected field name or embedded type`, `^func\b`, "A method goes outside the struct. " + receiver},
+		{`unexpected :, expected type|unexpected : in parameter list`, `(\w+)\s*:\s*(\w+)`, "Only a space goes between a name and its type: $1 $2."},
 		{syntax, `^func \w+\.\w+\s*\(`, receiver},
 		{`in parameter list`, `[(,]\s*\*(\w+)\s+(` + basic + `)\b`, "The star belongs to the type: $1 *$2."},
 		{syntax, `\w->\w`, "Go writes a dot in place of ->, for a pointer too."},
-		{syntax, `\w\*\s*(?:[=,;]|$)`, "The star stands in front of the name, not behind it."},
+		{syntax, `\w\*\s*(?:[=,;]|$)`, "The star goes in front of the name, not after it."},
 		{`^syntax error: unexpected name x at end of statement`, `[\w)]\s+x\s+[\w(]`, "To multiply, write *."},
 		{`cannot use .* as value`, `^for\s+\w+\s*,\s*\w+\s*:=\s*(?:[^r\s]|r[^a])`, "The word range is missing: for _, x := range list {"},
 		{syntax, `(?i)^for ?each\b`, "Go's only loop word is for. Through a slice it goes like this: for _, x := range list {"},
-		{syntax, `^var\s+(\w+)$`, "Behind the name stands its type: var $1 int. Or leave out var, and write $1 := and the value."},
+		{syntax, `^var\s+(\w+)$`, "The type comes after the name: var $1 int. Or leave out var, and write $1 := and the value."},
 		{syntax, `^(?:public|private|static|def|function|fun|fn|void)\b`, "In Go a function begins with the word func. Then come its name, the parameters, and the type of the result: " + header},
-		{syntax, `^func \w+ \w+\s*\(`, "The type of the result stands behind the round brackets, and not in front of the name: " + header},
-		{syntax, `^func .*\)\s*(?:->|=>|:)\s*\w+`, "The type of the result stands right behind the round brackets, with nothing in between: " + header},
+		{syntax, `^func \w+ \w+\s*\(`, "The type of the result comes after the round brackets, and not in front of the name: " + header},
+		{syntax, `^func .*\)\s*(?:->|=>|:)\s*\w+`, "The type of the result comes right after the round brackets, with nothing in between: " + header},
 		{`^syntax error: unexpected name \w+, expected \($|^expected '\(', found \w+$`, `^func \w+\s*\(`, "A function begins here, and the one above it is still open. Is a } missing there? (Inside a function Go has no second one with a name.)"},
 		{syntax, `^for\s+(?:var|let|` + types + `)\s`, "The first part of a for makes its variable with :=, and no word in front: for i := 0; i < 3; i++ {"},
+		{`expected :$`, `^case\b`, "A colon comes after the question of a case, not a brace."},
+		{syntax, `\bmap\[\s*\w+\s*,`, "The type of the keys goes inside the brackets, and the type of the values after them: map[string]int."},
+		{`.`, `\w\[[^\]]*\.\.[^\]]*\]`, "Part of a slice is written with a colon: numbers[0:n]."},
 		{syntax, `^(?:let|val|` + types + `)\s+(\w+)\s*:?==?(?:[^=]|$)`, "Go makes a new variable with :=, and no word in front of its name: $1 := and then the value."},
 		{syntax, `^(?:let|val|` + types + `)\s+(\w+)\s*;?$`, "A new variable without a value begins with the word var, and its type comes last: var $1 int."},
 		{`at end of statement$`, `^(\w+)\s+(int|string|float64|bool)\s*(?::?=|$)`, "With its type, a new variable begins with the word var: var $1 $2. Or leave the type out: $1 := and then the value."},
@@ -66,22 +69,24 @@ var slips = func() []struct{ text, line, sentence string } {
 		{syntax, `\bPrint\w*\s+[\w"]`, "What is printed stands in round brackets: fmt.Println( )."},
 		{syntax, `\belif\b`, "Go has no elif. Write else if."},
 		{`^syntax error: else must be followed by`, ``, "else has no question of its own. For one more question, write else if."},
-		{syntax, `^(?:\}\s*)?(?:if|else|for)\b.*:$`, "Go has no colon there. The lines that belong together stand between { and }."},
-		{syntax, `\bthen\b`, "Go has no word then: behind the question comes {."},
-		{syntax, `^for\b.*\bdo\b`, "Go has no word do there: behind the last part of the for comes {."},
+		{syntax, `^(?:\}\s*)?(?:if|else|for)\b.*:$`, "Go has no colon there. The lines that belong together go between { and }."},
+		{syntax, `\b(?:await|async)\b`, "Go has no await. The word go starts a call, and a sync.WaitGroup or a channel waits for it."},
+		{syntax, `^var\s+(\w+)\s*:=`, "var and := do not go together: either $1 := and a value, or var $1 and its type."},
+		{syntax, `\bthen\b`, "Go has no word then: after the question comes {."},
+		{syntax, `^for\b.*\bdo\b`, "Go has no word do there: after the last part of the for comes {."},
 		{syntax, `\bnot\s+[\w(]`, signs},
 		{syntax, `[\w)\]"]\s+(?:and|or)\s+[\w(!"]`, signs},
 		{`cannot use assignment|operator !|^syntax error`, `[^=!<>:]=!\s*[\w(]`, "Not equal is written !=."},
 		{syntax, `\w\s*<>\s*[\w"]`, "Not equal is written !=."},
-		{syntax, `=<`, "Smaller or equal is written <=, with the = behind."},
-		{syntax, `=>`, "Larger or equal is written >=, with the = behind."},
-		{`at end of statement$`, `\((?:int|float64|string)\)\s*\w`, "In Go the type stands in front, and the value in the round brackets: float64(n)."},
-		{`in argument list`, `\w\((?:[^()]*,\s*)?(?:(?:int|string|float64|bool|\[\]\w+)\s+\w|[^(),]+\s(?:int|string|float64|bool|\[\]\w+)\s*[,)])`, "In a call stand only the values, without their types. The types belong in the first line of the function."},
-		{syntax, `(?:\+\+|--)\w`, "Go writes the signs behind the name: i++, on a line of its own or as the last part of a for."},
+		{syntax, `=<`, "Smaller or equal is written <=, with the = last."},
+		{syntax, `=>`, "Larger or equal is written >=, with the = last."},
+		{`at end of statement$`, `\((?:int|float64|string)\)\s*\w`, "In Go the type comes first, and the value in the round brackets: float64(n)."},
+		{`in argument list`, `\w\((?:[^()]*,\s*)?(?:(?:int|string|float64|bool|\[\]\w+)\s+\w|[^(),]+\s(?:int|string|float64|bool|\[\]\w+)\s*[,)])`, "A call has only the values, without their types. The types belong in the first line of the function."},
+		{syntax, `(?:\+\+|--)\w`, "Go writes the signs after the name: i++, on a line of its own or as the last part of a for."},
 		{syntax, `=\s*\w+\s*(?:\+\+|--)`, "i++ is a whole instruction in Go, and nothing comes back from it: write it alone, without an = in front."},
 		{syntax, `\brange\s*\(.*,`, "range has no start and no end. " + threePart},
 		{``, `\d\.\.\.?\w`, "Go has no 1..n. " + threePart},
-		{`^syntax error: unexpected newline, expected \{ after`, ``, "The { stands at the end of this line, not on the next one."},
+		{`^syntax error: unexpected newline, expected \{ after`, ``, "The { goes at the end of this line, not on the next one."},
 		{syntax, `^assert\b`, noAssert},
 		{syntax, `^(throw|raise)\b`, "Go has no word $1. An error is a value, and return gives it back."},
 		{syntax, `^(?:\}\s*)?(?:try|catch|except)\b`, "Go has no try and no catch. The error is the last result of a call, and an if looks at it."},
@@ -91,8 +96,8 @@ var slips = func() []struct{ text, line, sentence string } {
 		{`mismatched types \[\]`, `\+=`, "A slice does not grow with +=. append gives the longer one back: x = append(x, item)."},
 		{`^non-boolean condition`, `^(?:\}\s*else\s+)?if\s+!?\(?err\)?\s*\{`, "An error is not true or false. Ask whether there is one: err != nil."},
 		{`undefined: |in parameter list`, `^func .*[(,]\s*(\w+)\[\]\s+(\w+)`, "The name comes first, then its type, and a slice has its brackets in front: $2 []$1."},
-		{syntax, `=\s*\{`, "In front of the { stands what kind of list it is, like []string{ or []struct{ ... }{."},
-		{`.`, `\{\s*(\w+)\s*=\s*[^=]`, "Behind a field's name stands a colon: {$1: and then the value."},
+		{syntax, `=\s*\{`, "What kind of list it is comes before the {, like []string{ or []struct{ ... }{."},
+		{`.`, `\{\s*(\w+)\s*=\s*[^=]`, "A colon comes after a field's name: {$1: and then the value."},
 		{`^syntax error: unexpected .*, expected \{|^expected '?[;{]'?, found`, `^(?:\}\s*else\s+)?(?:if|for)\b[^{]*$`, "In Go an if and a for always have braces, also around a single line: a { at the end of this line, and a } below."},
 	}
 }()
@@ -109,11 +114,14 @@ func habit(dir string, p problem, text string) (hint string) {
 	if isSyntax && p.line > 1 && p.line <= len(lines) && withoutBrace.MatchString(bare(lines[p.line-2])) {
 		return "The line above it has no {. In Go an if and a for always have braces: a { at the end of their line, and a } below."
 	}
+	if strings.HasSuffix(text, "expected expression") && p.line > 1 && p.line <= len(lines) && regexp.MustCompile(`[^-+][-+*/%]$`).MatchString(bare(lines[p.line-2])) {
+		return "The line above it ends with a sign, and nothing follows it. (% is not a percent sign in Go: it gives what is left over in a division.)"
+	}
 	if isSyntax && p.line > 1 && p.line <= len(lines) && regexp.MustCompile(`^(?:\}\s*)?try\s*\{`).MatchString(bare(lines[p.line-2])) {
 		return "Go has no try and no catch. The error is the last result of a call, and an if looks at it."
 	}
 	if strings.HasSuffix(text, "outside function body") && p.line > 1 && regexp.MustCompile(`^func\b[^{]*$`).MatchString(bare(lines[p.line-2])) {
-		return "The line above it has no {. What a function does stands between { and }."
+		return "The line above it has no {. What a function does goes between { and }."
 	}
 	for _, s := range slips {
 		if at := regexp.MustCompile(s.line).FindStringSubmatchIndex(line); at != nil && regexp.MustCompile(s.text).MatchString(text) {
@@ -126,7 +134,7 @@ func habit(dir string, p problem, text string) (hint string) {
 			if m[1]+m[3]+m[4] != "" {
 				star = "*"
 			}
-			return fmt.Sprintf("In Go the name comes first, and its type behind it: %s %s%s.", m[5], star, m[2])
+			return fmt.Sprintf("In Go the name comes first, and its type after it: %s %s%s.", m[5], star, m[2])
 		}
 	}
 	switch {
@@ -251,10 +259,15 @@ var knownAs = map[string]string{
 	"integer": "Go's type for a whole number is int.", "Integer": "Go's type for a whole number is int.", "number": "Go's type for a whole number is int.",
 	"boolean": "Go's type for true and false is bool.", "Boolean": "Go's type for true and false is bool.",
 	"str": "Go's type for a text is string.", "char": "Go's type for one character is rune.",
+	"args":    "The words that the user typed are in os.Args. After flag.Parse() the ones that are not flags are flag.Arg(0), flag.Arg(1) and so on.",
+	"wg":      "Nobody has made wg yet: var wg sync.WaitGroup, above the loop.",
+	"mu":      "Nobody has made mu yet: var mu sync.Mutex, above the goroutines.",
+	"sorted":  "Go has no sorted. slices.Sort( ) sorts the slice itself, so give it a copy.",
+	"set":     "Go has no set. A map[string]bool does its work: the items are its keys.",
 	"foreach": "Go's only loop word is for.",
 	"open":    "Go opens a file with os.Open( ). It gives two things back, the file and an error.",
-	"this":    "Go has no this. A method reaches its value by the name in the round brackets behind func.",
-	"self":    "Go has no self. A method reaches its value by the name in the round brackets behind func.",
+	"this":    "Go has no this. A method reaches its value by the name in the round brackets after func.",
+	"self":    "Go has no self. A method reaches its value by the name in the round brackets after func.",
 	"Pi":      "Pi is in the package math: math.Pi.", "PI": "Pi is in the package math: math.Pi.",
 	"assert": noAssert, "assertEquals": noAssert, "expect": noAssert,
 	"T": "The type is called testing.T.",
@@ -290,6 +303,9 @@ func nearName(dir string, p problem, name string) string {
 			return "Go cares about capital letters: it is " + s + "."
 		}
 	}
+	if home := packageAbove(dir, p, name); home != "" {
+		return fmt.Sprintf("%s is in the package %s: write %s.%s.", name, home, home, name)
+	}
 	if madeBelow(source(dir, p), p.line, name) {
 		return name + " is made further down. A line knows only the names that are made above it."
 	}
@@ -300,11 +316,26 @@ func nearName(dir string, p problem, name string) string {
 		}
 	}
 	if regexp.MustCompile(`(?m)^func \([^)]*\) `+name+`\(`).MatchString(strings.Join(source(dir, p), "\n")) && !strings.HasPrefix(sourceLine(dir, p), "func") {
-		return name + " is a method: its value stands in front of it, with a dot between them."
+		return name + " is a method: its value comes before it, with a dot between them."
 	}
 	for _, n := range append(names, keywords...) {
 		if near(n, name) {
 			return fmt.Sprintf("Go does not know the name %s. Did you mean %s?", name, n)
+		}
+	}
+	return ""
+}
+
+// packageAbove is the package one folder up, when that one has a function of this name. (summary uses the package expenses.)
+func packageAbove(dir string, p problem, name string) string {
+	here := filepath.Dir(path(dir, p))
+	files, _ := filepath.Glob(filepath.Join(filepath.Dir(here), "*.go"))
+	for _, file := range files {
+		if pkg, ignored := kind(file); pkg != "main" && !ignored && filepath.Dir(here) != root {
+			src, _ := os.ReadFile(file)
+			if regexp.MustCompile(`(?m)^func ` + name + `\(`).Match(src) {
+				return pkg
+			}
 		}
 	}
 	return ""
@@ -327,7 +358,7 @@ func madeBelow(lines []string, line int, name string) bool {
 func namesAround(dir string, p problem) []string {
 	var found, functions []string
 	for i, line := range source(dir, p) {
-		if m := regexp.MustCompile(`^type (\w+)`).FindStringSubmatch(line); m != nil {
+		if m := regexp.MustCompile(`^(?:type|var|const) (\w+)`).FindStringSubmatch(line); m != nil {
 			functions = append(functions, m[1])
 		}
 		if m := funcLine.FindStringSubmatch(line); m != nil {

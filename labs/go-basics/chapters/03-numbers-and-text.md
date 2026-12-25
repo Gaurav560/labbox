@@ -295,7 +295,7 @@ import with round brackets, as `fixme.go` in chapter 1 did.
 cd /workspace/03-numbers-and-text && go run run.go
 ```
 
-The second line should be `₹12.50 ₹0.05`. Then press **Check**. It also tries 0, 99, 100 and 120000 paise.
+The second line should be `₹12.50 ₹0.05`. Then press **Check**. It also tries 0, 99, 100, 120000 and 123456789 paise.
 
 The usual slips, each one tried on this lab's machine:
 

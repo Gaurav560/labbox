@@ -21,9 +21,9 @@ func parse_amount() {
 			case c.text == "12.50" && got == 62, c.text == "7" && got == 7:
 				why = "One rupee is 100 paise, and the answer is in paise."
 			case c.text == "12.50" && got == 50:
-				why = "That is only what stands behind the dot. The rupees in front of it count too, 100 paise each."
+				why = "That is only what comes after the dot. The rupees in front of it count too, 100 paise each."
 			case c.text == "12.50" && (got == 12 || got == 1200):
-				why = "That is only what stands in front of the dot. The paise behind it count too."
+				why = "That is only what comes before the dot. The paise after it count too."
 			case c.text == "0.29" && got == 28:
 				why = "Is there a float64 in it? 0.29 * 100 is 28.999999999999996, and int() cuts that down to 28. Turn the two parts into whole numbers instead."
 			}
@@ -35,8 +35,8 @@ func parse_amount() {
 		{"", "An empty text is not an amount."},
 		{"1.5", "After a dot there must be two digits: is this 5 paise or 50?"},
 		{"12.505", "After a dot there must be exactly two digits."},
-		{"12.", "There is a dot, and nothing behind it. After a dot there must be two digits."},
-		{"1.20.30", "There are two dots in it. The first two parts look fine, but the text as a whole is no amount."},
+		{"12.", "There is a dot, and nothing after it. After a dot there must be two digits."},
+		{"1.20.30", "There are two dots in it. The first two parts look fine, but the text as a whole is not an amount."},
 		{"-3", "An amount cannot be negative, but strconv.Atoi reads a minus sign happily."},
 		{"1.ab", "The paise are not a number."},
 		{"1.-5", "Look at the paise: strconv.Atoi reads \"-5\" happily, so 5 paise were taken away."},

@@ -34,7 +34,7 @@ func fix_total_weight() {
 		case got == c.want-c.weights[n-1]:
 			why = "The last parcel is missing. Which positions does the loop visit?"
 		case got == n*(n-1)/2:
-			why = "Those are the positions, added up: 0, 1 and 2. Add the weight that stands at each position. (With only one name, range gives the positions.)"
+			why = "Those are the positions, added up: 0, 1 and 2. Add the weight at each position. (With only one name, range gives the positions.)"
 		default:
 			why = "Print i inside the loop: which positions does it visit?"
 		}

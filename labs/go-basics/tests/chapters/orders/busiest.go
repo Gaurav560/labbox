@@ -3,6 +3,7 @@ package main
 import (
 	orders "labbox/lab/10-maps-and-structs"
 	"labbox/lab/check/kit"
+	"strings"
 )
 
 func busiest() {
@@ -20,6 +21,13 @@ func busiest() {
 		kit.Call("Busiest for %s", c.name)
 		for range 100 { // map order is random, so a missing tie rule shows only now and then
 			if got := orders.Busiest(c.in); got != c.want {
+				if got != "" && strings.Trim(got, "0123456789") == "" {
+					c.why = "That is a number of pieces, and the question is which item."
+				} else if got == "box" && c.want == "label" {
+					c.why = "There are only 2 boxes, and 3 of each of the others."
+				} else if c.want == "" {
+					c.why = "Nothing was sold, so there is no name: an empty text comes back."
+				}
 				kit.Fail(c.want, got, "for %s, Busiest gave %q, but it should be %q. %s", c.name, got, c.want, c.why)
 			}
 		}

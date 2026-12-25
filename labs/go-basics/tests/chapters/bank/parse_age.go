@@ -18,7 +18,11 @@ func parse_age() {
 		call := kit.Call("ParseAge(%q)", c.text)
 		got, err := bank.ParseAge(c.text)
 		if err != nil {
-			kit.Fail(c.want, err, "%s gave the error %q, but %s is a good age: it should give %d and nil.", call, err, c.text, c.want)
+			why := ""
+			if strings.Contains(err.Error(), "%!w(<nil>)") {
+				why = " The error of strconv is nil here, so nothing went wrong. Is the question the wrong way round? err != nil means trouble."
+			}
+			kit.Fail(c.want, err, "%s gave the error %q, but %s is a good age: it should give %d and nil.%s", call, err, c.text, c.want, why)
 		}
 		if got != c.want {
 			kit.Fail(c.want, got, "%s gave %d, but it should be %d.", call, got, c.want)
@@ -47,6 +51,8 @@ func parse_age() {
 		call := kit.Call("ParseAge(%q)", c.text)
 		got, err := bank.ParseAge(c.text)
 		switch {
+		case err == nil && got == 0 && (c.text == "-1" || c.text == "151"):
+			kit.Fail("an error", got, "%s gave 0 and no error. strconv.Atoi had no complaint about this number, so its error is nil. Make an error of your own here.", call)
 		case err == nil:
 			kit.Fail("an error", got, "%s gave %d and no error. %s", call, got, c.why)
 		case strings.Contains(err.Error(), "%!w(<nil>)"):

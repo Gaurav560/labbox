@@ -265,7 +265,7 @@ func (c chapter) nearly(o own) string {
 		for _, m := range anyFunc.FindAllStringSubmatch(string(src), -1) {
 			switch isMethod := m[1] != ""; {
 			case m[2] == name && receiver != "" && !isMethod:
-				return fmt.Sprintf(" (There is a function %s, but it has no receiver. The receiver stands in round brackets between func and the name.)", name)
+				return fmt.Sprintf(" (There is a function %s, but it has no receiver. The receiver goes in round brackets between func and the name.)", name)
 			case m[2] != name && strings.EqualFold(m[2], name) && isMethod == (receiver != "") && strings.Contains(m[1], receiver):
 				return fmt.Sprintf(" (You wrote %s. Go sees another name there: it must be %s, with the same capital letters.)", m[2], name)
 			}
@@ -315,8 +315,8 @@ func (c chapter) ask(bin string, t task) *result {
 				say("What your code printed with println while Check called "+name+":", p.stderr)
 			}
 			printed := strings.Split(onScreen(p.stdout), "\n")
-			if !r.Passed && r.Expected != nil && (nothing[*r.Actual] && slices.Contains(printed, *r.Expected) || printed[len(printed)-1] == *r.Expected) {
-				r.Message += " Your code printed the right answer, but it did not give it back: whoever calls a function gets only what stands after return."
+			if !r.Passed && r.Expected != nil && (nothing[*r.Actual] && slices.Contains(printed, *r.Expected) || *r.Expected != "" && printed[len(printed)-1] == *r.Expected) {
+				r.Message += " Your code printed the right answer, but it did not give it back: whoever calls a function gets only what comes after return."
 			}
 			return &result{r.Passed, r.Message, r.Expected, r.Actual}
 		}

@@ -713,6 +713,97 @@
    "was": "A row without minutes was explained with the blank line; index + 1 % count, a fixed 3, name in quotes and minutes * 60 got no word",
    "now": "A sentence for each",
    "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/decisions/leap_year.go; chapters/04-decisions.md",
+   "was": "return year == 2024 || year == 2000 || year == 1600 passed, and so did year%4 == 0 without 1900 and 2100: only the years of the lesson were tried",
+   "now": "1996, 2400 and 1800 are tried too, and the lesson says that there are others",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/numbers/format_rupees.go; chapters/03-numbers-and-text.md",
+   "was": "float32(paise)/100 with %.2f passed, which loses paise of big amounts",
+   "now": "123456789 paise is tried too; the lesson names it",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/slicetools/unique.go and tests/chapters/orders/count_by_item.go",
+   "was": "strings.ToLower on the names passed: no name had a capital letter beside a small one",
+   "now": "Goa and goa, Big Box and big box are tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/bank/withdraw.go",
+   "was": "A limit of 1000 passed",
+   "now": "5000 out of 9000 is tried too",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/manifest/save_manifest.go",
+   "was": "omitempty on count passed, although a van without parcels then has no key count",
+   "now": "Such a van is tried: its JSON has all three keys",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/expenses/read_totals.go",
+   "was": "Passed: break at a bad amount (nothing came after it), categories turned into small letters, and nil for a file with only a header, where the table of the task says an empty map",
+   "now": "A good row after the bad ones, a category Travel, and a look at nil",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/concurrent/fetch_all.go",
+   "was": "An answer that calls fetch twice for every item passed; the lesson says once",
+   "now": "The calls are counted",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/main.go, every chapter",
+   "was": "Untrue: when the wanted text is empty and nothing was printed, Check said Your code printed the right answer",
+   "now": "It says so only when something was printed",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/explain.go and slips.go, every chapter",
+   "was": "Untrue or leading away: json without its import was called a field of a struct (the word stands in the tags); a slice asked with a text was told to leave the slice out; sorted[0..n] how a loop counts; parts.Join to walk through the slice",
+   "now": "The right sentence for each",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters/decisions/grade.go, orders/count_by_item.go, concurrent/fetch_all.go and word_counts.go; tests/driver/explain.go",
+   "was": "Untrue guesses: C from 50 was asked for at least; the first line alone was called a count of lines; wg.Done() before the work was told to wait; a last item that is never fetched was called still running; a map made in the goroutine was told that nobody waited; a mutex made inside the loop, and RLock for writing, were told to lock a mutex, which they do",
+   "now": "One more question, or a look at the code, tells them apart",
+   "kind": "untrue"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/explain.go and slips.go, every chapter",
+   "was": "No sentence: a whole slice, map or struct where one value belongs and the other way round, unicode.ToUpper with a text, text[0] = ..., Manifest( ), var x := y, await, case with a brace, errors.New with verbs, a function of the package above without its name, package json is not in std",
+   "now": "One plain sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/chapters of the nine chapters",
+   "was": "Many wrong answers got only the two values: the number of characters, missing letters, [n:] for [:n], nothing kept, keys that are not those of the task, numbers of rows, dates as keys, a rounded total",
+   "now": "A sentence for each",
+   "kind": "other"
+  },
+  {
+   "round": 4,
+   "where": "tests/driver/*.go and tests/chapters, the messages of every chapter (both lists)",
+   "was": "Odd English in about 95 sentences: Behind the name stands its type; In the imports stands the whole path; $1 is no number",
+   "now": "Plain English: The type comes after the name; The import needs the whole path; is not a number. Only words changed, no check",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -810,5 +901,11 @@
   "test_lab": "✓ go-basics: starter fails every task, solution passes every task (whole lab, 18 chapters)",
   "cmds": "01-slices-and-errors: 6 commands; to look at 0; lost folder 0; shown output lines matched 9/9 = 100%",
   "answers_tried_by_hand": 957
+ },
+ "tests_round_4-2": {
+  "validate": "✓ go-basics, 1 of 1 labs valid",
+  "test_lab": "✓ go-basics: starter fails every task, solution passes every task (whole lab, 18 chapters)",
+  "cmds": "02-numbers-and-text,03-decisions: 11 commands; to look at 0; lost folder 0; shown output lines matched 14/14 = 100%",
+  "answers_tried_by_hand": 461
  }
 }
