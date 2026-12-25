@@ -174,8 +174,9 @@ The usual slips (to start over with an empty database, run `bash /lab/setup/migr
 - **No `release()`.** The runner prints `applied: 001_create_tables.sql` and then never ends, because `pool.end()` waits for
   the connection that was not given back. **Ctrl + C** stops it.
 
-Press **Check**. It runs your `migrate()` on an empty database of its own, and once more with two files added: a broken
-migration, and a text file that is no migration at all.
+Press **Check**. It runs your `migrate()` on an empty database of its own, and then on copies with more files in the folder:
+a broken migration with a good one behind it, a text file that is no migration at all, and a `002` that arrives when `003`
+has already run.
 :::
 
 :::step{type=try title="A migration that fails"}

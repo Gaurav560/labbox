@@ -130,7 +130,17 @@ function stopText(e, text, dir, what = "Hivelog", rejected = false) {
   }
   if (!at) return `${what} stops with an error: ${said} Start it yourself and read the error in the terminal.`;
   const inner = at.inner ? ` The error itself happens in line ${at.inner.line} of ${at.inner.file}.` : "";
-  return `line ${at.line} of ${at.file} stops ${what} with an error${rejected ? " that nothing catches" : ""}: ${said} The line is: ${at.code}${inner} ${REPAIR}`;
+  if (/ERR_HTTP_HEADERS_SENT|ERR_STREAM_WRITE_AFTER_END/.test(said)) {
+    return `line ${at.line} of ${at.file} tries to answer a second time, and that stops ${what}: ${said} The line is: ${at.code}${inner} One request gets one answer: put a return behind the answer that comes first, so that the function ends there.`;
+  }
+  if (at.file === "raw-server.js" && /\bres\.(json|send|status|set|sendStatus) is not a function/.test(said)) {
+    return `line ${at.line} of ${at.file} stops ${what} with an error: ${said} The line is: ${at.code} Only Express gives res this method. Node's own res has writeHead for the status and the headers, and end for the text.`;
+  }
+  const why = /^\w+\.use\(.*\w\(\)\)/.test(at.code) && /of undefined/.test(said) ? " app.use takes the function itself: write its name without brackets behind it, and Express calls it for every request."
+    : /"listener" argument must be of type function/.test(said) ? " It wants the function itself: write its name, without brackets behind it."
+    : at.file.startsWith("routes/") && /\bapp is not defined/.test(said) ? " There is no app in this file. Its routes belong to the router: router.get, router.post, router.delete."
+    : ` ${REPAIR}`;
+  return `line ${at.line} of ${at.file} stops ${what} with an error${rejected ? " that nothing catches" : ""}: ${said} The line is: ${at.code}${inner}${why}`;
 }
 /** For a process.exit() of the learner's own. stack: where it was called. */
 function exitText(stack, dir) {
@@ -303,6 +313,7 @@ async function call(app, method, url, body, headers = {}) {
     if (res.status === 500) await new Promise((done) => setTimeout(done, 20)); // Express prints the error just after its answer
     return Object.assign(res, { printed, dir: loaded, app });
   } catch (e) {
+    e.asked = during; // the message about a request without an answer names it
     if (e instanceof SyntaxError && "rawResponse" in e) {
       fail(`The answer to ${method} ${url} says that it is JSON (Content-Type: application/json), and its body is no JSON text. JSON.stringify(...) makes JSON text from an object.`, "JSON text", e.rawResponse ?? "an empty body");
     }
@@ -432,7 +443,24 @@ chapter("how-the-web-works", "02-how-the-web-works", {
     const res = await call(await loadHandler(f), "GET", "/hives");
     expectStatus(res, 200, "GET /hives");
     expectJson(res, "GET /hives", BY_HAND);
-    if (show(res.body) !== show(HIVES)) fail("The body should be the hives array, as JSON text: JSON.stringify(hives).", "the 7 hives", res.text);
+    const { hives } = require(path.join(W, f, "data.js"));
+    if (!same(res.body, HIVES)) {
+      const b = res.body;
+      fail("The body should be the hives array, as JSON text." + (
+        !res.text ? " Yours has no body at all: res.end takes the text that goes out."
+        : typeof b === "string" ? " Yours is a text with JSON in it: it went through JSON.stringify twice, and once is enough."
+        : Array.isArray(b?.hives) ? " Yours puts the array into an object. JSON.stringify takes the array itself."
+        : Array.isArray(b) && b[0]?.village ? " Yours is the list of the apiaries."
+        : ` Yours is ${kindOf(b)}.`), "the 7 hives", res.text);
+    }
+    // A copy that is typed in is right today: with one more hive in data.js, before the server starts, the answer must change.
+    for (const key of Object.keys(require.cache)) if (key.startsWith(path.join(W, f) + path.sep)) delete require.cache[key];
+    require(path.join(W, f, "data.js")).hives.push({ ...hives[0], id: 8, name: "MR-04" });
+    const more = await call(require(path.join(W, f, "raw-server.js")), "GET", "/hives");
+    if (more.body?.length !== 8) {
+      fail("The answer does not follow the array: the check put an eighth hive into data.js, started the server again, and GET /hives still sent seven. Make the JSON text out of hives, and do not type a copy of it.",
+        "8 hives", `${more.body?.length} hives`);
+    }
   },
   async status_codes(f) {
     const h = await loadHandler(f);
@@ -443,11 +471,28 @@ chapter("how-the-web-works", "02-how-the-web-works", {
       fail(`POST /hives gets its 405, but DELETE /hives answered ${del.status}. Every method except GET gets the 405, not only POST: ask about the path alone, after GET has been answered.`, 405, del.status);
     }
     if ((post.headers.allow || "") !== "GET") fail("A 405 must say which methods are allowed, in the Allow header. On /hives that is GET, and no other.", "Allow: GET", post.headers.allow || "no Allow header");
-    if (post.body?.error !== "method not allowed") fail('The 405 body should be {"error":"method not allowed"}.', '{"error":"method not allowed"}', post.text);
+    const says = (res, what, text) => {
+      if (!res.text) fail(`The ${what} has no body. It should be {"error":"${text}"}.`, `{"error":"${text}"}`, "no body");
+      expectJson(res, `The ${what}`, BY_HAND);
+      if (res.body?.error !== text) {
+        fail(`The ${what} body should be {"error":"${text}"}.` + (typeof res.body?.error === "string" && res.body.error.toLowerCase() === text ? " Capitals count."
+          : res.body && !("error" in Object(res.body)) ? ` Yours has no key called error: ${oneLine(res.text, 80)}` : ""), `{"error":"${text}"}`, res.text);
+      }
+    };
+    says(post, "405", "method not allowed");
+    for (const method of ["PUT", "PATCH"]) {
+      const r = await call(h, method, "/hives");
+      if (r.status !== 405) fail(`POST /hives gets its 405, but ${method} /hives answered ${r.status}. Every method except GET gets the 405: ask about the path alone, after GET has been answered.`, 405, r.status);
+    }
     const missing = await call(h, "GET", "/queens");
     expectStatus(missing, 404, "GET /queens (a path Hivelog does not have)");
-    expectJson(missing, "The 404", BY_HAND);
-    if (missing.body?.error !== "not found") fail('The 404 body should be {"error":"not found"}.', '{"error":"not found"}', missing.text);
+    says(missing, "404", "not found");
+    for (const [method, url, why] of [["GET", "/hivez", "another path that Hivelog does not have"], ["GET", "/hives/1", "Hivelog has /hives, and no path below it: compare the whole path"],
+      ["POST", "/queens", "the 405 is for the path /hives only: there is no /queens, whatever the method"]]) {
+      const r = await call(h, method, url);
+      if (r.status !== 404) fail(`${method} ${url} should answer 404, but it answered ${r.status}: ${why}.`, 404, r.status);
+      says(r, `404 for ${method} ${url}`, "not found");
+    }
     const home = await call(h, "GET", "/");
     expectStatus(home, 200, "GET / (keep the home route)");
   },
@@ -526,14 +571,31 @@ chapter("01-orders-api", "04-routes", {
   async get_order(f) {
     const app = await loadApp(f);
     const res = await call(app, "GET", "/hives/3");
-    if (res.status === 404 && /Cannot GET/.test(res.text)) fail("There is no route for GET /hives/:id yet: Express answered with its own 404 page.", 200, 404);
+    if (res.status === 404 && /Cannot GET/.test(res.text)) fail(`There is no route for GET /hives/:id yet: Express answered with its own 404 page.${routesOf(app)}`, 200, 404);
+    const param = (app.router?.stack ?? []).map((l) => l.route?.path?.match?.(/^\/hives\/:(\w+)$/)?.[1]).find(Boolean);
+    if (res.status === 404 && param && !new RegExp(`params\\??\\.${param}\\b|params(?!\\??\\.)`).test(codeOf(f, "app.js"))) {
+      fail(`GET /hives/3 answered 404, but hive 3 exists. Your path has :${param} in it, so the value stands in req.params.${param}, and your code never reads that.`, `req.params.${param}`, "404");
+    }
     if (res.status === 404) {
       fail("GET /hives/3 answered 404, but hive 3 exists. req.params.id is the text \"3\", and the ids are numbers: " +
         "\"3\" === 3 is false. Turn it into a number with Number(req.params.id) first.", 200, 404);
     }
     expectStatus(res, 200, "GET /hives/3");
     expectJson(res, "GET /hives/3");
-    if (res.body?.name !== "MR-03") fail("GET /hives/3 should send hive 3 (MR-03).", '{"id":3,"name":"MR-03",...}', res.text);
+    const whole = (r, id) => {
+      const hive = HIVES.find((h) => h.id === id);
+      if (Object.keys(hive).every((k) => same(r.body?.[k], hive[k]))) return;
+      const b = r.body;
+      const lost = Object.keys(hive).filter((k) => !(k in Object(b)));
+      fail(`GET /hives/${id} should send hive ${id} (${hive.name}), the whole record.` + (
+        Array.isArray(b) ? " Yours is an array. filter gives an array of all that fit, and find gives the one hive."
+        : b?.id === id && b.name && b.name !== hive.name ? " The id is right and the rest belongs to another hive: one = writes the id into that hive. Three, ===, compare."
+        : lost.length && lost.length < 6 ? ` Yours has no ${lost.join(", ")}.` : ""), JSON.stringify(hive), r.text);
+    };
+    whole(res, 3);
+    const five = await call(app, "GET", "/hives/5");
+    expectStatus(five, 200, "GET /hives/5");
+    whole(five, 5);
     for (const missing of ["/hives/99", "/hives/abc"]) {
       const r = await call(app, "GET", missing);
       expectStatus(r, 404, `GET ${missing}`);
@@ -556,17 +618,32 @@ chapter("01-orders-api", "04-routes", {
     expectStatus(res, 201, "POST /hives with a good body");
     expectJson(res, "POST /hives");
     const h = res.body || {};
+    if (typeof h === "number") fail("POST /hives should send the new hive. Yours sends a number: push gives back the new length of the list, and not the hive.", "the new hive", res.text);
     if (h.id !== next || h.name !== "MR-04" || h.apiaryId !== 1) fail(`The new hive should have id ${next} (one more than ${next - 1}), the name and the apiaryId sent.`, `{"id":${next},"apiaryId":1,"name":"MR-04",...}`, res.text);
     if (h.species !== "Apis cerana" || h.frames !== 0 || h.status !== "new") fail('Defaults: species "Apis cerana", frames 0, status "new".', '{..."species":"Apis cerana","frames":0,"status":"new"}', res.text);
-    if (res.headers.location !== `/hives/${next}`) fail("A 201 should say where the new hive lives, in the Location header.", `/hives/${next}`, res.headers.location ?? "no Location header");
+    if (res.headers.location !== `/hives/${next}`) {
+      fail("A 201 should say where the new hive lives, in the Location header." + (/\$(\{|%7B)/.test(res.headers.location ?? "") ? " A value is filled in only between backticks, and not between quotes." : ""),
+        `/hives/${next}`, res.headers.location ?? "no Location header");
+    }
     const again = await call(app, "GET", `/hives/${next}`);
     expectStatus(again, 200, `GET /hives/${next} right after creating it`);
+    if (!["id", "apiaryId", "name", "species", "frames", "status"].every((k) => same(again.body?.[k], h[k]))) {
+      fail(`POST /hives sent the new hive, and GET /hives/${next} shows another record. Put the same hive into the list that you send.`, res.text, again.text);
+    }
+    const before = hives.length;
     for (const [body, what] of [[{}, "an empty body"], [{ name: "X", apiaryId: 9 }, "apiaryId 9, which does not exist"], [{ apiaryId: 1 }, "no name"]]) {
       const bad = await call(app, "POST", "/hives", body);
       if (bad.status === 500) fail(`POST /hives with ${what} crashed with 500. Check the body before using it.${because(bad)}`, 400, 500);
       expectStatus(bad, 400, `POST /hives with ${what}`);
       if (typeof bad.body?.error !== "string") fail("A 400 should explain itself in an error field.", '{"error":"..."}', bad.text);
+      if (hives.length !== before) fail(`POST /hives with ${what} got its 400, and the hive was stored all the same. Check the body first, and only then put the hive into the list.`, `${before} hives`, `${hives.length} hives`);
     }
+    const text = await call(app, "POST", "/hives", { name: "MR-06", apiaryId: "1" }); // a route may refuse it, or turn it into a number
+    if (text.status === 201 && text.body?.apiaryId !== 1) {
+      fail('The check sent apiaryId as the text "1", and the new hive has this text in it. No apiary has a text as its id: "1" == 1 is true, and "1" === 1 is false. Compare with three equals signs.',
+        '400, or "apiaryId":1', `201 ${text.text}`);
+    }
+    if (text.status === 201) hives.pop();
     // The next id after a hive is gone: one more than the highest, not the length of the list.
     hives.splice(3, 1);
     const more = await call(app, "POST", "/hives", { name: "MR-05", apiaryId: 1 });
@@ -723,27 +800,51 @@ chapter("middleware", "06-middleware", {
     const app = await loadApp(f);
     let ok;
     const lines = await captureLogs(async () => {
-      ok = await call(app, "GET", "/apiaries");
+      ok = await call(app, "GET", "/apiaries").catch((e) => {
+        if (!e.timeout || !/\bnext\b/.test(codeOf(f, "app.js"))) throw e;
+        return fail("GET /apiaries never got an answer. next() hands the request on to its route, and \"finish\" comes only after the route has answered. So call next(), with its brackets, on the way in: " +
+          "outside the listener, at the end of the middleware.", "an answer", "none after 5 seconds");
+      });
       await call(app, "GET", "/hives/99");
       await call(app, "GET", "/hives?status=weak");
     });
     expectStatus(ok, 200, "GET /apiaries (with your middleware in front)");
     const want = /^GET \/apiaries 200 \d+\.\dms$/;
     if (!lines.some((l) => want.test(l))) {
-      const hint = lines.length ? "" : " Nothing was logged: is it registered with app.use, and does it log inside res.on(\"finish\", ...)?";
+      const mine = lines.find((l) => l.includes("/apiaries")) ?? "";
+      const hint = !lines.length ? " Nothing was logged: is it registered with app.use, above the routes, and does it log inside res.on(\"finish\", ...)?"
+        : /\d ms$/.test(mine) ? " Yours has a space in front of ms."
+        : /\.\d{2,}ms$/.test(mine) ? " Yours has more than one decimal: toFixed(1) keeps one."
+        : /\s\d+ms$/.test(mine) ? " Yours has no decimal: toFixed(1) keeps one, also when it is a 0."
+        : /[,;|]/.test(mine) ? " One space stands between the parts, and nothing else." : "";
       fail("Each request should log one line like: GET /apiaries 200 1.3ms." + hint, "GET /apiaries 200 1.3ms", lines.join(" | ") || "no log lines");
     }
+    if (lines.length > 3) {
+      fail(`Three requests should print three lines, and yours printed ${lines.length}. One request is one line, when its answer has been sent: take away what is printed on the way in, and register the middleware once.`,
+        "3 lines", lines.join(" | "));
+    }
     if (!lines.some((l) => /^GET \/hives\/99 404 \d+\.\dms$/.test(l))) {
-      fail("The 404 should be logged too, with its real status: log in res.on(\"finish\"), after the route has answered.", "GET /hives/99 404 0.6ms", lines.join(" | "));
+      if (!lines.some((l) => l.includes("/hives/99"))) {
+        fail("GET /hives/99 was not logged at all. app.use without a path in front of the function runs for every request, whatever its path.", "GET /hives/99 404 0.6ms", lines.join(" | "));
+      }
+      fail("The 404 should be logged too, with its real status: read res.statusCode and log inside res.on(\"finish\", ...), after the route has answered.", "GET /hives/99 404 0.6ms", lines.join(" | "));
     }
     if (!lines.some((l) => /^GET \/hives\?status=weak 200 \d+\.\dms$/.test(l))) {
       fail("The line should hold the path with its query, as the client sent it: req.originalUrl, not req.path.", "GET /hives?status=weak 200 0.9ms", lines.join(" | "));
+    }
+    const [gone] = await captureLogs(() => call(app, "DELETE", "/hives/5"));
+    if (!/^DELETE \/hives\/5 204 \d+\.\dms$/.test(gone ?? "")) {
+      fail("DELETE /hives/5 should be logged with its own method, as the client sent it: req.method.", "DELETE /hives/5 204 0.8ms", gone ?? "no line");
     }
     // A route that needs a moment, as every route with a database does. A line that is printed too early shows it.
     app.get("/check-slow", (req, res) => setTimeout(() => res.status(202).json({ ok: true }), 60));
     const { stack } = app.router;
     stack.splice(stack.findIndex((l) => l.route), 0, stack.pop()); // behind the middleware, in front of the learner's routes
     const slow = (await captureLogs(() => call(app, "GET", "/check-slow"))).find((l) => l.startsWith("GET /check-slow"));
+    if (/^GET \/check-slow 202 /.test(slow ?? "") && !(Number(slow.match(/ (\d+\.\d)ms$/)?.[1]) >= 50)) {
+      fail("The check asked a route of its own that answers after 60 milliseconds. The status in your line is right, and the time is not. Read performance.now() once on the way in, before next(), and once in the listener: the difference is in milliseconds already.",
+        "GET /check-slow 202 60.8ms", slow);
+    }
     if (!(Number(slow?.match(/^GET \/check-slow 202 (\d+\.\d)ms$/)?.[1]) >= 50)) {
       fail("The check asked a route of its own that answers 202 after 60 milliseconds, as a route with a database does. Your line for it was printed before that answer had left, so it knows neither the status nor the time. " +
         "Work out the time and print the line inside res.on(\"finish\", ...).", "GET /check-slow 202 60.8ms", slow ?? "no line");
@@ -753,16 +854,27 @@ chapter("middleware", "06-middleware", {
     const app = await loadApp(f);
     const form = await request(app).post("/hives").timeout(WAIT).type("form").send("name=MR-05");
     if (form.status !== 415) {
-      const hint = form.status === 400 ? " It reached the POST route (which answered 400), so requireJson is missing or registered after the routes." : "";
+      const reached = /real apiary/.test(form.body?.error ?? "");
+      const hint = !reached ? (form.status === 400 ? " Your requireJson stops it, and with 400. For a body of the wrong kind there is a status of its own: 415." : "")
+        : " It reached the POST route (which answered 400), so requireJson is missing or registered after the routes, or its question lets a form through." +
+          (/["'`](post|put|patch)["'`]/.test(codeOf(f, "app.js").replace(/app\.\w+\([^)]*\)/g, "")) ? " req.method is written in capitals: POST, PUT, PATCH." : "");
       fail("A POST that is not JSON should be stopped with 415." + hint, 415, form.status);
     }
     if (typeof form.body?.error !== "string") fail("The 415 should explain itself in an error field.", '{"error":"..."}', form.text);
     for (const method of ["put", "patch"]) {
       const res = await request(app)[method]("/hives/1").timeout(WAIT).type("form").send("name=MR-05");
-      if (res.status !== 415) fail(`A ${method.toUpperCase()} with a form should be stopped with 415 as well, like a POST: requireJson let it through.`, 415, res.status);
+      if (res.status !== 415) fail(`A ${method.toUpperCase()} with a form should be stopped with 415 as well, like a POST: requireJson let it through. It asks for the three methods, and app.use puts it in front of every route.`, 415, res.status);
+    }
+    const text = await request(app).post("/hives").timeout(WAIT).type("text/plain").send("MR-05, apiary 1");
+    if (text.status !== 415) {
+      fail("A POST with plain text should be stopped with 415 as well. A form is only one of the many bodies that are not JSON: ask whether the body is JSON, and not whether it is a form.", 415, text.status);
     }
     const good = await call(app, "POST", "/hives", { name: "MR-04", apiaryId: 1 });
     expectStatus(good, 201, "A JSON POST /hives (it must still get through)");
+    const charset = await request(app).post("/hives").timeout(WAIT).set("Content-Type", "application/json; charset=utf-8").send('{"name":"MR-07","apiaryId":1}');
+    if (charset.status !== 201) {
+      fail("A client may also send Content-Type: application/json; charset=utf-8. That is JSON too, and your requireJson refused it. req.is(\"application/json\") knows such headers.", 201, charset.status);
+    }
     const get = await call(app, "GET", "/hives");
     expectStatus(get, 200, "GET /hives (requireJson must let GETs through)");
     const del = await call(app, "DELETE", "/hives/5");
@@ -791,10 +903,21 @@ chapter("routers", "07-routers", {
     if (one.body?.name !== "MR-03") fail("GET /:id on the router should send hive 3.", "MR-03", one.text);
     const weak = await call(test, "GET", "/somewhere?status=weak");
     if (names(weak) !== "MR-03,TL-02") fail("The router's GET / should keep the query filters from chapter 5.", "MR-03,TL-02", names(weak));
+    const some = await call(test, "GET", "/somewhere?species=Apis%20mellifera&apiaryId=2");
+    if (names(some) !== "BO-01") fail("The router's GET / should keep all three query filters from chapter 5: status, species and apiaryId.", "BO-01", names(some));
     const made = await call(test, "POST", "/somewhere", { name: "MR-04", apiaryId: 1 });
     expectStatus(made, 201, "The router's POST /");
+    if (!/^\/(hives|somewhere)\/8$/.test(made.headers.location ?? "")) {
+      fail("The router's POST / should keep its Location header, with the id of the new hive.", "/hives/8", made.headers.location ?? "no Location header");
+    }
     const del = await call(test, "DELETE", "/somewhere/5");
     expectStatus(del, 204, "The router's DELETE /:id");
+    // What is inside the functions stays as it was, also for a wrong id and a wrong body.
+    for (const [method, url, body, want, what] of [["GET", "/somewhere/99", undefined, 404, "GET /:id with an id that no hive has"], ["DELETE", "/somewhere/5", undefined, 404, "DELETE /:id for a hive that is gone already"],
+      ["POST", "/somewhere", { name: "X", apiaryId: 9 }, 400, "POST / with an apiary that does not exist"]]) {
+      const r = await call(test, method, url, body);
+      if (r.status !== want) fail(`The router's ${what} should answer ${want}, as it did in app.js, and it answered ${r.status}. What is inside the functions stays exactly as it was: cut the four routes out of app.js with everything in them.${r.status === 500 ? because(r) : ""}`, want, r.status);
+    }
   },
   async mount_router(f) {
     const app = await loadApp(f);
@@ -807,14 +930,32 @@ chapter("routers", "07-routers", {
       fail("app.js still has its own /hives routes. Delete them there: they live in routes/hives.js now.");
     }
     const hive = await call(app, "GET", "/hives/3");
+    if (hive.status === 404 && !/^\{/.test(hive.text)) {
+      const at = src.match(/app\.use\(\s*["'`](\/hive[^"'`]*)["'`]/)?.[1];
+      fail("GET /hives/3 found no route. " + (at && at !== "/hives" ? `Your router stands at ${at}, and it should stand at /hives.` : 'Mount the router of routes/hives.js with app.use("/hives", ...).'), 200, 404);
+    }
     expectStatus(hive, 200, "GET /hives/3 (through the mounted router)");
+    if (hive.body?.name !== "MR-03") {
+      fail(`GET /hives/3 should send hive 3 (MR-03).${hive.body?.village ? " It sends an apiary: the router of the apiaries stands at /hives. Require routes/hives.js, and mount that one." : ""}`, "MR-03", hive.text);
+    }
+    const post = await call(app, "POST", "/hives", { name: "MR-04", apiaryId: 1 });
+    if (post.status === 400) {
+      fail("POST /hives with a good hive answered 400, although the route in the router is right. Your router stands above app.use(express.json()), so nobody has read the body yet: mount it below, in the place of the TODO.", 201, 400);
+    }
+    expectStatus(post, 201, "POST /hives (through the mounted router)");
+    await call(app, "DELETE", "/hives/8");
     const list = await call(app, "GET", "/apiaries/1/hives");
     if (list.status === 404 && /Cannot GET/.test(list.text)) fail("There is no route for GET /apiaries/:id/hives yet: add it to routes/apiaries.js.", 200, 404);
     expectStatus(list, 200, "GET /apiaries/1/hives");
     if (names(list) !== "MR-01,MR-02,MR-03") fail("GET /apiaries/1/hives should send the three hives of apiary 1.", "MR-01,MR-02,MR-03", names(list));
-    const none = await call(app, "GET", "/apiaries/9/hives");
-    expectStatus(none, 404, "GET /apiaries/9/hives (there is no apiary 9)");
-    if (none.body?.error !== "apiary not found") fail('It should say {"error":"apiary not found"}.', '{"error":"apiary not found"}', none.text);
+    if (!same(list.body, HIVES.filter((h) => h.apiaryId === 1))) {
+      fail("GET /apiaries/1/hives sends the right hives, but not the whole records. Send what filter gives you, as it is.", JSON.stringify(HIVES[0]), JSON.stringify(list.body[0]));
+    }
+    for (const id of ["9", "44", "abc"]) {
+      const none = await call(app, "GET", `/apiaries/${id}/hives`);
+      expectStatus(none, 404, `GET /apiaries/${id}/hives (there is no apiary ${id})`);
+      if (none.body?.error !== "apiary not found") fail('It should say {"error":"apiary not found"}.', '{"error":"apiary not found"}', none.text);
+    }
     // An apiary that is there, and has no hives (any more).
     const { hives } = require(path.join(W, f, "data.js"));
     hives.splice(0, hives.length, ...hives.filter((h) => h.apiaryId !== 2));
@@ -822,10 +963,17 @@ chapter("routers", "07-routers", {
     if (empty.status !== 200 || show(empty.body) !== "[]") {
       fail("The check took both hives of apiary 2 away. The apiary is still there, so GET /apiaries/2/hives answers 200 with an empty list. The 404 is only for an apiary that does not exist: look for the apiary first, then for its hives.", "200 []", `${empty.status} ${empty.text}`);
     }
+    const { apiaries } = require(path.join(W, f, "data.js"));
+    apiaries.shift();
+    const third = await call(app, "GET", "/apiaries/3/hives");
+    if (names(third) !== "TL-01,TL-02") {
+      fail("The check took apiary 1 out of the list and asked for the hives of apiary 3. A place in the list is not an id: look for the apiary whose id fits, with some or find.", "TL-01,TL-02", names(third));
+    }
   },
 });
 
 // ---------- chapter 8: validation ----------
+const throws = (res) => (/ZodError/.test(res.printed ?? "") ? " parse throws an error for a wrong value. safeParse gives back an object instead: success, and then data or error." : "");
 const paths = (res) => (Array.isArray(res.body?.details) ? res.body.details.map((d) => d.path).sort().join(",") : "no details list");
 
 PASS.validate_hive = "Every field checked by one schema: types, sizes, allowed values and defaults, and a 400 that lists every problem at once.";
@@ -834,10 +982,12 @@ chapter("validation", "08-validation", {
   async validate_hive(f) {
     const app = await loadApp(f);
     const bad = await call(app, "POST", "/hives", { name: " M ", apiaryId: "1", frames: 12 });
+    if (throws(bad)) fail(`POST /hives with a one-letter name, apiaryId as text and 12 frames should answer 400, but it answered ${bad.status}.${because(bad)}${throws(bad)}`, 400, bad.status);
     expectStatus(bad, 400, "POST /hives with a one-letter name, apiaryId as text and 12 frames");
     if (bad.body?.error !== "invalid hive") fail('A failed check should answer {"error":"invalid hive","details":[...]}.', "invalid hive", bad.text);
     if (paths(bad) !== "apiaryId,frames,name") {
-      const hint = /species/.test(paths(bad)) ? " This body has no species, and that is no problem: a missing species becomes Apis cerana, with a default." : "";
+      const hint = /species/.test(paths(bad)) ? " This body has no species, and that is no problem: a missing species becomes Apis cerana, with a default."
+        : paths(bad) === "frames,name" ? ' Yours lets the text "1" through as an apiaryId. A JSON body has real numbers in it, so nothing has to be converted here: coerce is for the query.' : "";
       fail("details should list every problem, one entry per field, with its path: name (too short once trimmed), apiaryId (text, not a number), frames (above 10)." + hint, "apiaryId,frames,name", paths(bad));
     }
     const limits = await call(app, "POST", "/hives", { name: "MR-04 by the old mango tree", apiaryId: 1.5, frames: -1 });
@@ -849,17 +999,40 @@ chapter("validation", "08-validation", {
     expectStatus(half, 400, "POST /hives with 7.5 frames (frames are whole numbers)");
     const species = await call(app, "POST", "/hives", { name: "MR-04", apiaryId: 1, species: "Apis dorsata" });
     expectStatus(species, 400, 'POST /hives with species "Apis dorsata" (a wild bee nobody keeps in a box)');
-    const good = await call(app, "POST", "/hives", { name: "  MR-04  ", apiaryId: 1, queen: "yes" });
+    for (const [body, what] of [[{ name: "x".repeat(21), apiaryId: 1 }, "a name of 21 characters"], [{ name: "M", apiaryId: 1 }, "a name of 1 character"], [{ name: "MR-04", apiaryId: 1, frames: 11 }, "11 frames"]]) {
+      const r = await call(app, "POST", "/hives", body);
+      if (r.status !== 400) fail(`POST /hives with ${what} should answer 400, but it answered ${r.status}. A name has 2 to 20 characters, and frames go from 0 to 10.`, 400, r.status);
+    }
+    for (const [body, what] of [[{ name: "M4", apiaryId: 1, species: "Apis mellifera", frames: 10 }, "a name of 2 characters, Apis mellifera and 10 frames"],
+      [{ name: "x".repeat(20), apiaryId: 1, frames: 0 }, "a name of 20 characters and 0 frames"]]) {
+      const r = await call(app, "POST", "/hives", body);
+      if (r.status !== 201) {
+        fail(`POST /hives with ${what} should answer 201: the ends of each rule are allowed, 2 and 20 characters, 0 and 10 frames, and both species.`, 201, `${r.status} ${r.text}`);
+      }
+      for (const [k, v] of Object.entries(body)) if (r.body?.[k] !== v) fail(`POST /hives with ${what} should store what was sent. ${k} is not what it was.`, show(v), show(r.body?.[k] ?? "missing"));
+      await call(app, "DELETE", `/hives/${r.body.id}`);
+    }
+    const good = await call(app, "POST", "/hives", { name: "  MR-04  ", apiaryId: 1, queen: "yes", status: "strong" });
     expectStatus(good, 201, "POST /hives with a good body (spaces around the name, and an unknown field queen, which is simply dropped)");
+    const id = good.body?.id; // 8, or more when the ids are counted
+    if (good.body?.name === "MR-04" && !(id >= 8 && same([good.body.apiaryId, good.body.status, good.headers.location], [1, "new", `/hives/${id}`]))) {
+      fail("The new hive is checked now, and the rest of the route stays as it was: the id one more than the highest, the status new whatever the client sends, and the Location header.",
+        'id 8, status "new", Location /hives/8', `id ${good.body.id}, status ${show(good.body.status ?? "missing")}, Location ${good.headers.location ?? "missing"}`);
+    }
     if (good.body?.name !== "MR-04") fail("The schema should trim the name: use the parsed data, not req.body.", "MR-04", good.body?.name);
     if (good.body?.species !== "Apis cerana" || good.body?.frames !== 0) fail("The defaults (species Apis cerana, frames 0) should come from the schema.", "Apis cerana, 0", `${good.body?.species}, ${good.body?.frames}`);
     if ("queen" in (good.body || {})) fail("An unknown field (queen) should not be stored: build the hive from the parsed data only.", "no queen field", good.text);
+    const again = await call(app, "GET", `/hives/${id}`);
+    if (!same(again.body, good.body)) {
+      fail(`POST /hives sent the new hive, and GET /hives/${id} shows another record. Put the same hive into the list that you send, built from the checked values.`, good.text, again.text);
+    }
     const noApiary = await call(app, "POST", "/hives", { name: "MR-05", apiaryId: 9 });
     expectStatus(noApiary, 400, "POST /hives for apiary 9, which does not exist");
   },
   async validate_query(f) {
     const app = await loadApp(f);
     const wrong = await call(app, "GET", "/hives?status=Weak");
+    if (throws(wrong)) fail(`GET /hives?status=Weak (with a capital W) should answer 400, but it answered ${wrong.status}.${because(wrong)}${throws(wrong)}`, 400, wrong.status);
     expectStatus(wrong, 400, "GET /hives?status=Weak (with a capital W)");
     if (wrong.body?.error !== "invalid query" || paths(wrong) !== "status") {
       const hint = /species|apiaryId/.test(paths(wrong)) ? " The status is the only mistake in this query. The filters that were not sent are no mistake: all three are optional." : "";
@@ -875,9 +1048,17 @@ chapter("validation", "08-validation", {
     const good = await call(app, "GET", "/hives?apiaryId=3&status=strong");
     if (good.status === 400) fail("GET /hives?apiaryId=3&status=strong is a good query, and it got 400. Query values are text: apiaryId needs z.coerce.number(), which converts it before the check.", 200, good.text);
     expectStatus(good, 200, "GET /hives?apiaryId=3&status=strong");
-    if (names(good) !== "TL-01") fail("Filtering should still work with the parsed values.", "TL-01", names(good));
+    if (names(good) !== "TL-01") {
+      fail("GET /hives?apiaryId=3&status=strong should give the one hive that passes both filters." + (names(good) === names({ body: HIVES })
+        ? " Yours gives every hive, so the filters got nothing: the checked values stand in the data of what safeParse gives back." : " A hive has to pass every filter that was sent."), "TL-01", names(good));
+    }
     const all = await call(app, "GET", "/hives");
     if (names(all) !== "MR-01,MR-02,MR-03,BO-01,BO-02,TL-01,TL-02") fail("GET /hives with no query should still give every hive.", "all seven", names(all));
+    for (const [query, want, what] of [["status=queenless", "BO-02", "every one of the STATUSES is allowed"], ["status=new", "", "new is one of the STATUSES too, and no hive has it"],
+      ["species=Apis%20mellifera", "MR-03,BO-01", "both species are allowed, and the filter works as before"], ["species=Apis%20cerana&apiaryId=1", "MR-01,MR-02", "both filters count"]]) {
+      const r = await call(app, "GET", `/hives?${query}`);
+      if (r.status !== 200 || names(r) !== want) fail(`GET /hives?${query} should answer 200 with ${want || "an empty list"}: ${what}.`, `200 ${want || "[]"}`, `${r.status} ${r.status === 200 ? names(r) || "[]" : r.text}`);
+    }
   },
 });
 
@@ -901,14 +1082,27 @@ chapter("errors", "09-errors", {
     const app = await loadApp(f);
     const res = await call(app, "GET", "/queens");
     expectStatus(res, 404, "GET /queens");
+    if (/Cannot GET/.test(res.text)) {
+      fail("GET /queens still gets Express's own page, so no function of yours has run for it. It is an ordinary middleware behind the routers: app.use without a path, and a function of req and res. (With four parameters, Express takes it for an error handler.)",
+        '{"error":"no route for GET /queens"}', "Cannot GET /queens");
+    }
     expectJson(res, "The 404 for an unknown path");
-    if (res.body?.error !== "no route for GET /queens") fail('It should say {"error":"no route for GET /queens"} (the method and req.path).', '{"error":"no route for GET /queens"}', res.text);
+    if (res.body?.error !== "no route for GET /queens") {
+      fail('It should say {"error":"no route for GET /queens"} (the method and req.path).' + (/\$\{/.test(res.text) ? " A value is filled in only between backticks, and not between quotes." : ""), '{"error":"no route for GET /queens"}', res.text);
+    }
     const del = await call(app, "DELETE", "/nowhere");
     if (/Cannot DELETE/.test(del.text)) fail("GET /queens gets your 404, and DELETE /nowhere still gets Express's own page: your function runs for one method only. Register it with app.use, for every method and every path.", '{"error":"no route for DELETE /nowhere"}', del.text);
     if (del.body?.error !== "no route for DELETE /nowhere") fail("Use the request's own method and path in the message.", '{"error":"no route for DELETE /nowhere"}', del.text);
     const page = await call(app, "GET", "/queens?page=2");
     if (page.body?.error !== "no route for GET /queens") fail("The message holds the path without its query: req.path, not req.originalUrl or req.url.", '{"error":"no route for GET /queens"}', page.text);
+    const deep = await call(app, "GET", "/hives/3/honey");
+    if (deep.body?.error !== "no route for GET /hives/3/honey") {
+      fail("GET /hives/3/honey is a path that Hivelog does not have either. The answer holds the whole path, and it comes for every path, however long it is.", '{"error":"no route for GET /hives/3/honey"}', oneLine(deep.text, 120));
+    }
     const hive = await call(app, "GET", "/hives/3");
+    if (hive.status === 404 && /no route for/.test(hive.text)) {
+      fail("GET /hives/3 should answer 200, and your 404 for unknown paths answers it. It stands above the routers, so it catches every request first. The 404 handler must come after the routers.", 200, 404);
+    }
     expectStatus(hive, 200, "GET /hives/3 (the 404 handler must come after the routers)");
   },
   async error_handler(f) {
@@ -919,11 +1113,15 @@ chapter("errors", "09-errors", {
     });
     expectStatus(crash, 500, "GET /apiaries/2/inspections (its notebook cannot be read)");
     if (/<pre>/.test(crash.text)) {
-      fail("The 500 should answer with JSON, and Express's own error page came: no error handler of yours has run. It is the last app.use of app.js, and Express knows it by its four parameters: (err, req, res, next).", "application/json", crash.headers["content-type"]);
+      fail("The 500 should answer with JSON, and Express's own error page came: no error handler of yours has run. It is the last app.use of app.js, and Express knows it by its four parameters: (err, req, res, next)." +
+        (/next\(\s*\w+\s*\)/.test(codeOf(f, "app.js")) ? " (Or it hands the error on with next: the last rule has to send the answer itself.)" : ""), "application/json", crash.headers["content-type"]);
     }
     expectJson(crash, "The 500");
     if (crash.body?.error !== "something went wrong on our side") {
       fail('A 500 should answer {"error":"something went wrong on our side"}, never the error\'s own message or stack.', "something went wrong on our side", crash.text);
+    }
+    if (/notebook/.test(crash.text)) {
+      fail("The 500 has the fixed words, and beside them the error's own message still goes out to the client. The whole story belongs into the log, and nowhere else.", '{"error":"something went wrong on our side"}', crash.text);
     }
     if (!logged.some((l) => l.includes("inspection notebook"))) fail("The 500 should be logged with console.error(err), so the team can see what happened.", "the error in the log", "nothing logged");
     if (!logged.some((l) => /inspection notebook[\s\S]*\n\s+at /.test(l))) {
@@ -931,10 +1129,23 @@ chapter("errors", "09-errors", {
     }
     const bad = await request(app).post("/hives").timeout(WAIT).set("Content-Type", "application/json").send("{name:MR}");
     expectStatus(bad, 400, "POST /hives with broken JSON");
-    if (bad.body?.error !== "the body is not valid JSON") fail('Broken JSON should answer {"error":"the body is not valid JSON"}.', "the body is not valid JSON", bad.text);
+    if (bad.body?.error !== "the body is not valid JSON") {
+      fail('Broken JSON should answer {"error":"the body is not valid JSON"}.' + (bad.status === 400 ? " An error of express.json brings the status 400 of its own, so the rule for broken JSON has to be asked first, and it sends its fixed text." : ""), "the body is not valid JSON", bad.text);
+    }
     const big = await request(app).post("/hives").timeout(WAIT).set("Content-Type", "application/json").send(JSON.stringify({ name: "x".repeat(200000) }));
     expectStatus(big, 413, "A body over 100 KB (express.json sends a 413 error)");
     if (!/too large/i.test(big.body?.error || "")) fail("An error with a 4xx status should keep it, with its own message in JSON.", '{"error":"request entity too large"}', big.text);
+    // Other errors with a 4xx of their own: a route for them, put in front of the learner's.
+    app.get("/check-own/:status", (req) => { throw Object.assign(new Error(`the hive is being moved (${req.params.status})`), { status: Number(req.params.status) }); });
+    app.router.stack.unshift(app.router.stack.pop());
+    for (const status of [400, 409]) {
+      let mine;
+      await captureErrors(async () => { mine = await call(app, "GET", `/check-own/${status}`); });
+      if (mine.status !== status || mine.body?.error !== `the hive is being moved (${status})`) {
+        fail(`The check threw an error of its own with the status ${status}. Every error with a status from 400 to 499 keeps that status and its own message, and not only the 413.`,
+          `${status} {"error":"the hive is being moved (${status})"}`, `${mine.status} ${mine.text}`);
+      }
+    }
     // An error that brings a 5xx of its own: a route for it, put in front of the learner's.
     app.get("/check-503", () => { throw Object.assign(new Error("lost the disk at 10.4.0.17"), { status: 503 }); });
     app.router.stack.unshift(app.router.stack.pop());
@@ -1138,20 +1349,38 @@ chapter("postgres", "11-postgres", {
     await sql("UPDATE hives SET frames = 2 WHERE id = 3");
     const app = await loadApp(f);
     const res = await call(app, "GET", "/hives/3");
-    if (res.status === 404 && /no route/.test(res.text)) fail("There is no route for GET /hives/:id in routes/hives.js yet.", 200, 404);
+    const code = codeOf(f, "routes/hives.js");
+    if (res.status === 404 && /no route/.test(res.text)) {
+      fail("There is no route for GET /hives/:id in routes/hives.js yet." + (/router\.get\(\s*["'`]\/hives\/:/.test(code) ? " The router stands at /hives already, so inside it the path is /:id." : ""), 200, 404);
+    }
+    if (res.status === 500 && /=\s*\?/.test(code)) fail(`GET /hives/3 should answer 200, but it answered 500.${because(res)} The placeholders of Postgres are called $1, $2 and so on. (The question mark belongs to other databases.)`, 200, 500);
     expectStatus(res, 200, "GET /hives/3");
-    if (res.body?.name !== "MR-03") fail("GET /hives/3 should send hive 3 from Postgres.", "MR-03", res.text);
+    if (res.body?.name !== "MR-03") {
+      fail("GET /hives/3 should send hive 3 from Postgres." + (Array.isArray(res.body) ? " Yours is an array: rows is a list, also when one row fits, and rows[0] is that row."
+        : Array.isArray(res.body?.rows) ? " Yours is everything that pg knows about the query. The hives stand in its field rows." : ""), "MR-03", res.text);
+    }
     if (res.body?.frames !== 2) fail("The hive should come from the database (the check changed hive 3's frames to 2 there).", 2, res.body?.frames);
     if (res.body?.apiaryId !== 1) fail('Send apiary_id as "apiaryId", like the HIVE query at the top of the file does.', '"apiaryId":1', res.text);
+    for (const [k, v] of [["species", "Apis mellifera"], ["status", "weak"]]) {
+      if (res.body?.[k] !== v) fail(`GET /hives/3 should send the whole hive, with every column of HIVE. ${k} is ${k in res.body ? "not right" : "missing"}.`, `"${k}":"${v}"`, res.text);
+    }
     const sent = await queriesOf(() => call(app, "GET", "/hives/3"));
+    if (sent.length && !sent.some((q) => /\bWHERE\b/i.test(q.text))) {
+      fail("The answer is right, and to find it your query reads every hive: it has no WHERE. Let Postgres pick the one hive, with its id as a parameter.", "... WHERE id = $1, with the value 3", sent.map((q) => q.text.replace(/\s+/g, " ")).join(" | "));
+    }
     if (!sent.some((q) => q.values.some((v) => String(v) === "3"))) {
       fail("The id stands inside the SQL text. Send it as a parameter: $1 in the text, and the id in the array of values.", "... WHERE id = $1, with the value 3", sent.map((q) => q.text.replace(/\s+/g, " ")).join(" | ") || "no query");
     }
+    const words = (r, url) => {
+      if (r.body?.error !== "hive not found") fail(`GET ${url} answers 404, and it should say {"error":"hive not found"}.`, '{"error":"hive not found"}', r.text || "no body");
+    };
     const missing = await call(app, "GET", "/hives/99");
     expectStatus(missing, 404, "GET /hives/99");
+    words(missing, "/hives/99");
     const text = await call(app, "GET", "/hives/abc");
     if (text.status === 500) fail(`GET /hives/abc crashed with 500: Postgres refuses NaN as an integer. Use idFrom and answer 404 when it gives null.${because(text)}`, 404, 500);
     expectStatus(text, 404, "GET /hives/abc");
+    words(text, "/hives/abc");
     // A number too big for Postgres. (In a workspace from before December 2026 the given idFrom has no upper limit yet.)
     if (require(path.join(W, f, "schemas.js")).idFrom?.("99999999999") !== null) return;
     const big = await call(app, "GET", "/hives/99999999999");
@@ -1175,8 +1404,19 @@ chapter("postgres", "11-postgres", {
     const sent = await queriesOf(() => call(app, "GET", "/hives?name=" + encodeURIComponent("O'Brien")));
     const glued = sent.find((q) => q.text.includes("Brien"));
     if (glued) fail("The name is still a part of the SQL text, only with its apostrophe treated by hand. The next special character finds the next hole: put a placeholder in the text, and the name in values.", "name ILIKE $1", glued.text.replace(/\s+/g, " "));
+    const small = await call(app, "GET", "/hives?name=mr");
+    if (names(small) !== "MR-01,MR-02,MR-03") fail("?name=mr should find the same hives as ?name=MR: ILIKE ignores capital letters, and LIKE does not.", "MR-01,MR-02,MR-03", names(small));
     const both = await call(app, "GET", "/hives?name=mr&status=weak");
-    if (names(both) !== "MR-03") fail("The name filter should combine with the others (ILIKE ignores capital letters).", "MR-03", names(both));
+    if (names(both) !== "MR-03") {
+      fail(`?name=mr&status=weak should give MR-03: both filters count.${both.status === 500 ? because(both) : ""} Each value has its own number: the place where it stands in values, counted after the push, as in the three filters above.`, "MR-03", names(both));
+    }
+    // An honest name with an apostrophe, and a whole name with its dash.
+    await sql("INSERT INTO hives (apiary_id, name, species, frames) VALUES (2, 'O''Brien-1', 'Apis cerana', 3)");
+    for (const [name, want, why] of [["O'Brien", "O'Brien-1", "the check has added a hive called O'Brien-1. An apostrophe is a sign like any other, and nothing has to be refused or taken out"],
+      ["MR-0", "MR-01,MR-02,MR-03", "a dash is a sign like any other"], ["MR-01", "MR-01", "a name also starts with the whole name: nothing has to follow"]]) {
+      const r = await call(app, "GET", "/hives?name=" + encodeURIComponent(name));
+      if (names(r) !== want) fail(`?name=${name} should find ${want}: ${why}.`, want, names(r) || "[]");
+    }
     const middle = await call(app, "GET", "/hives?name=01");
     if (names(middle) !== "") fail("?name=01 should find nothing: no name starts with 01. The % stands only behind the name (\"and then anything\"), not in front of it.", "[]", names(middle));
   },
@@ -1209,6 +1449,10 @@ chapter("data-layer", "12-data-layer", {
       const got = (await repo.list(filter)).map((h) => h.name).join(",");
       if (got !== want) fail(`list(${JSON.stringify(filter)}) should give ${want}. All four filters move from the route into list, with their conditions.`, want, got || "no hives");
     }
+    await sql("INSERT INTO hives (apiary_id, name, species, frames) VALUES (2, 'O''Brien-1', 'Apis cerana', 3)");
+    const brien = await repo.list({ name: "O'Brien" }).catch((e) => fail(`list({ name: "O'Brien" }) stopped with an error: ${dot(oneLine(e.message, 120))} The name stands inside the SQL text, and its apostrophe ended the text. That is the hole of chapter 11: the name goes into values, and only its placeholder into the text.`, "O'Brien-1", e.message));
+    if (brien.map((h) => h.name).join(",") !== "O'Brien-1") fail(`list({ name: "O'Brien" }) should give the hive O'Brien-1, which the check has added.`, "O'Brien-1", brien.map((h) => h.name).join(",") || "no hives");
+    await sql("DELETE FROM hives WHERE name = 'O''Brien-1'");
     let made;
     try {
       made = await repo.create({ apiaryId: 1, name: "MR-04", species: "Apis cerana", frames: 3 });
@@ -1217,10 +1461,18 @@ chapter("data-layer", "12-data-layer", {
     }
     if (made?.name !== "MR-04" || typeof made?.id !== "number") fail("create should give back the new hive, with its id (RETURNING).", '{"id":8,"name":"MR-04",...}', JSON.stringify(made));
     if (made.apiaryId !== 1 || made.honeyKg !== 0) fail("create should give back the new hive with every column of COLUMNS, as findById does: RETURNING takes the same list, and honeyKg is a part of it.", '{"id":8,"apiaryId":1,...,"honeyKg":0}', JSON.stringify(made));
-    if ((await repo.remove(made.id)) !== true) fail("remove(id) should give true when it deleted a hive.", true, "something else");
-    if ((await repo.remove(made.id)) !== false) fail("remove(id) should give false when there was no such hive (rowCount 0).", false, "something else");
+    const next = await repo.create({ apiaryId: 1, name: "MR-05", species: "Apis cerana", frames: 0 });
+    const first = await repo.remove(made.id);
+    if ((await repo.list()).length !== 8) fail(`The check made two hives, with the ids ${made.id} and ${next.id}, and called remove(${made.id}). Only that one hive should go.`, "8 hives left", `${(await repo.list()).length} hives left`);
+    if (first !== true) fail("remove(id) should give true when it deleted a hive.", true, show(first));
+    const second = await repo.remove(made.id);
+    if (second !== false) fail("remove(id) should give false when there was no such hive (rowCount 0).", false, show(second));
+    await repo.remove(next.id);
     const src = codeOf(f, "routes/hives.js");
     if (/pool\.query/.test(src)) fail("routes/hives.js still runs SQL itself (pool.query). Let it call the functions in repos/hives.js.");
+    const at = src.search(/["'`]\s*(SELECT\s[\s\S]{0,400}?\sFROM\s|INSERT\s+INTO\s|UPDATE\s+\w+\s+SET\s|DELETE\s+FROM\s)/i);
+    const line = at < 0 ? null : src.slice(0, at).split("\n").at(-1) + src.slice(at).split("\n")[0];
+    if (line) fail(`routes/hives.js still has SQL of its own: ${oneLine(line, 90)} All the SQL about hives lives in repos/hives.js, and the routes call its functions.`, "no SQL in routes/hives.js", oneLine(line, 120));
     const changes = /\.update\(/.test(src); // a workspace from before December 2026 has no PUT and PATCH
     if (changes && typeof repo.update !== "function") {
       fail("routes/hives.js calls hives.update for PUT and PATCH, and repos/hives.js does not export it any more. Export all five: list, findById, create, update and remove.", "list, findById, create, update, remove", Object.keys(repo).join(", "));
@@ -1228,6 +1480,12 @@ chapter("data-layer", "12-data-layer", {
     const app = await loadApp(f);
     const res = await call(app, "GET", "/hives?name=mr&status=weak");
     if (names(res) !== "MR-03") fail("GET /hives should still filter, through the repository (every call of a repository function needs an await).", "MR-03", names(res));
+    const two = await call(app, "GET", "/hives?species=Apis%20mellifera&apiaryId=2");
+    if (names(two) !== "BO-01") fail("GET /hives?species=Apis mellifera&apiaryId=2 should give BO-01. The route hands all four filters on to list: status, species, apiaryId and name.", "BO-01", names(two));
+    const one = await call(app, "GET", "/hives/3");
+    if (one.body?.name !== "MR-03" || one.body?.honeyKg !== 0) {
+      fail(`GET /hives/3 should send hive 3 as findById gives it, with honeyKg.${Array.isArray(one.body) ? " Yours is an array with the hive in it." : ""}`, '{"id":3,...,"name":"MR-03",...,"honeyKg":0}', one.text);
+    }
     // The routes answer as before: the codes, not only the good cases.
     const still = async (method, url, want, body, why = "") => {
       const r = await call(app, method, url, body);
@@ -1235,6 +1493,7 @@ chapter("data-layer", "12-data-layer", {
       return r;
     };
     await still("GET", "/hives/99", 404);
+    await still("GET", "/hives?status=Weak", 400, undefined, " The route still checks the query with HiveQuery, before it asks the repository.");
     await still("DELETE", "/hives/99", 404, undefined, " hives.remove gives back a promise: await it, then look at true or false.");
     await still("POST", "/hives", 409, { name: "MR-03", apiaryId: 1 }, " Keep the try/catch with the error codes 23503 and 23505 in the route.");
     await still("POST", "/hives", 400, { name: "MR-05", apiaryId: 9 }, " Keep the try/catch with the error codes 23503 and 23505 in the route.");
@@ -1254,6 +1513,7 @@ chapter("data-layer", "12-data-layer", {
     const app = await loadApp(f);
     const good = await call(app, "POST", "/harvests", { hiveId: 4, date: "2026-11-28", kg: 6.5 });
     expectStatus(good, 201, "POST /harvests for hive 4, 6.5 kg");
+    if (!same([good.body?.hiveId, good.body?.date, good.body?.kg], [4, "2026-11-28", 6.5])) fail("POST /harvests should send the new harvest, as before.", '{"id":1,"hiveId":4,"date":"2026-11-28","kg":6.5}', good.text);
     const bad = await call(app, "POST", "/harvests", { hiveId: 4, date: "2026-02-30", kg: 6.5 });
     const honey = Number((await sql("SELECT honey_kg FROM hives WHERE id = 4")).rows[0].honey_kg);
     const count = Number((await sql("SELECT count(*) FROM harvests")).rows[0].count);
@@ -1264,18 +1524,66 @@ chapter("data-layer", "12-data-layer", {
       fail("After one good harvest and one with an impossible date (30 February), hive 4 should have 6.5 kg and one harvest. The failed request still changed the hive: put both statements in one transaction.", "6.5 kg, 1 harvest", `${honey} kg, ${count} harvest(s)`);
     }
     expectStatus(bad, 400, "POST /harvests with the date 2026-02-30 (Postgres says 22008)");
+    if (bad.body?.error !== "invalid harvest" || paths(bad) !== "date") {
+      fail('The 400 for an impossible date should answer {"error":"invalid harvest","details":[...]}, and its one detail names the path date, like every other 400 of Hivelog.', '{"error":"invalid harvest","details":[{"path":"date","message":"..."}]}', bad.text || "no body");
+    }
     const open = async () => (await sql("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = 'hivelog_check' AND state LIKE 'idle in transaction%'")).rows[0].n;
     if ((await open()) > 0) {
       fail("After the harvest that failed, its connection went back to the pool with the transaction still open. Send ROLLBACK in catch, before you answer.", "no open transaction", "one is still open");
     }
     const missing = await call(app, "POST", "/harvests", { hiveId: 99, date: "2026-11-28", kg: 2 });
     expectStatus(missing, 404, "POST /harvests for hive 99");
+    if (missing.body?.error !== "hive not found") fail('The 404 for hive 99 should say {"error":"hive not found"}, as before.', '{"error":"hive not found"}', missing.text || "no body");
     if ((await open()) > 0) {
       fail("After the 404 for hive 99, the connection went back to the pool with the transaction still open. A return leaves the try block without going through catch: send ROLLBACK before it.", "no open transaction", "one is still open");
     }
     const src = codeOf(f, "routes/harvests.js");
     if (/pool\.query\(\s*["'`]BEGIN/.test(src)) {
       fail("BEGIN goes through pool.query, so each statement may run on a different connection and the transaction does not hold them together. Borrow one connection with pool.connect() and run every statement on it.");
+    }
+    // The two changes of a good harvest, as they reach the database: between BEGIN and COMMIT, on one connection.
+    let more;
+    const seen = await queriesOf(async () => { more = await call(app, "POST", "/harvests", { hiveId: 4, date: "2026-11-29", kg: 2 }); });
+    const total = Number((await sql("SELECT honey_kg FROM hives WHERE id = 4")).rows[0].honey_kg);
+    if (more.status === 201 && total !== 8.5) fail("Hive 4 had 6.5 kg, and a second harvest of 2 kg came. The total should be 8.5 now: the UPDATE adds to what is there. It was right as it stood.", "8.5 kg", `${total} kg`);
+    const writes = seen.filter((q) => /^\s*(WITH|INSERT|UPDATE|DELETE)\b/i.test(q.text));
+    if (writes.length > 1) {
+      const mine = seen.filter((q) => q.client === writes[0].client);
+      const begin = mine.findIndex((q) => /^\s*(BEGIN|START TRANSACTION)\b/i.test(q.text));
+      const commit = mine.findIndex((q) => /^\s*(COMMIT|END)\b/i.test(q.text));
+      if (begin < 0 || commit < 0 || !writes.every((w) => mine.indexOf(w) > begin && mine.indexOf(w) < commit)) {
+        fail("The honey and the harvest are two changes, and no transaction holds them together: they have to stand between BEGIN and COMMIT, on one connection from pool.connect(). A check beforehand, or taking the honey back by hand, is not enough: when Hivelog or the database stops between the two, nobody repairs it.",
+          "BEGIN, UPDATE, INSERT, COMMIT on one connection", seen.map((q) => q.text.trim().split(/\s+/)[0].toUpperCase()).join(", "));
+      }
+    }
+    // Another error than the date: the total would not fit its column any more (22003).
+    await sql("UPDATE hives SET honey_kg = 9990 WHERE id = 5");
+    let full;
+    await captureErrors(async () => { full = await call(app, "POST", "/harvests", { hiveId: 5, date: "2026-11-29", kg: 20 }); });
+    if (full.status !== 500) {
+      fail(`The check let another error happen: a total that is too big for its column. Only the impossible date, code 22008, is the client's mistake. Every other error goes on to chapter 9's handler, with throw, and answers 500. Yours answered ${full.status}.`, 500, `${full.status} ${full.text}`);
+    }
+    const left = (await sql("SELECT count(*)::int AS n FROM harvests WHERE hive_id = 5")).rows[0].n;
+    if (left > 0 || (await open()) > 0) fail("After an error that is not about the date, a half of the harvest stayed behind, or its transaction is still open. Send ROLLBACK for every error.", "nothing of it", left ? "the harvest without its honey" : "an open transaction");
+    // The answer waits for the COMMIT: before it, nothing is sure yet.
+    const { Client } = require("pg");
+    const query = Client.prototype.query;
+    let sure = null;
+    Client.prototype.query = function (config, ...rest) {
+      if (!/^\s*(COMMIT|END)\b/i.test(config?.text ?? config ?? "")) return query.call(this, config, ...rest);
+      sure = false;
+      return new Promise((r) => setTimeout(r, 80)).then(() => query.call(this, config, ...rest)).then((r) => { sure = true; return r; });
+    };
+    let early;
+    try {
+      await call(app, "POST", "/harvests", { hiveId: 4, date: "2026-11-30", kg: 1 });
+      early = sure === false;
+      if (early) await new Promise((r) => setTimeout(r, 150));
+    } finally {
+      Client.prototype.query = query;
+    }
+    if (early) {
+      fail("The 201 goes out before the COMMIT has come back. A COMMIT can fail too, and then the client was told about a harvest that does not exist. Await the COMMIT first, and answer after it.", "COMMIT, then 201", "201, then COMMIT");
     }
     // Many requests at once: a transaction that is not on one connection shows up here.
     await sql("UPDATE hives SET honey_kg = 0 WHERE id = 6");
@@ -1294,6 +1602,9 @@ chapter("data-layer", "12-data-layer", {
       throw e;
     }
     const totals = (await sql("SELECT (SELECT honey_kg FROM hives WHERE id = 6)::float AS honey, (SELECT coalesce(sum(kg), 0) FROM harvests WHERE hive_id = 6)::float AS harvested")).rows[0];
+    if (totals.honey !== totals.harvested && /SELECT[^;`"']*honey_kg/i.test(src) && !/FOR UPDATE/i.test(src)) {
+      fail("With several harvests at the same moment, hive 6's honey and its harvests disagree. Your code reads the total, adds to it in JavaScript, and writes it back: two requests read the same number, and one harvest is lost. Let the UPDATE do the sum, as it did.", `${totals.harvested} kg`, `${totals.honey} kg`);
+    }
     if (totals.honey !== totals.harvested) {
       fail("With several harvests at the same moment, hive 6's honey and its harvests disagree: the statements are not all on one connection inside BEGIN ... COMMIT.", `${totals.harvested} kg`, `${totals.honey} kg`);
     }
@@ -1346,6 +1657,10 @@ chapter("migrations", "13-migrations", {
       fail("schema_migrations needs a column applied_at that says when a file was applied: a timestamptz that is never empty and fills itself with now().", "applied_at timestamptz, not null, default now()",
         at ? `${at.data_type}, nullable ${at.is_nullable}, default ${at.column_default ?? "none"}` : "no column applied_at");
     }
+    const keys = (await sql("SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) WHERE i.indrelid = 'schema_migrations'::regclass AND i.indisprimary")).rows.map((r) => r.attname);
+    if (keys.join(",") !== "name") {
+      fail("The column name of schema_migrations should be its primary key. Then Postgres itself refuses a second record of one file, also when two people start the runner at the same moment.", "name ... PRIMARY KEY", keys.join(",") || "no primary key");
+    }
     await poolIsWhole(path.join(W, f));
     const second = await runMigrate(f);
     if (!Array.isArray(second) || second.length !== 0) fail("A second run should apply nothing: skip every name already in schema_migrations.", "[]", JSON.stringify(second));
@@ -1359,6 +1674,7 @@ chapter("migrations", "13-migrations", {
       fs.cpSync(path.join(W, f), dir, { recursive: true });
       for (const n of fs.readdirSync(path.join(dir, "migrations"))) if (!n.startsWith("001_")) fs.rmSync(path.join(dir, "migrations", n));
       fs.writeFileSync(path.join(dir, "migrations", "900_broken.sql"), "ALTER TABLE hives ADD COLUMN paint_colour textt;\n");
+      fs.writeFileSync(path.join(dir, "migrations", "950_after.sql"), "CREATE TABLE check_after (id integer);\n");
       fs.writeFileSync(path.join(dir, "migrations", "010_notes.txt"), "Ask Meera which colour she paints her queens this year.\n");
       await emptyDb();
       let error = null;
@@ -1371,6 +1687,16 @@ chapter("migrations", "13-migrations", {
       if (!String(error.message).startsWith("900_broken.sql")) {
         fail("The error of a failed migration should start with the name of its file, so everybody knows where to look.", "900_broken.sql failed: type \"textt\" does not exist", error.message);
       }
+      if (!/textt/.test(error.message)) {
+        fail("The error names the file, and it does not say what Postgres said about it. Put the message of the first error behind the name.", "900_broken.sql failed: type \"textt\" does not exist", error.message);
+      }
+      if ((await sql("SELECT to_regclass('check_after') IS NOT NULL AS there")).rows[0].there) {
+        fail("A second file stood behind the broken one, 950_after.sql, and it was applied. A failure stops the runner: the files behind it may need what the broken one should have made.", "950_after.sql is not applied", "it is applied");
+      }
+      const halfway = async () => (await sql("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = 'hivelog_check' AND state LIKE 'idle in transaction%'")).rows[0].n;
+      if ((await halfway()) > 0) {
+        fail("After the broken file, its connection went back to the pool with the transaction still open. Undo the file with ROLLBACK, in catch, before you throw.", "no open transaction", "one is still open");
+      }
       const names = (await sql("SELECT name FROM schema_migrations ORDER BY name")).rows.map((r) => r.name).join(",");
       if (names !== "001_create_tables.sql") fail("After a migration that failed, schema_migrations should hold only the ones that worked.", "001_create_tables.sql", names || "nothing");
       // The file and its record in one transaction: BEGIN before both, COMMIT after both, on the same connection.
@@ -1381,6 +1707,43 @@ chapter("migrations", "13-migrations", {
       if (!inside) {
         fail("The file's SQL and the INSERT of its name should be one transaction, on one connection from pool.connect(): BEGIN, both statements, COMMIT. Otherwise a crash between the two leaves a change that nobody recorded.",
           "BEGIN, the file, INSERT, COMMIT on one connection", sent.map((q) => q.text.trim().split("\n")[0].slice(0, 60)).join(" | "));
+      }
+      await poolIsWhole(dir);
+      // Two people write migrations: 003 has run already when 002 arrives.
+      for (const n of ["900_broken.sql", "950_after.sql"]) fs.rmSync(path.join(dir, "migrations", n));
+      const { Client } = require("pg");
+      const query = Client.prototype.query;
+      let sure = null;
+      Client.prototype.query = function (config, ...rest) {
+        if (!/^\s*(COMMIT|END)\b/i.test(config?.text ?? config ?? "")) return query.call(this, config, ...rest);
+        sure = false;
+        return new Promise((r) => setTimeout(r, 80)).then(() => query.call(this, config, ...rest)).then((r) => { sure = true; return r; });
+      };
+      const late = async (name, table) => {
+        fs.writeFileSync(path.join(dir, "migrations", name), `CREATE TABLE ${table} (id integer);\n`);
+        await require.cache[path.join(dir, "db.js")]?.exports?.end?.(); // a new run of the program: every file is loaded again
+        for (const key of Object.keys(require.cache)) if (key.startsWith(dir + path.sep)) delete require.cache[key];
+        try {
+          return await require(path.join(dir, "migrate.js"))();
+        } catch (e) {
+          return e.message;
+        }
+      };
+      let third;
+      let early;
+      try {
+        third = await late("003_third.sql", "check_third");
+        early = sure === false;
+        if (early) await new Promise((r) => setTimeout(r, 200));
+      } finally {
+        Client.prototype.query = query;
+      }
+      if (show(third) !== '["003_third.sql"]') fail("001 had run, and the check added 003_third.sql. migrate() should apply this one file and give back its name, and no other.", '["003_third.sql"]', show(third));
+      if (early) fail("migrate() gave back its names before the COMMIT had come back. A COMMIT can fail too, and then nobody hears of it: await it.", "COMMIT, then the names", "the names, then COMMIT");
+      const between = await late("002_between.sql", "check_between");
+      if (show(between) !== '["002_between.sql"]') {
+        fail("001 and 003 had run, and then a colleague's 002_between.sql arrived. Pending is every file whose name is not in schema_migrations, wherever it stands in the order: compare the names, and not how many there are or which was the last.",
+          '["002_between.sql"]', show(between));
       }
       await poolIsWhole(dir);
     } finally {
@@ -1403,6 +1766,16 @@ chapter("migrations", "13-migrations", {
     if (col.data_type !== "boolean" || col.is_nullable !== "NO" || col.column_default !== "false") {
       fail("queen_marked should be boolean NOT NULL DEFAULT false, so every existing hive gets false.", "boolean, not null, default false", `${col.data_type}, nullable ${col.is_nullable}, default ${col.column_default}`);
     }
+    // The same file on a database that has been in use for a while.
+    await emptyDb();
+    await sql(fs.readFileSync(path.join(__dirname, "001_create_tables.sql"), "utf8"));
+    await sql("INSERT INTO apiaries (name, village) VALUES ('Manghar Ridge', 'Manghar'); INSERT INTO hives (apiary_id, name, species, frames, honey_kg) VALUES (1, 'MR-01', 'Apis cerana', 8, 6.5), (1, 'MR-02', 'Apis cerana', 6, 0)");
+    await sql(fs.readFileSync(path.join(W, f, "migrations", files[0]), "utf8")).catch((e) => fail(`${files[0]} works on empty tables, and on a table with hives in it Postgres refuses it: ${e.message}. "Never empty" needs a value for the hives that are there: a default.`, "2 hives with queen_marked false", e.message));
+    const kept = (await sql("SELECT name, honey_kg::float AS kg, queen_marked FROM hives ORDER BY id")).rows;
+    if (kept.length !== 2 || kept[0].kg !== 6.5) {
+      fail(`Two hives stood in the table before ${files[0]} ran, and ${kept.length ? "their honey is gone" : "both are gone"} after it. On the cooperative's database that would be every record. ALTER TABLE adds the column and leaves the rows as they are.`, "2 hives, 6.5 kg", `${kept.length} hives`);
+    }
+    if (kept.some((h) => h.queen_marked !== false)) fail(`The hives that stood in the table before ${files[0]} ran should have queen_marked false.`, "false, false", kept.map((h) => h.queen_marked).join(", "));
   },
 });
 
@@ -1416,6 +1789,14 @@ chapter("static-files", "14-static-files", {
     const home = await call(app, "GET", "/");
     if (home.status === 404 && (await call(app, "GET", "/public/index.html")).status === 200) {
       fail("The files are there, but under /public: GET / answered 404 and GET /public/index.html answered 200. Leave the first argument of app.use out, so that they stand at the top of the site.", "GET / gives the dashboard", 404);
+    }
+    const code = codeOf(f, "app.js");
+    if (home.status === 404 && !/static\(\s*["'`]/.test(code)) {
+      fail("GET / answered 404: express.static found no file for it, or the request never came that far. It wants the folder public, spelt in small letters and without the name of a file behind it, and it stands above the routers and above the 404 for unknown paths.",
+        'express.static(path.join(__dirname, "public")), right after the logger', 404);
+    }
+    if (home.status === 500 && /root path/.test(home.printed ?? "")) {
+      fail("GET / answered 500: express.static is written there without its brackets. express.static(folder) makes the middleware, and app.use takes what it gives back.", 200, 500);
     }
     if (home.status === 404) {
       fail("GET / answered 404. If the page shows when you run node server.js inside the chapter's folder, the folder name is relative: express.static(\"public\") looks in the folder node was started from. Use path.join(__dirname, \"public\").", 200, 404);
@@ -1433,22 +1814,39 @@ chapter("static-files", "14-static-files", {
     if (!logged.some((l) => l.includes("/style.css"))) {
       fail("The style sheet arrives, and the log does not know about it: express.static stands above app.use(logger), and it answers before the logger has run. Put it right after the logger.", "GET /style.css 200 1.2ms", logged.join(" | ") || "no log line");
     }
-    const code = await call(app, "GET", "/db.js");
-    if (code.status === 200) fail("GET /db.js answered 200 with the source code: the whole project folder is served, to everybody. Give express.static the folder public/ and nothing more.", 404, 200);
+    if (home.text !== fs.readFileSync(path.join(W, f, "public/index.html"), "utf8")) {
+      fail("GET / sends a page, and it is not the one in public/index.html. Hivelog sends the file as it is.", "public/index.html", home.text.slice(0, 80));
+    }
+    // The same folder once more, copied, with one more file in public/.
+    const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "static-"));
+    try {
+      fs.cpSync(path.join(W, f), dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "public", "check-note.txt"), "one more file\n");
+      const more = await call(require(path.join(dir, "app.js")), "GET", "/check-note.txt");
+      if (more.status !== 200) {
+        fail("The check put one more file into public/, check-note.txt, and Hivelog does not send it. A route for each file has to be written again for every new one: express.static serves the whole folder with one line.", 200, more.status);
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    const inside = await call(app, "GET", "/db.js");
+    if (inside.status === 200) fail("GET /db.js answered 200 with the source code: the whole project folder is served, to everybody. Give express.static the folder public/ and nothing more.", 404, 200);
     const api = await call(app, "GET", "/hives/3");
     expectStatus(api, 200, "GET /hives/3 (the API must still answer)");
   },
   async csv_export(f) {
     await freshDb();
     await sql("UPDATE hives SET name = CASE id WHEN 1 THEN 'MR-01, east' WHEN 5 THEN E'BO-02\\nold box' ELSE 'TL-01 \"north\"' END WHERE id IN (1, 5, 6)");
-    await sql(`INSERT INTO harvests (hive_id, harvested_on, kg) VALUES (4, '2026-11-28', 6.5), (1, '2026-11-20', 4.25), (6, '2026-11-20', 3), (5, '2026-11-29', 2)`);
+    await sql(`UPDATE apiaries SET name = 'Tapola, "Lakeside"' WHERE id = 3`);
+    await sql(`INSERT INTO harvests (hive_id, harvested_on, kg) VALUES (4, '2026-11-28', 6.5), (1, '2026-11-20', 4), (6, '2026-11-20', 3), (5, '2026-11-29', 2)`);
+    await sql("UPDATE harvests SET kg = 4.25 WHERE id = 2"); // a changed row stands behind the others now: without ORDER BY id it comes after 3
     const app = await loadApp(f);
     const res = await call(app, "GET", "/harvests/export.csv");
     if (res.status === 404) fail("There is no GET /export.csv route on the harvests router yet.", 200, 404);
     expectStatus(res, 200, "GET /harvests/export.csv");
     if (!/^text\/csv/.test(res.headers["content-type"] || "")) fail("A CSV should arrive as text/csv: res.type(\"text/csv\").", "text/csv; charset=utf-8", res.headers["content-type"]);
     if (!/attachment;.*harvests\.csv/.test(res.headers["content-disposition"] || "")) fail("Ask the browser to save it as a file: res.attachment(\"harvests.csv\").", "attachment; filename=harvests.csv", res.headers["content-disposition"] ?? "no Content-Disposition");
-    const want = ["id,hive,apiary,date,kg", '2,"MR-01, east",Manghar Ridge,2026-11-20,4.25', '3,"TL-01 ""north""",Tapola Lakeside,2026-11-20,3', "1,BO-01,Bhilar Orchard,2026-11-28,6.5", '4,"BO-02\nold box",Bhilar Orchard,2026-11-29,2'];
+    const want = ["id,hive,apiary,date,kg", '2,"MR-01, east",Manghar Ridge,2026-11-20,4.25', '3,"TL-01 ""north""","Tapola, ""Lakeside""",2026-11-20,3', "1,BO-01,Bhilar Orchard,2026-11-28,6.5", '4,"BO-02\nold box",Bhilar Orchard,2026-11-29,2'];
     // A line break inside quotes belongs to the value. Every other one ends a line.
     const got = (res.text.match(/(?:"(?:[^"]|"")*"|[^"\n])+/g) ?? []).map((l) => l.replace(/\r$/, "")).filter(Boolean);
     // Read each line as a spreadsheet does, so that a file with every value in quotes is right as well, and so is 6.50 for 6.5.
@@ -1467,6 +1865,11 @@ chapter("static-files", "14-static-files", {
       if (read(got[i] ?? "") !== read(want[i])) {
         let hint = "";
         if (/MR-01, east/.test(got[i]) && !/"MR-01, east"/.test(got[i])) hint = " A name with a comma must be in double quotes, or the comma splits it into two columns.";
+        else if (/^\["|^"id,hive/.test(got[i])) hint = " The body is JSON. A CSV file is plain text: send it with res.send.";
+        else if (i === 0 && /;/.test(got[i])) hint = " The values stand between commas, not between semicolons.";
+        else if (/,Tapola, "Lakeside",/.test(got[i])) hint = " The name of this apiary has a comma and double quotes in it. The rule holds for every value, and not only for the hive's name.";
+        else if (/, /.test(got[i].replace(/"(?:[^"]|"")*"/g, ""))) hint = " Between two values stands the comma alone, without a space.";
+        else if (i === 1 && /^3,/.test(got[i])) hint = " Harvests 2 and 3 are of the same day, and then the smaller id comes first: ORDER BY takes both columns.";
         else if (/TL-01 "north"/.test(got[i])) hint = ' A double quote inside a value is doubled, and the value stands in double quotes: "TL-01 ""north""".';
         else if (/00:00:00/.test(got[i])) hint = " The date came as a JavaScript Date. Ask Postgres for text: harvested_on::text.";
         else if (/\\"/.test(got[i])) hint = " A backslash in front of a double quote is the way of JSON and of JavaScript. In a CSV the double quote is doubled.";
@@ -1477,6 +1880,11 @@ chapter("static-files", "14-static-files", {
     if (got.length > want.length) fail("The check recorded four harvests, so the file has a header and four lines.", want.length, got.length);
     const outside = res.text.replace(/"(?:[^"]|"")*"/g, '""');
     if (/[^\r]\n/.test(outside) || !outside.includes("\r\n")) fail("The lines should end with \\r\\n, the two characters RFC 4180 asks for: join them with \"\\r\\n\".", "...,kg\\r\\n", "...,kg\\n");
+    await sql("DELETE FROM harvests");
+    const none = await call(app, "GET", "/harvests/export.csv");
+    if (none.status !== 200 || none.text.trim() !== "id,hive,apiary,date,kg") {
+      fail(`At the start of a season there are no harvests yet. The file then has its first line, with the names of the columns, and nothing more.${none.status === 500 ? because(none) : ""}`, "200 id,hive,apiary,date,kg", `${none.status} ${none.text.trim() || "nothing"}`);
+    }
   },
 });
 
@@ -1743,7 +2151,12 @@ const BUGS = {
       ["a missing hive answers 200 with null instead of 404", "routes/hives.js",
         '  if (!hive) {\n    return res.status(404).json({ error: "hive not found" });\n  }', "  if (!hive) {\n    return res.json(null);\n  }"],
       ["?status=weak is ignored and every hive comes back", "repos/hives.js", '  if (status) add("status = ?", status);\n', ""],
+      ["the 404 for a missing hive says something else than hive not found", "routes/hives.js",
+        '  if (!hive) {\n    return res.status(404).json({ error: "hive not found" });\n  }', '  if (!hive) {\n    return res.status(404).json({ error: "nothing here" });\n  }'],
       ["GET /hives/3 comes back with the wrong status", "routes/hives.js", "  res.json(hive);\n", '  res.json({ ...hive, status: "new" });\n'],
+      ["GET /hives/3 comes back with the name of another hive", "routes/hives.js", "  res.json(hive);\n", '  res.json({ ...hive, name: "MR-01" });\n'],
+      ["?status=weak gives the right hives in another order", "repos/hives.js", " ORDER BY id`", " ORDER BY id DESC`"],
+      ["?status=weak loses the last of its hives", "repos/hives.js", "  return rows;", "  return rows.length > 1 ? rows.slice(0, -1) : rows;"],
     ],
   },
   test_errors: {
@@ -1751,6 +2164,7 @@ const BUGS = {
     bugs: [
       ["a new hive answers 200 instead of 201", "routes/hives.js", "res.status(201).location(", "res.status(200).location("],
       ["a keeper may delete hives (requireRole lets everyone through)", "auth/middleware.js", "if (req.keeper?.role !== role) {", "if (false) {"],
+      ["a keeper who may not delete gets 401 instead of 403", "auth/middleware.js", "return res.status(403).json({ error: `this needs the role", "return res.status(401).json({ error: `this needs the role"],
       ["frames above 10 are accepted", "schemas.js", "frames: z.number().int().min(0).max(10).default(0),", "frames: z.number().int().min(0).default(0),"],
     ],
   },
@@ -1768,6 +2182,21 @@ function looseLine(dir, file) {
   const lines = codeOf(path.relative(W, dir), file).split("\n");
   const i = lines.findIndex((l) => /^\S/.test(l) && !/^(test|it|describe|suite|before|after|beforeEach|afterEach|const|let|var|function|async function|require|module|import|["'`})\]])/.test(l));
   return i < 0 ? null : { line: i + 1, code: oneLine(lines[i], 80) };
+}
+
+/** Why tests cannot turn red although they look right: the first line that proves nothing, in words. */
+function provesNothing(dir, file, out) {
+  const lines = codeOf(path.relative(W, dir), file).split("\n");
+  const at = (r) => lines.findIndex((l) => r.test(l)) + 1;
+  const two = at(/\bassert(\.ok)?\(\s*[\w.\[\]]+\s*,\s*(\d|\{|\[|[\w.]+\))/);
+  if (two) return ` Line ${two} of ${file} calls assert with two values. It looks only at the first one, and the second is the message for a red test: assert.equal compares the two.`;
+  const one = at(/\bassert(\.\w+)?\(.*[\w\])]\s=\s[^=>]/);
+  if (one) return ` Line ${one} of ${file} has one = inside an assert. That writes the value and compares nothing.`;
+  const thrown = at(/^\s*[\w.()[\]"'`/]+ [!=]==? [^;=]+;\s*$/);
+  if (thrown) return ` Line ${thrown} of ${file} compares two things, and nobody looks at the result: give both to assert.equal.`;
+  if (/ℹ (skipped|todo) [1-9]/.test(out)) return " One of your tests is skipped, and a skipped test proves nothing.";
+  if (/\btry\s*\{[^}]*\bassert\b/.test(lines.join("\n"))) return " One of your asserts stands in a try block, and its catch takes the failure away. A test is red only when the error gets out.";
+  return "";
 }
 
 function testerTask(task) {
@@ -1801,6 +2230,7 @@ function testerTask(task) {
     };
     const dir = prepare(null);
     const good = runTests(dir, file);
+    const ran = Number(good.out.match(/ℹ tests (\d+)/)?.[1] ?? count);
     if (!good.ok && /Cannot use a pool after calling end/.test(good.out)) {
       // The tests were over, helpers.js had closed the pool, and a request of a test was still on its way.
       const code = codeOf(path.relative(W, dir), `test/${file}`).split("\n");
@@ -1831,7 +2261,10 @@ function testerTask(task) {
     }
     for (const bug of bugs) {
       const run = runTests(prepare(bug), file);
-      if (run.ok) fail(`Your ${count} test(s) in test/${file} still pass when ${bug[0]}. Add a test that this bug would break.`, "a failing test", "all passed");
+      if (run.ok) {
+        fail(`Your ${ran} ${ran === 1 ? "test" : "tests"} in test/${file} still pass${ran === 1 ? "es" : ""} when ${bug[0]}. Add a test that this bug would break, or let one look closer.${provesNothing(dir, `test/${file}`, good.out)}`,
+          "a failing test", "all passed");
+      }
     }
   };
 }
@@ -2175,17 +2608,29 @@ chapter("deploy", "20-deploy", {
     await freshDb();
     const app = await loadApp(f);
     const live = await call(app, "GET", "/healthz");
-    if (live.status === 404) fail("There is no GET /healthz yet.", 200, 404);
+    if (live.status === 404) {
+      fail("There is no GET /healthz yet." + (/["'`]\/healthz/.test(codeOf(f, "app.js")) && /no route for/.test(live.text) ? " The route stands in app.js, below the 404 for unknown paths, and that one answers first: put it below /health." : ""), 200, 404);
+    }
     expectStatus(live, 200, "GET /healthz");
     if (live.body?.status !== "alive") fail('GET /healthz should answer {"status":"alive"}.', '{"status":"alive"}', live.text);
     const ready = await call(app, "GET", "/readyz");
     expectStatus(ready, 200, "GET /readyz with the database up");
     if (ready.body?.ready !== true) fail('GET /readyz should answer {"ready":true}.', '{"ready":true}', ready.text);
+    const asked = await queriesOf(() => call(app, "GET", "/healthz"));
+    if (asked.length) fail("GET /healthz sends a query to the database, also when it forgives the failure. It asks nobody: when Postgres is slow, this answer would be late too, and the platform would restart every copy.", "no query", oneLine(asked[0].text, 80));
+    for (const time of ["first", "second"]) {
+      const sent = await queriesOf(async () => {
+        await call(app, "GET", "/readyz");
+        await new Promise((r) => setTimeout(r, 60)); // without await, the query goes out after the answer: the check with the broken database tells
+      });
+      if (!sent.length) fail("GET /readyz answers without asking the database: it only remembers what it heard before. The database can go away at any moment, so send SELECT 1 each time somebody asks.", "one query for every GET /readyz", `no query for the ${time} one`);
+    }
     process.env.PGDATABASE = "no_such_database";
     const broken = await loadApp(f, "app.js", { broken: true }); // a fresh copy, whose pool points at a database that does not exist
     const down = await call(broken, "GET", "/readyz");
     const liveDown = await call(broken, "GET", "/healthz");
     process.env.PGDATABASE = "hivelog_check";
+    if (down.status === 500 && down.body?.ready === false) fail("With the database unreachable, /readyz answers with the right body and the status 500. That one says that Hivelog itself has a bug. For \"not now, ask another copy\" there is 503.", 503, 500);
     if (down.status === 500) fail("With the database unreachable, /readyz ended in the error handler (500). Catch the failed query and answer 503 yourself.", 503, 500);
     if (down.status === 200 && down.body?.ready === false) fail('With the database unreachable, the body of /readyz says {"ready":false}, and the status is still 200. A platform reads only the status: answer with 503.', 503, 200);
     if (down.status === 200) fail("With the database unreachable, /readyz still says that Hivelog is ready. The answer has to wait for the query: without await in front of it, the 200 is sent before the query has failed.", 503, 200);
@@ -2211,6 +2656,7 @@ chapter("deploy", "20-deploy", {
         : login.exit?.signal === "SIGTERM" ? " The signal ended the process at once: nothing handles SIGTERM yet."
         : /^HTTP\/1\.1 500/.test(login.reply) && /after calling end on the pool/.test(login.out) ? " It got a 500: the pool was closed while the login still needed it. First server.close, and pool.end() inside its callback, when the last request is done."
         : login.exit?.code === 0 && /closeAllConnections\(/.test(codeOf(f, "server.js")) ? " server.closeAllConnections() cuts every open connection, also the one that the login came on. server.close() alone waits for the requests in progress."
+        : login.exit?.code === 1 && !errorOf(login.out) ? " The process ended with 1 while the login was still in progress: your limit was over long before the 10 seconds."
         : login.exit?.code === 0 ? " The process ended by itself with 0 while the login was still in progress: process.exit ends everything at once, so it belongs inside the callback of server.close, which runs when the last request is done."
         : login.exit && errorOf(login.out) ? ` The reason: ${stopText(errorOf(login.out), login.out, dir)}` : "";
       fail(`A login in progress when SIGTERM arrived ${login.reply ? "got no good answer" : "never got its answer"}.` + why, "HTTP/1.1 200 OK", login.reply || "nothing, the connection was cut");
@@ -2226,16 +2672,29 @@ chapter("deploy", "20-deploy", {
     }
     if (!stuck.exit) fail("One request never ends (its second half never comes), and Hivelog waits for it for ever. Give the shutdown a limit: a timer that ends the process with code 1 after 10 seconds.", "exit code 1", "still running");
     if (stuck.exit.code !== 1) fail("When a request never ends, the shutdown did not go well, and the exit code has to say so: 1, not 0.", "exit code 1", how(stuck.exit));
+    const limits = [...stuck.out.matchAll(/^@@timer (\d+)/gm)].map((m) => Number(m[1]));
+    if (limits.length && !limits.some((ms) => ms >= 9000 && ms <= 11000)) {
+      const s = Math.max(...limits) / 1000;
+      fail(`The limit works, and it is ${s} ${s === 1 ? "second" : "seconds"}. A request gets 10 seconds to end: setTimeout counts in milliseconds.`, "10000 milliseconds", `${Math.max(...limits)} milliseconds`);
+    }
     // Everything ends as it should. The team reads in the log what happened, and why.
     const said = (s, ...words) => s.out.split("\n").some((l) => words.every((w) => l.includes(w)));
-    const last = (s) => oneLine(s.out.replace(/@@(pool|exit)[\s\S]*/, "").trim().split("\n").at(-1), 200);
+    const last = (s) => oneLine(s.out.replace(/^@@timer.*\n/gm, "").replace(/@@(pool|exit)[\s\S]*/, "").trim().split("\n").at(-1), 200);
     if (said(login, "shutting down") && !said(login, "shutting down", "SIGTERM")) {
       fail("The log says that Hivelog is shutting down, and not which signal has asked for it. Add the name of the signal to that line: process.on hands it to your function.", '{..."signal":"SIGTERM","msg":"shutting down: finishing the requests in progress"}', oneLine(login.out.split("\n").find((l) => l.includes("shutting down")), 200));
     }
     if (!said(login, "shutting down")) {
       fail("The shutdown works, and the log does not say that it has begun. Write a line when the signal arrives: shutting down: finishing the requests in progress, with the name of the signal.", '{..."signal":"SIGTERM","msg":"shutting down: finishing the requests in progress"}', last(login));
     }
+    const begun = login.out.split("\n").filter((l) => /shutting down: finishing/.test(l));
+    if (begun.length > 1) fail("The check sent SIGTERM twice, and the log says twice that Hivelog is shutting down. A second signal changes nothing: ask first whether Hivelog is already stopping, and only then write the line.", "one line", `${begun.length} lines`);
+    if (!said(idle, "shutting down", "SIGINT")) {
+      fail("After Ctrl + C the log names another signal. process.on hands the name of the signal to your function: write that one into the line, and not a fixed word.", '{..."signal":"SIGINT","msg":"shutting down: finishing the requests in progress"}', oneLine(idle.out.split("\n").find((l) => l.includes("shutting down")) ?? "no line", 200));
+    }
     if (!said(login, "stopped cleanly")) fail("The shutdown works, and the log does not say that it went well: stopped cleanly, when the pool is closed.", '{...,"msg":"stopped cleanly"}', last(login));
+    if (said(stuck, "stopped cleanly")) {
+      fail("One request never ended, Hivelog gave up after its limit, and the log says all the same that it stopped cleanly. That line comes last, in the callback of server.close, when the pool is closed.", "no such line when a request was cut", "stopped cleanly");
+    }
     if (!said(stuck, '"level":50')) fail("When the 10 seconds are over, Hivelog ends with code 1, and the log does not say why. Write a line at the level error before process.exit(1).", '{"level":50,...}', last(stuck));
   },
 });
@@ -2402,7 +2861,7 @@ const ONE_ANSWER = new Set(["01-orders-api", "request-and-response", "middleware
         } else if (noAnswer && escaped) {
           report(task, false, escapeText(escaped, dir, true));
         } else if (noAnswer) {
-          report(task, false, `the request never got an answer (the check waited ${WAIT / 1000} seconds). Every path through the code must end the ` +
+          report(task, false, `${e.asked ?? "the request"} never got an answer (the check waited ${WAIT / 1000} seconds). Every path through the code must end the ` +
             "response with res.end(...), res.send(...) or res.json(...) or, in a middleware, call next(). (A return alone sends nothing.)");
         } else if (e instanceof Fail) report(task, false, e.message, e.expected, e.actual);
         else report(task, false, `the check stopped with an error: ${String(e.message || e).split("\n")[0]}`);

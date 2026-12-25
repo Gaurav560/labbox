@@ -1,6 +1,7 @@
 // The check of chapter 20 loads this file into the learner's server.js (node --require). It changes nothing in what
 // the server does; it only tells the check, on stderr, whether the pool was closed before the process ended.
 // With PROBE_FAST=1, timers of two seconds and more run ten times faster, so nobody has to wait 10 seconds for a safety timer.
+// It also says how long a timer of the learner's own files was asked to wait: "@@timer 10000".
 const fs = require("node:fs");
 const timers = require("node:timers");
 require("./exit-probe.js"); // and from which line the program was ended, if it was
@@ -25,7 +26,11 @@ try {
 
 if (process.env.PROBE_FAST === "1") {
   const real = timers.setTimeout;
-  const fast = (fn, ms, ...args) => real(fn, ms >= 2000 ? ms / 10 : ms, ...args);
+  const own = (line) => line.includes(process.cwd() + "/") && !line.includes("node_modules/");
+  const fast = (fn, ms, ...args) => {
+    if (new Error().stack.split("\n").some(own)) fs.writeSync(2, `@@timer ${ms}\n`);
+    return real(fn, ms >= 2000 ? ms / 10 : ms, ...args);
+  };
   globalThis.setTimeout = fast;
   timers.setTimeout = fast;
 }

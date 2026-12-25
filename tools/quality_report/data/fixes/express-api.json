@@ -942,6 +942,174 @@
    "was": "Code that answers and goes on, because a return is missing, passed in request-and-response, rest-design, auth, security, config-logging and capstone.",
    "now": "The rule is on for these six. It stays off in welcome and npm-and-packages (chapter 4 teaches it), and in performance: there the usual slip is a header that is set after res.json, and its own message explains that better.",
    "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, raw_server",
+   "was": "The seven hives typed in passed, and so did JSON.stringify twice; the same hives with their keys in another order were refused. Every wrong body was answered with the finished expression.",
+   "now": "An eighth hive is put into data.js before the server starts. The order of the keys does not matter. The message names what the body is.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, status_codes",
+   "was": "Only POST and DELETE on /hives and GET /queens were asked: 405 for every path, every path that begins with /hives, a list of methods without PATCH, and a 404 for one path passed.",
+   "now": "PUT, PATCH, /hivez, /hives/1 and POST /queens are asked too.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, get_order",
+   "was": "Only the name of hive 3 was looked at, and no other hive was asked for.",
+   "now": "The whole record, and hive 5 as well. A parameter with another name than the code reads has its own reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, create_order",
+   "was": "Another record could be stored than the one that is sent, and == let the text \"1\" in as an apiaryId.",
+   "now": "Both are looked at, and a refused hive must not be in the list.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, log_middleware",
+   "was": "Only GET requests were logged in the check, so GET could be typed in; two or three lines for one request passed. Seconds in place of milliseconds were told that the line came too early.",
+   "now": "DELETE is asked too, and three requests have to print three lines. Seven slips have their own reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, middleware_order",
+   "was": "Only a form was sent: a middleware that refuses nothing but forms passed, and so did one that refuses JSON with a charset.",
+   "now": "A plain text and application/json; charset=utf-8 are sent as well.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, hives_router",
+   "was": "The step says that the inside of the functions stays as it is, and Check asked only the good cases: a router without its 404, its 400 or two of its filters passed.",
+   "now": "The 404s, the 400, all filters and the Location are asked.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, mount_router",
+   "was": "A router above express.json (every POST gets 400), the router of the apiaries at /hives, names in place of records, and a 404 for apiary 9 only passed.",
+   "now": "POST /hives goes through the mounted router, the records are compared, and /apiaries/44/hives and /apiaries/abc/hives are asked.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, validate_hive",
+   "was": "Ten wrong answers passed: the ends of the rules (2 and 20 characters, 0 and 10 frames) and Apis mellifera were never sent, and nobody looked at status, id and Location of the new hive.",
+   "now": "Both ends of each rule are sent, and the whole new hive is compared with GET /hives/:id.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, validate_query",
+   "was": "strong and weak typed in passed in place of STATUSES, and so did a lost species filter.",
+   "now": "queenless, new, both species and two filters together are asked.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, not_found",
+   "was": "Only paths with one level were asked for.",
+   "now": "GET /hives/3/honey is asked. A 404 above the routers is told so.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, error_handler",
+   "was": "The 413 was the only 4xx that Check knew, so a rule for 413 alone passed. The message of the error could go out beside the fixed words.",
+   "now": "Errors of the check's own with 400 and 409 have to keep their status and message, and a 500 must not hold a word of the notebook.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, pool_query",
+   "was": "The words of the 404 and the columns species and status were not looked at. A query without WHERE was told that the id stands in the SQL text.",
+   "now": "Both are looked at, and the query without WHERE has its own reason.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, no_injection",
+   "was": "An empty list for every name with an apostrophe or a dash passed: the attack was refused, and O'Brien too.",
+   "now": "A hive called O'Brien-1 stands in the table and has to be found.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, repository",
+   "was": "The name could be glued into the SQL again, the SQL could stay in the route under another name, two filters could be lost on the way to list, and GET /hives/:id could send a list.",
+   "now": "All of it is asked, and list is called with O'Brien.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, harvest_tx",
+   "was": "Three answers without any transaction passed, for example one that takes the honey back by hand when the date is wrong. Every error could be a 400, the bodies of the 400 and the 404 were not looked at, and the 201 could go out before the COMMIT.",
+   "now": "Check reads the statements of a good harvest (BEGIN, both changes, COMMIT on one connection), lets another error happen (a total too big for its column), delays the COMMIT, and compares both bodies.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, first_migration",
+   "was": "Pending files could be counted or compared with the last name, the primary key could be missing, the error could lose Postgres's words, the ROLLBACK could be missing, and the runner could go on after a failure.",
+   "now": "After 001 comes 003, and then a colleague's 002. A good file stands behind the broken one and must not run.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, add_column",
+   "was": "A 002 that drops the table and makes it anew passed: every hive of the cooperative would be gone.",
+   "now": "The file also runs on tables with two hives and their honey in them.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, serve_static",
+   "was": "Two routes typed by hand, and a page of one's own, passed.",
+   "now": "A copy of the folder with one more file in public/ is asked for that file.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, csv_export",
+   "was": "Quotes for the hive's name only, the order of one day left to chance, and a first line made from the first row passed.",
+   "now": "An apiary has a comma and double quotes in its name, harvest 2 was changed later than 3, and the file is asked for once without any harvest.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, BUGS of chapter 17; chapters/17-testing.md",
+   "was": "Tests that never look at the name, at the words of the 404, at the order or at the second hive passed, although the step names all four. 'Any answer but 204' passed for the 403.",
+   "now": "Seven planted copies for the first task and four for the second, and the lesson lists them. The message says why a test cannot turn red: assert(a, b), one = in an assert, a skipped test, an assert in a try.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, health_check",
+   "was": "/readyz could ask the database once, at the start, and /healthz could ask it and forgive the failure.",
+   "now": "Each GET /readyz has to send a query, and GET /healthz none.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, graceful_shutdown; tests/stop-probe.js",
+   "was": "A limit of 1 second or of 100 seconds passed, and SIGTERM could be typed into the log line.",
+   "now": "The probe says how long the timer was asked to wait, and Ctrl + C has to be logged as SIGINT.",
+   "kind": "check too loose"
+  },
+  {
+   "round": 4,
+   "where": "tests/check.js, shared part",
+   "was": "A second answer in Node's own server, app.use(requireJson()), res.json without Express and app in a router file were told to repair or remove the line. A request without an answer had no name.",
+   "now": "Each has its reason, and the message names the request.",
+   "kind": "other"
   }
  ],
  "not_fixed": [
@@ -991,6 +1159,16 @@
    "where": "tests/check.js, rate_limit",
    "what": "A limiter without the setting limit passes.",
    "why": "5 is the package's own default, so it does what the step asks."
+  },
+  {
+   "where": "tests/check.js, get_order",
+   "what": "parseInt passes, so GET /hives/3abc finds hive 3.",
+   "why": "The step names abc and 99, and not this case."
+  },
+  {
+   "where": "tests/check.js, serve_static",
+   "what": "The old GET / route may stay below express.static.",
+   "why": "It never answers there. The step asks to delete it, and an answer cannot show the difference."
   }
  ],
  "report_was_wrong": [
@@ -1050,5 +1228,11 @@
   "test_lab": "all 21 chapters, because tests/check.js is shared: exit 0, '✓ express-api: starter fails every task, solution passes every task'. After the last change (messages of first_run and etag) welcome and performance once more: the same line, exit 0",
   "cmds": "capstone, the only chapter whose lesson changed (one sentence): all commands work; what differs are the times of the tests",
   "answers_tried_by_hand": "The numbers for each task stand in answers_4/express-api.json; the last run of each of the nine answer files ended with 'ALL AS IT SHOULD BE' (welcome and performance ran again after the last change). My own answer of every task passed in a real learner's machine with the Check button (18 of 18). The answers of the round before for the other 12 chapters: 24 right ones tried, 0 refused. The finished chapters of the live release: 16 of 18 tasks pass; the two of the chapter auth are refused for DUMMY_HASH and for requireAuth on POST /apiaries, as they were before this round, and the messages say what to add."
+ },
+ "tests_round_4-2": {
+  "validate": "1 of 1 labs valid (strict)",
+  "test_lab": "all 21 chapters, because tests/check.js is shared, after my last change to it: exit 0, '✓ express-api: starter fails every task, solution passes every task'",
+  "cmds": "migrations and testing: 14 commands, all do what their step says (one migration has to fail, and does); 19 of 30 shown lines match, and what differs are times, dates, and that the finished code has both tasks of the chapter in it",
+  "answers_tried_by_hand": "The numbers for each task stand in answers_4/express-api-2.json; 'before the repair' was counted with the check as it stood in the last commit (7846ef03). The last run of each of these twelve answer files, and of the nine of the first list, ended with 'ALL AS IT SHOULD BE'. My own answer of every task passed in a real learner's machine with the Check button (24 of 24). The answers of the round before: 24 right ones tried, 0 refused. The finished chapters of the live release, all 21: 40 of 42 tasks pass; login_token and require_role are refused for DUMMY_HASH and for requireAuth on POST /apiaries, as before."
  }
 }

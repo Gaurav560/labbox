@@ -160,8 +160,9 @@ test at test/hives.test.js:21:1
 The failure names the test, the two values (got 200, expected 404) and the line of the `assert`. That is what makes a
 red test quick to act on. Put the line back, and run the tests once more.
 
-Check runs your file against a correct Hivelog (it must pass) and against three copies with a bug planted: a missing hive
-answering 200, the status filter ignored, and hive 3 with a wrong status. Your tests must fail on each of them.
+Check runs your file against a correct Hivelog (it must pass) and against seven copies with one bug planted in each: a
+missing hive answering 200, or with other words; hive 3 with a wrong status, or a wrong name; the status filter ignored, in
+another order, or with one hive lost. Your tests must fail on each of them.
 
 The usual slips:
 
@@ -218,8 +219,9 @@ cd /workspace/17-testing && npm test
 Every test in both files should pass, with `ℹ fail 0` near the end. (Would you like a fourth? Ravi and a hive for
 apiary 3, which is Meera's. Chapter 15's `auth/ownership.js` has to answer 403. Check does not ask for this one.)
 
-Check plants three bugs this time: a new hive answering 200 instead of 201, `requireRole` letting everyone through (a
-keeper may delete), and the schema accepting more than 10 frames. Each must make at least one of your tests fail.
+Check plants four bugs this time: a new hive answering 200 instead of 201, `requireRole` letting everyone through (a
+keeper may delete), `requireRole` answering 401 instead of 403, and the schema accepting more than 10 frames. Each must
+make at least one of your tests fail.
 
 The usual slip: **forgetting `.set(authAs("keeper"))`** in the 201 test. The POST then gets 401 on a correct Hivelog,
 your test fails before any bug is planted, and Check says `Your tests in test/auth.test.js fail on a correct Hivelog`.
