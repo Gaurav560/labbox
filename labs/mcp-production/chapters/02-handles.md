@@ -153,7 +153,7 @@ This link ended at 2026-12-23T20:52:25Z. Share the file again for a new one.
 |---|---|---|
 | the handle | `rb-1`, `rb-2` | `rb_`, then 16 random bytes from a `SecureRandom`, in base64url without padding: 22 characters |
 | when it expires | `Instant.MAX`, so never | now plus `ttl`, to the second |
-| the answer | ends with `Nothing has changed yet.` | one sentence more, for example `The draft is valid until 2026-12-24T09:10:31Z.` |
+| the answer | ends with `Nothing has changed yet.` | one sentence more, with the time when the draft expires, for example `The draft is valid until 2026-12-24T09:10:31Z.` |
 
 `ttl` is already in the class: it is the setting `opsdesk.draft-ttl`, as a `Duration`. The rest stays as it is. A draft still
 changes nothing on the service.

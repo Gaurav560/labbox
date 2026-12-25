@@ -87,8 +87,8 @@ array([2, 0])
 :::
 
 :::step{type=task task=rerank title="Your turn: score question and chunk together" file="10-rerank/fieldbook.py" line="345-350"}
-**The goal:** `rerank(question, chunks, top_n=5)` lets the cross-encoder read the question with every chunk, and returns the
-chunks it likes best.
+**The goal:** `rerank(question, chunks, top_n=5)` lets the cross-encoder read the question with every chunk, and returns a list
+of the chunks it likes best.
 
 What must hold:
 

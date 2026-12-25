@@ -70,8 +70,9 @@ def test_rerank():
                        f"Chunk {i} was scored by its title alone. Give the model chunk_text(c): the title and the text." if abs(c["rerank"] - titles[i]) < 1e-3 else
                        f"Chunk {i} carries another chunk's score. The scores come in the order of the texts, so take the chunk and its score from the same position."
                        if any(abs(c["rerank"] - s) < 1e-3 for s in right.values()) else
+                       f"The score of chunk {i} is rounded. Leave it as the cross-encoder gives it: whoever prints it can round it." if abs(c["rerank"] - right[i]) <= 0.5 and c["rerank"] in [round(right[i], n) for n in range(3)] else
                        f"The score of chunk {i} is not the cross-encoder's. reranker().rerank(...) reads the question and the chunk together and gives one number for each chunk: that number belongs under \"rerank\".")
-                return r.failed("rerank", why, round(right[i], 2), round(c["rerank"], 2))
+                return r.failed("rerank", why, round(right[i], 4), round(c["rerank"], 4))
             lost = [k for k in CHUNKS[0] if k not in c]
             if lost:
                 return r.failed("rerank", f"The chunk lost its {' and its '.join(lost)}. Every result is the whole chunk with one key more: the model and the reader still need the rest.",
@@ -111,8 +112,8 @@ def test_two_stage():
             return r.failed("two_stage", "hybrid search was asked for its usual 5 chunks. Tell it how many candidates you want: first, here 3.", "hybrid(..., k=3)", "hybrid(...) without k")
         if not stub.asked:
             return r.failed("two_stage", "The index that your function was given was never asked. Use its hybrid search for stage 1.", "index.hybrid, once", "hybrid was never called")
-        if stub.asked != [3]:
-            return r.failed("two_stage", "Ask the index's hybrid search once, for `first` candidates.", "k = 3, once", f"k = {stub.asked}")
+        if set(stub.asked) != {3}:
+            return r.failed("two_stage", "The index's hybrid search has to bring `first` candidates, here 3, and it was asked for " + " and then for ".join(map(str, stub.asked)) + ".", "k = 3", "k = " + ", k = ".join(map(str, stub.asked)))
         if not isinstance(got, list):
             return r.failed("two_stage", "Return the list of chunks that rerank gives you.", "a list", type(got).__name__)
         if any(not isinstance(c, dict) or "id" not in c for c in got):
@@ -126,5 +127,6 @@ def test_two_stage():
             return r.failed("two_stage", "Return the best `final` of the candidates by the cross-encoder's score, not in the order of the hybrid search.", want, [c["id"] for c in got])
         if "rerank" not in got[0]:
             return r.failed("two_stage", "Each chunk should still carry its \"rerank\" score: return what rerank gives you.")
-        r.passed("two_stage", "Two stages: a fast search casts a wide net, a slow careful model picks from it. Many large search systems work in stages like these.")
+        r.passed("two_stage", "Two stages: a fast search casts a wide net, a slow careful model picks from it. Many large search systems work in stages like these."
+                 + (f" One thing to save time: the hybrid search ran {len(stub.asked)} times for one question. Keep its answer in a variable, and once is enough." if len(stub.asked) > 1 else ""))
     r.task("two_stage", check)

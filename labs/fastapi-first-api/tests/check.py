@@ -1449,7 +1449,7 @@ def ch10_upload_photo():
     limit = 2 * 1024 * 1024
     r = send(2, "exact.jpg", _jpeg(limit), "image/jpeg")
     if r.status_code == 413:
-        raise Fail("a photo of exactly 2 MB was refused. Only more than 2 MB is too large.", "200", "413")
+        raise Fail("a photo of exactly 2 MB was refused, and only more than that is too large. MAX_PHOTO_BYTES has the number: 2 * 1024 * 1024 = 2097152 bytes.", "200", "413")
     by_type = " The name of a file proves nothing. The type that the client states is in photo.content_type."
     for name, data, says, status, why, more in (
             ("notes.txt", b"hello", "text/plain", 415, "a text file", ""),
@@ -1957,13 +1957,15 @@ def ch14_reports_router():
                    "a route /reports", "404")
     if "/items" not in spec:
         raise Fail("/reports is there, but /items is gone. main.py has to include both routers.", "/items and /reports", show(sorted(spec)))
+    tidy = []
     for path, method in (("/reports", "get"), ("/reports", "post"), ("/reports/{report_id}", "get")):
         tags = spec[path][method].get("tags")
-        if tags != ["reports"]:
+        if not tags or set(tags) != {"reports"}:
             raise Fail(f"{method.upper()} {path} " + (
                 "has no tag, so /docs shows it under default. Give the router the tag reports, as the router in items.py has its own." if not tags else
-                "has the tag reports more than once. The router gives it to every route, so no route has to say it again." if set(tags) == {"reports"} else
                 f"has the tag {', '.join(tags)}, and it should be reports, in small letters."), '["reports"]', show(tags) if tags else "no tag")
+        if len(tags) > 1 and not tidy:  # given on the router and once more: the routes work, and one place is enough
+            tidy.append("the tag reports is given more than once, and the one on the router is enough for every route")
     r = c.post("/reports", json={"title": "grey laptop bag", "station": "Tech Park", "contact": "98200 11111"})
     if r.status_code == 422 and "category" in r.text:
         raise Fail("POST /reports asks for a category now, and only an item has one. Was reports.py made from a copy of items.py? The three functions are the ones that "
@@ -1984,8 +1986,10 @@ def ch14_reports_router():
         raise Crash("GET /reports/999", crash.error, " There is no report 999, and before the move this gave 404. Move the lines with HTTPException too.")
     expect(r, 404, "GET /reports/999")
     unused = _unused_imports("app/main.py", ("HTTPException", "status", "select", "SessionDep", "Report", "ReportCreate", "ReportPublic"))
+    if unused:
+        tidy.append(f"main.py still imports {', '.join(unused)}, and does not need {'it' if len(unused) == 1 else 'them'} any more")
     return "A router per subject, included with a prefix and a tag: main.py stays short however much Lostdesk grows." + (
-        f" (One thing is left to tidy up: main.py still imports {', '.join(unused)}, and does not need {'it' if len(unused) == 1 else 'them'} any more.)" if unused else "")
+        f" ({'One thing is' if len(tidy) == 1 else 'Two things are'} left to tidy up: {'; '.join(tidy)}.)" if tidy else "")
 
 
 def ch14_app_metadata():

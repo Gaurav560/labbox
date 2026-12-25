@@ -64,8 +64,8 @@ def hit_slips():
         (lambda results, expected, k: whole(results, expected, k) * len(results) / sum(map(bool, results)), "A question for which the search found nothing at all, an empty list, still counts. Divide by the number of all questions."),
         (lambda results, expected, k: whole(results, expected, k) // 1, "// throws away everything after the point, so 1 of 2 becomes 0. Divide with one /."),
         (lambda results, expected, k: is_hit(results[0], expected[0], k) / len(results), "Only the first question was looked at. Does the return stand inside the loop?"),
-        (lambda results, expected, k: round(whole(results, expected, k), 1), "The number is rounded. Give back the whole number: evaluate.py rounds when it prints."),
-        (lambda results, expected, k: round(whole(results, expected, k), 2), "The number is rounded. Give back the whole number: evaluate.py rounds when it prints."),
+        (lambda results, expected, k: round(whole(results, expected, k), 1), "The number is rounded. Give it back as it is: evaluate.py rounds when it prints."),
+        (lambda results, expected, k: round(whole(results, expected, k), 2), "The number is rounded. Give it back as it is: evaluate.py rounds when it prints."),
         (lambda results, expected, k: 1 - whole(results, expected, k), "That is the share of the questions that are no hit. Return the share of the hits."),
     ]
 
@@ -133,8 +133,8 @@ def mrr_slips():
         (lambda results, expected: first(results[0], expected[0]), "Only the first question was looked at. Does the return stand inside the loop?"),
         (average(lambda got, good: got[0] in good if got else 0), "Only a right id in first place counted, and one in second place gives 1/2. Either the loop ends "
          "after the first result (does the break stand too far to the left?), or // throws away everything after the point."),
-        (lambda results, expected: round(whole(results, expected), 1), "The number is rounded. Give back the whole number: evaluate.py rounds when it prints."),
-        (lambda results, expected: round(whole(results, expected), 2), "The number is rounded. Give back the whole number: evaluate.py rounds when it prints."),
+        (lambda results, expected: round(whole(results, expected), 1), "The number is rounded. Give it back as it is: evaluate.py rounds when it prints."),
+        (lambda results, expected: round(whole(results, expected), 2), "The number is rounded. Give it back as it is: evaluate.py rounds when it prints."),
     ]
 
 

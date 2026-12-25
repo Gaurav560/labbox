@@ -185,12 +185,15 @@ class OpsdeskTodayCheck {
                         + "nobody can call. Delete all three: the method, askForApproval, and the import.");
                 return;
             }
+            // What is left can only be a comment now. Nobody can call it, so it is something to tidy up, and no mistake.
             var lines = src.lines().toList();
-            for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).contains("McpSyncRequestContext") || lines.get(i).contains("task clean_start") || lines.get(i).contains("rollbackDeploy(") || lines.get(i).contains("askForApproval(")) {
-                    R.fail("clean_start", "the old rollback can no longer run, but a comment still talks about it (IncidentTools.java, line " + (i + 1) + "): the TODO, or "
-                            + "code that you commented out. Delete the comment too. The history keeps the old code.");
-                    return;
+            String tidy = "";
+            for (int i = lines.size() - 1; i >= 0; i--) {
+                String line = lines.get(i);
+                if (line.contains("rollbackDeploy(") || line.contains("askForApproval(")) {
+                    tidy = " One thing to tidy up: the old code still stands in IncidentTools.java as a comment (line " + (i + 1) + "). Delete it as well: the history of the project keeps old code.";
+                } else if (tidy.isEmpty() && line.contains("task clean_start")) {
+                    tidy = " One thing to tidy up: the TODO of this task still stands in IncidentTools.java, and it is done now (line " + (i + 1) + ").";
                 }
             }
             if (Files.exists(Path.of("src/main/java/com/opsdesk/RollbackConfirmation.java"))) {
@@ -218,7 +221,7 @@ class OpsdeskTodayCheck {
                 return;
             }
             R.pass("clean_start", "No session-era method is left: Opsdesk's code now shows exactly the " + names.size()
-                    + " tools a client sees. And with an empty API key it lets nobody in.");
+                    + " tools a client sees. And with an empty API key it lets nobody in." + tidy);
         });
     }
 

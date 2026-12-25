@@ -182,7 +182,7 @@ Add `POST /items/{item_id}/photo`, which takes an uploaded file in the field `ph
 
 - an unknown item gives **404**;
 - anything but `image/jpeg` or `image/png` gives **415** (`PHOTO_TYPES` maps them to `jpg` and `png`);
-- more than 2 MB gives **413**;
+- more than 2 MB, `MAX_PHOTO_BYTES`, gives **413**;
 - otherwise save the bytes as `photos/<item_id>.<ext>`, with the ending from `PHOTO_TYPES`, set the item's `"photo"` to
   that path, and give back the item's id, the uploaded name, the path and the size.
 

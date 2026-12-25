@@ -108,7 +108,9 @@ Good cases:
 4. **Expect only what the model can know.** For "Give leadership a three-sentence update on the settlement problem" we first expected
    `summarise_incident` with INC-2038. The model searched payments-api's incidents first, and it was right: nobody had told it the id.
 
-Take the questions about November, the coupons and the card gateway into your set. The second half of the chapter works on them.
+Take the questions about November, the coupons and the card gateway into your set. The second half of the chapter works on them: there
+you write down what the model does not know yet. So expect it here already: `service: CHECKOUT` for the coupons, and the name of the
+right file for the card gateway.
 
 Press **Check**. It reads your golden set and compares every case with Opsdesk's real tools. It calls no model and costs no tokens, so
 press it before you run the evaluation.

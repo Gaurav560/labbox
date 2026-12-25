@@ -43,7 +43,7 @@ def recall_slips():
             (lambda found, truth: recall(found, truth) * len(truth), "The recalls of the questions were added up. Divide the sum by the number of questions."),
             (lambda found, truth: 100 * recall(found, truth), "That is in percent. Return a number between 0 and 1."),
             (lambda found, truth: 1 - recall(found, truth), "That is the share of the true ids that was missed. Return the share that was found."),
-            (lambda found, truth: round(recall(found, truth), 2), "The recall is rounded. Give back the whole number: otherwise 0.9461 would pass for 0.95 in the next task. The command in the lesson rounds when it prints."),
+            (lambda found, truth: round(recall(found, truth), 2), "The recall is rounded. Give it back as it is: otherwise 0.9461 would pass for 0.95 in the next task. The command in the lesson rounds when it prints."),
             (lambda found, truth: recall(found[:1], truth[:1]), "Only the first question counted. Every question has a recall, and the result is the average of all of them. (Does a return stand inside the loop?)"),
             (lambda found, truth: recall(found[-1:], truth[-1:]), "Only the last question counted. Every question has a recall, and the result is the average of all of them."),
             (average(lambda f, t: len(set(f[:10]) & set(t)) / 10), "k is not always 10. It is the length of a truth row: 3 in the first call, 2 in the third.")]

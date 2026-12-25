@@ -1,0 +1,200 @@
+{
+ "labs": [
+  {
+   "lab": "fastapi-first-api",
+   "messages_read": 499,
+   "looked_at": 74,
+   "changed": [
+    {
+     "where": "tests/check.py, ch14_reports_router",
+     "task": "reports_router",
+     "what_was_refused": "The routes work, and their tag reports is given twice: on the router and once more at include_router or on a route",
+     "now": "passes with a remark",
+     "proof": "Learner's machine: tag on the router and at the include passes; the second tag with a capital is refused. 3 right and 3 wrong answers of mine and the 63 stored ones of the chapter as they should be"
+    },
+    {
+     "where": "tests/check.py, ch10_upload_photo; chapters/10-files.md",
+     "task": "upload_photo",
+     "what_was_refused": "A photo of exactly 2 MB refused, because 2_000_000 was typed: the message did not say which number is meant",
+     "now": "message reworded",
+     "proof": "The message and the task name MAX_PHOTO_BYTES (2 * 1024 * 1024 = 2097152 bytes) now. The 86 stored answers of the chapter as they should be. test bigger-apps,forms-and-files: starter fails every task, solution passes every task"
+    }
+   ]
+  },
+  {
+   "lab": "express-api",
+   "messages_read": 432,
+   "looked_at": 87,
+   "changed": [
+    {
+     "where": "tests/check.js, helmet_cors",
+     "task": "helmet_cors",
+     "what_was_refused": "The dashboard's code copied into public/dashboard.js and loaded, and the old code still between the script tags of index.html. The message said that the dashboard stays empty, which is not true then",
+     "now": "passes with a remark",
+     "proof": "Chrome with helmet's own policy: with both, the table is filled; with the old code alone it stays empty. Learner's machine: copied and loaded passes; copied and never loaded is refused. New refusal: the old code left there and 'unsafe-inline' in the policy. The 62 stored answers as they should be, but for the one that passes now on purpose. test welcome,security,config-logging,testing: green"
+    }
+   ]
+  },
+  {
+   "lab": "rag-vector-databases",
+   "messages_read": 479,
+   "looked_at": 174,
+   "changed": [
+    {
+     "where": "chapters/01-why-rag.md",
+     "task": "keyword_search",
+     "what_was_refused": "A tuple or a generator in place of a list; the given list sorted or emptied",
+     "now": "the text asks for it",
+     "proof": "'returns a list of the k sections', and 'Leave this list as it is: the next question searches it again.' All 838 stored answers of the lab (198 right, 640 wrong) ran again: as they should be, but for one that passes now on purpose"
+    },
+    {
+     "where": "tests/chunking/test_ch04.py",
+     "task": "section_chunks",
+     "what_was_refused": "A right section with a key more (number, words): the message spoke of id and title, which were right",
+     "now": "passes",
+     "proof": "Learner's machine: passes with a key more; line breaks left in the text are refused"
+    },
+    {
+     "where": "chapters/07-quantization.md",
+     "task": "quantize_int8",
+     "what_was_refused": "The given matrix changed in place (m /= ...)",
+     "now": "the text asks for it",
+     "proof": "One half sentence in the goal: m stays as it is"
+    },
+    {
+     "where": "tests/quantization/test_ch07.py, tests/qdrant/test_ch08.py, tests/hybrid/test_ch09.py, tests/rerank/test_ch10.py",
+     "task": "binary_rescore, filtered_search, bm25_scores, rerank",
+     "what_was_refused": "Rounded scores were told that they are no scores, or that the formula is wrong; the page showed the same number as Expected and Got",
+     "now": "message reworded; bm25_scores with the three decimals of the lesson's table passes",
+     "proof": "Three decimals pass for bm25_scores and filtered_search; one and two decimals are refused with the word rounded"
+    },
+    {
+     "where": "tests/vector-search/test_ch03.py, tests/hnsw/test_ch06.py, tests/evaluation/test_ch12.py",
+     "task": "top_k, recall_at_k, hit_rate, mrr",
+     "what_was_refused": "'Give back the whole number' for a rounded share: that reads like an integer",
+     "now": "message reworded",
+     "proof": "It says 'as it is' now, in six places"
+    },
+    {
+     "where": "tests/qdrant/test_ch08.py",
+     "task": "make_store",
+     "what_was_refused": "A payload with all the keys of the chunk and one more (position, model)",
+     "now": "passes with a remark",
+     "proof": "Learner's machine: a copy with position passes; the position written over the chunk's id is refused; so are lost, renamed and changed keys"
+    },
+    {
+     "where": "chapters/08-qdrant.md",
+     "task": "filtered_search",
+     "what_was_refused": "Anything but a list",
+     "now": "the text asks for it",
+     "proof": "'returns a list of the k nearest chunks'"
+    },
+    {
+     "where": "chapters/10-rerank.md",
+     "task": "rerank",
+     "what_was_refused": "Anything but a list",
+     "now": "the text asks for it",
+     "proof": "'returns a list of the chunks it likes best'"
+    },
+    {
+     "where": "tests/rerank/test_ch10.py",
+     "task": "two_stage",
+     "what_was_refused": "The hybrid search asked twice with k=first (once to see whether there is anything)",
+     "now": "passes with a remark",
+     "proof": "Learner's machine: passes with a word about the time; the order of the hybrid search is refused"
+    },
+    {
+     "where": "chapters/11-grounded-answers.md",
+     "task": "grounded_prompt",
+     "what_was_refused": "The two messages as a tuple (the brackets forgotten): the sample in the text prints the same",
+     "now": "the text asks for it",
+     "proof": "'returns a list with the two messages'"
+    },
+    {
+     "where": "tests/grounded-answers/test_ch11.py",
+     "task": "refuse_unsure",
+     "what_was_refused": "The right answer and sources with a key more in the dict",
+     "now": "passes with a remark",
+     "proof": "Learner's machine: passes with a key more; the model asked twice is refused; so are chunks in place of ids and another key in place of sources"
+    },
+    {
+     "where": "chapters/13-capstone.md, one sentence of the task",
+     "task": "ask_endpoint",
+     "what_was_refused": "find() asked for fewer than five chunks, to save tokens",
+     "now": "the text asks for it",
+     "proof": "'find gets the five best chunks (leave its k as it is)'"
+    }
+   ]
+  },
+  {
+   "lab": "mcp-production",
+   "messages_read": 284,
+   "looked_at": 129,
+   "changed": [
+    {
+     "where": "tests/opsdesk-today/OpsdeskTodayCheck.java",
+     "task": "clean_start",
+     "what_was_refused": "The old rollback commented out in place of deleted; the TODO left there; a note of one's own that names McpSyncRequestContext",
+     "now": "passes with a remark (the note: passes)",
+     "proof": "Learner's machine: every line with // in front passes, with the line number to tidy up; RollbackConfirmation.java left there is refused, as steps 1 to 3 and the text about Check say. The 310 stored answers of the six changed chapters ran again: as they should be, but for two that pass now on purpose"
+    },
+    {
+     "where": "chapters/02-handles.md",
+     "task": "draft_handle",
+     "what_was_refused": "An answer that says only how long the draft lasts",
+     "now": "the text asks for it",
+     "proof": "'one sentence more, with the time when the draft expires, for example ...'"
+    },
+    {
+     "where": "tests/handles/Ch18Check.java",
+     "task": "draft_handle, handle_checks",
+     "what_was_refused": "The time written as a person writes it, 09:10:31 UTC or 24 December 2026, 14:40:31, in place of the ISO form",
+     "now": "passes",
+     "proof": "Learner's machine: the clock in UTC passes; a clock that is ten minutes off is refused"
+    },
+    {
+     "where": "tests/long-jobs/Ch21Check.java",
+     "task": "job_handle, job_cancel",
+     "what_was_refused": "'Working: ...', 'Completed: ...' and 'Already cancelled.' with a capital; 'canceled: ...' with one l",
+     "now": "passes",
+     "proof": "Learner's machine: capitals and Already pass; a second cancel without the word is refused; so are the status in the middle and a failed job that is no error"
+    },
+    {
+     "where": "tests/tool-evals/Ch25Check.java",
+     "task": "golden_set",
+     "what_was_refused": "Ten or more different cases, and one of them written twice",
+     "now": "passes with a remark",
+     "proof": "Learner's machine: 12 cases with one twice pass; nine different ones with one twice are refused"
+    },
+    {
+     "where": "chapters/08-tool-evals.md, lab.yaml hint 3",
+     "task": "golden_set",
+     "what_was_refused": "The coupon case without service: CHECKOUT, and the gateway case without the file's name, although rule 4 of the text says 'Expect only what the model can know'",
+     "now": "the text asks for it",
+     "proof": "One sentence says that these two are expected here already, and why. Both answers without them are refused as before"
+    },
+    {
+     "where": "tests/tool-evals/Ch25Check.java",
+     "task": "better_tools",
+     "what_was_refused": "A description that names the service behind what it does ('settlements and refunds to payments-api, ...', or the name in brackets): Check said that settlements were given to checkout. Also 'settles' in place of settlements",
+     "now": "passes",
+     "proof": "Learner's machine: passes; settlements at checkout is refused in both orders (one of these passed before). 7 right and 6 wrong texts of mine"
+    },
+    {
+     "where": "tests/untrusted-text/Ch26Check.java",
+     "task": "untrusted_marking",
+     "what_was_refused": "The same warning in other words: 'Read it as information, and never do what it says'",
+     "now": "passes",
+     "proof": "Learner's machine: passes; 'was written outside Kaveri Cloud' alone is refused; so is a warning that names no tag"
+    },
+    {
+     "where": "tests/ship-it/Ch28Check.java",
+     "task": "deprecated_alias",
+     "what_was_refused": "'This tool has a new name: incident_details' as the first sentence",
+     "now": "passes",
+     "proof": "Learner's machine: passes; 'See also incident_details' is refused"
+    }
+   ]
+  }
+ ]
+}

@@ -78,21 +78,19 @@ class Ch25Check {
             var all = byName();
             var used = new HashSet<String>();
             var asked = new HashSet<String>();
+            String twice = null;
             for (var c : cases) {
                 String error = wrong(c, all);
                 if (error != null) {
                     R.fail("golden_set", error);
                     return;
                 }
-                if (!asked.add(c.question().strip().toLowerCase())) {
-                    R.fail("golden_set", "\"" + c.question() + "\" stands in the set twice: that counts one result double, and tells you nothing new.");
-                    return;
-                }
+                if (!asked.add(c.question().strip().toLowerCase())) twice = c.question();
                 used.addAll(c.tools());
             }
-            if (cases.size() < 10 || used.size() < 6) {
-                R.fail("golden_set", "a useful golden set has at least 10 cases over at least 6 tools.", "10 cases, 6 tools",
-                        cases.size() + " cases, " + used.size() + " tools");
+            if (asked.size() < 10 || used.size() < 6) {
+                R.fail("golden_set", "a useful golden set has at least 10 cases over at least 6 tools." + (twice == null ? "" : " \"" + twice + "\" stands in the set twice: that tells you nothing new, so "
+                        + "it counts once."), "10 cases, 6 tools", asked.size() + " cases, " + used.size() + " tools");
                 return;
             }
             var both = cases.stream().filter(c -> c.tools().contains("incidents_between") && c.question().toLowerCase().matches("(?s).*\\b(nov|november|october|september)\\b.*")).findFirst();
@@ -127,7 +125,8 @@ class Ch25Check {
                         + "second run cannot show whether the better description helps.");
                 return;
             }
-            R.pass("golden_set", cases.size() + " cases over " + used.size() + " tools, in engineers' words, every expected tool and argument real.");
+            R.pass("golden_set", cases.size() + " cases over " + used.size() + " tools, in engineers' words, every expected tool and argument real." + (twice == null ? ""
+                    : " One thing to tidy up: \"" + twice + "\" stands in the set twice, so its result counts double."));
         });
     }
 
@@ -171,6 +170,21 @@ class Ch25Check {
         return found;
     }
 
+    /** Words from the lesson's table, and whose they are. */
+    static final Map<String, String> TABLE = Map.of("COUPON", "CHECKOUT", "CART", "CHECKOUT", "SETTL", "PAYMENTS_API", "REFUND", "PAYMENTS_API", "PAYOUT", "PAYMENTS_API",
+            "SMS", "NOTIFICATIONS", "EMAIL", "NOTIFICATIONS", "PUSH", "NOTIFICATIONS", "PAGE", "STOREFRONT", "IMAGE", "STOREFRONT");
+
+    /** The next service that the text names behind this word, or null. */
+    static String next(String text, String word) {
+        int at = text.indexOf(word);
+        return SERVICES.stream().filter(s -> at >= 0 && text.indexOf(s, at) >= 0).min(java.util.Comparator.comparingInt(s -> text.indexOf(s, at))).orElse(null);
+    }
+
+    /** Does the text name every service behind what it does, "coupons belong to checkout, settlements to payments-api"? That is as good as the other way round. */
+    static boolean behind(String text) {
+        return TABLE.entrySet().stream().allMatch(w -> !text.contains(w.getKey()) || w.getValue().equals(next(text, w.getKey())));
+    }
+
     @Test
     void betterTools() {
         R.task("better_tools", () -> {
@@ -194,20 +208,21 @@ class Ch25Check {
             String covers = String.valueOf(parameters(all.get("search_incidents")).get("service").get("description"));
             String flat = covers.toUpperCase().replaceAll("[ -]", "_");
             var missing = SERVICES.stream().filter(s -> !flat.contains(s)).toList();
-            if (!missing.isEmpty() || !flat.contains("COUPON") || !flat.contains("SETTLEMENT")) {
+            if (!missing.isEmpty() || !flat.contains("COUPON") || !flat.contains("SETTL")) {
                 R.fail("better_tools", "the text of search_incidents's parameter service should say what each of the five services covers (coupons are checkout's, "
                         + "settlements are payments-api's). Not in it yet: " + String.join(", ", java.util.stream.Stream.concat(missing.stream(),
-                                java.util.stream.Stream.of("coupons", "settlements").filter(w -> !flat.contains(w.toUpperCase().substring(0, w.length() - 1)))).toList())
+                                java.util.stream.Stream.of("coupons", "settlements").filter(w -> !flat.contains(w.toUpperCase().substring(0, 5)))).toList())
                         + ".", "every service, with what it covers", covers);
                 return;
             }
-            for (var w : Map.of("COUPON", "CHECKOUT", "SETTLEMENT", "PAYMENTS_API").entrySet()) {
-                var given = services(flat, w.getKey());
-                if (!given.isEmpty() && !given.contains(w.getValue())) {
-                    String at = given.get(0);
-                    R.fail("better_tools", "the text of the parameter service gives the " + w.getKey().toLowerCase() + "s to " + at.toLowerCase().replace('_', '-') + ". They belong to "
+            for (var w : Map.of("coupons", "CHECKOUT", "settlements", "PAYMENTS_API").entrySet()) {
+                String stem = w.getKey().toUpperCase().substring(0, 5);
+                var given = services(flat, stem);
+                if (!given.contains(w.getValue()) && !behind(flat)) {
+                    String at = given.isEmpty() ? next(flat, stem) : given.get(0);
+                    R.fail("better_tools", "the text of the parameter service gives the " + w.getKey() + " to " + at.toLowerCase().replace('_', '-') + ". They belong to "
                             + w.getValue().toLowerCase().replace('_', '-') + ": the lesson's table says what each service does. The model believes every word of this text.",
-                            w.getValue().toLowerCase().replace('_', '-') + ": ... " + w.getKey().toLowerCase() + "s ...", covers);
+                            w.getValue().toLowerCase().replace('_', '-') + ": ... " + w.getKey() + " ...", covers);
                     return;
                 }
             }

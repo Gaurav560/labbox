@@ -101,7 +101,7 @@ def test_top_k():
                             [round(float(scores[row]), 4) for row in want], [round(s, 4) for _, s in got])
         if not all(r.close(s, scores[row]) for row, s in got):
             given = [s for _, s in got]
-            why = ("These scores are rounded. Give back the whole number: search.py rounds when it prints." if all(r.close(s, scores[row], 0.051) for row, s in got) else
+            why = ("These scores are rounded. Give them back as they are: search.py rounds when it prints." if all(r.close(s, scores[row], 0.051) for row, s in got) else
                    "This is 1 minus the score. The score itself is the cosine: higher means more alike." if all(r.close(s, 1 - scores[row]) for row, s in got) else
                    "These are the scores of the rows 0 to 4. A place among the k best is not a row: take the score at the row's own number." if all(r.close(s, scores[i]) for i, s in enumerate(given)) else
                    "Each pair is (row, that row's score).")

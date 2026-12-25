@@ -87,9 +87,9 @@ def test_bm25_scores():
             results.append(got)
         for (query, k1, b), got in zip(QUERIES, results):
             want = bm25(query, DOCS, k1, b)
-            if not np.allclose(got, want, atol=1e-6):
+            if not np.allclose(got, want, rtol=0, atol=6e-4):          # three decimals, as the lesson's table has them, are right, too
                 known = [t for t in query if t not in UNKNOWN]
-                tip = slip(results)
+                tip = slip(results) or ("They are rounded. Give them back as they are: whoever prints them can round them." if np.allclose(got, want, rtol=0, atol=0.051) else None)
                 if not tip and known and len(known) < len(query) and np.allclose(results[1], bm25(["camera"], DOCS, 1.5, 0.75), atol=1e-6):
                     tip = "Some of these words are in no document. Such a word changes nothing: skip it and go on with the next one."
                 tip = tip or ("Check both formulas: idf = log((n - df + 0.5) / (df + 0.5) + 1), and each document that has the word gains "

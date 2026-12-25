@@ -62,8 +62,8 @@ Open until 17:30.
 :::
 
 :::step{type=task task=grounded_prompt title="Your turn: numbered sources" file="11-grounded-answers/fieldbook.py" line="365-370"}
-**The goal:** `grounded_messages(question, sources)` builds the two messages for the model: the rules first, then the sources
-and the question. `sources` is a list of chunks, best first.
+**The goal:** `grounded_messages(question, sources)` returns a list with the two messages for the model: the rules first, then
+the sources and the question. `sources` is a list of chunks, best first.
 
 - The first message has the role `"system"`, and its content is `GROUNDED`, exactly as it stands in the file.
 - The second has the role `"user"`, and its content looks like this:

@@ -89,7 +89,7 @@ WANT = [{"id": "X-1", "title": "First one", "text": "Some text over two lines."}
 
 def wrong_sections(got):
     """(message, expected, actual) for the small text, or None when the sections are right."""
-    if got == WANT:
+    if isinstance(got, list) and all(isinstance(c, dict) for c in got) and [{k: c.get(k) for k in WANT[0]} for c in got] == WANT:          # a key more does no harm
         return None
     if got is None:
         return "section_chunks returned None. End the function with a return of the list of dicts.",

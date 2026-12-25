@@ -104,8 +104,8 @@ quarter of the memory.
 :::
 
 :::step{type=task task=quantize_int8 title="Your turn: 8 bits instead of 32" file="07-quantization/fieldbook.py" line="224-230"}
-**The goal:** `quantize_int8(m)` squeezes a matrix into one byte per number. `m` has one vector per row. You return two
-arrays as a pair, `(codes, scales)`:
+**The goal:** `quantize_int8(m)` squeezes a matrix into one byte per number. `m` has one vector per row, and it stays as it is:
+the exact numbers are needed again later. You return two new arrays as a pair, `(codes, scales)`:
 
 - `codes` has the same shape as `m` and the type `np.int8`;
 - `scales` has one number per column and the type `np.float32`. (A plain row of numbers, or the one-row matrix that

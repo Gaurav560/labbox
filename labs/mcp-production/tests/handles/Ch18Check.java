@@ -37,6 +37,9 @@ class Ch18Check {
     static final Pattern HANDLE = Pattern.compile("\\brb[-_][A-Za-z0-9_+/=-]+");
     static final Pattern TIME = Pattern.compile("[+-]?\\d{4,10}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(:\\d\\d(\\.\\d+)?)?(Z|[+-]\\d\\d:\\d\\d)");
 
+    /** A time as a person writes it: "until 09:10:31", also with the day in front of it. */
+    static final Pattern CLOCK = Pattern.compile("(?<![\\d:T])([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?![\\d:])");
+
     @LocalServerPort
     int port;
 
@@ -57,7 +60,7 @@ class Ch18Check {
         return all == null ? null : all.replaceAll("=+$", "");
     }
 
-    /** All ISO times in an answer; a time too far away to read counts as the end of time. */
+    /** All ISO times in an answer, or else all clock times; a time too far away to read counts as the end of time. */
     static List<Instant> times(String text) {
         var all = new ArrayList<Instant>();
         for (Matcher m = TIME.matcher(text); m.find();) {
@@ -65,6 +68,13 @@ class Ch18Check {
                 all.add(OffsetDateTime.parse(m.group()).toInstant());
             } catch (Exception e) {
                 all.add(Instant.MAX);
+            }
+        }
+        if (all.isEmpty()) {
+            for (Matcher m = CLOCK.matcher(text); m.find();) {        // of today, in UTC or in the time of Bengaluru
+                for (var zone : List.of(java.time.ZoneId.of("UTC"), java.time.ZoneId.of("Asia/Kolkata"), java.time.ZoneId.systemDefault())) {
+                    all.add(java.time.LocalTime.parse(m.group()).atDate(java.time.LocalDate.now(zone)).atZone(zone).toInstant());
+                }
             }
         }
         return all;

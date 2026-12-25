@@ -259,7 +259,7 @@ chapters:
     hints:
     - The golden set has three easy cases for four tools, so it cannot tell good descriptions from bad ones.
     - In evals/golden.yaml, write questions in engineers' words, never a tool's name, with vague ones and look-alikes.
-    - A list like [search_incidents, service_status] takes several right tools; expect only arguments the model could know.
+    - A list like [search_incidents, service_status] takes several right tools; expect only arguments that the model can know, today or from your better descriptions later.
     examples:
     - call: bash eval.sh with our 12 cases, the descriptions as they were
       gives: 9 of 12 right (75%)

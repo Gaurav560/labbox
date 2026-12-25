@@ -55,12 +55,17 @@ def test_grounded_prompt():
     r.task("grounded_prompt", check)
 
 
+def both_keys(got):
+    """The two keys that the lesson asks for. A key more does no harm."""
+    return {key: got[key] for key in ("answer", "sources") if key in got} if isinstance(got, dict) else got
+
+
 def wrong_result(got, text, sources):
     """(message, expected, actual) when the result is not the model's text with the ids of all the sources, or None."""
     want = {"answer": text, "sources": [s["id"] for s in sources]}
-    if got == want:
+    if both_keys(got) == want:
         return None
-    if not isinstance(got, dict) or set(got) != {"answer", "sources"}:
+    if not isinstance(got, dict) or not {"answer", "sources"} <= set(got):
         return "Return a dict with two keys, \"answer\" and \"sources\": the model's text, and the ids of all the sources.", want, got
     if type(got["answer"]).__name__.startswith("ChatCompletion"):
         return ("\"answer\" holds the model's whole reply. The text is deeper inside: the first of its choices has a message, and the text is the content of this message.",
@@ -77,7 +82,7 @@ def test_refuse_unsure(fake):
         from openai import OpenAI
         import fieldbook as fb
         client = OpenAI(default_headers={"X-Client": "given"})
-        weak = [dict(SOURCES[0], rerank=fb.MIN_RERANK - 1)]
+        weak, more = [dict(SOURCES[0], rerank=fb.MIN_RERANK - 1)], []
         for sources, what in (([], "With an empty list of sources"), (weak, "With a best source that scores " + str(fb.MIN_RERANK - 1))):
             r.trying(what[0].lower() + what[1:])
             try:
@@ -86,8 +91,9 @@ def test_refuse_unsure(fake):
                 return r.failed("refuse_unsure", f"{what}, your function stopped with IndexError: {e}. An empty list has no first source: ask first whether there are any sources, then look at the score of the best.")
             if fake.chat_requests:
                 return r.failed("refuse_unsure", f"{what}, the model was called. Return NOT_FOUND before that: no cost, and no invented answer.", "0 calls", f"{len(fake.chat_requests)} call")
-            if got != {"answer": fb.NOT_FOUND, "sources": []}:
+            if both_keys(got) != {"answer": fb.NOT_FOUND, "sources": []}:
                 return r.failed("refuse_unsure", f"{what}, return {{\"answer\": NOT_FOUND, \"sources\": []}}.", {"answer": fb.NOT_FOUND, "sources": []}, got)
+            more += [key for key in got if key not in ("answer", "sources", *more)]
         q = "What should the crew do when the treetops are burning?"
         everyday = [dict(SOURCES[0], rerank=-7.6), dict(SOURCES[1], rerank=-10.2)]          # a real question in everyday words
         exact = [dict(SOURCES[0], rerank=fb.MIN_RERANK), dict(SOURCES[1], rerank=-10.2)]
@@ -110,13 +116,15 @@ def test_refuse_unsure(fake):
             req = fake.chat_requests[0]
             if req.get("model") != "lab-chat" or req.get("temperature") != 0:
                 return r.failed("refuse_unsure", "Use model \"lab-chat\" with temperature 0.", "lab-chat, 0", f"{req.get('model')}, {req.get('temperature')}")
-            if req.get("messages") != fb.grounded_messages(question, sources):
-                if req.get("messages") == fb.grounded_messages(question, [s for s in sources if s["rerank"] >= fb.MIN_RERANK]):
+            if req.get("messages") != list(fb.grounded_messages(question, sources)):
+                if req.get("messages") == list(fb.grounded_messages(question, [s for s in sources if s["rerank"] >= fb.MIN_RERANK])):
                     return r.failed("refuse_unsure", "The model did not get all the sources: the ones that score below MIN_RERANK were left out. Only the best source decides, and then all of them go to the model.")
                 return r.failed("refuse_unsure", "Send the messages that your grounded_messages builds from this question and all of these sources.")
             wrong = wrong_result(got, text, sources)
             if wrong:
                 also = " The model itself found nothing this time, and that changes nothing here: the app decides what it shows." if text == fb.NOT_FOUND else ""
                 return r.failed("refuse_unsure", wrong[0] + also, *wrong[1:])
-        r.passed("refuse_unsure", "An assistant that knows when it does not know: no source, no answer, and no model call to pay for.")
+            more += [key for key in got if key not in ("answer", "sources", *more)]
+        r.passed("refuse_unsure", "An assistant that knows when it does not know: no source, no answer, and no model call to pay for."
+                 + (f" One thing to tidy up: your dict also holds {' and '.join(map(str, more))}. Chapter 13 sends this dict to a phone as it is, and the phone needs only the two." if more else ""))
     r.task("refuse_unsure", check)

@@ -26,7 +26,7 @@ class Ch28Check {
 
     /** Ways to say that a name is the old one. */
     static final Pattern OLD = Pattern.compile("(?i)\\b(deprecated|obsolete|outdated|legacy|retired|superseded|replaced|renamed|no longer|any ?more|is old"
-            + "|(be|is|gets) removed|(old|older|former|previous) (name|tool))\\b");
+            + "|(be|is|gets) removed|(old|older|former|previous) (name|tool)|new name|now called|go(es)? away)\\b");
 
     static final int PORT = Ports.free();
     static final FakeAuth AUTH = new FakeAuth();

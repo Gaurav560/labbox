@@ -179,8 +179,8 @@ One last tool. `dict` can copy a dict and add a key in the same step, and the or
 :::
 
 :::step{type=task task=filtered_search title="Your turn: search with payload filters" file="08-qdrant/fieldbook.py" line="272-279"}
-**The goal:** `filtered_search(client, query_vector, k=5, kind=None, zone=None)` returns the `k` nearest chunks among those that
-match, best first. `None` means that the caller does not care.
+**The goal:** `filtered_search(client, query_vector, k=5, kind=None, zone=None)` returns a list of the `k` nearest chunks among
+those that match, best first. `None` means that the caller does not care.
 
 | Call | Which chunks may come back |
 |---|---|

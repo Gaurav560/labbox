@@ -94,8 +94,15 @@ class Ch21Check {
         return m.find() ? m.group(1) : null;
     }
 
+    static final Pattern STATUS = Pattern.compile("(?i)^(working|completed|cancell?ed|failed)\\b");
+
+    /** An answer of job_status. The status at its beginning may have capitals, and canceled is a spelling, too: "Working: ..." says the same as "working: ...". */
+    static String said(tools.jackson.databind.JsonNode answer) {
+        return STATUS.matcher(Modern.text(answer)).replaceFirst(word -> word.group().toLowerCase().replace("canceled", "cancelled"));
+    }
+
     static String status(Modern m, String id) throws Exception {
-        return Modern.text(m.tool("job_status", Map.of("id", id)).result());
+        return said(m.tool("job_status", Map.of("id", id)).result());
     }
 
     @Test
@@ -214,16 +221,16 @@ class Ch21Check {
             }
             String broken = id(Modern.text(m.tool("start_log_export", Map.of("service", "CHECKOUT", "hours", 7)).result()));
             var end = m.tool("job_status", Map.of("id", String.valueOf(broken))).result();
-            for (int i = 0; i < 24 && Modern.text(end).startsWith("working"); i++) {
+            for (int i = 0; i < 24 && said(end).startsWith("working"); i++) {
                 Thread.sleep(250);
                 end = m.tool("job_status", Map.of("id", String.valueOf(broken))).result();
             }
-            if (Modern.text(end).startsWith("failed") && !end.path("isError").asBoolean(false)) {
+            if (said(end).startsWith("failed") && !end.path("isError").asBoolean(false)) {
                 R.fail("job_handle", "the archive broke in the middle of an export, and job_status says failed. But isError is false, so a client takes it for a success: this one is a Results.error.",
                         "isError true", Modern.text(end));
                 return;
             }
-            if (!Modern.text(end).startsWith("failed") || !end.path("isError").asBoolean(false)) {
+            if (!said(end).startsWith("failed") || !end.path("isError").asBoolean(false)) {
                 R.fail("job_handle", "in this check the archive broke in the middle of an export (it threw an exception), and job_status did not "
                         + "say so. Catch the exception where the work runs, and finish the job as failed.", "isError, failed: the archive does not answer", Modern.text(end));
                 return;
@@ -276,7 +283,7 @@ class Ch21Check {
             }
             Thread.sleep(1200);
             var running = m.tool("job_status", Map.of("id", id)).result();
-            if (running.path("isError").asBoolean(false) || !Modern.text(running).startsWith("working")) {
+            if (running.path("isError").asBoolean(false) || !said(running).startsWith("working")) {
                 R.fail("job_cancel", "a job that is still running got this answer from job_status. Its expiresAt is null until finish sets it, so ask finished() before you compare the time.",
                         "working: search, hour 2 of 24 ...", Modern.text(running));
                 return;
@@ -310,7 +317,7 @@ class Ch21Check {
             }
             int then = READ.get();
             var again = m.tool("cancel_job", Map.of("id", id)).result();
-            if (!Modern.text(again).contains("already")) {
+            if (!Modern.text(again).toLowerCase().contains("already")) {
                 R.fail("job_cancel", "cancelling a finished job should change nothing and say it already finished.", "already cancelled ...", Modern.text(again));
                 return;
             }

@@ -52,17 +52,20 @@ def test_make_store():
         if not point:
             there = [p.id for p in client.scroll(fb.COLLECTION, limit=3)[0]]
             return r.failed("make_store", "There is no point with the id 7. The id of a point is the chunk's position in the list, counted from 0.", "ids 0, 1, 2 and so on", "ids like " + ", ".join(map(str, there)))
-        payload = point[0].payload
-        if payload != before[7]:
+        payload = point[0].payload or {}
+        more = [key for key in payload if key not in before[7]]          # they do no harm, but a key that is changed or gone does
+        if any(key not in payload or payload[key] != value for key, value in before[7].items()):
             why = ("Point 7 carries nothing: the chunk goes into payload=..." if not payload else
                    "Point 7 carries the chunk before it. The first chunk has the position 0." if payload == before[6] else
-                   "Point 7 carries chunks[7] with something changed or added. The payload is the chunk as it came in: whatever is written into the chunk, stands in the payload, too." if payload == chunks[7] else
+                   "Point 7 carries chunks[7] with something changed. The payload is the chunk as it came in: whatever is written into the chunk, stands in the payload, too." if payload == chunks[7] else
                    "Point 7 should carry chunks[7] itself as its payload, with all its keys.")
             return r.failed("make_store", why, before[7]["id"] + ", keys " + ", ".join(before[7]), (str(payload.get("id")) + ", keys " + ", ".join(payload)) if payload else "no payload")
         carried = vectors @ np.asarray(point[0].vector)
         if abs(float(carried[7]) - 1) > 1e-3:
             return r.failed("make_store", "Point 7 should carry row 7 of the matrix as its vector.", "row 7", f"row {int(carried.argmax())}" if carried.max() > 0.999 else "another vector")
-        r.passed("make_store", "A collection of points: id, vector and payload, the same three things in every vector database.")
+        r.passed("make_store", "A collection of points: id, vector and payload, the same three things in every vector database."
+                 + (f" One thing to tidy up: your payload also holds {' and '.join(map(str, more))}, which the chunk does not have. Every search sends the whole payload back, so keep it small."
+                    if more else ""))
     r.task("make_store", check)
 
 
@@ -154,7 +157,8 @@ def test_filtered_search():
                 own = float(scores[by_id[h["id"]]])
                 if "score" not in h or abs(h["score"] - own) > 1e-3:
                     return r.failed("filtered_search", "This is 1 minus the score. Give back Qdrant's own hit.score: higher means more alike." if "score" in h and abs(h["score"] - 1 + own) < 1e-3 else
-                                    "Every result needs its own score under the key \"score\".", round(own, 3), h.get("score", "no key \"score\""))
+                                    "The score is rounded. Leave it as Qdrant gives it: whoever prints it can round it." if "score" in h and abs(h["score"] - own) <= 0.051 else
+                                    "Every result needs its own score under the key \"score\".", round(own, 4), h.get("score", "no key \"score\""))
                 if any(h.get(key) != value for key, value in chunks[by_id[h["id"]]].items()):
                     return r.failed("filtered_search", "Every result must keep all the keys of the chunk (id, title, text, kind, zone and so on), with \"score\" added.",
                                     ", ".join(chunks[by_id[h["id"]]]) + ", score", ", ".join(h))

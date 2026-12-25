@@ -2080,10 +2080,16 @@ chapter("security", "16-security", {
     if (!home.headers["content-security-policy"]) {
       fail("GET /hives/3 has helmet's headers, and GET / (the dashboard, the page that needs them most) does not: express.static sends the files before helmet gets its turn. Move app.use(helmet()) above it.", "Content-Security-Policy on GET /", "missing");
     }
-    if (/<script(?![^>]*\ssrc\s*=)[^>]*>\s*[^<\s]/i.test(home.text)) {
+    const inline = /<script(?![^>]*\ssrc\s*=)[^>]*>\s*[^<\s]/i.test(home.text), loads = /<script[^>]*\ssrc\s*=\s*["']?(\.?\/)?dashboard\.js/i.test(home.text);
+    const scripts = /script-src ([^;]*)/.exec(home.headers["content-security-policy"])?.[1] ?? "";
+    if (inline && /'unsafe-inline'/.test(scripts)) {
+      fail("Your Content-Security-Policy allows code inside the page again ('unsafe-inline'), so a script that an attacker smuggles in runs as well. Leave helmet's policy as it is, and move the dashboard's code to public/dashboard.js.", "script-src 'self'", `script-src ${scripts}`);
+    }
+    if (inline && !loads) {
       fail("public/index.html still has its code inside <script>...</script>. helmet's Content-Security-Policy makes browsers refuse that, so the dashboard stays empty: move it to public/dashboard.js.", '<script src="dashboard.js"></script>', "an inline script");
     }
-    if (!/<script[^>]*\ssrc\s*=\s*["']?(\.?\/)?dashboard\.js/i.test(home.text)) {
+    if (inline) tidy = " One thing to tidy up: the old code still stands between the script tags of public/index.html. Browsers refuse it now, and dashboard.js does its work: take it out.";
+    if (!loads) {
       const odd = home.text.match(/<script[^>]*\ssrc\s*=\s*["']?([^"'\s>]+)/i)?.[1];
       fail("public/index.html does not load public/dashboard.js, so nothing fills the table. " + (/^\/?public\//.test(odd ?? "") ? "express.static sends the files of public/ without the word public in their address: the page and dashboard.js lie next to each other."
         : odd ? `Its script tag asks for ${odd}.` : "Put a script tag with a src where the code was, as the page with the map has one."), "a script tag that loads dashboard.js", odd ? `src="${odd}"` : "no script tag with a src");
@@ -2835,6 +2841,7 @@ chapter("capstone", "21-capstone", {
 });
 
 // ---------- run ----------
+let tidy = ""; // a word behind the praise: what is left over and does no harm
 // The chapters whose checks refuse code that goes on after its answer. Chapter 4 teaches it: one request, one response.
 const ONE_ANSWER = new Set(["01-orders-api", "request-and-response", "middleware", "routers", "validation", "errors", "rest-design", "auth", "security", "config-logging", "postgres", "data-layer", "static-files", "capstone"]);
 (async () => {
@@ -2845,6 +2852,7 @@ const ONE_ANSWER = new Set(["01-orders-api", "request-and-response", "middleware
     for (const [task, fn] of Object.entries(ch.tasks)) {
       if (TASKS.size && !TASKS.has(task)) continue;
       escaped = late = null;
+      tidy = "";
       const dir = path.join(W, ch.folder);
       const wentOn = async () => {
         await new Promise((r) => setTimeout(r, 20)); // Express prints such an error just after the answer
@@ -2854,7 +2862,7 @@ const ONE_ANSWER = new Set(["01-orders-api", "request-and-response", "middleware
         await fn(ch.folder);
         if (escaped) report(task, false, escapeText(escaped, dir)); // the answers are right, and the program still ends
         else if (await wentOn()) report(task, false, lateText(late, dir));
-        else report(task, true, PASS[task] || "ok");
+        else report(task, true, (PASS[task] || "ok") + tidy);
       } catch (e) {
         const noAnswer = e && (e.timeout || e.code === "ECONNABORTED");
         if (await wentOn()) {

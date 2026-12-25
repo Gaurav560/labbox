@@ -115,7 +115,8 @@ def test_binary_rescore():
                                 f"be scored: the rows with the smallest Hamming distances.{longer}", f"at most {int(cutoff)} differing bits",
                                 f"row {far[0]} with {int(distances[far[0]]) if 0 <= far[0] < len(vectors) else 'none: there is no such row'}")
             if any(abs(exact[i] - s) > 1e-4 for i, s in zip(rows, scores)):
-                return r.failed("binary_rescore", "Rescore with the full float vectors: each pair's score is the dot product of vectors[row] and the query.",
+                return r.failed("binary_rescore", "The scores are rounded. Give them back as they are: whoever prints them can round them." if all(abs(exact[i] - s) <= 0.051 for i, s in zip(rows, scores)) else
+                                "Rescore with the full float vectors: each pair's score is the dot product of vectors[row] and the query.",
                                 round(float(exact[rows[0]]), 4), round(scores[0], 4))
             if scores != sorted(scores, reverse=True):
                 return r.failed("binary_rescore", f"{call} is not in order: sort the pairs by their exact scores, best first.")

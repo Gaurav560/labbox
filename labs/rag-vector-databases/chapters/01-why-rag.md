@@ -194,9 +194,10 @@ meaning does not. Keep it in mind; you will see the opposite problem in a moment
 
 :::step{type=task task=keyword_search title="Your turn: find sections by their words" file="01-why-rag/fieldbook.py" line="28-34"}
 **The goal:** Fieldbook's first search. `keyword_search(question, sections, k=3)` gets a question and the manual's
-sections, and returns the `k` sections that share the most words with the question, best first.
+sections, and returns a list of the `k` sections that share the most words with the question, best first.
 
-- `sections` is the list that `load_sections()` returns: one dict per section, with `"id"`, `"title"` and `"text"`.
+- `sections` is the list that `load_sections()` returns: one dict per section, with `"id"`, `"title"` and `"text"`. Leave this
+  list as it is: the next question searches it again.
 - Compare the question's `words(...)` with the words of the section's title **and** its text.
 - A section that shares no word is left out. Equal scores keep the manual's order.
 - Return the section dicts themselves, not their ids or scores: the next task needs their text.
