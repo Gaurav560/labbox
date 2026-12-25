@@ -6,7 +6,7 @@ After=network-online.target
 [Service]
 WorkingDirectory=/srv/labbox/prod/current/backend
 EnvironmentFile=/srv/labbox/prod/shared/.env
-# RELEASE=<commit>, written by release.sh; /api/health reports it.
+# RELEASE=<commit>, written by release.sh; /api/health reports it. And UVICORN_TIMEOUT_KEEP_ALIVE, longer than Caddy keeps a connection.
 EnvironmentFile=-/srv/labbox/prod/shared/release.env
 # Two workers share state through Redis (REDIS_URL). Caddy is the only client, so its X-Forwarded-For
 # (the learner's address from Cloudflare) is trusted for rate limits.

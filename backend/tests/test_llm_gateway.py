@@ -90,6 +90,11 @@ def test_requests_per_minute(gw: TestClient, user: User, monkeypatch):
     assert codes == [200, 200, 429]
 
 
+def test_the_gateway_keeps_an_idle_connection_longer_than_any_client(gw: TestClient):
+    """It closed them after 5 seconds, just when a program's next question came: "Server disconnected without sending a response"."""
+    assert llm_gateway.server_config("127.0.0.1").timeout_keep_alive > 90
+
+
 def test_embeddings(gw: TestClient, user: User):
     r = gw.post("/llm/v1/embeddings", headers=auth(user), json={"model": "lab-embed", "input": ["a comet", "a meteor"]})
     assert r.status_code == 200

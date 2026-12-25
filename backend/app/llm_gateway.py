@@ -645,12 +645,26 @@ def ending_models() -> list[str]:
     return [f"{where} is {model}, which OpenAI switches off on {MODEL_ENDS[model]}" for where, model in named.items() if model in MODEL_ENDS]
 
 
+# How long an idle connection stays open. A server that closes one in the very moment a program sends its next question on it
+# leaves that program with "Server disconnected without sending a response". uvicorn's 5 seconds are also httpx's own: of 20
+# questions that came 5.05 seconds after the one before (somebody read the answer and typed "y"), 8 ended that way (measured,
+# 25 December). Longer than any client waits by itself: httpx 5 s, Java 30 s, Go 90 s.
+KEEP_OPEN_SECONDS = 120
+
+
+def server_config(host: str) -> Any:  # a uvicorn.Config
+    import uvicorn
+
+    return uvicorn.Config(gateway_app, host=host, port=get_settings().LLM_GATEWAY_PORT, log_level="warning", lifespan="off",
+                          timeout_keep_alive=KEEP_OPEN_SECONDS)
+
+
 async def serve() -> None:
     import uvicorn
 
     settings = get_settings()
     host = await asyncio.to_thread(bind_host)
-    config = uvicorn.Config(gateway_app, host=host, port=settings.LLM_GATEWAY_PORT, log_level="warning", lifespan="off")
+    config = server_config(host)
     log.info("LLM gateway on http://%s:%d (models: %s)", host, settings.LLM_GATEWAY_PORT, ", ".join(sorted(settings.llm_models)))
     for line in ending_models():
         log.warning("%s. Set another model.", line)

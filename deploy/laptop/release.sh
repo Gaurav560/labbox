@@ -105,7 +105,9 @@ migrate() {
 switch_to() { # release folder name
   ln -sfn "$PROD/releases/$1" "$PROD/current.new"
   mv -Tf "$PROD/current.new" "$PROD/current"
-  (umask 077; echo "RELEASE=$1" > "$PROD/shared/release.env")
+  # UVICORN_TIMEOUT_KEEP_ALIVE: Caddy keeps an idle connection to the backend for two minutes. uvicorn closed it after 5 seconds, and a
+  # save or a Check that Caddy sent in that very moment ended with 502 (2 of 420 at that moment, measured on 25 December).
+  (umask 077; printf 'RELEASE=%s\nUVICORN_TIMEOUT_KEEP_ALIVE=130\n' "$1" > "$PROD/shared/release.env")
   systemctl --user enable -q "${SERVICES[@]}"
   systemctl --user restart "${SERVICES[@]}"
 }

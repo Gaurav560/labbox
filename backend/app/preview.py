@@ -43,7 +43,9 @@ _client: httpx.AsyncClient | None = None
 def http_client() -> httpx.AsyncClient:
     global _client
     if _client is None:
-        _client = httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=3.0), follow_redirects=False)
+        # An idle connection is dropped after 2 seconds: many apps (uvicorn, Node before 24) close theirs after 5, and a request that
+        # arrives in that very moment fails (measured with the AI gateway, 25 December).
+        _client = httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=3.0), follow_redirects=False, limits=httpx.Limits(keepalive_expiry=2.0))
     return _client
 
 
